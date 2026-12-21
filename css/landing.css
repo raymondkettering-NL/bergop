@@ -163,6 +163,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-today-x { margin: 8px 0 0; font-size: 14px; color: var(--slate); }
 
 /* aanpassing */
+.l-swaps { display: grid; gap: 12px; max-width: 460px; width: 100%; }
 .l-swap { border: 1px solid #ffffff2e; border-radius: 6px; padding: 16px 18px 18px; max-width: 460px; width: 100%; }
 .l-swap .l-tag { color: #c6b0e6; border-color: #c6b0e655; }
 .l-swap-why { margin: 12px 0 0; font-size: 14px; color: #b9c4c0; }
