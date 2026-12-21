@@ -9,7 +9,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 ## Wat de coach doet
 
-**Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de tochtweek. Elke 4e week is een herstelweek. Kidsweken (binnen op de trainer) en vrije weken wisselen elkaar af. De tijd per dag stel je zelf in.
+**Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Kidsweken (binnen op de trainer) en vrije weken wisselen elkaar af. De tijd per dag stel je zelf in.
 
 **De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (EGYM-circuit en mat). In de eerste week van basis, opbouw en specifiek een FTP-test. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
 

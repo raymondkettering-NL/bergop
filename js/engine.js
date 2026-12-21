@@ -37,7 +37,7 @@ export const PHASES = {
   opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Twee kwaliteitstrainingen per week.' },
   specifiek: { name: 'Specifiek', goal: 'Lange ritten en lange klimblokken, zoals in Kitzbühel. In vrije weken groeit de lange rit naar 6 uur.' },
   taper: { name: 'Taper', goal: 'Minder volume, scherp blijven. Je komt fris aan de start.' },
-  race: { name: 'Tochtweek', goal: 'Openers, rust en de tocht.' },
+  race: { name: 'Eventweek', goal: 'Openers, rust en de tocht.' },
 };
 
 const r5 = (m) => Math.max(5, Math.round(m / 5) * 5);

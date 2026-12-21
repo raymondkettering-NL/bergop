@@ -24,7 +24,7 @@ t('35 weken van 4 januari tot de tocht', () => {
   eq(W[34].start, '2027-08-30');
 });
 
-t('fases: 15 basis, 10 opbouw, 8 specifiek, 1 taper, 1 tochtweek', () => {
+t('fases: 15 basis, 10 opbouw, 8 specifiek, 1 taper, 1 eventweek', () => {
   const c = {};
   for (const w of W) c[w.phase] = (c[w.phase] || 0) + 1;
   eq(JSON.stringify(c), JSON.stringify({ basis: 15, opbouw: 10, specifiek: 8, taper: 1, race: 1 }));
@@ -98,7 +98,7 @@ t('elke workout is uit te werken, met tijd en belasting', () => {
   }
 });
 
-t('tochtweek: tocht op zondag, openers ervoor', () => {
+t('eventweek: tocht op zondag, openers ervoor', () => {
   const p = plans[plans.length - 1];
   const sun = p.days.find((d) => d.date === S.eventDate);
   ok(sun.sessions.some((x) => x.spec.fn === 'event'), 'geen tocht');
