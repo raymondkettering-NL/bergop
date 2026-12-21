@@ -119,7 +119,7 @@ function climb(weeks, ev, host) {
   const flag = svg('g', { class: 'climb-flag' },
     svg('line', { x1: fx, x2: fx, y1: fy, y2: fy - (small ? 40 : 52), class: 'pole' }),
     svg('path', { d: `M${fx},${fy - (small ? 40 : 52)}l15,6l-15,6z`, class: 'pen' }),
-    svg('text', { x: fx - 8, y: fy - (small ? 30 : 38), class: 'fl', 'text-anchor': 'end' }, ev.short),
+    svg('text', { x: fx - 8, y: fy - (small ? 30 : 38), class: 'fl', 'text-anchor': 'end' }, ev.summit?.name || ev.short),
     svg('text', { x: fx - 8, y: fy - (small ? 16 : 20), class: 'fd', 'text-anchor': 'end' }, `${dayShort(ev.date)} ${dateNice(ev.date)}`));
   root.append(flag);
 
@@ -245,7 +245,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     drawChips();
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${r.km} km`, r.hm ? `${nl(r.hm)} hm` : null,
-      ev.summit ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : null].filter(Boolean).join(', ');
+      ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
     const hard = Math.max(...plan.map((w) => w.min));
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
     const nTrain = plan.filter((w) => w.phase !== 'race').length || 1;
