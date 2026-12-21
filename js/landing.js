@@ -264,8 +264,9 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
       h('button', { class: 'l-skip', onclick: close(onSkip) }, 'Naar de app')),
 
     h('section', { class: 'l-hero' },
-      h('h1', { class: 'l-h1' }, 'Kies je berg.'),
-      h('p', { class: 'l-lead' }, 'Bergop maakt je trainingsschema, teruggerekend vanaf de dag van je tocht. Gratis, en via intervals.icu staat elke training op je Garmin of Wahoo.'),
+      h('div', { class: 'l-head' },
+        h('h1', { class: 'l-h1' }, 'Kies je berg.'),
+        h('p', { class: 'l-lead' }, 'Bergop maakt je trainingsschema, teruggerekend vanaf de dag van je tocht. Gratis, en via intervals.icu staat elke training op je Garmin of Wahoo.')),
       chips, routes,
       h('div', { class: 'l-sheet' },
         h('div', { class: 'l-sheet-h' }, title, meta),
