@@ -676,7 +676,7 @@ function mountain(t, all) {
       svgEl('path', { d: `M${x} ${y - 20}l11 4l-11 4z` }),
       svgEl('text', { x: x + (f > 0.85 ? -4 : 0), y: y - 25, 'text-anchor': f > 0.85 ? 'end' : 'middle' }, label));
   };
-  if (s.midDate && s.midDate > first && s.midDate < last) svg.append(flag(fx(s.midDate), `Amstel ${s.midKm}`, s.midDate < t ? 'past' : ''));
+  if (s.midDate && s.midDate > first && s.midDate < last) svg.append(flag(fx(s.midDate), `${midShort()} ${s.midKm}`, s.midDate < t ? 'past' : ''));
   svg.append(flag(1, `Horn ${HORN_M.toLocaleString('nl-NL')} m`, 'summit'));
   // Jij.
   svg.append(svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
@@ -709,7 +709,7 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   let line;
   if (ride?.kind === 'event') {
     line = ride.spec.mid
-      ? `Vandaag de ${ride.name}. ${ride.spec.km} km door Limburg: rustig starten, elk uur eten, en geniet van de Cauberg.`
+      ? (/amstel/i.test(ride.name) ? `Vandaag de ${ride.name}. ${ride.spec.km} km door Limburg: rustig starten, elk uur eten, en geniet van de Cauberg.` : `Vandaag de ${ride.name}. ${ride.spec.km} km: rustig starten, elk uur eten en drinken, en genieten.`)
       : 'Vandaag is de dag. Alles wat je gedaan hebt, zit in je benen. De Horn wacht.';
   } else if (doneToday) {
     line = pick(['Gedaan. Dat is weer een stap omhoog.', 'Staat erop. Eten, drinken, slapen: daar word je sterker van.', 'Binnen. Zo kom je op de Horn.']);
@@ -727,8 +727,13 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
     line = goodTxt + pick(['Rustige rit. Praattempo: dit is het fundament onder de Horn.', 'Rustig rijden. Saai? Zo bouw je de motor voor 4.600 hoogtemeters.']);
   }
   if (proposal && verdict.level !== 'groen') line = line.split('. ')[0] + '. Kijk hieronder wat ik voorstel.';
-  if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de Amstel.`;
+  if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort()}.`;
   return line;
+}
+
+// Korte naam van het tussendoel voor labels: "Amstel Gold Race" wordt "Amstel".
+function midShort() {
+  return (state.settings.midName || 'Tussendoel').trim().split(/\s+/)[0];
 }
 
 function hero(t, ctx) {
