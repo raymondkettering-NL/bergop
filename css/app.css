@@ -569,3 +569,8 @@ details.more summary { cursor: pointer; color: var(--slate); font-size: 14px; }
 .skip-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--rule); }
 .skip-list li:first-child { border-top: 0; }
 dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
+
+.reset-week { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.reset-week p { margin: 0; }
+
+.fields .well-tip { grid-column: 1 / -1; margin: 4px 0 0; }

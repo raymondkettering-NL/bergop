@@ -328,7 +328,7 @@ export function applyOverrides(weekPlan, overrides = {}) {
       const had = sessions.find((s) => s.slot === slot);
       sessions = sessions.filter((s) => s.slot !== slot);
       if (ov[slot] === null) { if (had) skipped.push(had); }
-      else sessions.push({ slot, spec: ov[slot], changed: true });
+      else sessions.push({ slot, spec: ov[slot], changed: !ov.frozen }); // frozen: vastgelegd, niet aangepast
     }
     return { ...day, sessions, skipped };
   });
@@ -477,7 +477,7 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
 // met genoeg tijd, zonder twee zware dagen achter elkaar; een rustige rit op die dag maakt plaats.
 // Lukt dat niet, of was het een rustige rit, dan gaat een deel van de minuten (max. de helft)
 // naar de rustige ritten die nog komen, de langste eerst, met hooguit 30 minuten erbij per rit.
-// days: weekdagen na overrides (met avail); geeft { changes: { datum: { ride } }, steps: [...] } of null.
+// days: dagen na overrides (met avail), deze en de volgende week; geeft { changes: { datum: { ride } }, steps: [...] } of null.
 export function planSkip(days, date, today) {
   const day = days.find((x) => x.date === date);
   const rideOf = (x) => x?.sessions.find((y) => y.slot === 'ride');
@@ -488,7 +488,8 @@ export function planSkip(days, date, today) {
   const min = s.spec.min || 60;
   const changes = { [date]: { ride: null } };
   const steps = [{ date, type: 'skip', spec: s.spec }];
-  const future = days.filter((x) => x.date >= today && x.date !== date);
+  // Tot zes dagen na de overgeslagen training, ook als dat in de volgende week valt.
+  const future = days.filter((x) => x.date >= today && x.date !== date && x.date <= addDays(date, 6));
 
   if (isKey(s.spec)) {
     const need = s.spec.fn === 'long' ? Math.min(min, 120) : 45;

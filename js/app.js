@@ -571,6 +571,12 @@ function viewToday() {
       ? field3('HRV', hrv ?? '–', base ? `gemiddeld ${Math.round(base)}` : 'geen basislijn', hrv && base && hrv < base * 0.85)
       : field3('Rust-HR', rhr, rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis', rhrBase && rhr - rhrBase >= 5),
     field3('Slaap', sleepH == null ? '–' : num(sleepH, 1), 'uur vannacht', sleepH != null && sleepH < 6));
+  // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
+  if (api && !state.demo && data.wellness.length && !data.wellness.slice(-14).some((x) => x.restingHR || x.sleepSecs || x.hrv)) {
+    fields.append(h('p', { class: 'hint well-tip' },
+      'Je rusthartslag en slaap komen niet binnen. Je Garmin meet ze wel: zet op intervals.icu bij je Garmin-koppeling het ophalen van wellness-gegevens aan. Daarna stuurt de coach ook op je herstel. ',
+      h('a', { href: 'https://intervals.icu/settings', target: '_blank', rel: 'noopener' }, 'Instellingen openen')));
+  }
 
   let tomorrow = null;
   if (day) {
@@ -901,7 +907,7 @@ function skipSteps(steps) {
     const d = `${dayLong(st.date || today())} ${dateNice(st.date || today())}`;
     if (st.type === 'skip') return [d, `${nm(st.spec)} gaat eruit.`];
     if (st.type === 'move') return [d, `${nm(st.spec)} schuift hierheen${st.replaced ? `, in plaats van ${nm(st.replaced)}` : ''}${st.shorter ? ', iets korter omdat je die dag minder tijd hebt' : ''}.`];
-    if (st.type === 'longer') return [d, `${nm(st.spec)}: ${st.add} minuten langer.`];
+    if (st.type === 'longer') return [d, `${nm({ ...st.spec, min: st.spec.min - st.add })} wordt ${st.add} minuten langer.`];
     return ['', st.key
       ? 'Er is deze week geen goede plek om hem in te halen zonder twee zware dagen achter elkaar. De week wordt iets lichter; dat vangt de volgende week weer op.'
       : 'De andere ritten zitten al aan je beschikbare tijd. De week wordt iets lichter; dat is geen probleem.'];
@@ -910,7 +916,9 @@ function skipSteps(steps) {
 
 function skipAhead(date) {
   const w = weekFor(weeks(), date);
-  const plan = w && planSkip(weekPlan(w).days, date, today());
+  const all = weeks();
+  const next = w && all[all.indexOf(w) + 1];
+  const plan = w && planSkip([...weekPlan(w).days, ...(next ? weekPlan(next).days : [])], date, today());
   if (!plan) return;
   const lines = skipSteps(plan.steps);
   const name = make(plan.steps[0].spec).name;
@@ -927,7 +935,7 @@ function skipAhead(date) {
     const summary = lines.map(([when, what]) => (when ? `${when}: ${what}` : what)).join(' ');
     for (const [dt, ov] of Object.entries(plan.changes)) {
       const why = dt === date ? `${name} overgeslagen.` : `${name} overgeslagen op ${dayLong(date)}; de coach vangt het hier op.`;
-      state.overrides[dt] = { ...(state.overrides[dt] || {}), ...ov, why };
+      state.overrides[dt] = { ...(state.overrides[dt] || {}), ...ov, why, skipFrom: date };
     }
     save();
     log('aanpassing', `Vooruit overgeslagen. ${summary}`, date);
@@ -943,6 +951,25 @@ function skipAhead(date) {
   document.body.append(d);
   d.showModal();
   d.querySelector('h2').focus();
+}
+
+// Alle aanpassingen van vandaag en later in deze week terugdraaien, ook een overgeslagen
+// training die naar een andere dag schoof. Voorbije dagen blijven zoals ze waren.
+async function resetWeek(w, dates) {
+  if (!confirm(`Alle aanpassingen in week ${w.number} vanaf vandaag terugdraaien? Je krijgt weer het plan zoals de coach het maakte.`)) return;
+  // Een overgeslagen training kan in de volgende week zijn opgevangen: die dagen gaan mee terug.
+  const set = new Set(dates);
+  for (const [d, ov] of Object.entries(state.overrides)) if (d >= today() && ov.skipFrom && set.has(ov.skipFrom)) set.add(d);
+  dates = [...set].sort();
+  for (const d of dates) { delete state.overrides[d]; delete state.dismissed[d]; }
+  save();
+  log('aanpassing', `Week ${w.number} terug naar de standaardweek`);
+  render();
+  if (!api) return;
+  try {
+    await syncRange(dates[0], daysBetween(dates[0], dates[dates.length - 1]) + 1);
+    toast('Terug naar de standaardweek, ook in je kalender');
+  } catch (e) { toast(`Kalender lukte niet: ${e.message}`, true); }
 }
 
 // ---------------------------------------------------------------- Week
@@ -962,6 +989,12 @@ function viewWeekTab() {
       h('div', { class: 'muted small' }, `${dateNice(w.start)} tot ${dateNice(w.end)}. ${w.kids ? 'Drukke week, binnen' : 'Vrije week'}${w.recovery ? ', herstel' : ''}.`)),
     h('button', { class: 'btn', disabled: i === all.length - 1, onclick: () => { viewWeek = all[i + 1].start; openDay = null; render(); } }, '›')));
   if (w.phase !== 'race') out.push(busyToggle(w));
+  const changedDays = plan.days.filter((d) => d.date >= today() && state.overrides[d.date] && !state.overrides[d.date].frozen);
+  if (changedDays.length) {
+    out.push(h('div', { class: 'reset-week' },
+      h('p', { class: 'small muted' }, `${changedDays.length === 1 ? 'Eén dag' : `${changedDays.length} dagen`} in deze week ${changedDays.length === 1 ? 'is' : 'zijn'} aangepast.`),
+      h('button', { class: 'btn', onclick: () => resetWeek(w, changedDays.map((d) => d.date)) }, 'Terug naar de standaardweek')));
+  }
 
   let pm = 0; let pl = 0; let dm = 0; let dl = 0;
   for (const day of plan.days) {
@@ -1603,6 +1636,14 @@ function busyToggle(w) {
   const s = state.settings;
   const set = (busy) => {
     if (busy === w.kids) return;
+    // Wissel je halverwege de week, dan blijven de dagen die al voorbij zijn zoals ze waren:
+    // die leggen we vast, zodat alleen vandaag en later meeveranderen.
+    const t = today();
+    for (const day of weekPlan(w).days) {
+      if (day.date >= t || state.overrides[day.date]) continue;
+      const of = (slot) => day.sessions.find((x) => x.slot === slot)?.spec || null;
+      state.overrides[day.date] = { ride: of('ride'), gym: of('gym'), frozen: true };
+    }
     s.busyWeeks = { ...(s.busyWeeks || {}) };
     const base = season({ ...s, busyWeeks: {} }).find((x) => x.start === w.start)?.kids ?? false;
     if (busy === base) delete s.busyWeeks[w.start]; else s.busyWeeks[w.start] = busy;

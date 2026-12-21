@@ -357,6 +357,25 @@ t('overslaan: geen ruimte, dan wordt de week lichter', () => {
   eq(Object.keys(p.changes).length, 1);
 });
 
+t('overslaan over de week heen: de lange rit van zondag gaat naar de volgende week', () => {
+  const a = skipWeek({ 2: { fn: 'sweetspot', lvl: 1 }, 6: { fn: 'long', phase: 'opbouw', min: 210 } });
+  const b = skipWeek({ 1: { fn: 'z2', min: 60 }, 3: { fn: 'sweetspot', lvl: 1 }, 5: { fn: 'z2', min: 90 } })
+    .map((x) => ({ ...x, date: addDays(x.date, 7) }));
+  const p = planSkip([...a, ...b], '2027-03-14', '2027-03-14'); // op zondag zelf overgeslagen
+  const move = p.steps.find((s) => s.type === 'move');
+  ok(move && move.date > '2027-03-14' && move.date <= '2027-03-20', `geen plek in de volgende week: ${JSON.stringify(p.steps.map((s) => s.type))}`);
+  ok(move.date !== '2027-03-17' && move.date !== '2027-03-19', 'naast de sweetspot van donderdag');
+});
+
+t('vastgelegde dagen tellen niet als aanpassing', () => {
+  const w = season(S)[3];
+  const plan = generateWeek(w, S, 1);
+  const d0 = plan.days[0];
+  const spec = d0.sessions.find((x) => x.slot === 'ride')?.spec || null;
+  const after = applyOverrides(plan, { [d0.date]: { ride: spec, gym: null, frozen: true } });
+  ok(after.days[0].sessions.every((x) => !x.changed), 'gemarkeerd als aangepast');
+});
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results };
