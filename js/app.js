@@ -2394,7 +2394,11 @@ function viewSettings() {
     h('p', { class: 'small muted' }, 'Wist alle aanpassingen, check-ins en het logboek op dit apparaat. Je kalender in intervals.icu blijft staan.'),
     h('button', { class: 'btn danger', onclick: () => {
       if (!confirm('Alles in deze app wissen? Dit kan niet ongedaan worden gemaakt.')) return;
-      const key = state.apiKey; const tok = state.apiToken; state = freshState(); state.apiKey = key; state.apiToken = tok; state.demo = !hasLink(); save(); cache.key = ''; loadData();
+      // De koppeling blijft; de rest begint opnieuw. Zonder koppeling: terug naar de landingspagina.
+      const key = state.apiKey; const tok = state.apiToken; state = freshState(); state.apiKey = key; state.apiToken = tok; save(); cache.key = '';
+      try { sessionStorage.removeItem('bergop.landed'); sessionStorage.removeItem('bergop.splash'); } catch { /* privémodus */ }
+      if (!hasLink()) { location.reload(); return; }
+      tab = 'vandaag'; render(); loadData();
     } }, 'Alles wissen')));
   out.push(h('p', { class: 'muted small center' }, data.loadedAt ? `Bijgewerkt ${data.loadedAt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}` : ''));
   return out;
@@ -2497,11 +2501,19 @@ window.kbm = { get state() { return state; }, get data() { return data; }, weeks
 const returning = /[?&](code|error)=/.test(location.search);
 if (returning) loginReturn().then((ok) => { if (!ok) loadData(); });
 else loadData();
-// Eerste bezoek (niets ingesteld, niet gekoppeld): eerst het openingsscherm en de landingspagina.
-// Wie al bezig is, ziet hooguit één keer per sessie kort het openingsscherm.
-const firstVisit = !state.wizardDone && !hasLink() && !hasGoal() && !state.demo && !returning;
+// De landingspagina komt terug tot je echt begonnen bent: gekoppeld, of een eigen doel met de
+// wizard doorlopen. Rondkijken in de demo telt niet. Binnen één sessie zie je hem één keer.
+if (state.demo && !hasGoal()) { state.demo = false; save(); } // een demo zonder doel heeft niets te laten zien
+const ownPlan = hasLink() || (state.wizardDone && hasGoal() && !state.settings.example);
+let landed = false;
+try { landed = !!sessionStorage.getItem('bergop.landed'); } catch { /* privémodus */ }
+const firstVisit = !ownPlan && !returning && !landed;
+const leaveLanding = (fn) => (...a) => { try { sessionStorage.setItem('bergop.landed', '1'); } catch { /* privémodus */ } fn(...a); };
 function startFromLanding(ev, r) {
   const s = state.settings;
+  const wasDemo = state.demo;
+  if (s.example) { s.mids = []; delete s.example; } // het voorbeeld uit de demo gaat weg
+  state.demo = false;
   if (ev && r) {
     Object.assign(s, {
       eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
@@ -2510,14 +2522,15 @@ function startFromLanding(ev, r) {
     settingsChanged();
   }
   tab = 'vandaag'; render();
+  if (wasDemo) loadData();
   wiz = { step: WIZ.findIndex((x) => x.body === partLink) }; renderWizard(); // koppelen eerst
 }
 if (firstVisit) {
   const shown = splash({ first: true });
   showLanding({
     ready: shown,
-    onStart: startFromLanding,
-    onDemo: (ev, r) => { useExample(ev, r); tab = 'vandaag'; render(); toast('Demo staat aan, met verzonnen ritten'); },
-    onSkip: () => openWizard(),
+    onStart: leaveLanding(startFromLanding),
+    onDemo: leaveLanding((ev, r) => { useExample(ev, r); tab = 'vandaag'; render(); toast('Demo staat aan, met verzonnen ritten'); }),
+    onSkip: leaveLanding(() => { if (!state.demo) openWizard(); }),
   });
-} else if (!returning) splash();
+} else if (!returning) splash(); // wie al bezig is: één keer per sessie kort
