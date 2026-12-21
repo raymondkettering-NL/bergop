@@ -270,6 +270,22 @@ const LIB = {
     });
   },
 
+  // De slotklim van Kitzbühel op de trainer, met de GPX van de organisator in SIM-modus.
+  // Het blok van 60 minuten op 80% is een schatting van de duur; de helling stuurt.
+  horntest(spec) {
+    return ride({
+      key: 'horntest', kind: 'test', hard: true, indoor: true, spec,
+      name: 'Horn-test', notes: [
+        'De slotklim van Kitzbühel: 7,1 km en 870 hm, gemiddeld 12%, het steilste stuk boven 20%.',
+        'Rij hem met de GPX van de organisator: stuk 4, "Die Bergankunft am Kitzbüheler Horn", op echtsteil.at/strecke.html. Op je Garmin (Koers volgen) of in Rouvy stuurt de trainer de helling mee. Niet in ERG-modus.',
+        'Tempo: wat je na 209 km nog volhoudt, rond 80% van je FTP. Geen tijdrit. Haalt je trainer de 20% niet, rij dat stuk dan op zijn maximum.',
+        'Druk aan de voet en op de top op de rondeknop, en vul daarna je klimtijd in bij deze training. Zo zie je bij Voortgang of je sneller wordt.',
+        NOTE_CLIMB,
+      ],
+      blocks: [WU(15, 50, 68), { title: 'De Horn', steps: [{ m: 60, p: 80 }] }, CD(10, 50)],
+    });
+  },
+
   ramptest(spec) {
     const steps = [];
     for (let p = 45; p <= 150; p += 8) steps.push({ m: 1, p });

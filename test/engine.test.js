@@ -452,6 +452,32 @@ await at('inloggen: verkeerde state of geweigerd geeft een fout, geen token', as
   eq(await finishLogin({ loc: fakeLoc(''), store, fetchFn: never, clean: false }), null);
 });
 
+t('Horn-test: drie keer bij Kitzbühel, in gewone weken, ruim voor de tocht', () => {
+  const hw = W.filter((w) => w.hornTest);
+  eq(hw.length, 3, 'aantal');
+  for (const w of hw) {
+    ok(['opbouw', 'specifiek'].includes(w.phase), `fase ${w.phase}`);
+    ok(!w.recovery && !w.mid && !w.ftpTest && !w.kids, `week ${w.number} is geen gewone week`);
+    ok(W.length - 1 - w.idx >= 4, `week ${w.number} te dicht bij de tocht`);
+  }
+  for (let i = 1; i < hw.length; i++) ok(hw[i].idx - hw[i - 1].idx >= 3, 'minstens 3 weken ertussen');
+  const sess = plans.flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.spec.fn === 'horntest');
+  eq(sess.length, 3, 'trainingen');
+  const m = make(sess[0].spec);
+  eq(m.kind, 'test'); ok(m.indoor, 'binnen'); ok(hardFn('horntest'), 'telt als zware dag');
+});
+
+t('Horn-test: schuift om tussendoelen heen en verdwijnt bij een ander doel', () => {
+  const s2 = structuredClone(S);
+  const base = W.filter((w) => w.hornTest);
+  s2.mids = base.map((w) => ({ name: 'Test', date: addDays(w.start, 5), km: 150 }));
+  const ws = season(s2).filter((w) => w.hornTest);
+  ok(ws.length >= 2, `nog ${ws.length} tests`);
+  for (const w of ws) ok(!w.mid && !(w.toMid && w.toMid <= 1), `week ${w.number} ligt tegen een tussendoel`);
+  const s3 = { ...structuredClone(S), eventName: 'Marmotte Granfondo Alpes', eventShort: 'Marmotte' };
+  eq(season(s3).filter((w) => w.hornTest).length, 0, 'geen Horn-test bij de Marmotte');
+});
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results };

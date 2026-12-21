@@ -33,6 +33,7 @@ function freshState() {
     analysis: {}, // activiteit-id -> { date, fam, name, verdict, reasons }
     adj: {}, // soort training -> bijsturing in niveaus (-2 tot 2), uit de analyse
     sync: {}, // 'kbm-datum-slot' -> { id, fp }
+    hornTimes: {}, // datum -> klimtijd van de Horn-test, zoals '52:30'
     log: [],
   };
 }
@@ -666,7 +667,33 @@ function sessionRow(date, sess, { detail = false } = {}) {
         : h('p', { class: 'sess-dur' }, h('b', {}, String(sess.minutes)), ' min', h('small', {}, `belasting ${sess.load}`))),
     st !== 'gepland' && st !== 'vandaag' ? chip(st, cls) : null,
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true })) : null,
-    detail ? workoutDetail(sess) : null);
+    detail ? workoutDetail(sess) : null,
+    detail && sess.spec?.fn === 'horntest' ? hornTimeField(date) : null);
+}
+
+// Klimtijd van de Horn-test: minuten en seconden, zoals 52:30. Leeg maken mag.
+const parseTime = (v) => { const m = /^(\d{1,3})[:.,](\d{2})$/.exec(String(v).trim()); return m && Number(m[2]) < 60 ? `${Number(m[1])}:${m[2]}` : null; };
+const timeSecs = (t) => { const [m, s] = t.split(':').map(Number); return m * 60 + s; };
+function hornTimeField(date) {
+  const cur = state.hornTimes?.[date] || '';
+  return h('label', { class: 'field horn-time' },
+    h('span', {}, 'Je klimtijd, van voet tot top'),
+    h('input', {
+      type: 'text', inputmode: 'numeric', placeholder: 'bijvoorbeeld 52:30', value: cur,
+      onchange: (e) => {
+        const v = e.target.value.trim();
+        state.hornTimes ||= {};
+        if (!v) delete state.hornTimes[date];
+        else {
+          const t = parseTime(v);
+          if (!t) { toast('Vul de tijd in als minuten en seconden, zoals 52:30.', true); return; }
+          state.hornTimes[date] = t;
+        }
+        save(); render();
+        if (v) toast('Klimtijd bewaard. Je ziet hem bij Voortgang.');
+      },
+    }),
+    h('small', { class: 'muted' }, 'Minuten en seconden. Bij Voortgang zie je je tijden naast elkaar.'));
 }
 
 // ---------------------------------------------------------------- Vandaag
@@ -1353,7 +1380,7 @@ function dayPanel(day, sess) {
 function shortSpec(date, spec) {
   const w = weekFor(weeks(), date);
   const kind = make(spec).kind;
-  if (['hiit', 'recovery', 'ramptest', 'openers'].includes(spec.fn)) return null;
+  if (['hiit', 'recovery', 'ramptest', 'horntest', 'openers'].includes(spec.fn)) return null;
   if (kind === 'quality' || kind === 'long') {
     const k = (parseInt(hash(date), 36) % 3);
     const lvl = adjustedLvl('hiit', spec.lvl ?? w?.lvl ?? 1);
@@ -1437,6 +1464,30 @@ function viewPlan() {
 
 // ---------------------------------------------------------------- Voortgang
 
+// Horn-test bij Voortgang: de geplande tests met je klimtijd, en hoeveel je sneller bent
+// dan de eerste keer.
+function hornCard(t) {
+  const dates = new Set(Object.keys(state.hornTimes || {}));
+  for (const w of weeks()) {
+    if (!w.hornTest) continue;
+    for (const day of weekPlan(w).days) if (materialize(day).some((x) => x.spec?.fn === 'horntest')) dates.add(day.date);
+  }
+  if (!dates.size) return null;
+  const list = [...dates].sort();
+  const firstT = list.map((d) => state.hornTimes?.[d]).find(Boolean);
+  return card('Horn-test',
+    h('p', { class: 'hint' }, 'De slotklim van Kitzbühel op de trainer: 7,1 km en 870 hm. Drie keer in het seizoen, om te zien of je sneller wordt.'),
+    h('ol', { class: 'horn-list' }, list.map((d) => {
+      const tm = state.hornTimes?.[d];
+      const diff = tm && firstT && tm !== firstT ? timeSecs(firstT) - timeSecs(tm) : 0;
+      const gain = diff > 0 ? `${Math.floor(diff / 60)}:${String(diff % 60).padStart(2, '0')} sneller dan de eerste keer` : '';
+      return h('li', {},
+        h('span', { class: 'horn-d' }, cap(`${dayShort(d)} ${dateNice(d)}`)),
+        tm ? h('b', {}, tm) : h('span', { class: 'muted' }, d > t ? 'gepland' : 'nog geen tijd'),
+        gain ? h('small', {}, gain) : null);
+    })));
+}
+
 function viewProgress() {
   const t = today();
   const out = [];
@@ -1468,6 +1519,8 @@ function viewProgress() {
     tile('FTP', `${f} W`, ftpFromAthlete(data.athlete) ? 'uit intervals.icu' : 'uit instellingen'),
     tile('Gewicht', `${num(weight, 1)} kg`, wt ? dateNice(wt.date) : 'uit instellingen'),
     tile('W/kg', num(f / weight, 2), 'bergop: hoe hoger hoe beter')));
+  const horn = hornCard(t);
+  if (horn) out.push(horn);
 
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
   if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2f8a57', values: wts }], { labels: lab })));

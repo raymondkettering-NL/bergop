@@ -648,3 +648,10 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 
 /* Tocht kiezen in twee stappen: de afstand verschijnt onder de tocht. */
 .pick { display: flex; flex-direction: column; gap: 8px; }
+
+/* Horn-test: tijden onder elkaar. */
+.horn-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.horn-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--rule); align-items: baseline; }
+.horn-list b { font: 700 18px var(--num); }
+.horn-list small { grid-column: 1 / -1; color: var(--ok); font-size: 12.5px; }
+.horn-time { margin-top: 16px; }

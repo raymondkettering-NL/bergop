@@ -55,7 +55,7 @@ const round2 = (x) => Math.round(x * 100) / 100;
 
 export const HARD_KINDS = new Set(['quality', 'long', 'test', 'event']);
 const hardFn = (fn, phase) => {
-  if (['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'event'].includes(fn)) return true;
+  if (['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'event'].includes(fn)) return true;
   if (fn === 'long') return phase !== 'basis';
   return false;
 };
@@ -123,7 +123,33 @@ export function season(settings) {
     const w = weeks.find((x) => x.phase === ph && !x.recovery && !x.mid);
     if (w) w.ftpTest = true;
   }
+  if (isKitz(settings)) pickHornWeeks(weeks);
   return weeks;
+}
+
+// Horn-test: de slotklim van Kitzbühel (7,1 km, 870 hm) drie keer op de trainer, om te
+// voelen hoe hij is en te zien of je vooruitgaat. Doelmomenten: halverwege Opbouw, begin
+// Specifiek en zo laat mogelijk maar minstens 4 weken voor de tocht. Valt zo'n week op een
+// herstelweek, een FTP-test of rond een tussendoel, dan de dichtstbijzijnde gewone week.
+// Altijd minstens 3 weken tussen twee tests; is er geen plek, dan valt er een af.
+export const isKitz = (s) => /kitzb/i.test(`${s.eventName || ''} ${s.eventShort || ''}`);
+function pickHornWeeks(weeks) {
+  const last = weeks.length - 1;
+  const ok = (w) => ['opbouw', 'specifiek'].includes(w.phase) && !w.recovery && !w.mid && !w.ftpTest
+    && !(w.toMid && w.toMid <= 1) && last - w.idx >= 4;
+  const op = weeks.filter((w) => w.phase === 'opbouw');
+  const sp = weeks.filter((w) => w.phase === 'specifiek');
+  const targets = [op.length ? op[Math.floor(op.length / 2)].idx : null, sp.length ? sp[0].idx : null, last - 4];
+  const chosen = [];
+  for (const t of targets) {
+    if (t == null) continue;
+    // Liefst geen drukke week: de test duurt bijna anderhalf uur. Alleen als het niet anders kan.
+    const free = (w) => ok(w) && chosen.every((c) => Math.abs(c - w.idx) >= 3);
+    const near = (a, b) => Math.abs(a.idx - t) - Math.abs(b.idx - t) || a.idx - b.idx;
+    const best = weeks.filter((w) => free(w) && !w.kids).sort(near)[0] || weeks.filter(free).sort(near)[0];
+    if (best) chosen.push(best.idx);
+  }
+  for (const i of chosen) weeks[i].hornTest = true;
 }
 
 // De tussendoelen als lijst, gesorteerd op datum. Leest ook de oude losse velden.
@@ -262,6 +288,11 @@ export function generateWeek(week, settings, level = 1) {
   if (week.ftpTest && qDays.length) {
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
     s.spec = { ...s.spec, fn: 'ramptest', indoor: true };
+  }
+  // Horn-test op de kwaliteitsdag met de meeste tijd (die staat vooraan).
+  if (week.hornTest && qDays.length) {
+    const s = qDays[0].sessions.find((x) => x.slot === 'ride');
+    s.spec = { ...s.spec, fn: 'horntest', indoor: true };
   }
 
   // Overige dagen: rustige rit.
