@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOve
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
+import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 const out = document.getElementById('out');
 let pass = 0; let fail = 0;
@@ -399,6 +400,56 @@ t('vastgelegde dagen tellen niet als aanpassing', () => {
   const spec = d0.sessions.find((x) => x.slot === 'ride')?.spec || null;
   const after = applyOverrides(plan, { [d0.date]: { ride: spec, gym: null, frozen: true } });
   ok(after.days[0].sessions.every((x) => !x.changed), 'gemarkeerd als aangepast');
+});
+
+// ---------------------------------------------------------------- inloggen (async)
+const at = async (name, fn) => {
+  try { await fn(); pass++; results.push(`✓ ${name}`); } catch (e) { fail++; results.push(`✗ ${name}\n    ${e.message}`); }
+};
+const memStore = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
+const fakeLoc = (search) => ({ origin: 'https://x.example', pathname: '/bergop/index.html', search, hash: '' });
+
+await at('inloggen: PKCE-challenge is SHA-256 in base64url', async () => {
+  eq(await challengeFor('abc'), 'ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0');
+});
+
+await at('inloggen: terugkeeradres zonder index.html', async () => {
+  eq(redirectUri(fakeLoc('')), 'https://x.example/bergop/');
+});
+
+await at('inloggen: autorisatie-adres met PKCE en scopes', async () => {
+  const store = memStore();
+  const u = new URL(await authorizeUrl({ id: 'test-app', redirect: 'https://x.example/bergop/', store }));
+  eq(u.origin + u.pathname, 'https://intervals.icu/oauth/authorize');
+  eq(u.searchParams.get('client_id'), 'test-app');
+  eq(u.searchParams.get('code_challenge_method'), 'S256');
+  eq(u.searchParams.get('scope'), SCOPE);
+  const saved = JSON.parse(store.getItem('kbm.oauth'));
+  eq(u.searchParams.get('state'), saved.state);
+  eq(u.searchParams.get('code_challenge'), await challengeFor(saved.verifier));
+});
+
+await at('inloggen: code omruilen voor token', async () => {
+  const store = memStore();
+  store.setItem('kbm.oauth', JSON.stringify({ state: 'st1', verifier: 'ver1' }));
+  let sent = null;
+  const fetchFn = async (url, opt) => { sent = { url, body: new URLSearchParams(opt.body) }; return { ok: true, json: async () => ({ access_token: 'tok', athlete: { id: 'i1', name: 'Test' } }) }; };
+  const r = await finishLogin({ loc: fakeLoc('?code=c1&state=st1'), store, fetchFn, clean: false });
+  eq(r.token, 'tok');
+  eq(sent.url, 'https://intervals.icu/api/oauth/token');
+  eq(sent.body.get('code'), 'c1');
+  eq(sent.body.get('code_verifier'), 'ver1');
+  eq(sent.body.get('redirect_uri'), 'https://x.example/bergop/');
+  eq(store.getItem('kbm.oauth'), null, 'verifier opgeruimd');
+});
+
+await at('inloggen: verkeerde state of geweigerd geeft een fout, geen token', async () => {
+  const store = memStore();
+  store.setItem('kbm.oauth', JSON.stringify({ state: 'st1', verifier: 'v' }));
+  const never = async () => { throw new Error('mag niet aanroepen'); };
+  eq((await finishLogin({ loc: fakeLoc('?code=c&state=anders'), store, fetchFn: never, clean: false })).error, 'state');
+  eq((await finishLogin({ loc: fakeLoc('?error=access_denied'), store, fetchFn: never, clean: false })).error, 'denied');
+  eq(await finishLogin({ loc: fakeLoc(''), store, fetchFn: never, clean: false }), null);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

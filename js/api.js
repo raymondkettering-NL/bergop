@@ -6,8 +6,9 @@ import { addDays } from './dates.js';
 const BASE = 'https://intervals.icu/api/v1/athlete/';
 
 export class IntervalsApi {
-  constructor(key, athleteId = '0') {
-    this.auth = `Basic ${btoa(`API_KEY:${key}`)}`;
+  // key: API-sleutel, of token: toegangssleutel van "Inloggen met intervals.icu".
+  constructor(key, athleteId = '0', token = '') {
+    this.auth = token ? `Bearer ${token}` : `Basic ${btoa(`API_KEY:${key}`)}`;
     this.base = BASE + encodeURIComponent(athleteId || '0');
   }
 

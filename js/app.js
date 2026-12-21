@@ -5,6 +5,7 @@ import {
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete } from './api.js';
+import { clientId, startLogin, finishLogin } from './oauth.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 
@@ -18,6 +19,7 @@ function freshState() {
     v: 1,
     settings: structuredClone(DEFAULT_SETTINGS),
     apiKey: '',
+    apiToken: '', // van "Inloggen met intervals.icu"
     demo: true,
     demoToday: DEMO_TODAY,
     level: 1,
@@ -64,9 +66,10 @@ const save = () => {
 // Alleen je sleutel vul je per apparaat in. Wie het laatst iets veranderde, wint.
 const CLOUD_DATE = '2000-01-01';
 const CLOUD_EXT = 'kbm-state';
-const LOCAL_ONLY = ['apiKey', 'demo', 'demoToday', 'cloudSeen', 'cloudId'];
+const LOCAL_ONLY = ['apiKey', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId'];
 let pushTimer = null;
 // Lokaal testen raakt je echte bewaarde stand niet, tenzij een test het bewust aanzet.
+const hasLink = () => !!(state.apiKey || state.apiToken);
 const cloudOff = () => ['localhost', '127.0.0.1'].includes(location.hostname) && !sessionStorage.getItem('kbm.cloudtest');
 
 function cloudPayload() {
@@ -79,7 +82,7 @@ function cloudPayload() {
 // Een apparaat schrijft pas nadat het één keer heeft opgehaald: zo overschrijft een nieuw
 // apparaat (met de wizard nog op standaardwaarden) nooit je echte instellingen.
 function schedulePush() {
-  if (cloudOff() || state.demo || !state.apiKey || !state.cloudSeen) return;
+  if (cloudOff() || state.demo || !hasLink() || !state.cloudSeen) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(pushState, 2500);
 }
@@ -206,8 +209,8 @@ function makeApi() {
       },
     });
   }
-  if (!state.apiKey) return null;
-  return new IntervalsApi(state.apiKey, state.settings.athleteId);
+  if (!hasLink()) return null;
+  return new IntervalsApi(state.apiKey, state.settings.athleteId, state.apiToken);
 }
 
 async function loadData() {
@@ -557,7 +560,7 @@ document.addEventListener('keydown', (e) => {
 
 // Technische fouten in gewone taal, met wat je eraan kunt doen.
 function errorText(msg = '') {
-  if (/\b40[13]\b/.test(msg)) return 'intervals.icu accepteert je sleutel niet meer. Koppel hem opnieuw bij Instellen.';
+  if (/\b40[13]\b/.test(msg)) return state.apiToken ? 'intervals.icu geeft de app geen toegang meer. Log opnieuw in bij Instellen.' : 'intervals.icu accepteert je sleutel niet meer. Koppel hem opnieuw bij Instellen.';
   if (/\b404\b/.test(msg)) return 'intervals.icu vindt je account niet. Controleer het athlete-id bij Instellen, onder Meer opties.';
   if (/\b429\b/.test(msg)) return 'intervals.icu krijgt even te veel verzoeken. Probeer het over een minuut opnieuw.';
   if (/\b5\d\d\b/.test(msg)) return 'intervals.icu heeft even een storing. Je plan staat er nog; probeer het later opnieuw.';
@@ -570,7 +573,7 @@ function banner() {
   if (state.demo) items.push(h('p', { class: 'banner demo' }, `Demo met verzonnen data. Vandaag is ${dateFull(state.demoToday)}. Koppel intervals.icu bij Instellen.`));
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
   if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
-  if (!state.demo && !state.apiKey) items.push(h('p', { class: 'banner' }, 'Nog niet gekoppeld. Vul je API-sleutel in bij Instellen.'));
+  if (!state.demo && !hasLink()) items.push(h('p', { class: 'banner' }, 'Nog niet gekoppeld. Koppel intervals.icu bij Instellen.'));
   return items;
 }
 
@@ -1450,7 +1453,7 @@ function viewLog() {
 }
 
 function exportData() {
-  const { apiKey, ...rest } = state;
+  const { apiKey, apiToken, ...rest } = state;
   const blob = new Blob([JSON.stringify(rest, null, 2)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: `bergop-${localToday()}.json` });
   document.body.append(a); a.click(); a.remove();
@@ -1462,7 +1465,7 @@ function importData(e) {
   file.text().then((txt) => {
     const obj = JSON.parse(txt);
     if (!confirm('Je huidige gegevens in deze app worden vervangen. Doorgaan?')) return;
-    state = { ...freshState(), ...obj, apiKey: state.apiKey };
+    state = { ...freshState(), ...obj, apiKey: state.apiKey, apiToken: state.apiToken };
     save(); cache.key = ''; log('systeem', 'Gegevens geïmporteerd'); loadData();
   }).catch((err) => toast(`Importeren mislukt: ${err.message}`, true));
 }
@@ -1667,8 +1670,8 @@ const sInp = (key, type = 'text', extra = {}) => h('input', {
 
 // Koppelen met intervals.icu, ook voor wie niet technisch is: drie stappen, een plakknop,
 // en de app controleert de sleutel meteen en zegt met je naam dat het gelukt is.
-// (Inloggen met een intervals.icu-knop kan niet: daarvoor is een eigen server nodig.)
-let linkForm = false; // "Andere sleutel" gekozen terwijl er al een koppeling is
+// Of: inloggen met intervals.icu (OAuth, zie oauth.js), zodra de app een client-id heeft.
+let linkForm = false; // "Ander account" gekozen terwijl er al een koppeling is
 let linkMsg = null; // { text, bad }
 
 function cleanKey(raw) {
@@ -1678,19 +1681,50 @@ function cleanKey(raw) {
 async function connectIntervals(raw, athleteId) {
   const key = cleanKey(raw);
   if (!key) { linkMsg = { text: 'Plak eerst je sleutel in het veld.', bad: true }; return render(); }
+  return linkWith({ key }, athleteId);
+}
+
+// Ingelogd via intervals.icu: dezelfde controle en hetzelfde vervolg als met een sleutel.
+const LOGIN_FAIL = {
+  denied: 'Je hebt geen toestemming gegeven. Probeer het opnieuw als je wilt koppelen.',
+  state: 'Het inloggen is verlopen. Probeer het nog een keer.',
+  token: 'intervals.icu gaf geen toegang. Probeer het nog een keer, of koppel met een sleutel.',
+  network: 'intervals.icu is niet bereikbaar. Controleer je internet en probeer het zo nog eens.',
+  failed: 'Inloggen bij intervals.icu lukte niet. Probeer het nog een keer, of koppel met een sleutel.',
+};
+
+async function loginReturn() {
+  const r = await finishLogin();
+  if (!r) return false;
+  const step = sessionStorage.getItem('kbm.wizStep');
+  sessionStorage.removeItem('kbm.wizStep');
+  if (step != null) { wiz = { step: +step }; renderWizard(); } else tab = 'instellingen';
+  if (r.error) { linkMsg = { text: LOGIN_FAIL[r.error] || LOGIN_FAIL.failed, bad: true }; render(); renderWizard(); return false; }
+  const ok = await linkWith({ token: r.token }, '0');
+  renderWizard();
+  return ok;
+}
+
+function login() {
+  if (wiz) sessionStorage.setItem('kbm.wizStep', String(wiz.step));
+  linkMsg = { text: 'Je gaat naar intervals.icu…' }; render(); renderWizard();
+  startLogin();
+}
+
+async function linkWith({ key = '', token = '' }, athleteId) {
   linkMsg = { text: 'Even controleren bij intervals.icu…' }; render();
   try {
-    const who = await new IntervalsApi(key, athleteId || '0').athlete();
+    const who = await new IntervalsApi(key, athleteId || '0', token).athlete();
     // Een ander account op dit apparaat: begin schoon, zodat de gegevens van de vorige
     // gebruiker niet in jouw account belanden. Jouw eigen stand komt daarna uit intervals.icu.
     const prevId = state.athleteIcu || null;
-    const other = (prevId && who?.id && prevId !== who.id) || (!prevId && state.apiKey && state.athleteName && who?.name && who.name !== state.athleteName);
+    const other = (prevId && who?.id && prevId !== who.id) || (!prevId && hasLink() && state.athleteName && who?.name && who.name !== state.athleteName);
     if (other) {
       clearTimeout(pushTimer);
       state = { ...freshState(), wizardDone: true };
       viewWeek = null; openDay = null;
     }
-    state.apiKey = key; state.settings.athleteId = athleteId || '0';
+    state.apiKey = key; state.apiToken = token; state.settings.athleteId = athleteId || '0';
     state.athleteName = who?.name || ''; state.athleteIcu = who?.id || null;
     if (other || prevId !== state.athleteIcu) { state.cloudSeen = false; state.cloudId = null; }
     state.demo = false; save(); linkForm = false;
@@ -1698,22 +1732,24 @@ async function connectIntervals(raw, athleteId) {
     log('systeem', 'Gekoppeld met intervals.icu');
     lastAutoSync = 0; cache.key = '';
     loadData();
+    return true;
   } catch (e) {
     linkMsg = {
       bad: true,
       text: e.status === 401 || e.status === 403
-        ? 'Deze sleutel werkt niet. Kopieer hem nog een keer in intervals.icu en plak hem opnieuw.'
+        ? (token ? LOGIN_FAIL.token : 'Deze sleutel werkt niet. Kopieer hem nog een keer in intervals.icu en plak hem opnieuw.')
         : e.status === 404
           ? 'Dit athlete-id bestaat niet. Zet het bij Meer opties terug op 0.'
           : 'intervals.icu is niet bereikbaar. Controleer je internet en probeer het zo nog eens.',
     };
     render();
+    return false;
   }
 }
 
 function partLink() {
   const s = state.settings;
-  const linked = !!state.apiKey && !state.demo;
+  const linked = hasLink() && !state.demo;
   const msg = linkMsg ? h('p', { class: `link-msg${linkMsg.bad ? ' bad' : ' ok'}`, role: 'status' }, linkMsg.text) : null;
 
   if (linked && !linkForm) {
@@ -1723,10 +1759,10 @@ function partLink() {
           svgEl('circle', { cx: 12, cy: 12, r: 11, fill: 'currentColor' }),
           svgEl('path', { d: 'M7 12.5l3.2 3.2L17 9', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
-          h('p', { class: 'muted small' }, 'Je ritten komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar koppel je alleen dezelfde sleutel.'))),
+          h('p', { class: 'muted small' }, `Je ritten komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: ${state.apiToken ? 'daar log je ook in met intervals.icu' : 'daar koppel je alleen dezelfde sleutel'}.`))),
       msg,
       h('div', { class: 'row wrap' },
-        h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, 'Andere sleutel'),
+        h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, clientId() ? 'Ander account' : 'Andere sleutel'),
         h('button', { class: 'btn', onclick: () => { state.demo = true; save(); loadData(); } }, 'Demo aan')),
     ];
   }
@@ -1744,28 +1780,47 @@ function partLink() {
   };
   const msgEl = h('p', { class: `link-msg${linkMsg?.bad ? ' bad' : ' ok'}`, role: 'status', hidden: !linkMsg }, linkMsg?.text || '');
   const ext = (href, label) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, label);
+  const second = linked ? h('button', { class: 'btn', onclick: () => { linkForm = false; linkMsg = null; render(); } }, 'Annuleren')
+    : h('button', { class: 'btn', onclick: () => { state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo');
+  const stepAccount = h('li', {},
+    h('p', { class: 'strong' }, 'Maak een gratis account op intervals.icu'),
+    h('p', { class: 'muted small' }, 'Koppel daar je Garmin, Wahoo of Strava, zodat je ritten binnenkomen. Heb je al een account? Dan sla je dit over.'),
+    ext('https://intervals.icu/', 'intervals.icu openen'));
+  const keySteps = [
+    h('li', {},
+      h('p', { class: 'strong' }, 'Kopieer je sleutel'),
+      h('p', { class: 'muted small' }, 'Open je instellingen op intervals.icu en scrol naar Developer Settings. Tik bij API key op Generate (als er nog geen staat) en daarna op het kopieericoon ernaast.'),
+      ext('https://intervals.icu/settings', 'Instellingen openen')),
+    h('li', {},
+      h('p', { class: 'strong' }, 'Plak hem hier'),
+      h('div', { class: 'paste-row' }, keyIn, h('button', { type: 'button', class: 'btn', onclick: paste }, 'Plakken')),
+      h('p', { class: 'muted small' }, 'De sleutel blijft alleen op dit apparaat.'))];
+  const keyBtn = h('button', { class: 'btn primary', onclick: () => connectIntervals(keyIn.value, athIn.value.trim()) }, 'Koppelen');
+  const more = sField('Athlete-id', athIn, 'Laat op 0 staan: dan gebruikt de app het account van de sleutel. Alleen nodig als je voor iemand anders traint.');
+
+  // Met inlogknop: inloggen voorop, de sleutel als tweede route.
+  if (clientId()) {
+    return [
+      h('ol', { class: 'link-steps' },
+        stepAccount,
+        h('li', {},
+          h('p', { class: 'strong' }, 'Log in en geef toestemming'),
+          h('p', { class: 'muted small' }, 'Je logt in op de site van intervals.icu en geeft de app toegang tot je ritten, herstel en kalender. Intrekken kan daar altijd, bij Settings.'),
+          h('button', { class: 'btn primary', onclick: login }, 'Inloggen met intervals.icu'))),
+      msgEl,
+      h('div', { class: 'row wrap' }, second),
+      h('details', { class: 'more' }, h('summary', {}, 'Liever met een sleutel'),
+        h('ol', { class: 'link-steps' }, keySteps),
+        h('div', { class: 'row wrap' }, keyBtn),
+        more),
+    ];
+  }
 
   return [
-    h('ol', { class: 'link-steps' },
-      h('li', {},
-        h('p', { class: 'strong' }, 'Maak een gratis account op intervals.icu'),
-        h('p', { class: 'muted small' }, 'Koppel daar je Garmin, Wahoo of Strava, zodat je ritten binnenkomen. Heb je al een account? Dan sla je dit over.'),
-        ext('https://intervals.icu/', 'intervals.icu openen')),
-      h('li', {},
-        h('p', { class: 'strong' }, 'Kopieer je sleutel'),
-        h('p', { class: 'muted small' }, 'Open je instellingen op intervals.icu en scrol naar Developer Settings. Tik bij API key op Generate (als er nog geen staat) en daarna op het kopieericoon ernaast.'),
-        ext('https://intervals.icu/settings', 'Instellingen openen')),
-      h('li', {},
-        h('p', { class: 'strong' }, 'Plak hem hier'),
-        h('div', { class: 'paste-row' }, keyIn, h('button', { type: 'button', class: 'btn', onclick: paste }, 'Plakken')),
-        h('p', { class: 'muted small' }, 'De sleutel blijft alleen op dit apparaat.'))),
+    h('ol', { class: 'link-steps' }, stepAccount, keySteps),
     msgEl,
-    h('div', { class: 'row wrap' },
-      h('button', { class: 'btn primary', onclick: () => connectIntervals(keyIn.value, athIn.value.trim()) }, 'Koppelen'),
-      linked ? h('button', { class: 'btn', onclick: () => { linkForm = false; linkMsg = null; render(); } }, 'Annuleren')
-        : h('button', { class: 'btn', onclick: () => { state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo')),
-    h('details', { class: 'more' }, h('summary', {}, 'Meer opties'),
-      sField('Athlete-id', athIn, 'Laat op 0 staan: dan gebruikt de app het account van de sleutel. Alleen nodig als je voor iemand anders traint.')),
+    h('div', { class: 'row wrap' }, keyBtn, second),
+    h('details', { class: 'more' }, h('summary', {}, 'Meer opties'), more),
   ];
 }
 
@@ -1992,7 +2047,7 @@ function viewSettings() {
     h('p', { class: 'small muted' }, 'Wist alle aanpassingen, check-ins en het logboek op dit apparaat. Je kalender in intervals.icu blijft staan.'),
     h('button', { class: 'btn danger', onclick: () => {
       if (!confirm('Alles in deze app wissen? Dit kan niet ongedaan worden gemaakt.')) return;
-      const key = state.apiKey; state = freshState(); state.apiKey = key; state.demo = !key; save(); cache.key = ''; loadData();
+      const key = state.apiKey; const tok = state.apiToken; state = freshState(); state.apiKey = key; state.apiToken = tok; state.demo = !hasLink(); save(); cache.key = ''; loadData();
     } }, 'Alles wissen')));
   out.push(h('p', { class: 'muted small center' }, data.loadedAt ? `Bijgewerkt ${data.loadedAt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}` : ''));
   return out;
@@ -2074,6 +2129,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 // Voor de tests en om te debuggen.
 window.kbm = { get state() { return state; }, get data() { return data; }, weeks, weekPlan, dayPlan, materialize, syncRange, loadData };
 
-loadData();
+// Terug van "Inloggen met intervals.icu": eerst de code omruilen, dan pas laden.
+const returning = /[?&](code|error)=/.test(location.search);
+if (returning) loginReturn().then((ok) => { if (!ok) loadData(); });
+else loadData();
 // Nieuwe gebruiker zonder koppeling: begin met de wizard.
-if (!state.wizardDone && !state.apiKey) openWizard();
+if (!state.wizardDone && !hasLink() && !returning) openWizard();
