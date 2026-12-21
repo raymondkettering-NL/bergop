@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /test/
+Disallow: /widget/
+
+Sitemap: https://bergop.cc/sitemap.xml

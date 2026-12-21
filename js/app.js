@@ -587,8 +587,10 @@ function keepPlace(root, build) {
 
 function render() {
   rideCtx();
-  document.title = 'Bergop';
-  $main.dataset.tab = tab; $nav.dataset.brand = document.title; // voor de laptopindeling
+  // De lange titel uit index.html is voor Google en wie de site voor het eerst ziet;
+  // wie een eigen plan heeft, ziet gewoon "Bergop" in het tabblad.
+  if (hasLink() || (state.wizardDone && hasGoal() && !state.settings.example)) document.title = 'Bergop';
+  $main.dataset.tab = tab; $nav.dataset.brand = 'Bergop'; // voor de laptopindeling
   for (const b of $nav.querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.tab === tab);
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
