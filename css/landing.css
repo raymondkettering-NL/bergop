@@ -20,7 +20,16 @@
 
 :root { --disp: "Sofia Sans Extra Condensed", var(--num); --ease: cubic-bezier(.16, 1, .3, 1); }
 
-body.is-landing { padding: 0; background: var(--firn); color-scheme: light; }
+/* De landingspagina heeft vaste kleuren: de foto's en de donkere banden zijn erop gemaakt.
+   Zo blijft hij ook in de donkere modus van je telefoon leesbaar. */
+.landing, .splash {
+  --firn: #edf0ee; --paper: #fbfcfb; --granite: #1f2a2c; --slate: #5e6b6e; --rule: #d5dbd8; --larch: #1f5e4e;
+  --ok: #2f8a57; --warn: #c98a00; --bad: #c23b2c; --z1: #9aa5a8;
+  color-scheme: light;
+}
+html:has(> body.is-landing) { background: #edf0ee; }
+
+body.is-landing { padding: 0; background: #edf0ee; color-scheme: light; }
 body.is-landing > main, body.is-landing > #nav { display: none; }
 .landing ::selection { background: var(--signal); color: var(--granite); }
 .landing { color: var(--granite); overflow-x: clip; }
