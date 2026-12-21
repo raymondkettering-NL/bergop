@@ -231,28 +231,6 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-by svg { flex: none; }
 .l-copy .l-fine { font-size: 14px; line-height: 1.45; color: #b9c4c0; }
 
-/* Kudo's: namen uit kudos.txt als kasseien, met voegen ertussen. */
-.l-kudos { max-width: 1160px; margin: 0 auto; padding: 64px 20px 0; }
-.l-kudos[hidden] { display: none; }
-.l-kudos .l-h2 { color: var(--granite); font-size: clamp(44px, 11vw, 104px); max-width: 14ch; }
-.l-kudos-s { margin: 14px 0 0; font-size: 15px; color: var(--slate); max-width: 60ch; }
-.l-kudos-s a { color: var(--larch); font-weight: 600; }
-.l-wall { list-style: none; margin: 22px 0 6px; padding: 9px; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px;
-  background: #2a3335; border-radius: 12px; box-shadow: inset 0 2px 6px #0007; }
-.cob { flex: 1 1 auto; min-width: 112px; max-width: 260px; padding: 12px 18px 13px; color: #f3f5f4; text-align: center;
-  background: radial-gradient(ellipse at 32% 26%, #ffffff2b, transparent 62%), radial-gradient(ellipse at 70% 85%, #00000038, transparent 55%), var(--stone, #5a6467);
-  border-radius: 16px 20px 14px 22px / 18px 13px 20px 15px;
-  box-shadow: inset 0 3px 0 #ffffff1f, inset 0 -4px 0 #0000004d, 0 1px 1px #0006; }
-.cob b { display: block; font: 800 22px/1 var(--disp); letter-spacing: .01em; }
-.cob span { display: block; margin-top: 4px; font-size: 12px; color: #d3dad8; }
-.cob.c1 { --stone: #4c5659; border-radius: 22px 14px 20px 16px / 14px 20px 15px 19px; transform: rotate(-.6deg); }
-.cob.c2 { --stone: #66706f; border-radius: 14px 22px 18px 14px / 20px 16px 14px 20px; }
-.cob.c3 { --stone: #535c5a; border-radius: 20px 16px 22px 14px / 15px 21px 16px 18px; transform: rotate(.5deg); }
-.cob.c4 { --stone: #5f6a6d; border-radius: 15px 19px 14px 21px / 21px 14px 19px 15px; }
-.cob.c5 { --stone: #4f5a5c; border-radius: 19px 22px 15px 17px / 16px 15px 22px 18px; transform: rotate(-.4deg); }
-.cob.c6 { --stone: #6b7474; border-radius: 17px 14px 21px 19px / 19px 18px 14px 21px; }
-@media (min-width: 900px) { .l-kudos { padding: 96px 48px 0; } }
-.l-wall[hidden] { display: none; }
 .l-kform { margin: 26px 0 0; max-width: 640px; }
 .l-kform-t { margin: 0 0 12px; font: 800 26px/1 var(--disp); color: var(--granite); }
 .l-kfields { display: grid; gap: 12px; }
@@ -267,3 +245,34 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-kmsg.bad { color: #a3352b; font-weight: 600; }
 .l-kudos-s.small { font-size: 13px; margin-top: 8px; }
 @media (min-width: 640px) { .l-kfields { grid-template-columns: 1fr 1fr; } }
+
+/* Het peloton: kudo's als rolodex. */
+.l-kudos { max-width: 1160px; margin: 0 auto; padding: 64px 20px 0; }
+.l-kudos[hidden] { display: none; }
+.l-kudos .l-h2 { color: var(--granite); font-size: clamp(44px, 11vw, 104px); max-width: 14ch; }
+.l-kudos-s { margin: 14px 0 0; font-size: 15px; color: var(--slate); max-width: 60ch; }
+.l-kudos-s a { color: var(--larch); font-weight: 600; }
+.l-rolo { margin: 26px 0 0; max-width: 420px; }
+.l-rolo[hidden] { display: none; }
+.l-rolo-stack { position: relative; perspective: 900px; padding-bottom: 12px; }
+/* Twee kaartjes erachter, voor de diepte van een rolodex. */
+.l-rolo-stack::before, .l-rolo-stack::after { content: ""; position: absolute; left: 10px; right: 10px; height: 100%;
+  border-radius: 14px; background: var(--paper); border: 1px solid var(--rule); top: 6px; z-index: 0; }
+.l-rolo-stack::after { left: 20px; right: 20px; top: 12px; z-index: -1; background: #f1f3f2; }
+.l-rolo-card { position: relative; z-index: 1; display: grid; align-content: center; width: 100%; min-height: 168px; padding: 34px 24px 22px;
+  text-align: left; cursor: pointer; color: var(--granite); font: inherit;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 14px;
+  box-shadow: 0 1px 1px #1f2a2c14, 0 14px 30px -18px #1f2a2c66;
+  transform-origin: 50% 0; transition: transform .23s cubic-bezier(.5, 0, .75, 0), opacity .23s; }
+.l-rolo-card.out { transform: rotateX(-88deg); opacity: .4; }
+.l-rolo-card.in { transform: rotateX(70deg); opacity: .4; transition: none; }
+.l-rolo-card:focus-visible { outline: 2px solid var(--larch); outline-offset: 3px; }
+/* De gaatjes bovenin, waarmee het kaartje aan de rolodex hangt. */
+.l-rolo-rings { position: absolute; top: 12px; left: 50%; width: 64px; height: 8px; transform: translateX(-50%);
+  background: radial-gradient(circle 4px at 4px 4px, #c9d0cd 98%, transparent) 0 0 / 56px 8px repeat-x; }
+.l-rolo-n { position: absolute; top: 14px; right: 18px; font: 800 15px/1 var(--disp); color: var(--slate); letter-spacing: .02em; }
+.l-rolo-name { font: 900 clamp(40px, 12vw, 64px)/.92 var(--disp); letter-spacing: -.005em; overflow-wrap: anywhere; }
+.l-rolo-goal { margin-top: 8px; font-size: 16px; color: var(--slate); }
+.l-rolo-count { margin: 10px 0 0; font-size: 13px; color: var(--slate); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .l-rolo-card { transition: none; } }
+@media (min-width: 900px) { .l-kudos { padding: 96px 48px 0; } }

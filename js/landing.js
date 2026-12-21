@@ -167,6 +167,54 @@ const PHOTOS = {
 // Staat het adres erin, zet het dan ook in connect-src van de CSP in index.html.
 const KUDO_URL = '';
 
+// Rolodex: één kaartje tegelijk, met een rugnummer, dat om de paar seconden omslaat naar de
+// volgende renner. Tikken slaat zelf om. Stilstaand als hij niet in beeld is of als je erboven
+// hangt; zonder animatie bij "minder beweging".
+function rolodex() {
+  let list = []; let i = 0; let timer = 0; let visible = false; let hover = false; let busy = false;
+  const num = h('span', { class: 'l-rolo-n' });
+  const name = h('b', { class: 'l-rolo-name' });
+  const goal = h('span', { class: 'l-rolo-goal' });
+  const card = h('button', { class: 'l-rolo-card', type: 'button', 'aria-live': 'polite', onclick: () => { step(1); restart(); } },
+    h('span', { class: 'l-rolo-rings', 'aria-hidden': 'true' }), num, name, goal);
+  const count = h('p', { class: 'l-rolo-count' });
+  const el = h('div', { class: 'l-rolo', hidden: true }, h('div', { class: 'l-rolo-stack' }, card), count);
+  const fill = () => {
+    const k = list[i];
+    num.textContent = `Nº ${i + 1}`;
+    name.textContent = k.name;
+    goal.textContent = k.goal || '';
+    card.setAttribute('aria-label', `${k.name}${k.goal ? `, ${k.goal}` : ''}. Tik voor de volgende.`);
+    count.textContent = list.length > 1 ? `${i + 1} van ${list.length} renners` : '1 renner';
+  };
+  function step(d) {
+    if (list.length < 2 || busy) return;
+    if (still()) { i = (i + d + list.length) % list.length; fill(); return; }
+    busy = true;
+    card.classList.add('out');
+    setTimeout(() => {
+      i = (i + d + list.length) % list.length; fill();
+      card.classList.remove('out'); card.classList.add('in');
+      void card.offsetWidth; // eerst de begin-stand neerzetten, dan terugdraaien naar plat
+      card.classList.remove('in');
+      setTimeout(() => { busy = false; }, 260);
+    }, 230);
+  }
+  function restart() {
+    clearInterval(timer); timer = 0;
+    if (list.length > 1 && visible && !hover) timer = setInterval(() => step(1), still() ? 5000 : 3200);
+  }
+  card.addEventListener('pointerenter', () => { hover = true; restart(); });
+  card.addEventListener('pointerleave', () => { hover = false; restart(); });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; restart(); }, { threshold: 0.4 }).observe(el);
+  } else visible = true;
+  return {
+    el,
+    set(l) { list = l; i = Math.floor(Math.random() * l.length); fill(); el.hidden = false; restart(); },
+  };
+}
+
 // Twee velden en een knop. Een verborgen derde veld vangt spambots (mensen zien het niet).
 function kudoForm() {
   const name = h('input', { id: 'k-name', type: 'text', maxlength: 30, autocomplete: 'given-name', required: true });
@@ -186,14 +234,14 @@ function kudoForm() {
         body: JSON.stringify({ name: name.value, goal: goal.value, website: trap.value }) });
       const out = await r.json().catch(() => ({}));
       if (!r.ok || !out.ok) throw new Error(out.error || 'Versturen lukte niet. Probeer het later nog eens.');
-      msg.textContent = `Dank je, ${name.value.trim()}! Je kudo komt op de muur zodra Ketje hem heeft gezien.`;
+      msg.textContent = `Dank je, ${name.value.trim()}! Je komt in het peloton zodra Ketje je kudo heeft gezien.`;
       msg.classList.add('good'); name.value = ''; goal.value = '';
     } catch (err) {
       msg.textContent = err.message === 'Failed to fetch' ? 'Geen verbinding. Probeer het later nog eens.' : err.message;
       msg.classList.add('bad');
     } finally { btn.disabled = false; }
   } },
-    h('p', { class: 'l-kform-t' }, 'Ook op de muur?'),
+    h('p', { class: 'l-kform-t' }, 'Ook in het peloton?'),
     h('div', { class: 'l-kfields' },
       h('label', { class: 'l-kfield', for: 'k-name' }, h('span', {}, 'Je naam'), name),
       h('label', { class: 'l-kfield', for: 'k-goal' }, h('span', {}, 'Je doel'), goal)),
@@ -303,16 +351,16 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   const sample = list.length ? sampleWorkout(ev, r) : null;
   const wo = sample?.w;
 
-  // Kudo's uit kudos.txt in de repo: "naam, doel" per regel, als kasseienmuur.
+  // Het peloton: kudo's uit kudos.txt in de repo ("naam, doel" per regel) als rolodex.
   // Zonder namen blijft het blok weg. Alleen textContent, dus een naam kan geen HTML zijn.
   // Met KUDO_URL ingesteld staat er ook een formulier onder: naam en doel gaan naar de
-  // Worker, en na goedkeuring op de muur.
-  const wall = h('ul', { class: 'l-wall', 'aria-label': "Kudo's", hidden: true });
+  // Worker, en na goedkeuring in de rolodex.
+  const rolo = rolodex();
   const kform = KUDO_URL ? kudoForm() : null;
   const kudos = h('section', { class: 'l-kudos', hidden: !kform },
-    h('h2', { class: 'l-h2' }, "Kudo's op de kasseien."),
-    h('p', { class: 'l-kudos-s' }, 'Van wie met Bergop naar de top trainde.'),
-    wall,
+    h('h2', { class: 'l-h2' }, 'Het peloton.'),
+    h('p', { class: 'l-kudos-s' }, 'Wie met Bergop naar de top trainde.'),
+    rolo.el,
     kform);
   fetch('kudos.txt', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')).then((txt) => {
     const seen = new Set();
@@ -320,9 +368,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
       .map((l) => { const [n, ...g] = l.split(','); return { name: n.trim().slice(0, 30), goal: g.join(',').trim().slice(0, 40) }; })
       .filter((k) => k.name && !seen.has(k.name.toLowerCase()) && seen.add(k.name.toLowerCase()));
     if (!list.length) return;
-    wall.replaceChildren(...list.map((k, i) => h('li', { class: `cob c${i % 7}` },
-      h('b', {}, k.name), k.goal ? h('span', {}, k.goal) : null)));
-    wall.hidden = false;
+    rolo.set(list);
     kudos.hidden = false;
   }).catch(() => {});
 
