@@ -1109,7 +1109,7 @@ function viewProgress() {
     tile('W/kg', num(f / weight, 2), 'Horn: hoe hoger hoe beter')));
 
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
-  if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#1f5e4e', values: wts }], { labels: lab })));
+  if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2f8a57', values: wts }], { labels: lab })));
 
   const rugDays = [...Array(42)].map((_, i) => addDays(weekStart(t), i - 35));
   const rug = rugDays.map((d) => (d <= t ? rugOn(d)?.value ?? null : null));
