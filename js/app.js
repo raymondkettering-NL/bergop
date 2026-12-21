@@ -748,7 +748,7 @@ function viewToday() {
   const declined = dl != null && SEV[dl] >= SEV[verdict.level] && verdict.level !== 'groen';
   const proposal = day && !declined ? adapt(day, verdict, rug?.value) : null;
 
-  const rugSec = inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
+  const rugSec = needInjuryAsk() ? injuryAsk() : inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
   const adv = adviceSection(t, day, verdict, proposal, { declined, strict });
 
   const roadbook = day
@@ -800,6 +800,23 @@ function signature() {
     svgEl('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
       svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
     h('p', {}, 'Gemaakt door Ketje, samen met Claude'));
+}
+
+// Wie de app kreeg toen "rug" nog de standaard was en zijn rug nooit invulde, krijgt één keer
+// de vraag of hij wel een blessure heeft. Daarna nooit meer.
+function needInjuryAsk() {
+  const s = state.settings;
+  return !!inj() && !s.injuryAsked && !Object.values(state.checkins).some((c) => c?.rug != null);
+}
+function injuryAsk() {
+  const s = state.settings;
+  const answer = (on) => { s.injury = { ...(s.injury || {}), on }; s.injuryAsked = true; settingsChanged(); if (!on) toast('Blessure uit. Aanzetten kan bij Instellen.'); };
+  return h('section', { class: 'sec ask' },
+    h('h2', {}, 'Heb je een blessure?'),
+    h('p', {}, `De app vraagt nu elke dag naar je ${inj()}. Heb je daar geen last van, dan zet je het uit en let de coach alleen op je herstel.`),
+    h('div', { class: 'row wrap' },
+      h('button', { class: 'btn primary', onclick: () => answer(false) }, 'Nee, geen blessure'),
+      h('button', { class: 'btn', onclick: () => answer(true) }, `Ja, mijn ${inj()}`)));
 }
 
 function rugSection(t, rug, cur, { compact }) {
@@ -1950,14 +1967,21 @@ function partLink() {
 
 function partInjury() {
   const s = state.settings;
-  const injS = { on: true, kind: 'rug', name: '', ...(s.injury || {}) };
-  const setInj = (patch) => { s.injury = { ...injS, ...patch }; settingsChanged(); };
+  const injS = { on: false, kind: 'rug', name: '', ...(s.injury || {}) };
+  const setInj = (patch) => { s.injury = { ...injS, ...patch }; s.injuryAsked = true; settingsChanged(); };
+  const on = injS.on !== false;
   return [
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: injS.on !== false, onchange: (e) => setInj({ on: e.target.checked }) }), ' Blessureveld laten zien'),
-    injS.on !== false ? sField('Welke blessure', h('select', { onchange: (e) => setInj({ kind: e.target.value }) },
+    h('div', { class: 'field' }, h('span', { id: 'inj-q' }, 'Heb je een blessure waar de coach rekening mee moet houden?'),
+      h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'inj-q' }, [[false, 'Nee'], [true, 'Ja']].map(([v, l]) => h('button', {
+        class: `segb${on === v ? ' on' : ''}`, role: 'radio', 'aria-checked': on === v ? 'true' : 'false',
+        onclick: () => { if (on !== v || !s.injuryAsked) setInj({ on: v }); },
+      }, h('span', { class: 'segl' }, l)))),
+      h('small', { class: 'muted' }, on
+        ? 'De app vraagt elke dag hoe het gaat, en de coach past je training daarop aan.'
+        : 'De coach let alleen op je herstel: vorm, HRV of rusthartslag, en slaap.')),
+    on ? sField('Welke blessure', h('select', { onchange: (e) => setInj({ kind: e.target.value }) },
       INJURY_KINDS.map((k) => h('option', { value: k, selected: injS.kind === k }, k === 'anders' ? 'Iets anders' : cap(k))))) : null,
-    injS.on !== false && injS.kind === 'anders' ? sField('Hoe noem je het?', h('input', { type: 'text', value: injS.name || '', placeholder: 'Bijvoorbeeld hamstring', onchange: (e) => setInj({ name: e.target.value }) })) : null,
-    injS.on === false ? h('p', { class: 'hint' }, 'Het veld staat uit. Wat je eerder invulde blijft bewaard en komt terug als je het weer aanzet.') : null,
+    on && injS.kind === 'anders' ? sField('Hoe noem je het?', h('input', { type: 'text', value: injS.name || '', placeholder: 'Bijvoorbeeld hamstring', onchange: (e) => setInj({ name: e.target.value }) })) : null,
   ];
 }
 
@@ -2251,10 +2275,10 @@ function viewSettings() {
   out.push(card('Regels van de coach',
     h('ul', { class: 'small' },
       h('li', {}, 'Nooit twee zware dagen achter elkaar.'),
-      inj() ? h('li', {}, `${Inj()} matig: geen intervallen, alleen rustige Z2. De gym wordt de mat.`) : null,
+      inj() ? h('li', {}, `${Inj()} matig: geen intervallen, alleen rustige Z2.${state.settings.gymMode === 'gym' || !state.settings.gymMode ? ' De gym wordt de mat.' : ''}`) : null,
       inj() ? h('li', {}, `${Inj()} slecht: geen rit, hooguit de mat.`) : null,
       h('li', {}, 'HRV 15% onder je gemiddelde, kort geslapen of erg vermoeid: rustiger aan. Twee van die signalen: herstel.'),
-      h('li', {}, 'Gym nooit op de dag vóór een zware training of een lange rit.'),
+      state.settings.gymMode === 'none' ? null : h('li', {}, `${state.settings.gymMode === 'mat' ? 'Core' : 'Gym'} nooit op de dag vóór een zware training of een lange rit.`),
       inj() === 'rug' ? h('li', {}, 'Klimmen zittend op een licht verzet, neutrale onderrug.') : null,
       h('li', {}, `Elke week: reed je minder dan gepland${inj() ? ` of was je ${inj()} onrustig` : ''}, dan wordt de volgende week lichter. Ging alles goed, dan iets zwaarder.`))));
 

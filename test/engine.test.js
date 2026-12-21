@@ -326,7 +326,7 @@ t('meerdere tussendoelen: elk een eigen week, lange rit naar de juiste tocht', (
 });
 
 t('blessure: soort kiezen, uit = geen regels', () => {
-  eq(injuryWord(S), 'rug');
+  eq(injuryWord(S), null, 'standaard geen blessure');
   eq(injuryWord({ injury: { on: true, kind: 'knie' } }), 'knie');
   eq(injuryWord({ injury: { on: true, kind: 'anders', name: 'Hamstring' } }), 'hamstring');
   eq(injuryWord({ injury: { on: false, kind: 'rug' } }), null);

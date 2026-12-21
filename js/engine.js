@@ -6,7 +6,7 @@ import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dat
 
 export const DEFAULT_SETTINGS = {
   // Blessure waar de coach rekening mee houdt. Uit = geen blessureveld en geen blessureregels.
-  injury: { on: true, kind: 'rug', name: '' },
+  injury: { on: false, kind: 'rug', name: '' }, // standaard geen blessure; de wizard vraagt het
   eventName: 'Kitzbüheler Radmarathon',
   eventDate: '2027-09-05',
   eventShort: 'Kitzbühel', // korte naam voor labels
