@@ -2127,7 +2127,25 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && data.loadedAt && Date.now() - data.loadedAt > 10 * 60e3) loadData();
 });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Nieuwe versie: een app op het beginscherm komt na het wegleggen terug zonder te herladen.
+// Daarom zoekt hij bij terugkomen naar een nieuwe versie en herlaadt hij zichzelf zodra die er
+// is. Staat er een venster open (zoals de wizard), dan wacht het herladen tot de volgende keer.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloadDue = false;
+  const reloadIfQuiet = () => {
+    if (document.querySelector('dialog[open]')) { reloadDue = true; return; }
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadIfQuiet(); });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (reloadDue) return reloadIfQuiet();
+      reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+}
 
 // Voor de tests en om te debuggen.
 window.kbm = { get state() { return state; }, get data() { return data; }, weeks, weekPlan, dayPlan, materialize, syncRange, loadData };

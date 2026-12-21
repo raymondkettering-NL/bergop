@@ -1,6 +1,6 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
-const VERSION = 'kbm-34';
+const VERSION = 'kbm-35';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png',
   'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js',
@@ -19,7 +19,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   // Eerst het netwerk (nieuwste versie), anders de bewaarde kopie.
   e.respondWith(
-    fetch(e.request)
+    // no-cache: altijd even bij de server navragen, zodat een update niet blijft hangen.
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(e.request, copy));
