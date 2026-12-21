@@ -85,7 +85,12 @@ function weekPlan(week) {
   const t = today();
   for (const day of plan.days) {
     if (day.date < t) continue;
-    day.sessions = day.sessions.map((x) => (QUALITY_FNS.has(x.spec.fn) && !x.changed ? { ...x, spec: { ...x.spec, lvl: adjustedLvl(x.spec.fn, x.spec.lvl) } } : x));
+    day.sessions = day.sessions.map((x) => {
+      if (!QUALITY_FNS.has(x.spec.fn) || x.changed) return x;
+      const was = x.spec.lvl ?? 1;
+      const lvl = adjustedLvl(x.spec.fn, x.spec.lvl);
+      return { ...x, spec: { ...x.spec, lvl }, adj: lvl > was ? 'zwaarder' : lvl < was ? 'lichter' : null };
+    });
   }
   return plan;
 }
@@ -97,7 +102,7 @@ function adjustedLvl(fam, lvl = 1) {
 }
 
 function materialize(day) {
-  return day.sessions.map((x) => ({ ...make(x.spec), slot: x.slot, changed: !!x.changed }));
+  return day.sessions.map((x) => ({ ...make(x.spec), slot: x.slot, changed: !!x.changed, adj: x.adj || null }));
 }
 
 function dayPlan(date) {
@@ -302,13 +307,16 @@ const isMine = (e) => {
   return ext.startsWith('kbm-') || ((e.description || '').includes(MARK) && !(e.description || '').includes('#kbm-log'));
 };
 
+// De coachregel en het statuslabel zijn voor de widget: zo ziet hij dat de coach iets aanpaste, en waarom.
 function eventBody(date, sess) {
+  const why = sess.changed ? state.overrides[date]?.why : sess.adj ? `Op basis van je laatste ritten iets ${sess.adj}.` : '';
+  const st = sess.changed ? ' #kbm-st:aangepast' : sess.adj ? ` #kbm-st:${sess.adj}` : '';
   return {
     category: 'WORKOUT',
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
     name: sess.name,
-    description: `${state.settings.trainerApp === 'mywhoosh' && sess.indoor ? stepRamps(sess.text) : sess.text}\n\n${MARK}`,
+    description: `${state.settings.trainerApp === 'mywhoosh' && sess.indoor ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
   };
@@ -376,7 +384,9 @@ async function noteToCalendar(date, title, text) {
 
 // Wijziging doorvoeren: plan aanpassen, logboek, kalender.
 async function change(date, ov, logText, { noteTitle = 'Coach: plan aangepast' } = {}) {
-  state.overrides[date] = { ...(state.overrides[date] || {}), ...ov };
+  // De reden gaat mee de kalender in (regel "Coach: ..."), zodat ook de widget hem kan tonen.
+  const why = logText.length > 140 ? `${logText.slice(0, 137)}…` : logText;
+  state.overrides[date] = { ...(state.overrides[date] || {}), ...ov, why };
   save();
   log('aanpassing', logText, date);
   render();

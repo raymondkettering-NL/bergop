@@ -1,18 +1,14 @@
 // Bergop-widget voor Scriptable (iPhone).
-// Laat je training van vandaag zien, met het profiel in zonekleuren en het aftellen tot je tocht.
+// Laat je training van vandaag zien, met het profiel in zonekleuren, je vorm en het aftellen tot je tocht.
+// Op een rustdag zie je de eerstvolgende training. Heeft de coach iets aangepast, dan zie je dat aan de kleur.
 // Leest je intervals.icu-kalender; je API-sleutel blijft in de sleutelhanger van Scriptable.
 //
-// Zo zet je hem neer:
-// 1. Installeer Scriptable uit de App Store (gratis).
-// 2. Maak in Scriptable een nieuw script, plak deze tekst erin en noem het "Bergop".
-// 3. Tik op afspelen: de eerste keer vraagt hij je API-sleutel (intervals.icu, Settings, Developer Settings).
-// 4. Houd je beginscherm ingedrukt, voeg een Scriptable-widget toe (klein, middel of groot),
-//    tik erop en kies bij Script "Bergop".
+// Installeren: plak widget/bergop-loader.js in Scriptable. Dat laadscript haalt dit bestand op en draait het,
+// zodat verbeteringen vanzelf binnenkomen. Zie README.md, "Widget op je iPhone".
 
 // ---- Pas dit aan als je wilt --------------------------------------------------
 const CONFIG = {
   appName: 'Bergop',
-  eventName: 'Kitzbühel',
   eventDate: '2027-09-05',
   countdownTo: 'de Horn', // "dagen tot de Horn"
   athleteId: '0', // 0 = het account van de sleutel
@@ -23,21 +19,36 @@ const CONFIG = {
 const KEY = 'bergop.intervals.key';
 const C = {
   bgTop: new Color('#0e1b22'), bgBottom: new Color('#15303a'),
-  text: new Color('#ffffff'), soft: new Color('#a9bfbc'), gold: new Color('#f5c84c'), ok: new Color('#6fd39a'),
+  text: new Color('#ffffff'), soft: new Color('#a9bfbc'), dim: new Color('#7f9895'),
+  gold: new Color('#f5c84c'), ok: new Color('#6fd39a'), bad: new Color('#ff8a7a'),
   grid: new Color('#ffffff', 0.12),
+};
+// Wat de coach deed, met een eigen kleur. De app zet dit als "#kbm-st:..." in je kalender.
+const STATUS = {
+  aangepast: { label: 'Aangepast door de coach', short: 'aangepast', color: new Color('#f5a54c') },
+  lichter: { label: 'Iets lichter gemaakt', short: 'lichter', color: new Color('#7fc4ff') },
+  zwaarder: { label: 'Iets zwaarder gemaakt', short: 'zwaarder', color: new Color('#ff8a5c') },
 };
 // Dezelfde zones en kleuren als in de app.
 const ZONES = [[55, '#9aa5a8'], [75, '#3d7fc1'], [87, '#3e9a62'], [94, '#e0b321'], [105, '#e07b24'], [120, '#d2412f'], [Infinity, '#7b4bb4']];
 const zoneColor = (p) => new Color(ZONES.find(([max]) => p <= max)[1]);
 
+const DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const parseYmd = (iso) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 const daysTo = (iso) => {
-  const [y, m, d] = iso.split('-').map(Number);
   const a = new Date(); a.setHours(0, 0, 0, 0);
-  return Math.round((new Date(y, m - 1, d) - a) / 864e5);
+  return Math.round((parseYmd(iso) - a) / 864e5);
+};
+const whenNice = (iso) => {
+  if (daysTo(iso) === 1) return 'Morgen';
+  const d = parseYmd(iso);
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, '0')}`);
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
 // ---- sleutel -----------------------------------------------------------------
 async function apiKey() {
@@ -50,7 +61,7 @@ async function apiKey() {
   a.addAction('Bewaren');
   a.addCancelAction('Annuleren');
   if ((await a.present()) !== 0) return null;
-  const k = a.textFieldValue(0).trim();
+  const k = a.textFieldValue(0).trim().replace(/^API_KEY:/i, '');
   if (k) Keychain.set(KEY, k);
   return k || null;
 }
@@ -84,17 +95,16 @@ function parseSteps(text) {
 }
 
 function profileImage(steps, w, h) {
+  const total = steps.reduce((a, s) => a + s.m, 0);
+  if (!total) return null;
   const ctx = new DrawContext();
   ctx.size = new Size(w, h);
   ctx.opaque = false;
   ctx.respectScreenScale = true;
-  const total = steps.reduce((a, s) => a + s.m, 0);
-  if (!total) return null;
   const top = 130; // %FTP bovenaan
   const y = (p) => h - (Math.min(p, top) / top) * h;
-  // FTP-lijn
   ctx.setFillColor(C.grid);
-  ctx.fillRect(new Rect(0, y(100), w, 1));
+  ctx.fillRect(new Rect(0, y(100), w, 1)); // FTP-lijn
   let x = 0;
   for (const s of steps) {
     const sw = (s.m / total) * w;
@@ -116,26 +126,49 @@ function profileImage(steps, w, h) {
 }
 
 // ---- gegevens -------------------------------------------------------------------
+function session(e) {
+  const desc = e.description || '';
+  const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
+  return {
+    date: (e.start_date_local || '').slice(0, 10),
+    name: (e.name || 'Training').replace(/\s*\(binnen\)\s*/i, '').trim(),
+    indoor: /\(binnen\)/i.test(e.name || ''),
+    min: Math.round((e.moving_time || 0) / 60),
+    desc,
+    steps: parseSteps(desc),
+    status: STATUS[st] || null,
+    why: ((desc.match(/^Coach: (.+)$/m) || [])[1] || '').trim(),
+    ride: /Ride/.test(e.type || ''),
+  };
+}
+
 async function load() {
   const key = await apiKey();
   if (!key) return { error: 'Open Bergop in Scriptable en vul je sleutel in.' };
-  const today = new Date();
-  const from = ymd(today); const to = ymd(addDays(today, 1));
+  const now = new Date();
+  const from = ymd(now);
   try {
-    const events = await get(`events?oldest=${from}&newest=${to}`, key);
+    const events = await get(`events?oldest=${from}&newest=${ymd(addDays(now, 21))}`, key);
     const acts = await get(`activities?oldest=${from}&newest=${from}`, key);
-    const work = (events || []).filter((e) => e.category === 'WORKOUT');
-    const todayW = work.filter((e) => (e.start_date_local || '').startsWith(from));
-    const tomorrowW = work.filter((e) => (e.start_date_local || '').startsWith(to));
-    const ride = todayW.find((e) => /Ride/.test(e.type || '')) || todayW[0] || null;
+    let well = null;
+    try { well = await get(`wellness/${from}`, key); } catch (e) { /* geen wellness: dan zonder vorm */ }
+    const work = (events || []).filter((e) => e.category === 'WORKOUT').map(session)
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : Number(b.ride) - Number(a.ride)));
+    const todays = work.filter((s) => s.date === from);
+    const ride = todays.find((s) => s.ride) || todays[0] || null;
+    const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
     const done = (acts || []).some((a) => /Ride/.test(a.type || ''));
-    return { ride, others: todayW.filter((e) => e !== ride), tomorrow: tomorrowW.find((e) => /Ride/.test(e.type || '')) || tomorrowW[0] || null, done };
+    const form = well && well.ctl != null && well.atl != null ? Math.round(well.ctl - well.atl) : null;
+    return {
+      ride, others: todays.filter((s) => s !== ride), next, done,
+      form, rhr: (well && well.restingHR) || null, hrv: well && well.hrv ? Math.round(well.hrv) : null,
+    };
   } catch (e) {
     return { error: 'intervals.icu is niet bereikbaar.' };
   }
 }
 
-// ---- widget ---------------------------------------------------------------------
+// ---- bouwstenen -----------------------------------------------------------------
 function text(stack, s, size, color, weight = 'regular', lines = 1) {
   const t = stack.addText(s);
   t.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size);
@@ -145,8 +178,46 @@ function text(stack, s, size, color, weight = 'regular', lines = 1) {
   return t;
 }
 
-async function build(d) {
-  const fam = config.widgetFamily || 'medium';
+function profile(w, s, pw, ph) {
+  if (!s || !s.steps.length) return;
+  const img = profileImage(s.steps, pw, ph);
+  if (!img) return;
+  const im = w.addImage(img); im.imageSize = new Size(pw, ph); im.resizable = true;
+}
+
+// Dunne lijn bovenaan in de kleur van wat de coach deed.
+function statusBar(w, st, width) {
+  const bar = w.addStack();
+  bar.size = new Size(width, 3);
+  bar.backgroundColor = st.color;
+  bar.cornerRadius = 1.5;
+}
+
+// Vorm (fitheid min vermoeidheid): erg negatief is rood, fris is groen.
+const formColor = (f) => (f < -25 ? C.bad : f > 5 ? C.ok : C.text);
+
+function stat(row, value, label, color) {
+  const s = row.addStack(); s.layoutVertically();
+  text(s, value, 15, color || C.text, 'bold');
+  text(s, label, 10, C.dim, 'semibold');
+}
+
+// Vorm, rusthartslag en HRV als kleine getallen in de hoek rechtsonder.
+function body(w, d) {
+  const items = [];
+  if (d.form != null) items.push([signed(d.form), 'vorm', formColor(d.form)]);
+  if (d.rhr) items.push([`${d.rhr}`, 'rust-hs']);
+  if (d.hrv) items.push([`${d.hrv}`, 'hrv']);
+  if (!items.length) return;
+  const row = w.addStack(); row.bottomAlignContent();
+  row.addSpacer();
+  items.forEach(([v, l, c], i) => { if (i) row.addSpacer(14); stat(row, v, l, c); });
+}
+
+// ---- beginscherm ------------------------------------------------------------------
+function home(d, fam) {
+  const small = fam === 'small'; const large = fam === 'large';
+  const width = small ? 130 : 300;
   const w = new ListWidget();
   const g = new LinearGradient();
   g.colors = [C.bgTop, C.bgBottom]; g.locations = [0, 1];
@@ -160,8 +231,8 @@ async function build(d) {
   text(head, CONFIG.appName, 12, C.gold, 'bold');
   head.addSpacer();
   const left = daysTo(CONFIG.eventDate);
-  if (left >= 0) text(head, fam === 'small' ? `${left} d` : `${left} dagen tot ${CONFIG.countdownTo}`, 12, C.soft, 'semibold');
-  w.addSpacer(fam === 'small' ? 6 : 8);
+  if (left >= 0) text(head, small ? `${left} d` : `${left} dagen tot ${CONFIG.countdownTo}`, 12, C.soft, 'semibold');
+  w.addSpacer(small ? 6 : 8);
 
   if (d.error) {
     text(w, d.error, 13, C.soft, 'regular', 3);
@@ -171,46 +242,102 @@ async function build(d) {
 
   const r = d.ride;
   if (!r) {
-    text(w, 'Rustdag', fam === 'small' ? 20 : 24, C.text, 'bold');
-    text(w, 'Wandelen, de mat, en vroeg naar bed.', 13, C.soft, 'regular', 2);
-    if (d.tomorrow && fam !== 'small') {
-      w.addSpacer(6);
-      text(w, `Morgen: ${d.tomorrow.name} (${fmtMin(Math.round((d.tomorrow.moving_time || 0) / 60))})`, 12, C.soft, 'regular', 2);
+    // Rustdag: rust voorop, daarna wat er aankomt.
+    text(w, 'Rustdag', small ? 20 : 24, C.text, 'bold');
+    if (!small || !d.next) text(w, 'Wandelen, de mat, en vroeg naar bed.', 13, C.soft, 'regular', 2);
+    if (d.next) {
+      const n = d.next;
+      w.addSpacer(small ? 6 : 10);
+      text(w, whenNice(n.date), 11, C.gold, 'semibold');
+      text(w, `${n.name}, ${fmtMin(n.min)}`, small ? 12 : 13, C.text, 'semibold', 2);
+      if (!small) { w.addSpacer(6); profile(w, n, width, large ? 60 : 24); }
     }
     w.addSpacer();
+    if (!small) body(w, d);
     return w;
   }
 
-  const mins = Math.round((r.moving_time || 0) / 60);
-  const name = (r.name || 'Training').replace(/\s*\(binnen\)\s*/i, '');
-  const indoor = /\(binnen\)/i.test(r.name || '');
-  text(w, name, fam === 'small' ? 17 : 20, C.text, 'bold', 2);
+  if (r.status) { statusBar(w, r.status, width); w.addSpacer(6); }
+  text(w, r.name, small ? 17 : 20, C.text, 'bold', 2);
   const meta = w.addStack(); meta.centerAlignContent();
-  text(meta, `${fmtMin(mins)}${indoor ? ', binnen' : ''}`, 13, C.soft, 'semibold');
+  text(meta, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}`, 13, C.soft, 'semibold');
   if (d.done) { meta.addSpacer(8); text(meta, 'gedaan', 13, C.ok, 'bold'); }
+  else if (r.status && !small) { meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
 
-  const steps = parseSteps(r.description);
-  if (steps.length) {
-    w.addSpacer(fam === 'large' ? 14 : 8);
-    const pw = fam === 'small' ? 130 : 300; const ph = fam === 'large' ? 90 : fam === 'small' ? 34 : 46;
-    const img = profileImage(steps, pw, ph);
-    if (img) { const im = w.addImage(img); im.imageSize = new Size(pw, ph); im.resizable = true; }
-  }
+  w.addSpacer(large ? 14 : 8);
+  profile(w, r, width, large ? 90 : small ? 34 : 40);
 
-  if (fam === 'large') {
+  if (large) {
     w.addSpacer(12);
-    // Eerste regel uitleg uit de omschrijving (geen stappen, geen markering).
-    const note = (r.description || '').split('\n').map((x) => x.trim())
-      .find((x) => x && !x.startsWith('-') && !/^\d+x$/.test(x) && !x.includes('#kbm') && x.length > 25);
+    if (r.status) {
+      text(w, r.status.label, 12, r.status.color, 'bold');
+      if (r.why) text(w, r.why, 13, C.soft, 'regular', 3);
+      w.addSpacer(8);
+    }
+    // Eerste regel uitleg uit de omschrijving (geen stappen, geen coachregel, geen markering).
+    const note = r.desc.split('\n').map((x) => x.trim())
+      .find((x) => x && !x.startsWith('-') && !/^\d+x$/.test(x) && !x.includes('#kbm') && !x.startsWith('Coach:') && x.length > 25);
     if (note) text(w, note, 13, C.soft, 'regular', 4);
     if (d.others.length) { w.addSpacer(6); text(w, `En: ${d.others.map((o) => o.name).join(', ')}`, 12, C.soft, 'regular', 2); }
   }
   w.addSpacer();
+  if (!small) body(w, d);
   return w;
 }
 
-const data = await load();
-const widget = await build(data);
-if (config.runsInWidget) Script.setWidget(widget);
-else await widget.presentMedium();
-Script.complete();
+// ---- toegangsscherm ---------------------------------------------------------------
+// iOS kleurt deze zelf; je kiest alleen wat er staat.
+function lock(d, fam) {
+  const w = new ListWidget();
+  w.url = CONFIG.appUrl;
+  w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
+  const white = Color.white();
+  const r = d.ride;
+
+  if (fam === 'accessoryInline') {
+    if (d.error) text(w, `${CONFIG.appName}: open Scriptable`, 12, white);
+    else if (r) text(w, `${r.name}, ${fmtMin(r.min)}${d.done ? ', gedaan' : ''}`, 12, white);
+    else text(w, d.next ? `Rust. ${whenNice(d.next.date)}: ${d.next.name}` : 'Rustdag', 12, white);
+    return w;
+  }
+
+  if (fam === 'accessoryCircular') {
+    w.addAccessoryWidgetBackground = true;
+    const big = r ? `${r.min}` : `${Math.max(0, daysTo(CONFIG.eventDate))}`;
+    const unit = r ? (d.done ? 'klaar' : 'min') : 'dagen';
+    const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
+    const a = text(s, big, 20, white, 'bold'); a.centerAlignText();
+    const b = text(s, unit, 10, white, 'semibold'); b.centerAlignText();
+    return w;
+  }
+
+  // accessoryRectangular
+  if (d.error) { text(w, CONFIG.appName, 13, white, 'bold'); text(w, 'Open het script in Scriptable', 12, white, 'regular', 2); return w; }
+  if (r) {
+    text(w, r.name, 14, white, 'bold');
+    text(w, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}${d.done ? ', gedaan' : ''}`, 12, white, 'semibold');
+    const extra = r.status ? r.status.label : d.form != null ? `Vorm ${signed(d.form)}${d.rhr ? `, rust-hs ${d.rhr}` : ''}` : '';
+    if (extra) text(w, extra, 12, white);
+  } else {
+    text(w, 'Rustdag', 14, white, 'bold');
+    if (d.next) {
+      text(w, `${whenNice(d.next.date)}:`, 12, white, 'semibold');
+      text(w, `${d.next.name}, ${fmtMin(d.next.min)}`, 12, white);
+    }
+  }
+  return w;
+}
+
+// ---- starten ------------------------------------------------------------------------
+// Het laadscript (bergop-loader.js) haalt dit bestand op en roept main() aan,
+// eventueel met eigen instellingen: main({ eventDate: '2027-07-03', countdownTo: 'de Ventoux' }).
+async function main(opts = {}) {
+  Object.assign(CONFIG, opts);
+  const fam = config.widgetFamily || 'medium';
+  const data = await load();
+  const widget = fam.startsWith('accessory') ? lock(data, fam) : home(data, fam);
+  if (config.runsInWidget) Script.setWidget(widget);
+  else await widget.presentMedium();
+  Script.complete();
+}
+module.exports = main;
