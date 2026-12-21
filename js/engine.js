@@ -11,9 +11,9 @@ export const DEFAULT_SETTINGS = {
   eventDate: '2027-09-05',
   eventShort: 'Kitzbühel', // korte naam voor labels
   eventKm: 216,
-  eventHm: 4600,
+  eventHm: 4400,
   summitName: 'Horn', // de top waar je naartoe rijdt; leeg = de korte naam
-  summitAlt: 1996,
+  summitAlt: 1670, // finish bij het Alpenhaus (echtsteil.at)
   planStart: '2027-01-04',
   ftp: 235,
   weight: 104,
@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS = {
 // Hoe lang je onderweg bent op een toertocht, grof: 25 km/u inclusief stops.
 export const eventMinutes = (km) => Math.round(((km / 25) * 60) / 15) * 15;
 export const MAIN_KM = 216;
-export const MAIN_HM = 4600;
+export const MAIN_HM = 4400;
 
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
@@ -354,7 +354,7 @@ export function injuryWord(settings) {
   return i.kind || 'rug';
 }
 
-// Hoe zwaar is je doel? Kitzbühel (216 km, 4.600 hm) telt als 1. Een kleiner doel
+// Hoe zwaar is je doel? Kitzbühel (216 km, 4.400 hm) telt als 1. Een kleiner doel
 // vraagt minder uren per week, met een ondergrens: fit worden blijft het doel.
 export function goalScale(settings) {
   const km = Number(settings.eventKm) || MAIN_KM;

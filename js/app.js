@@ -37,6 +37,16 @@ function freshState() {
   };
 }
 
+// Kitzbühel stond eerst op 4.600 hm en de top van de Horn (1.996 m). Volgens de organisator
+// (echtsteil.at) is het 4.400 hm met de finish bij het Alpenhaus op 1.670 m. Alleen de oude
+// standaardwaarden worden bijgewerkt; wie zelf iets anders invulde, houdt dat.
+function fixKitz(s) {
+  if (s?.eventShort === 'Kitzbühel' && Number(s.eventHm) === 4600 && Number(s.summitAlt) === 1996) {
+    s.eventHm = 4400; s.summitAlt = 1670;
+  }
+  return s;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE);
@@ -47,6 +57,7 @@ function loadState() {
     if (!Array.isArray(old.mids) && 'midDate' in old) old.mids = old.midDate ? [{ name: old.midName, date: old.midDate, km: old.midKm }] : [];
     delete old.midName; delete old.midDate; delete old.midKm;
     st.settings = { ...DEFAULT_SETTINGS, ...old, avail: { ...DEFAULT_SETTINGS.avail, ...(st.settings?.avail || {}) } };
+    fixKitz(st.settings);
     return st;
   } catch {
     return freshState();
@@ -127,6 +138,7 @@ async function pullState() {
   const keep = Object.fromEntries(LOCAL_ONLY.map((k) => [k, state[k]]));
   const next = { ...freshState(), ...remote, ...keep };
   next.settings = { ...DEFAULT_SETTINGS, ...(remote.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(remote.settings?.avail || {}) } };
+  fixKitz(next.settings);
   state = next;
   store();
   cache.key = '';
@@ -1536,7 +1548,7 @@ const INFO = {
   ]],
   goal: ['Je doel', [
     'De tocht waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de eventweek, de week ervoor de taper, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
-    'Afstand en hoogtemeters bepalen hoe zwaar het doel is. Kitzbühel (216 km, 4.600 hm) telt als 100%. Een kleiner doel geeft minder uren per week en kortere lange ritten.',
+    'Afstand en hoogtemeters bepalen hoe zwaar het doel is. Kitzbühel (216 km, 4.400 hm) telt als 100%. Een kleiner doel geeft minder uren per week en kortere lange ritten.',
     'De top en zijn hoogte gebruikt het voorblad voor de berg en het aftellen.',
   ]],
   planStart: ['Start van het plan', [
