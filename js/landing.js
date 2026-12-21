@@ -12,6 +12,8 @@ import { h, s as svg, profileChart } from './ui.js';
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const year = (d) => toD(d).getUTCFullYear();
+const MONTH_LONG = { jan: 'januari', feb: 'februari', mrt: 'maart', apr: 'april', mei: 'mei', jun: 'juni', jul: 'juli', aug: 'augustus', sep: 'september', okt: 'oktober', nov: 'november', dec: 'december' };
+const halfHours = (min) => { const x = Math.round(min / 30) / 2; const whole = Math.floor(x); return `${whole || ''}${x % 1 ? '½' : ''} uur`.trim(); };
 const longDate = (d) => `${dayShort(d)} ${dateNice(d)} ${year(d)}`;
 // Op de knoppen de herkenbare naam, zonder toevoegingen als "Cyclo" of "toerversie".
 const chipName = (e) => e.name.replace(/ (Cyclo|Challenge|toerversie|Granfondo Alpes)$/, '');
@@ -139,7 +141,7 @@ function scrubber(c, weeks, out) {
     c.mark.querySelector('.mk-d').setAttribute('cx', x); c.mark.querySelector('.mk-d').setAttribute('cy', y);
     const what = w.phase === 'race' ? 'de week van je tocht'
       : `${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.ftpTest ? ', met FTP-test' : ''}`;
-    out.textContent = `Week ${w.number}, ${dayShort(w.start)} ${dateNice(w.start)}: ${what}. ${w.min ? `${hoursText(w.min)} fietsen.` : ''}`;
+    out.textContent = `Week ${w.number}, ${dayShort(w.start)} ${dateNice(w.start)}: ${what}. ${w.min ? `${fmtHours(w.min)} op de fiets.` : ''}`;
   };
   const at = (e) => {
     const r = c.root.getBoundingClientRect();
@@ -244,9 +246,12 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${r.km} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : null].filter(Boolean).join(', ');
-    const total = plan.reduce((t, w) => t + w.min, 0);
     const hard = Math.max(...plan.map((w) => w.min));
-    sum.textContent = `${plan.length} weken vanaf ${dayShort(plan[0].start)} ${dateNice(plan[0].start)}. Samen ${hoursText(total)} op de fiets, de zwaarste week ${hoursText(hard)}.`;
+    // Afgerond op een half uur: niemand denkt in "89 uur 40".
+    const nTrain = plan.filter((w) => w.phase !== 'race').length || 1;
+    const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.min, 0) / nTrain;
+    const startLong = `${dayLong(plan[0].start)} ${dateNice(plan[0].start).replace(/ (\w+)$/, (m, mo) => ` ${MONTH_LONG[mo] || mo}`)}`;
+    sum.textContent = `${plan.length} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week op de fiets, in de zwaarste week ${halfHours(hard)}.`;
     for (const b of goBtns) b.textContent = 'Maak mijn schema';
     scrub.textContent = '';
     draw(animate);
