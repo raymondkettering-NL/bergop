@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /test/
 Disallow: /widget/
+Disallow: /worker/
 
 Sitemap: https://bergop.cc/sitemap.xml

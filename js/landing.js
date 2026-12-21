@@ -163,6 +163,44 @@ const PHOTOS = {
   stelvio: 'img/land/stelvio.webp',
 };
 
+// Adres van de kudo-Worker bij Cloudflare (worker/kudo-worker.js). Leeg = geen formulier.
+// Staat het adres erin, zet het dan ook in connect-src van de CSP in index.html.
+const KUDO_URL = '';
+
+// Twee velden en een knop. Een verborgen derde veld vangt spambots (mensen zien het niet).
+function kudoForm() {
+  const name = h('input', { id: 'k-name', type: 'text', maxlength: 30, autocomplete: 'given-name', required: true });
+  const goal = h('input', { id: 'k-goal', type: 'text', maxlength: 40, list: 'k-goals', required: true, placeholder: 'Bijvoorbeeld Marmotte' });
+  const trap = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'l-trap', 'aria-hidden': 'true' });
+  const btn = h('button', { class: 'l-btn primary', type: 'submit' }, 'Geef een kudo');
+  const msg = h('p', { class: 'l-kmsg', role: 'status' });
+  const goals = h('datalist', { id: 'k-goals' }, ...EVENTS.map((e) => h('option', { value: chipName(e) })));
+  return h('form', { class: 'l-kform', noValidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    msg.className = 'l-kmsg';
+    if (name.value.trim().length < 2) { msg.textContent = 'Vul je naam in.'; msg.classList.add('bad'); name.focus(); return; }
+    if (goal.value.trim().length < 2) { msg.textContent = 'Vul je doel in.'; msg.classList.add('bad'); goal.focus(); return; }
+    btn.disabled = true; msg.textContent = 'Versturen…';
+    try {
+      const r = await fetch(KUDO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.value, goal: goal.value, website: trap.value }) });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok || !out.ok) throw new Error(out.error || 'Versturen lukte niet. Probeer het later nog eens.');
+      msg.textContent = `Dank je, ${name.value.trim()}! Je kudo komt op de muur zodra Ketje hem heeft gezien.`;
+      msg.classList.add('good'); name.value = ''; goal.value = '';
+    } catch (err) {
+      msg.textContent = err.message === 'Failed to fetch' ? 'Geen verbinding. Probeer het later nog eens.' : err.message;
+      msg.classList.add('bad');
+    } finally { btn.disabled = false; }
+  } },
+    h('p', { class: 'l-kform-t' }, 'Ook op de muur?'),
+    h('div', { class: 'l-kfields' },
+      h('label', { class: 'l-kfield', for: 'k-name' }, h('span', {}, 'Je naam'), name),
+      h('label', { class: 'l-kfield', for: 'k-goal' }, h('span', {}, 'Je doel'), goal)),
+    trap, goals, btn, msg,
+    h('p', { class: 'l-kudos-s small' }, 'Je naam en doel komen op deze openbare pagina, na een korte controle.'));
+}
+
 function mark() {
   return svg('svg', { viewBox: '0 0 24 24', class: 'l-mark', 'aria-hidden': 'true' },
     svg('path', { d: 'M2 20l6-10 4 6 3-4 7 8z' }));
@@ -267,13 +305,15 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
 
   // Kudo's uit kudos.txt in de repo: "naam, doel" per regel, als kasseienmuur.
   // Zonder namen blijft het blok weg. Alleen textContent, dus een naam kan geen HTML zijn.
-  const wall = h('ul', { class: 'l-wall', 'aria-label': "Kudo's" });
-  const kudos = h('section', { class: 'l-kudos', hidden: true },
+  // Met KUDO_URL ingesteld staat er ook een formulier onder: naam en doel gaan naar de
+  // Worker, en na goedkeuring op de muur.
+  const wall = h('ul', { class: 'l-wall', 'aria-label': "Kudo's", hidden: true });
+  const kform = KUDO_URL ? kudoForm() : null;
+  const kudos = h('section', { class: 'l-kudos', hidden: !kform },
     h('h2', { class: 'l-h2' }, "Kudo's op de kasseien."),
     h('p', { class: 'l-kudos-s' }, 'Van wie met Bergop naar de top trainde.'),
     wall,
-    h('p', { class: 'l-kudos-s' }, 'Ook op de muur? Mail je naam en je tocht naar ',
-      h('a', { href: 'mailto:feedback@bergop.cc?subject=Kudo%20voor%20Bergop' }, 'feedback@bergop.cc'), '.'));
+    kform);
   fetch('kudos.txt', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')).then((txt) => {
     const seen = new Set();
     const list = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
@@ -282,6 +322,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     if (!list.length) return;
     wall.replaceChildren(...list.map((k, i) => h('li', { class: `cob c${i % 7}` },
       h('b', {}, k.name), k.goal ? h('span', {}, k.goal) : null)));
+    wall.hidden = false;
     kudos.hidden = false;
   }).catch(() => {});
 

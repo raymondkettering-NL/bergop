@@ -1,0 +1,76 @@
+# Een kudo-melding met het label "goedgekeurd" gaat naar kudos.txt.
+# Alleen de eigenaar van de repo kan goedkeuren. De titel komt van een bezoeker, dus die
+# gaat via een omgevingsvariabele naar het script en wordt nooit in de opdracht zelf geplakt.
+name: Kudo op de muur
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: kudo
+  cancel-in-progress: false
+
+jobs:
+  add:
+    if: >-
+      github.event.label.name == 'goedgekeurd' &&
+      contains(github.event.issue.labels.*.name, 'kudo') &&
+      github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kudo toevoegen aan kudos.txt
+        id: add
+        env:
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const t = String(process.env.TITLE || '').replace(/^Kudo:\s*/i, '');
+          const i = t.indexOf(',');
+          const clean = (v, max) => v.replace(/\s+/g, ' ').trim().slice(0, max);
+          const name = clean(i < 0 ? t : t.slice(0, i), 30);
+          const goal = clean(i < 0 ? '' : t.slice(i + 1), 40);
+          const okName = /^[\p{L}\p{M}0-9 .'&()-]{2,}$/u.test(name);
+          const okGoal = goal === '' || /^[\p{L}\p{M}0-9 .,'&()\/-]+$/u.test(goal);
+          let result = 'fout';
+          if (okName && okGoal) {
+            const file = 'kudos.txt';
+            const txt = fs.readFileSync(file, 'utf8');
+            const names = txt.split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split(',')[0].trim().toLowerCase());
+            if (names.includes(name.toLowerCase())) result = 'dubbel';
+            else {
+              fs.writeFileSync(file, txt.replace(/\n*$/, '\n') + (goal ? `${name}, ${goal}` : name) + '\n');
+              result = 'toegevoegd';
+            }
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `result=${result}\n`);
+          EOF
+
+      - name: Opslaan
+        if: steps.add.outputs.result == 'toegevoegd'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kudos.txt
+          git commit -m "Kudo op de muur (#${{ github.event.issue.number }})"
+          git push
+
+      - name: Melding afsluiten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.add.outputs.result }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          case "$RESULT" in
+            toegevoegd) msg="Staat op de muur. Over een minuut zichtbaar op bergop.cc." ;;
+            dubbel)     msg="Deze naam staat al op de muur." ;;
+            *)          msg="Niet toegevoegd: de naam of het doel bevat tekens die niet mogen." ;;
+          esac
+          gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --comment "$msg"

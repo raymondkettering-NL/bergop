@@ -251,3 +251,18 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .cob.c5 { --stone: #4f5a5c; border-radius: 19px 22px 15px 17px / 16px 15px 22px 18px; transform: rotate(-.4deg); }
 .cob.c6 { --stone: #6b7474; border-radius: 17px 14px 21px 19px / 19px 18px 14px 21px; }
 @media (min-width: 900px) { .l-kudos { padding: 96px 48px 0; } }
+.l-wall[hidden] { display: none; }
+.l-kform { margin: 26px 0 0; max-width: 640px; }
+.l-kform-t { margin: 0 0 12px; font: 800 26px/1 var(--disp); color: var(--granite); }
+.l-kfields { display: grid; gap: 12px; }
+.l-kfield { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(--granite); }
+.l-kfield input { font: 400 17px/1.3 var(--text); color: var(--granite); background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 10px; padding: 12px 14px; min-height: 48px; width: 100%; box-sizing: border-box; }
+.l-kfield input:focus-visible { outline: 2px solid var(--larch); outline-offset: 1px; border-color: var(--larch); }
+.l-kform .l-btn { margin-top: 14px; }
+.l-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.l-kmsg { min-height: 1.4em; margin: 10px 0 0; font-size: 15px; color: var(--slate); }
+.l-kmsg.good { color: var(--larch); font-weight: 600; }
+.l-kmsg.bad { color: #a3352b; font-weight: 600; }
+.l-kudos-s.small { font-size: 13px; margin-top: 8px; }
+@media (min-width: 640px) { .l-kfields { grid-template-columns: 1fr 1fr; } }
