@@ -306,3 +306,11 @@ nav button.on svg { stroke-width: 2.1; }
 .rug.compact .hint { font-size: 13px; }
 .hint { text-wrap: pretty; }
 .segh { color: #4d595c; }
+
+/* duur per training in de week, kolomkop in het plan */
+.dmin { font: 600 15px var(--num); color: var(--slate); white-space: nowrap; }
+.wk-head { cursor: default; padding-top: 4px; padding-bottom: 6px; border-left-color: transparent; font-size: 12px; color: var(--slate); }
+.wk-head .wk-h { font: inherit; }
+.day-s .day-item { width: 100%; }
+.day-item .dmin { margin-left: auto; padding-left: 8px; }
+.day-prof:empty { display: block; }

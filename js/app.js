@@ -625,7 +625,7 @@ function viewWeekTab() {
         h('span', { class: 'day-d' }, dayShort(day.date), h('small', {}, dateNice(day.date))),
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
           const [st, cls] = statusOf(day.date, x);
-          return h('span', { class: `day-item k-${x.kind}` }, h('span', { class: 'dn' }, x.name), st === 'gedaan' || st === 'gemist' ? chip(st, cls) : null);
+          return h('span', { class: `day-item k-${x.kind}` }, h('span', { class: 'dn' }, x.minutes ? x.name.replace(/ (\d+'|\d+u\d*)$/, '') : x.name), x.minutes ? h('span', { class: 'dmin' }, fmtHours(x.minutes)) : null, st === 'gedaan' || st === 'gemist' ? chip(st, cls) : null);
         }) : h('span', { class: 'muted' }, day.skipped?.length ? 'overgeslagen' : 'rust')),
         h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true }) : null; })())),
       isOpen ? dayPanel(day, sess) : null);
@@ -759,7 +759,7 @@ function viewPlan() {
       h('span', { class: 'wk-k' }, w.kids ? 'kids' : 'vrij'),
       h('span', { class: 'wk-h' }, fmtHours(min))));
   }
-  out.push(card('Alle weken', h('p', { class: 'muted small' }, 'Tik op een week om hem te openen.'), list));
+  out.push(card('Alle weken', h('p', { class: 'muted small' }, 'Tik op een week om hem te openen. Rechts de totale trainingstijd van die week.'), (list.prepend(h('div', { class: 'wk wk-head', 'aria-hidden': 'true' }, h('span', {}, 'Wk'), h('span', {}, 'Start'), h('span', {}, 'Fase'), h('span', {}, ''), h('span', { class: 'wk-h' }, 'Tijd'))), list)));
   return out;
 }
 
