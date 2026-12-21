@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals,
+  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete } from './api.js';
@@ -175,7 +175,12 @@ const hrvBaseline = (date) => baseline(date, 'hrv');
 const rhrBaseline = (date) => baseline(date, 'restingHR');
 
 // De rugstand geldt tot je hem verandert: de laatste stand op of vóór deze dag.
+// De blessure uit de instellingen: het woord ("rug", "knie"), of null als het veld uit staat.
+const inj = () => injuryWord(state.settings);
+const Inj = () => { const w = inj(); return w ? w[0].toUpperCase() + w.slice(1) : ''; };
+
 function rugOn(date) {
+  if (!inj()) return null; // veld uit: geen blessureregels
   let best = null;
   for (const [d, c] of Object.entries(state.checkins)) {
     if (c?.rug == null || d > date) continue;
@@ -276,7 +281,7 @@ function runReviews() {
     const ctlStart = latestWell('ctl', addDays(w.start, -1));
     const rampRate = ctlEnd && ctlStart ? ctlEnd.value - ctlStart.value : null;
     const lvl = levelFor(w);
-    const r = reviewWeek({ plannedLoad, doneLoad, rugs, flags, rampRate, level: lvl });
+    const r = reviewWeek({ plannedLoad, doneLoad, rugs, flags, rampRate, level: lvl, label: inj() || 'rug' });
     state.reviewed[w.start] = { ...r, plannedLoad, doneLoad };
     state.weekLevel[w.start] = lvl;
     state.weekLevel[addDays(w.start, 7)] = r.newLevel;
@@ -510,7 +515,7 @@ function viewToday() {
   const sleepH = wl.sleepSecs ? wl.sleepSecs / 3600 : null;
   const rhr = wl.restingHR ?? wellBy[addDays(t, -1)]?.restingHR ?? null;
   const rhrBase = rhrBaseline(t);
-  const verdict = assess({ rug: rug?.value ?? null, hrv, hrvBase: base, rhr, rhrBase, sleepH, tsb });
+  const verdict = assess({ rug: rug?.value ?? null, label: inj(), hrv, hrvBase: base, rhr, rhrBase, sleepH, tsb });
   const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
   // Voorstel op basis van de dag zoals hij nu is (met eerdere aanpassingen).
@@ -519,7 +524,7 @@ function viewToday() {
   const declined = dl != null && SEV[dl] >= SEV[verdict.level] && verdict.level !== 'groen';
   const proposal = day && !declined ? adapt(day, verdict, rug?.value) : null;
 
-  const rugSec = rugSection(t, rug, cur, { compact: cur === 'goed' });
+  const rugSec = inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
   const adv = adviceSection(t, day, verdict, proposal, { declined, strict });
 
   const roadbook = day
@@ -552,7 +557,7 @@ function viewToday() {
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
-  if (cur === 'goed') out.push(fields, adv, roadbook, rugSec, tomorrow);
+  if (cur === 'goed' || !rugSec) out.push(fields, adv, roadbook, rugSec, tomorrow);
   else out.push(fields, rugSec, adv, roadbook, tomorrow);
   return out.filter(Boolean);
 }
@@ -561,17 +566,17 @@ function rugSection(t, rug, cur, { compact }) {
   const setRug = (k) => {
     if (cur === k) return;
     state.checkins[t] = { ...(state.checkins[t] || {}), rug: RUG[k].value };
-    save(); log('rug', `Rug ${RUG[k].label.toLowerCase()}`, t); render();
+    save(); log(inj(), `${Inj()} ${RUG[k].label.toLowerCase()}`, t); render();
   };
   const since = cur ? (rug.since === t ? 'vandaag' : `sinds ${dateFull(rug.since)}`) : null;
   return h('section', { class: `sec rug${compact ? ' compact' : ''}` },
-    h('h2', {}, 'Je rug'),
-    h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Hoe is je rug' }, Object.entries(RUG).map(([k, r]) => h('button', {
+    h('h2', {}, `Je ${inj()}`),
+    h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': `Hoe is je ${inj()}` }, Object.entries(RUG).map(([k, r]) => h('button', {
       class: `segb rug-${k}${cur === k ? ' on' : ''}`, role: 'radio', 'aria-label': `${r.label}: ${r.hint}`, 'aria-checked': cur === k ? 'true' : 'false', onclick: () => setRug(k),
     }, h('span', { class: 'segl' }, r.label), compact ? null : h('span', { class: 'segh' }, r.hint)))),
     h('p', { class: 'hint' }, cur
       ? `${RUG[cur].label} ${since}. Blijft staan tot je het aanpast.`
-      : 'Kies hoe je rug is. De stand blijft staan tot je hem verandert.'));
+      : `Kies hoe je ${inj()} is. De stand blijft staan tot je hem verandert.`));
 }
 
 function adviceSection(t, day, verdict, proposal, { declined, strict }) {
@@ -610,7 +615,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict }) {
   if (ov) {
     return h('section', { class: `advice lv-${verdict.level}` },
       h('h2', {}, 'Plan vandaag aangepast'),
-      verdict.level === 'groen' ? h('p', {}, 'Je rug en herstel zijn in orde. Wil je toch de oorspronkelijke training?') : reasons,
+      verdict.level === 'groen' ? h('p', {}, `${inj() ? `Je ${inj()} en herstel zijn` : 'Je herstel is'} in orde. Wil je toch de oorspronkelijke training?`) : reasons,
       verdict.level === 'groen' ? h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan')) : null);
   }
 
@@ -733,7 +738,7 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   } else if (doneToday) {
     line = pick(['Gedaan. Dat is weer een stap omhoog.', 'Staat erop. Eten, drinken, slapen: daar word je sterker van.', `Binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
   } else if (verdict.level === 'stop' || verdict.level === 'rood') {
-    line = pick(['Je rug gaat voor. Vandaag win je door rust te nemen.', 'Herstel is ook trainen. Een dag rust nu scheelt weken later.']);
+    line = pick([`${inj() ? `Je ${inj()}` : 'Herstel'} gaat voor. Vandaag win je door rust te nemen.`, 'Herstel is ook trainen. Een dag rust nu scheelt weken later.']);
   } else if (verdict.level === 'oranje') {
     line = pick(['Rustig aan vandaag. Liever één stap terug dan drie weken eruit.', 'Niet alles staat op groen. Rustig rijden telt ook.']);
   } else if (!ride) {
@@ -1135,16 +1140,18 @@ function viewProgress() {
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
   if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2f8a57', values: wts }], { labels: lab })));
 
+  if (inj()) {
   const rugDays = [...Array(42)].map((_, i) => addDays(weekStart(t), i - 35));
   const rug = rugDays.map((d) => (d <= t ? rugOn(d)?.value ?? null : null));
   const counts = { goed: 0, matig: 0, slecht: 0 };
   rug.forEach((x) => { const k = rugKey(x); if (k) counts[k]++; });
-  out.push(card('Je rug (6 weken)', rug.some((x) => x != null)
+  out.push(card(`Je ${inj()} (6 weken)`, rug.some((x) => x != null)
     ? [h('div', { class: 'rugcal' },
       dayNames.map((dn) => h('span', { class: 'rugcal-h' }, dn.slice(0, 2))),
       rugDays.map((d, i) => { const k = rugKey(rug[i]); return h('span', { class: `rugcell${k ? ` rug-${k}` : ''}${d === t ? ' now' : ''}`, title: `${dateFull(d)}: ${k ? RUG[k].label : 'niet ingevuld'}` }); })),
     h('div', { class: 'legend' }, Object.entries(RUG).map(([k, r]) => h('span', {}, h('i', { class: `rug-${k}` }), `${r.label} `, h('b', {}, String(counts[k])))))]
-    : h('p', { class: 'muted' }, 'Geef elke dag op Vandaag aan hoe je rug is.')));
+    : h('p', { class: 'muted' }, `Geef op Vandaag aan hoe je ${inj()} is.`)));
+  }
 
   const reviews = all.filter((w) => state.reviewed[w.start] && !state.reviewed[w.start].skipped).slice(-8).reverse();
   out.push(card('Terugblik per week', reviews.length ? h('ul', { class: 'loglist' }, reviews.map((w) => {
@@ -1210,6 +1217,17 @@ function viewSettings() {
   out.push(card('Jouw app',
     field('Naam van de app', inp('appName'), 'Staat bovenaan het voorblad en in het tabblad van je browser. De naam onder het icoon op je beginscherm is altijd Bergop.')));
 
+  // Blessure: welke, en of je hem wilt zien. Uit = geen veld op Vandaag en geen blessureregels.
+  const injS = { on: true, kind: 'rug', name: '', ...(s.injury || {}) };
+  const setInj = (patch) => { s.injury = { ...injS, ...patch }; changed(); };
+  out.push(card('Blessure',
+    h('p', { class: 'muted small' }, 'Heb je een blessure waar de coach rekening mee moet houden? Dan vul je op Vandaag in hoe het gaat, en past de coach je training aan.'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: injS.on !== false, onchange: (e) => setInj({ on: e.target.checked }) }), ' Blessureveld laten zien'),
+    injS.on !== false ? field('Welke blessure', h('select', { onchange: (e) => setInj({ kind: e.target.value }) },
+      INJURY_KINDS.map((k) => h('option', { value: k, selected: injS.kind === k }, k === 'anders' ? 'Iets anders' : cap(k))))) : null,
+    injS.on !== false && injS.kind === 'anders' ? field('Hoe noem je het?', h('input', { type: 'text', value: injS.name || '', placeholder: 'Bijvoorbeeld hamstring', onchange: (e) => setInj({ name: e.target.value }) })) : null,
+    injS.on === false ? h('p', { class: 'hint' }, 'Het veld staat uit. Wat je eerder invulde blijft bewaard en komt terug als je het weer aanzet.') : null));
+
   out.push(card('Doel',
     field('Naam', inp('eventName')),
     field('Korte naam', inp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),
@@ -1220,7 +1238,7 @@ function viewSettings() {
     h('div', { class: 'two' },
       field('De top', inp('summitName'), 'Waar je naartoe rijdt, zoals "Horn". Leeg mag.'),
       field('Hoogte van de top in m', inp('summitAlt', 'number'))),
-    h('p', { class: 'muted small' }, 'Afstand en hoogtemeters bepalen hoe lang de langste ritten worden, de duur van de tochtdag en de klimteller op het voorblad.'),
+    h('p', { class: 'muted small' }, `Afstand en hoogtemeters bepalen hoeveel je per week traint, hoe lang de langste ritten worden en de duur van de tochtdag. Voor dit doel train je ${Math.round(goalScale(s) * 100)}% van de uren die je beschikbaar hebt; Kitzbühel telt als 100%.`),
     field('Start van het plan', inp('planStart', 'date')),
     field('FTP (als intervals.icu er geen heeft)', inp('ftp', 'number')),
     field('Gewicht in kg (als intervals.icu er geen heeft)', inp('weight', 'number'))));
@@ -1294,15 +1312,15 @@ function viewSettings() {
     out.push(card('Demo', field('Doe alsof het vandaag is', h('input', { type: 'date', value: state.demoToday, onchange: (e) => { state.demoToday = e.target.value; save(); loadData(); } }))));
   }
 
-  out.push(card('Rugregels van de coach',
+  out.push(card('Regels van de coach',
     h('ul', { class: 'small' },
       h('li', {}, 'Nooit twee zware dagen achter elkaar.'),
-      h('li', {}, 'Rug matig: geen intervallen, alleen rustige Z2. De gym wordt de mat.'),
-      h('li', {}, 'Rug slecht: geen rit, hooguit de mat.'),
+      inj() ? h('li', {}, `${Inj()} matig: geen intervallen, alleen rustige Z2. De gym wordt de mat.`) : null,
+      inj() ? h('li', {}, `${Inj()} slecht: geen rit, hooguit de mat.`) : null,
       h('li', {}, 'HRV 15% onder je gemiddelde, kort geslapen of erg vermoeid: rustiger aan. Twee van die signalen: herstel.'),
       h('li', {}, 'Gym nooit op de dag vóór een zware training of een lange rit.'),
-      h('li', {}, 'Klimmen zittend op een licht verzet, neutrale onderrug.'),
-      h('li', {}, 'Elke week: reed je minder dan gepland of was je rug onrustig, dan wordt de volgende week lichter. Ging alles goed, dan iets zwaarder.'))));
+      inj() === 'rug' ? h('li', {}, 'Klimmen zittend op een licht verzet, neutrale onderrug.') : null,
+      h('li', {}, `Elke week: reed je minder dan gepland${inj() ? ` of was je ${inj()} onrustig` : ''}, dan wordt de volgende week lichter. Ging alles goed, dan iets zwaarder.`))));
 
   out.push(card('Opnieuw beginnen',
     h('p', { class: 'small muted' }, 'Wist alle aanpassingen, check-ins en het logboek op dit apparaat. Je kalender in intervals.icu blijft staan.'),

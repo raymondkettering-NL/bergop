@@ -6,6 +6,8 @@ import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dat
 
 export const DEFAULT_SETTINGS = {
   appName: 'Bergop', // de naam van je app; staat in de titel en op het voorblad
+  // Blessure waar de coach rekening mee houdt. Uit = geen blessureveld en geen blessureregels.
+  injury: { on: true, kind: 'rug', name: '' },
   eventName: 'Kitzbüheler Radmarathon',
   eventDate: '2027-09-05',
   eventShort: 'Kitzbühel', // korte naam voor labels
@@ -188,7 +190,7 @@ function qualityFns(week) {
 
 export function generateWeek(week, settings, level = 1) {
   const type = week.kids ? 'kids' : 'free';
-  const f = week.factor * level;
+  const f = week.factor * level * goalScale(settings);
   const days = [...Array(7)].map((_, d) => {
     const date = addDays(week.start, d);
     const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
@@ -341,13 +343,33 @@ export const RUG = {
 };
 export const rugKey = (n) => (n == null ? null : n >= 6 ? 'slecht' : n >= 4 ? 'matig' : 'goed');
 
+// Soorten blessure. Bij "anders" kies je zelf het woord.
+export const INJURY_KINDS = ['rug', 'knie', 'heup', 'schouder', 'nek', 'enkel', 'anders'];
+export function injuryWord(settings) {
+  const i = settings.injury;
+  if (!i || i.on === false) return null;
+  if (i.kind === 'anders') return (i.name || '').trim().toLowerCase() || 'blessure';
+  return i.kind || 'rug';
+}
+
+// Hoe zwaar is je doel? Kitzbühel (216 km, 4.600 hm) telt als 1. Een kleiner doel
+// vraagt minder uren per week, met een ondergrens: fit worden blijft het doel.
+export function goalScale(settings) {
+  const km = Number(settings.eventKm) || MAIN_KM;
+  const hm = Number(settings.eventHm) || 0;
+  const demand = km / 25 + hm / 1000; // uren rijden plus een uur per 1000 hoogtemeters
+  const ref = MAIN_KM / 25 + MAIN_HM / 1000;
+  return Math.round(Math.min(1, Math.max(0.65, 0.55 + 0.45 * (demand / ref))) * 100) / 100;
+}
+
 // c: { rug, radiating, saddle, hrv, hrvBase, sleepH, tsb }
 export function assess(c) {
   const red = [];
   const amber = [];
   if (c.rug != null) {
-    if (c.rug >= 6) red.push('Rug slecht');
-    else if (c.rug >= 4) amber.push('Rug matig');
+    const L = c.label ? c.label[0].toUpperCase() + c.label.slice(1) : 'Rug';
+    if (c.rug >= 6) red.push(`${L} slecht`);
+    else if (c.rug >= 4) amber.push(`${L} matig`);
   }
   if (c.hrv && c.hrvBase) {
     const drop = 1 - c.hrv / c.hrvBase;
@@ -449,18 +471,18 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
 
 // ---------------------------------------------------------------- terugblik per week
 
-export function reviewWeek({ plannedLoad, doneLoad, rugs = [], flags = false, rampRate = null, level = 1 }) {
+export function reviewWeek({ plannedLoad, doneLoad, rugs = [], flags = false, rampRate = null, level = 1, label = 'rug' }) {
   const compliance = plannedLoad > 0 ? doneLoad / plannedLoad : null;
   const rugAvg = rugs.length ? rugs.reduce((a, b) => a + b, 0) / rugs.length : null;
   let f = 1;
   const reasons = [];
-  if (flags) { f = 0.8; reasons.push('Er waren rode vlaggen voor je rug'); }
-  else if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push('Je rug was die week vaak matig of slecht'); }
+  if (flags) { f = 0.8; reasons.push(`Er waren rode vlaggen voor je ${label}`); }
+  else if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push(`Je ${label} was die week vaak matig of slecht`); }
   if (compliance != null) {
     const pct = Math.round(compliance * 100);
     if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je reed ${pct}% van het plan`); }
     else if (compliance < 0.85) { f = Math.min(f, 0.95); reasons.push(`Je reed ${pct}% van het plan`); }
-    else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je reed ${pct}% van het plan en je rug was rustig`); }
+    else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je reed ${pct}% van het plan${rugAvg == null ? '' : ` en je ${label} was rustig`}`); }
   }
   if (rampRate != null && rampRate > 7) { f = Math.min(f, 0.9); reasons.push(`Je fitheid steeg te snel (+${Math.round(rampRate)} per week)`); }
   if (!reasons.length) reasons.push('Volgens plan');

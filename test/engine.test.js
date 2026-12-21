@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, reviewWeek, hardFn } from '../js/engine.js';
+import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, reviewWeek, hardFn } from '../js/engine.js';
 import { make, HIIT } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -296,6 +296,23 @@ t('meerdere tussendoelen: elk een eigen week, lange rit naar de juiste tocht', (
   eq(ws[i - 1].toMidKm, 200, 'lange rit groeit naar de tweede tocht');
   const p = generateWeek(m[1], s2, 1);
   ok(p.days.find((d) => d.date === '2027-06-12').sessions.some((x) => x.spec.fn === 'event' && x.spec.km === 200), 'tweede tocht staat niet op zijn dag');
+});
+
+t('blessure: soort kiezen, uit = geen regels', () => {
+  eq(injuryWord(S), 'rug');
+  eq(injuryWord({ injury: { on: true, kind: 'knie' } }), 'knie');
+  eq(injuryWord({ injury: { on: true, kind: 'anders', name: 'Hamstring' } }), 'hamstring');
+  eq(injuryWord({ injury: { on: false, kind: 'rug' } }), null);
+  ok(assess({ rug: 8, label: 'knie' }).reasons.includes('Knie slecht'), 'blessurenaam niet in de reden');
+});
+
+t('belasting schaalt mee met het doel: kleiner doel, minder uren', () => {
+  eq(goalScale(S), 1, 'Kitzbühel');
+  const small = { ...S, eventKm: 100, eventHm: 1000, mids: [] };
+  ok(goalScale(small) < 0.85 && goalScale(small) >= 0.65, `schaal ${goalScale(small)}`);
+  const mins = (set) => season(set).map((w) => generateWeek(w, set, 1)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.slot === 'ride').reduce((a, x) => a + make(x.spec).minutes, 0);
+  const a = mins({ ...S, mids: [] }); const b = mins(small);
+  ok(b < a * 0.9, `kleiner doel geeft niet minder uren: ${a} vs ${b}`);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
