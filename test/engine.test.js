@@ -274,6 +274,17 @@ t('analyse: bijsturen blijft tussen -2 en 2', () => {
   eq(nextAdj(-1.5, 'zwaar'), -2);
 });
 
+t('eigen tocht: afstand en top uit de instellingen, lange rit schaalt mee', () => {
+  const s2 = { ...S, eventShort: 'Ventoux', eventKm: 120, eventHm: 2200, summitName: 'Ventoux', summitAlt: 1910, midDate: '' };
+  const all2 = season(s2);
+  const last = generateWeek(all2[all2.length - 1], s2);
+  const ev = last.days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'event');
+  ok(ev && ev.spec.km === 120 && ev.spec.hm === 2200, 'tocht neemt afstand niet over');
+  ok(make(ev.spec).text.includes('de Ventoux'), 'top niet in de tekst');
+  const longest = Math.max(...all2.map((w) => generateWeek(w, s2)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.spec.fn === 'long' || x.spec.fn === 'longTempo').map((x) => make(x.spec).minutes));
+  ok(longest <= 240, `langste rit ${longest} min is te lang voor 120 km`);
+});
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results };

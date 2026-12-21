@@ -472,7 +472,7 @@ function sessionRow(date, sess, { detail = false } = {}) {
         h('p', { class: 'sess-kind' }, kind),
         h('h3', { class: 'sess-name' }, sess.name)),
       sess.kind === 'event'
-        ? h('p', { class: 'sess-dur' }, h('b', {}, String(sess.spec?.km || MAIN_KM)), ' km')
+        ? h('p', { class: 'sess-dur' }, h('b', {}, String(sess.spec?.km || mainGoal().km)), ' km')
         : h('p', { class: 'sess-dur' }, h('b', {}, String(sess.minutes)), ' min', h('small', {}, `TSS ${sess.load}`))),
     st !== 'gepland' && st !== 'vandaag' ? chip(st, cls) : null,
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true })) : null,
@@ -620,10 +620,20 @@ function field3(label, value, sub, warn) {
 }
 
 // ---------------------------------------------------------------- de berg
-// Het seizoen als klim: links het dal in januari, rechts de top van de Horn op de
+// Het seizoen als klim: links het dal in januari, rechts de top van je tocht op de
 // dag van de tocht. Wat je al gereden hebt is de gele lijn, de stip ben jij.
 
-const HORN_M = 1996;
+// Het hoofddoel uit de instellingen: korte naam, afstand, hoogtemeters en de top.
+function mainGoal() {
+  const s = state.settings;
+  const short = (s.eventShort || s.eventName || "de tocht").trim();
+  const top = (s.summitName || "").trim();
+  return {
+    short, top, km: Number(s.eventKm) || MAIN_KM, hm: Number(s.eventHm) || MAIN_HM,
+    alt: Number(s.summitAlt) || 0,
+    toWhat: top ? `de ${top}` : short, // "tot de Horn" of "tot Kitzbühel"
+  };
+}
 const VALLEY_M = 760;
 function ridge(f) {
   const climb = 0.06 + 0.78 * Math.pow(f, 1.35);
@@ -647,7 +657,7 @@ function mountain(t, all) {
   const done = pts.filter((p) => p[0] <= X(fNow));
   done.push([X(fNow), Y(fNow)]);
 
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als klim naar de Horn. Je bent op ${Math.round(fNow * 100)} procent.` });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als klim naar ${mainGoal().toWhat}. Je bent op ${Math.round(fNow * 100)} procent.` });
   svg.append(
     svgEl('defs', {},
       svgEl('linearGradient', { id: 'mtnFill', x1: 0, y1: 0, x2: 0, y2: 1 },
@@ -677,10 +687,13 @@ function mountain(t, all) {
       svgEl('text', { x: x + (f > 0.85 ? -4 : 0), y: y - 25, 'text-anchor': f > 0.85 ? 'end' : 'middle' }, label));
   };
   if (s.midDate && s.midDate > first && s.midDate < last) svg.append(flag(fx(s.midDate), `${midShort()} ${s.midKm}`, s.midDate < t ? 'past' : ''));
-  svg.append(flag(1, `Horn ${HORN_M.toLocaleString('nl-NL')} m`, 'summit'));
+  const g = mainGoal();
+  svg.append(flag(1, g.alt ? `${g.top || g.short} ${g.alt.toLocaleString('nl-NL')} m` : (g.top || g.short), 'summit'));
   // Jij.
   svg.append(svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
-  const alt = Math.round(VALLEY_M + ridge(fNow) * (HORN_M - VALLEY_M));
+  const topM = g.alt || g.hm;
+  const valley = Math.min(VALLEY_M, Math.round(topM * 0.38));
+  const alt = Math.round(valley + ridge(fNow) * (topM - valley));
   return { svg, alt, frac: fNow };
 }
 
@@ -710,9 +723,9 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   if (ride?.kind === 'event') {
     line = ride.spec.mid
       ? (/amstel/i.test(ride.name) ? `Vandaag de ${ride.name}. ${ride.spec.km} km door Limburg: rustig starten, elk uur eten, en geniet van de Cauberg.` : `Vandaag de ${ride.name}. ${ride.spec.km} km: rustig starten, elk uur eten en drinken, en genieten.`)
-      : 'Vandaag is de dag. Alles wat je gedaan hebt, zit in je benen. De Horn wacht.';
+      : `Vandaag is de dag. Alles wat je gedaan hebt, zit in je benen. ${cap(mainGoal().toWhat)} wacht.`;
   } else if (doneToday) {
-    line = pick(['Gedaan. Dat is weer een stap omhoog.', 'Staat erop. Eten, drinken, slapen: daar word je sterker van.', 'Binnen. Zo kom je op de Horn.']);
+    line = pick(['Gedaan. Dat is weer een stap omhoog.', 'Staat erop. Eten, drinken, slapen: daar word je sterker van.', `Binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
   } else if (verdict.level === 'stop' || verdict.level === 'rood') {
     line = pick(['Je rug gaat voor. Vandaag win je door rust te nemen.', 'Herstel is ook trainen. Een dag rust nu scheelt weken later.']);
   } else if (verdict.level === 'oranje') {
@@ -722,9 +735,9 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   } else if (ride.kind === 'quality' || ride.kind === 'test') {
     line = goodTxt + pick([`Alles op groen. Vandaag mag je knallen: ${ride.name}.`, `Klaar om te knallen. ${ride.name}: hier groeit je FTP van.`, `Vandaag doet het pijn, op de goede manier. ${ride.name}.`]);
   } else if (ride.kind === 'long') {
-    line = goodTxt + pick([`Lange rit: ${fmtHours(ride.minutes)} in het zadel. Elk uur eten, zo bouw je Kitzbühel.`, `${fmtHours(ride.minutes)} vandaag. Rustig beginnen, sterk eindigen.`]);
+    line = goodTxt + pick([`Lange rit: ${fmtHours(ride.minutes)} in het zadel. Elk uur eten, zo bouw je ${mainGoal().short}.`, `${fmtHours(ride.minutes)} vandaag. Rustig beginnen, sterk eindigen.`]);
   } else {
-    line = goodTxt + pick(['Rustige rit. Praattempo: dit is het fundament onder de Horn.', 'Rustig rijden. Saai? Zo bouw je de motor voor 4.600 hoogtemeters.']);
+    line = goodTxt + pick([`Rustige rit. Praattempo: dit is het fundament onder ${mainGoal().toWhat}.`, `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().hm.toLocaleString('nl-NL')} hoogtemeters.`]);
   }
   if (proposal && verdict.level !== 'groen') line = line.split('. ')[0] + '. Kijk hieronder wat ik voorstel.';
   if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort()}.`;
@@ -749,7 +762,8 @@ function hero(t, ctx) {
 
   const monthStart = `${t.slice(0, 8)}01`;
   const hm = climbed(monthStart, t);
-  const pct = Math.round((hm / MAIN_HM) * 100);
+  const g = mainGoal();
+  const pct = Math.round((hm / g.hm) * 100);
 
   const goal = (name, date, km, extra, past) => h('div', { class: `goal${past ? ' past' : ''}` },
     h('span', { class: 'goal-n' }, name),
@@ -761,23 +775,23 @@ function hero(t, ctx) {
       h('p', { class: 'hero-where' }, where)),
     h('div', { class: 'hero-count' },
       toEvent >= 0
-        ? [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? 'dag tot de Horn' : 'dagen tot de Horn')]
-        : [h('b', {}, '✓'), h('span', {}, 'Kitzbühel gereden')]),
+        ? [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
+        : [h('b', {}, '✓'), h('span', {}, `${g.short} gereden`)]),
     m ? h('div', { class: 'hero-mtn' }, m.svg) : null,
-    m ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), ` op weg naar ${HORN_M.toLocaleString('nl-NL')} m`) : null,
+    m ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), g.alt ? ` op weg naar ${g.alt.toLocaleString('nl-NL')} m` : ` op weg naar ${g.short}`) : null,
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     lastRideNote(t),
     h('div', { class: 'goals' },
       s.midDate ? goal(s.midName, s.midDate, s.midKm, toMid > 0 ? `, nog ${toMid} dagen` : toMid === 0 ? ', vandaag' : '', toMid < 0) : null,
-      goal('Kitzbühel', s.eventDate, MAIN_KM, `, ${MAIN_HM.toLocaleString('nl-NL')} hm`, toEvent < 0)),
+      goal(g.short, s.eventDate, g.km, `, ${g.hm.toLocaleString('nl-NL')} hm`, toEvent < 0)),
     h('div', { class: 'climb' },
       h('div', { class: 'climb-t' }, h('span', {}, 'Geklommen deze maand'), h('b', {}, `${hm.toLocaleString('nl-NL')} m`)),
-      h('div', { class: 'climb-bar', role: 'img', 'aria-label': `${pct} procent van de hoogtemeters van Kitzbühel` },
+      h('div', { class: 'climb-bar', role: 'img', 'aria-label': `${pct} procent van de hoogtemeters van ${g.short}` },
         h('span', { style: `width:${Math.min(100, pct)}%` }),
         pct > 100 ? h('span', { class: 'climb-over', style: `width:${Math.min(100, pct - 100)}%` }) : null),
       h('p', { class: 'climb-s' }, pct >= 100
-        ? `Dat is ${num(hm / MAIN_HM, 1)} keer Kitzbühel. Knap.`
-        : `${pct}% van de ${MAIN_HM.toLocaleString('nl-NL')} hoogtemeters van Kitzbühel.`)));
+        ? `Dat is ${num(hm / g.hm, 1)} keer ${g.short}. Knap.`
+        : `${pct}% van de ${g.hm.toLocaleString('nl-NL')} hoogtemeters van ${g.short}.`)));
 }
 
 // Datum, aftellen en waar je in het seizoen staat.
@@ -802,7 +816,7 @@ function topBar(t) {
   return h('header', { class: 'top' },
     h('div', { class: 'top-row' },
       h('h1', { class: 'date' }, cap(`${dayLong(t)} ${dateNice(t)}`)),
-      toEvent >= 0 ? h('p', { class: 'count' }, h('b', {}, String(toEvent)), toEvent === 1 ? ' dag tot Kitzbühel' : ' dagen tot Kitzbühel') : h('p', { class: 'count' }, 'Kitzbühel gereden')),
+      toEvent >= 0 ? h('p', { class: 'count' }, h('b', {}, String(toEvent)), toEvent === 1 ? ` dag tot ${mainGoal().short}` : ` dagen tot ${mainGoal().short}`) : h('p', { class: 'count' }, `${mainGoal().short} gereden`)),
     bar,
     h('p', { class: 'where' }, where));
 }
@@ -1106,7 +1120,7 @@ function viewProgress() {
   out.push(h('section', { class: 'fields' },
     tile('FTP', `${f} W`, ftpFromAthlete(data.athlete) ? 'uit intervals.icu' : 'uit instellingen'),
     tile('Gewicht', `${num(weight, 1)} kg`, wt ? dateNice(wt.date) : 'uit instellingen'),
-    tile('W/kg', num(f / weight, 2), 'Horn: hoe hoger hoe beter')));
+    tile('W/kg', num(f / weight, 2), 'bergop: hoe hoger hoe beter')));
 
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
   if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2f8a57', values: wts }], { labels: lab })));
@@ -1185,7 +1199,15 @@ function viewSettings() {
   const changed = () => { save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); };
   out.push(card('Doel',
     field('Naam', inp('eventName')),
-    field('Datum van de tocht', inp('eventDate', 'date'), 'De datum voor 2027 is nog niet bekend; zet hem goed zodra hij er is.'),
+    field('Korte naam', inp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),
+    field('Datum van de tocht', inp('eventDate', 'date'), 'Weet je de datum nog niet precies? Zet hem goed zodra hij bekend is.'),
+    h('div', { class: 'two' },
+      field('Afstand in km', inp('eventKm', 'number')),
+      field('Hoogtemeters', inp('eventHm', 'number'))),
+    h('div', { class: 'two' },
+      field('De top', inp('summitName'), 'Waar je naartoe rijdt, zoals "Horn". Leeg mag.'),
+      field('Hoogte van de top in m', inp('summitAlt', 'number'))),
+    h('p', { class: 'muted small' }, 'Afstand en hoogtemeters bepalen hoe lang de langste ritten worden, de duur van de tochtdag en de klimteller op het voorblad.'),
     field('Start van het plan', inp('planStart', 'date')),
     field('FTP (als intervals.icu er geen heeft)', inp('ftp', 'number')),
     field('Gewicht in kg (als intervals.icu er geen heeft)', inp('weight', 'number'))));
@@ -1195,7 +1217,7 @@ function viewSettings() {
     onclick: () => { if (s.midKm !== km) { s.midKm = km; changed(); } },
   }, h('span', { class: 'segl' }, `${km} km`), h('span', { class: 'segh' }, km === 150 ? 'ongeveer 6 uur' : 'ongeveer 9,5 uur'))));
   out.push(card('Tussendoel',
-    h('p', { class: 'muted small' }, 'Een toertocht onderweg naar Kitzbühel. De lange ritten in de weken ervoor groeien naar deze afstand toe, en de week erna is een herstelweek.'),
+    h('p', { class: 'muted small' }, `Een toertocht onderweg naar ${mainGoal().short}. De lange ritten in de weken ervoor groeien naar deze afstand toe, en de week erna is een herstelweek.`),
     field('Naam', inp('midName')),
     field('Datum', inp('midDate', 'date'), 'De Amstel Gold Race Tourversie is meestal de zaterdag voor de wedstrijd. Zet de datum goed zodra hij bekend is.'),
     h('div', { class: 'field' }, h('span', {}, 'Afstand'), kmSeg)));

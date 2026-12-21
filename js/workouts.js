@@ -281,9 +281,9 @@ const OTHER = {
     const km = spec.km || 216;
     const minutes = Math.round(((km / 25) * 60) / 15) * 15;
     const text = spec.mid
-      ? `Je tussendoel, ${km} km. Generale repetitie voor Kitzbühel: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo. Kijk na afloop hoe je rug het vond.`
-      : 'De dag waar je voor traint. Rustig starten, eten vanaf het eerste uur, en de Horn op je eigen tempo.';
-    return { key: 'event', kind: 'event', hard: true, sport: 'Ride', minutes, load: 0, name: spec.name || 'Kitzbüheler Radmarathon', text, spec };
+      ? `Je tussendoel, ${km} km. Generale repetitie voor ${spec.main || 'de grote tocht'}: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo. Kijk na afloop hoe je rug het vond.`
+      : `De dag waar je voor traint: ${km} km${spec.hm ? `, ${spec.hm.toLocaleString('nl-NL')} hoogtemeters` : ''}. Rustig starten, eten vanaf het eerste uur, en ${spec.top ? `de ${spec.top}` : 'de laatste klim'} op je eigen tempo.`;
+    return { key: 'event', kind: 'event', hard: true, sport: 'Ride', minutes, load: 0, name: spec.name || 'De tocht', text, spec };
   },
 };
 

@@ -450,3 +450,7 @@ nav button.on svg { stroke-width: 2.1; }
   .pht-taper { color: #a882dc; }
   .pht-race { color: #f5c84c; }
 }
+
+/* twee velden naast elkaar in Instellen */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.two .field { min-width: 0; }

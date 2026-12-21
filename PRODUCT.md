@@ -37,7 +37,7 @@ Adaptieve trainingsapps sturen op vermogen en vermoeidheid. Deze app stuurt eers
 - De rug kent drie standen: goed, matig, slecht. De stand blijft staan tot de gebruiker hem verandert.
 - Vaste coachregels: nooit twee zware dagen achter elkaar; gym nooit op de dag vóór een zware training; matige rug betekent alleen rustig fietsen; slechte rug betekent geen rit.
 - Demo-modus met verzonnen data als er geen sleutel is.
-- Open beslissing: de app is nu ingericht op de Kitzbüheler Radmarathon (naam, afstand en hoogtemeters staan deels vast in de tekst). Of vrienden een eigen tocht moeten kunnen kiezen, is nog niet beslist.
+- Besloten: het hoofddoel is helemaal instelbaar (naam, korte naam, datum, afstand, hoogtemeters, de top en zijn hoogte). Kitzbühel is de standaard. De naam van de app blijft Kitzbühel Coach.
 
 ## Brand Commitments
 

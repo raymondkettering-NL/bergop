@@ -7,6 +7,11 @@ import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dat
 export const DEFAULT_SETTINGS = {
   eventName: 'Kitzbüheler Radmarathon',
   eventDate: '2027-09-05',
+  eventShort: 'Kitzbühel', // korte naam voor labels
+  eventKm: 216,
+  eventHm: 4600,
+  summitName: 'Horn', // de top waar je naartoe rijdt; leeg = de korte naam
+  summitAlt: 1996,
   planStart: '2027-01-04',
   ftp: 235,
   weight: 104,
@@ -35,7 +40,7 @@ export const MAIN_HM = 4600;
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
   opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Twee kwaliteitstrainingen per week.' },
-  specifiek: { name: 'Specifiek', goal: 'Lange ritten en lange klimblokken, zoals in Kitzbühel. In vrije weken groeit de lange rit naar 6 uur.' },
+  specifiek: { name: 'Specifiek', goal: 'Lange ritten en lange klimblokken, zoals op de dag zelf. In vrije weken groeit de lange rit naar ongeveer 70% van de tocht, hooguit 6 uur.' },
   taper: { name: 'Taper', goal: 'Minder volume, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Eventweek', goal: 'Openers, rust en de tocht.' },
 };
@@ -124,8 +129,10 @@ function longTarget(week, settings) {
     const t = goal * (1 - (week.toMid - 1) * 0.12);
     return Math.round(Math.max(150, t) / 15) * 15;
   }
-  if (week.phase === 'specifiek') return Math.min(360, 180 + 30 * week.hardIdx);
-  if (week.phase === 'opbouw') return Math.min(210, 150 + 15 * week.hardIdx);
+  // De langste rit groeit naar ongeveer 70% van de verwachte tijd van de tocht, hooguit 6 uur.
+  const cap = Math.min(360, Math.max(150, Math.round((eventMinutes(settings.eventKm || MAIN_KM) * 0.7) / 15) * 15));
+  if (week.phase === 'specifiek') return Math.min(cap, 180 + 30 * week.hardIdx);
+  if (week.phase === 'opbouw') return Math.min(cap, 210, 150 + 15 * week.hardIdx);
   return 0;
 }
 
@@ -186,7 +193,7 @@ export function generateWeek(week, settings, level = 1) {
     if (last) add(last, 'ride', { fn: 'openers', min: 40 });
     const earlier = before.filter((x) => last && x.d <= last.d - 2);
     if (earlier.length) add(earlier[earlier.length - 1], 'ride', { fn: 'z2', min: Math.min(60, earlier[earlier.length - 1].avail) });
-    add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, km: MAIN_KM, indoor: false });
+    add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, km: settings.eventKm || MAIN_KM, hm: settings.eventHm || MAIN_HM, top: settings.summitName || '', indoor: false });
     return { week, days };
   }
 
@@ -280,7 +287,7 @@ function midWeek(week, days, settings, add) {
   if (last) add(last, 'ride', { fn: 'openers', min: 40 });
   const early = before.filter((x) => last && x.d <= last.d - 2);
   if (early.length) add(early[0], 'ride', { fn: 'sweetspot', min: Math.min(60, early[0].avail) });
-  add(days[ev], 'ride', { fn: 'event', name: settings.midName, km: settings.midKm, mid: true, indoor: false });
+  add(days[ev], 'ride', { fn: 'event', name: settings.midName, km: settings.midKm, mid: true, main: settings.eventShort || 'de grote tocht', indoor: false });
   const after = days.find((x) => x.d > ev && x.avail >= 30);
   if (after) add(after, 'ride', { fn: 'recovery', min: 45 });
   if (ev >= 3) add(days[0], 'gym', { fn: 'mat' });
