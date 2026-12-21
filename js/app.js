@@ -405,11 +405,27 @@ function toast(text, bad = false) {
   setTimeout(() => el.remove(), bad ? 6000 : 3000);
 }
 
+// Opnieuw tekenen zonder dat je je plek kwijtraakt: alleen bij een ander tabblad naar boven.
+// Het veld waar je op stond krijgt de focus terug (zelfde volgorde = zelfde veld).
+const FOCUSABLE = 'input, select, textarea, button, a[href], summary';
+let renderedTab = null;
+function keepPlace(root, build) {
+  const all = [...root.querySelectorAll(FOCUSABLE)];
+  const idx = all.indexOf(document.activeElement);
+  const open = [...root.querySelectorAll('details')].map((d) => d.open);
+  build();
+  [...root.querySelectorAll('details')].forEach((d, i) => { if (open[i]) d.open = true; });
+  if (idx >= 0) root.querySelectorAll(FOCUSABLE)[idx]?.focus({ preventScroll: true });
+}
+
 function render() {
   document.title = (state.settings.appName || 'Bergop').trim() || 'Bergop';
   for (const b of $nav.querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
-  $main.replaceChildren(...[banner(), VIEWS[tab]()].flat().filter(Boolean));
-  window.scrollTo(0, 0);
+  const same = renderedTab === tab;
+  const y = window.scrollY;
+  keepPlace($main, () => $main.replaceChildren(...[banner(), VIEWS[tab]()].flat().filter(Boolean)));
+  window.scrollTo(0, same ? y : 0);
+  renderedTab = tab;
   if (wiz) renderWizard(); // de wizard toont dezelfde instellingen: houd hem bij
 }
 
@@ -1642,7 +1658,8 @@ function renderWizard() {
   }
   const n = WIZ.length; const st = WIZ[wiz.step]; const last = wiz.step === n - 1;
   const go = (k) => { wiz.step = Math.min(n - 1, Math.max(0, wiz.step + k)); renderWizard(); d.scrollTop = 0; };
-  d.replaceChildren(
+  const top = d.scrollTop;
+  keepPlace(d, () => d.replaceChildren(
     h('div', { class: 'wiz-top' },
       h('p', { class: 'wiz-n' }, `Stap ${wiz.step + 1} van ${n}`),
       h('button', { class: 'linkbtn', onclick: closeWizard }, 'Sluiten')),
@@ -1656,7 +1673,8 @@ function renderWizard() {
       h('button', { class: 'btn primary', onclick: () => {
         if (!last) return go(1);
         closeWizard(); tab = 'vandaag'; render(); toast('Je plan staat klaar');
-      } }, last ? 'Klaar' : 'Volgende')));
+      } }, last ? 'Klaar' : 'Volgende'))));
+  d.scrollTop = top; // na een wijziging op dezelfde plek blijven
 }
 
 const VIEWS = { vandaag: viewToday, week: viewWeekTab, plan: viewPlan, voortgang: viewProgress, logboek: viewLog, instellingen: viewSettings };
