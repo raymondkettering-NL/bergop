@@ -100,7 +100,7 @@ export class DemoApi {
               name: session.name, moving_time: session.minutes * 60, icu_training_load: l,
               total_elevation_gain: ride ? Math.round(session.minutes * hmPerMin * (0.7 + rand() * 0.6)) : 0,
               distance: ride ? Math.round(session.minutes * (session.indoor ? 470 : 430)) : 0,
-              ...(ride ? { average_heartrate: hr, lthr: 160, icu_weighted_avg_watts: Math.round(235 * iF * (0.94 + rand() * 0.12)) } : {}),
+              ...(ride ? { average_heartrate: hr, lthr: 160, icu_weighted_avg_watts: Math.round(240 * iF * (0.94 + rand() * 0.12)) } : {}),
             });
           }
         }
@@ -118,13 +118,13 @@ export class DemoApi {
         rampRate: Math.round((ctl - prevCtl) * 7 * 10) / 10,
         hrv: Math.round(52 + rand() * 12 - (atl - ctl > 15 ? 8 : 0)),
         sleepSecs: Math.round((6 + rand() * 2.2) * 3600),
-        weight: Math.round((104 - days * 0.025 + rand() * 0.6) * 10) / 10,
+        weight: Math.round((78 - days * 0.02 + rand() * 0.6) * 10) / 10,
         restingHR: Math.round(52 + rand() * 5),
       });
     }
   }
 
-  async athlete() { return { id: 'demo', name: 'Demo', sportSettings: [{ types: ['Ride', 'VirtualRide'], ftp: 238 }] }; }
+  async athlete() { return { id: 'demo', name: 'Demo', sportSettings: [{ types: ['Ride', 'VirtualRide'], ftp: 240 }] }; }
   async wellness(oldest, newest) { return this.well.filter((w) => w.id >= oldest && w.id <= newest); }
   async activities(oldest, newest) {
     return this.acts.filter((a) => a.start_date_local.slice(0, 10) >= oldest && a.start_date_local.slice(0, 10) <= newest);

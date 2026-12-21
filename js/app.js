@@ -59,6 +59,8 @@ function fixKitz(s) {
   if (s?.eventShort === 'Kitzbühel' && Number(s.eventHm) === 4600 && Number(s.summitAlt) === 1996) {
     s.eventHm = 4400; s.summitAlt = 1670;
   }
+  // Oude standaardwaarden voor FTP en gewicht (van de maker) weghalen: dan komen ze uit intervals.icu.
+  if (s && hash(`${s.ftp}|${s.weight}`) === '11mi6k0') { s.ftp = null; s.weight = null; }
   return s;
 }
 
@@ -666,7 +668,7 @@ function workoutDetail(sess) {
         hr ? h('td', { class: 'num' }, `${lo} tot ${hi}%`)
           : h('td', { class: 'num' }, st.from != null ? `${st.from} tot ${st.to}%` : `${st.p}%`),
         hr ? h('td', { class: 'num w' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '')
-          : h('td', { class: 'num w' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`)));
+          : h('td', { class: 'num w' }, !f ? '' : st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`)));
     }
   }
   return h('div', { class: 'detail' },
@@ -1564,9 +1566,9 @@ function viewProgress() {
   const wt = latestWell('weight');
   const weight = wt?.value || state.settings.weight;
   out.push(h('section', { class: 'fields' },
-    tile('FTP', `${f} W`, ftpFromAthlete(data.athlete) ? 'uit intervals.icu' : 'uit instellingen'),
-    tile('Gewicht', `${num(weight, 1)} kg`, wt ? dateNice(wt.date) : 'uit instellingen'),
-    tile('W/kg', num(f / weight, 2), 'bergop: hoe hoger hoe beter')));
+    tile('FTP', f ? `${f} W` : '–', f ? (ftpFromAthlete(data.athlete) ? 'uit intervals.icu' : 'uit instellingen') : 'nog niet bekend'),
+    tile('Gewicht', weight ? `${num(weight, 1)} kg` : '–', weight ? (wt ? dateNice(wt.date) : 'uit instellingen') : 'nog niet bekend'),
+    tile('W/kg', f && weight ? num(f / weight, 2) : '–', f && weight ? 'bergop: hoe hoger hoe beter' : 'vul FTP en gewicht in bij Instellen')));
   const horn = hornCard(t);
   if (horn) out.push(horn);
 
@@ -1820,7 +1822,7 @@ function settingsChanged() {
 
 const sInp = (key, type = 'text', extra = {}) => h('input', {
   type, value: String(state.settings[key] ?? ''), ...extra,
-  onchange: (e) => { state.settings[key] = type === 'number' ? Number(e.target.value) : e.target.value; settingsChanged(); },
+  onchange: (e) => { state.settings[key] = type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; settingsChanged(); },
 });
 
 // Koppelen met intervals.icu, ook voor wie niet technisch is: drie stappen, een plakknop,
