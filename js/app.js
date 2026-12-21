@@ -2097,12 +2097,19 @@ function planSummary() {
 }
 
 function partBody() {
+  // Komt de waarde uit intervals.icu, dan staat hij hier grijs: aanpassen doe je daar.
+  const icuFtp = ftpFromAthlete(data.athlete);
+  const icuWt = latestWell('weight');
+  const fromIcu = (v, unit) => h('input', { type: 'text', value: `${num(v, unit === 'kg' ? 1 : 0)} ${unit}`, disabled: true, class: 'from-icu' });
   return [
     h('div', { class: 'two' },
-      sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric' }), 'Als intervals.icu er geen heeft', 'ftp'),
-      sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal' }), 'Als intervals.icu er geen heeft')),
+      icuFtp ? sField('FTP in watt', fromIcu(icuFtp, 'W'), 'Uit intervals.icu. Pas hem daar aan.', 'ftp')
+        : sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric', placeholder: 'Bijvoorbeeld 220' }), 'Als intervals.icu er geen heeft', 'ftp'),
+      icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
+        : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: 'Bijvoorbeeld 80' }), 'Als intervals.icu er geen heeft')),
   ];
 }
+
 
 function partMids() {
   const s = state.settings;
