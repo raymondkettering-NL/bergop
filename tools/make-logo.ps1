@@ -1,6 +1,7 @@
-# Maakt logo-512.png: de berg van het app-icoon met daaronder "bergop.cc".
+# Maakt het logo: de berg met daaronder "bergop.cc". Ook de beginschermiconen:
+#   -Size 180 -Out icon-180.png   en   -Size 512 -Out icon-512.png
 # Voor de app-pagina bij intervals.icu en andere plekken waar een vierkant logo nodig is.
-param([string]$Root = (Split-Path -Parent $PSScriptRoot), [int]$Size = 512)
+param([string]$Root = (Split-Path -Parent $PSScriptRoot), [int]$Size = 512, [string]$Out = "logo-512.png")
 Add-Type -AssemblyName System.Drawing
 
 $bmp = New-Object System.Drawing.Bitmap $Size, $Size
@@ -45,7 +46,7 @@ $y = 346 * $k
 $g.DrawString('bergop', $font, $snow, [float]$x, [float]$y, $fmt)
 $g.DrawString('.cc', $font, $orange, [float]($x + $w1), [float]$y, $fmt)
 
-$out = Join-Path $Root 'logo-512.png'
+$out = Join-Path $Root $Out
 $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose()
 "Logo gemaakt: $out (lettertype $fam, $pt px)"
