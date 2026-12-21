@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
     kids: [0, 60, 0, 60, 0, 60, 90], // minuten per dag, ma t/m zo, binnen op de trainer
     free: [0, 60, 0, 60, 0, 75, 150],
   },
+  gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
   athleteId: '0',
   // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
@@ -309,8 +310,10 @@ export function generateWeek(week, settings, level = 1) {
 
   // Gym: nooit op de dag vóór een zware training of lange rit (spierpijn).
   // Liefst op een rustige dag; lukt dat niet, dan na de rit op een zware dag.
-  const gymFn = week.recovery || week.phase === 'taper' ? 'mat' : 'gym';
-  const count = week.phase === 'taper' ? 1 : settings.gymDays.length;
+  // gymMode: 'gym' = sportschool (kracht en core), 'mat' = thuis alleen core, 'none' = geen.
+  const mode = settings.gymMode || 'gym';
+  const gymFn = mode === 'mat' || week.recovery || week.phase === 'taper' ? 'mat' : 'gym';
+  const count = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : settings.gymDays.length;
   const isHard = (d) => hard.has(d);
   const allowed = (d) => gymFn === 'mat' || !isHard(d + 1);
   const best = (d) => gymFn === 'mat' || (!isHard(d) && !isHard(d + 1));
@@ -342,7 +345,7 @@ function midWeek(week, days, settings, add) {
   add(days[ev], 'ride', { fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'de grote tocht', indoor: false });
   const after = days.find((x) => x.d > ev && x.avail >= 30);
   if (after) add(after, 'ride', { fn: 'recovery', min: 45 });
-  if (ev >= 3) add(days[0], 'gym', { fn: 'mat' });
+  if (ev >= 3 && settings.gymMode !== 'none') add(days[0], 'gym', { fn: 'mat' });
   return { week, days };
 }
 

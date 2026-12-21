@@ -478,6 +478,15 @@ t('Horn-test: schuift om tussendoelen heen en verdwijnt bij een ander doel', () 
   eq(season(s3).filter((w) => w.hornTest).length, 0, 'geen Horn-test bij de Marmotte');
 });
 
+t('Kracht en core: geen = niets, thuis = alleen de mat', () => {
+  const slots = (mode) => { const s2 = { ...structuredClone(S), gymMode: mode }; return season(s2).map((w) => generateWeek(w, s2, 1)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.slot === 'gym'); };
+  eq(slots('none').length, 0, 'geen');
+  const mat = slots('mat');
+  ok(mat.length > 0, 'thuis heeft matdagen');
+  ok(mat.every((x) => x.spec.fn === 'mat'), 'thuis alleen mat');
+  ok(slots('gym').some((x) => x.spec.fn === 'gym'), 'sportschool heeft gym');
+});
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results };

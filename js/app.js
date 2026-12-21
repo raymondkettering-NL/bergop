@@ -2094,11 +2094,32 @@ function partWeek() {
     s.kidsMode === 'alternate' ? sField('Een maandag waarop een drukke week begint', sInp('kidsAnchor', 'date')) : null,
     s.kidsMode !== 'always' ? grid('free', 'Vrije week: minuten per dag') : null,
     grid('kids', 'Drukke week: minuten per dag (binnen)'),
-    h('div', { class: 'field' }, h('span', {}, 'Gymdagen'), h('div', { class: 'row wrap' }, dayNames.map((dn, i) => h('label', { class: 'check' }, h('input', {
-      type: 'checkbox', checked: s.gymDays.includes(i),
-      onchange: (e) => { s.gymDays = e.target.checked ? [...s.gymDays, i].sort() : s.gymDays.filter((x) => x !== i); settingsChanged(); },
-    }), dn)))),
+    gymField(),
     hoursOverview(),
+  ];
+}
+
+// Kracht en core naast het fietsen: in de sportschool, thuis alleen de matoefeningen, of niet.
+const GYM_MODES = [
+  ['gym', 'Sportschool', 'Een krachtcircuit (zoals EGYM: chest press, seated row, leg press, back extension) met daarna 10 minuten core op de mat. Goed voor je rug en romp op lange ritten.'],
+  ['mat', 'Thuis', 'Alleen de matoefeningen: bird dog, zijplank, McGill curl-up, glute bridge. Een kwartier, geen apparaten nodig.'],
+  ['none', 'Geen', 'Geen kracht of core in je schema. Alleen fietsen.'],
+];
+function gymField() {
+  const s = state.settings;
+  const mode = s.gymMode || 'gym';
+  const seg = h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Kracht en core' }, GYM_MODES.map(([k, l]) => h('button', {
+    class: `segb${mode === k ? ' on' : ''}`, role: 'radio', 'aria-checked': mode === k ? 'true' : 'false',
+    onclick: () => { if (mode !== k) { s.gymMode = k; settingsChanged(); } },
+  }, h('span', { class: 'segl' }, l))));
+  return [
+    h('div', { class: 'field' }, h('span', {}, 'Kracht en core'), seg,
+      h('small', { class: 'muted' }, GYM_MODES.find(([k]) => k === mode)[2])),
+    mode === 'none' ? null : h('div', { class: 'field' }, h('span', {}, mode === 'mat' ? 'Op welke dagen' : 'Gymdagen'),
+      h('div', { class: 'row wrap' }, dayNames.map((dn, i) => h('label', { class: 'check' }, h('input', {
+        type: 'checkbox', checked: s.gymDays.includes(i),
+        onchange: (e) => { s.gymDays = e.target.checked ? [...s.gymDays, i].sort() : s.gymDays.filter((x) => x !== i); settingsChanged(); },
+      }), dn)))),
   ];
 }
 
