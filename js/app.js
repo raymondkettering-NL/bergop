@@ -6,6 +6,7 @@ import {
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete } from './api.js';
 import { clientId, startLogin, finishLogin } from './oauth.js';
+import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 
@@ -883,30 +884,42 @@ function mountain(t, all) {
     svg.append(svgEl('rect', { class: `mtn-ph ph-${p}`, x: X(a), y: H - 6, width: Math.max(0, X(b) - X(a) - 1.5), height: 4, rx: 1 }));
   }
   svg.append(svgEl('path', { class: 'mtn-done', d: line(done) }));
-  // Tussendoel en top.
-  // Liggen twee doelen dicht bij elkaar, dan gaat het label dat zou overlappen een
-  // verdieping hoger, op een langere stok. Breedte geschat: ~6,3 px per teken bij 11 px.
+  // Tussendoelen als in een etappeprofiel: een rondje op de lijn, een kort streepje
+  // en de naam rechtop. Liefst boven de lijn; is daar geen plek (te dicht bij de rand
+  // of bij het label van de top), dan onder de lijn, in de berg. Staan twee doelen vlak
+  // naast elkaar, dan schuift het tweede label een stukje op. De km staan op de kaartjes.
   const g = mainGoal();
-  const flags = midGoals(s).filter((m) => m.date > first && m.date < last)
-    .map((m) => ({ f: fx(m.date), label: `${midShort(m.name)} ${m.km}`, cls: m.date < t ? 'past' : '' }));
-  flags.push({ f: 1, label: g.alt ? `${g.top || g.short} ${g.alt.toLocaleString('nl-NL')} m` : (g.top || g.short), cls: 'summit' });
-  flags.sort((a, b) => a.f - b.f);
-  const placed = []; const labels = [];
-  for (const fl of flags) {
-    const x = X(fl.f); const w = fl.label.length * 6.3 + 4;
-    const end = fl.f > 0.85;
-    const lo = end ? x - 4 - w : x - w / 2; const hi = lo + w;
-    let tier = 0;
-    while (tier < 3 && placed.some((p) => p.tier === tier && lo < p.hi && hi > p.lo)) tier++;
-    placed.push({ tier, lo, hi });
-    const y = Y(fl.f); const pole = 20 + tier * 22;
-    svg.append(svgEl('g', { class: `mtn-flag ${fl.cls}` },
-      svgEl('line', { x1: x, y1: y, x2: x, y2: y - pole }),
-      svgEl('path', { d: `M${x} ${y - pole}l11 4l-11 4z` })));
-    labels.push(svgEl('text', { class: `mtn-label ${fl.cls}`, x: x + (end ? -4 : 0), y: y - pole - 5, 'text-anchor': end ? 'end' : 'middle' }, fl.label));
+  const CH = 5.4; // geschatte breedte per teken bij 10 px
+  const sx = X(1); const sy = Y(1);
+  const sumName = g.top || g.short; const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
+  const sumLo = sx - 12 - (sumName.length + sumAlt.length) * 5.9;
+  const fit = (txt, room) => (txt.length * CH <= room ? txt : `${txt.slice(0, Math.max(1, Math.floor(room / CH) - 1))}…`);
+  const mids = midGoals(s).filter((m) => m.date > first && m.date < last)
+    .map((m) => ({ f: fx(m.date), name: midShort(m.name), past: m.date < t }))
+    .sort((a, b) => a.f - b.f);
+  const marks = []; const labels = []; let prevTx = -99;
+  for (const m of mids) {
+    const x = X(m.f); const y = Y(m.f);
+    const tx = Math.max(x + 3.5, prevTx + 12); prevTx = tx;
+    const need = m.name.length * CH;
+    // Boven: van y-12 omhoog tot de rand, en niet door het label van de top.
+    const ceiling = tx + 2 > sumLo ? sy - 6 : 4;
+    const roomUp = y - 12 - ceiling;
+    const roomDown = H - 10 - (y + 10);
+    const up = need <= roomUp || roomUp >= roomDown;
+    const txt = fit(m.name, up ? roomUp : roomDown);
+    const ty = up ? y - 12 : y + 10 + txt.length * CH;
+    marks.push(svgEl('g', { class: `mtn-mark${m.past ? ' past' : ''}` },
+      svgEl('line', up ? { x1: x, y1: y - 4, x2: tx - 3.5, y2: y - 10 } : { x1: x, y1: y + 4, x2: tx - 3.5, y2: y + 8 }),
+      svgEl('circle', { cx: x, cy: y, r: 2.6 })));
+    labels.push(svgEl('text', { class: `mtn-label${m.past ? ' past' : ''}`, x: tx, y: ty, transform: `rotate(-90 ${tx} ${ty})` }, txt));
   }
-  // Labels na alle stokken, zodat een stok nooit door een label loopt.
-  svg.append(...labels);
+  marks.push(svgEl('g', { class: 'mtn-flag summit' },
+    svgEl('line', { x1: sx, y1: sy, x2: sx, y2: sy - 18 }),
+    svgEl('path', { d: `M${sx} ${sy - 18}l-9 3.5l9 3.5z` })));
+  labels.push(svgEl('text', { class: 'mtn-label summit', x: sx - 12, y: sy - 11, 'text-anchor': 'end' },
+    sumName, sumAlt ? svgEl('tspan', { class: 'mtn-km' }, sumAlt) : null));
+  svg.append(...marks, ...labels);
   // Jij.
   svg.append(svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
   const topM = g.alt || g.hm;
@@ -987,9 +1000,11 @@ function hero(t, ctx) {
   const g = mainGoal();
   const pct = Math.round((hm / g.hm) * 100);
 
-  const goal = (name, date, km, extra, past) => h('div', { class: `goal${past ? ' past' : ''}` },
-    h('span', { class: 'goal-n' }, name),
-    h('span', { class: 'goal-d' }, past ? `Gereden op ${dateNice(date)}` : `${cap(dateNice(date))}, ${km} km${extra}`));
+  // Doelkaartje: naam op één regel, de datum eronder, onderaan afstand en wat er nog komt.
+  const goal = (name, date, left, right, past) => h('div', { class: `goal${past ? ' past' : ''}` },
+    h('span', { class: 'goal-n', title: name }, name),
+    h('span', { class: 'goal-d' }, past ? `Gereden op ${dateNice(date)}` : cap(`${dayShort(date)} ${dateNice(date)}`)),
+    past ? null : h('span', { class: 'goal-f' }, h('span', {}, left), right ? h('b', {}, right) : null));
 
   return h('header', { class: 'hero' },
     h('p', { class: 'hero-brand' }, 'Bergop'),
@@ -1005,8 +1020,8 @@ function hero(t, ctx) {
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     lastRideNote(t),
     h('div', { class: 'goals' },
-      mg ? goal(mg.name, mg.date, mg.km, toMid > 0 ? `, nog ${toMid} dagen` : toMid === 0 ? ', vandaag' : '', toMid < 0) : null,
-      goal(g.short, s.eventDate, g.km, `, ${g.hm.toLocaleString('nl-NL')} hm`, toEvent < 0)),
+      mg ? goal(mg.name, mg.date, `${mg.km} km`, toMid > 1 ? `nog ${toMid} dagen` : toMid === 1 ? 'morgen' : toMid === 0 ? 'vandaag' : '', toMid < 0) : null,
+      goal(g.short, s.eventDate, `${g.km} km`, `${g.hm.toLocaleString('nl-NL')} hm`, toEvent < 0)),
     h('div', { class: 'climb' },
       h('div', { class: 'climb-t' }, h('span', {}, 'Geklommen deze maand'), h('b', {}, `${hm.toLocaleString('nl-NL')} m`)),
       h('div', { class: 'climb-bar', role: 'img', 'aria-label': `${pct} procent van de hoogtemeters van ${g.short}` },
@@ -1855,9 +1870,43 @@ function partInjury() {
   ];
 }
 
+// Kies een bekende tocht: vult naam, datum, afstand, hoogtemeters en de top in.
+// Elke route is een eigen keuze. Daarna blijft alles met de hand aan te passen.
+const routeLabel = (ev, r) => (ev.routes.length > 1 && r.label && r.label !== `${r.km} km` ? `${ev.name}, ${r.label}` : ev.name);
+const routeInfo = (r) => [r.km ? `${r.km} km` : '', r.hm ? `${r.hm.toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ');
+
+function eventPicker(list, { onPick, placeholder }) {
+  const opts = [];
+  list.forEach((ev, i) => ev.routes.forEach((r, j) => opts.push({ v: `${i}.${j}`, ev, r })));
+  const sel = h('select', {
+    'aria-label': placeholder,
+    onchange: (e) => {
+      const o = opts.find((x) => x.v === e.target.value);
+      if (o) onPick(o.ev, o.r);
+      e.target.value = '';
+    },
+  },
+  h('option', { value: '' }, placeholder),
+  opts.map((o) => h('option', { value: o.v },
+    `${routeLabel(o.ev, o.r)} (${[dateNice(o.ev.date) + (o.ev.confirmed ? '' : ', datum nog niet zeker'), routeInfo(o.r)].filter(Boolean).join(', ')})`)));
+  return sel;
+}
+
 function partGoal() {
   const s = state.settings;
+  const picked = EVENTS.main.find((ev) => ev.name === s.eventName);
   return [
+    sField('Kies een tocht', eventPicker(EVENTS.main, {
+      placeholder: 'Kies uit de lijst, of vul hieronder zelf in',
+      onPick: (ev, r) => {
+        Object.assign(s, {
+          eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? s.eventHm,
+          summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
+        });
+        settingsChanged();
+        if (r.hm == null) toast('De organisatie noemt geen hoogtemeters. Vul ze zelf in.');
+      },
+    }), picked && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
     sField('Naam', sInp('eventName')),
     sField('Korte naam', sInp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),
     sField('Datum van de tocht', sInp('eventDate', 'date'), 'Weet je de datum nog niet precies? Zet hem goed zodra hij bekend is.'),
@@ -1900,6 +1949,14 @@ function partMids() {
         if (!confirm(`${g.name || 'Dit tussendoel'} weghalen?`)) return;
         s.mids = s.mids.filter((x) => x !== g); settingsChanged();
       } }, 'Weghalen'))),
+    sField('Kies een bekende tocht', eventPicker(EVENTS.mids, {
+      placeholder: 'Kies een tussendoel uit de lijst',
+      onPick: (ev, r) => {
+        s.mids.push({ name: ev.name, date: ev.date, km: r.km });
+        settingsChanged();
+        toast(`${ev.name} toegevoegd`);
+      },
+    }), 'Of voeg met de knop hieronder een eigen tocht toe.'),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];
       s.mids.push({ name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: 150 });

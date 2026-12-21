@@ -337,20 +337,27 @@ nav button.on svg { stroke-width: 2.1; }
 .mtn-ring { fill: none; stroke: #f5c84c; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 2.4s ease-out infinite; }
 @keyframes ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.2); } }
 @media (prefers-reduced-motion: reduce) { .mtn-ring { animation: none; opacity: .5; } }
-.mtn-flag line { stroke: #eef3f1; stroke-width: 1.5; }
-.mtn-flag path { fill: #e0503c; }
-.mtn-flag.summit path { fill: #f5c84c; }
-.mtn-flag.past path { fill: #3e9a62; }
-.mtn-flag text, .mtn-label { fill: #eef3f1; font: 700 11px var(--num); paint-order: stroke; stroke: #1b2f38; stroke-width: 3px; stroke-linejoin: round; }
+.mtn-mark line { stroke: #eef3f1; stroke-opacity: .35; stroke-width: 1; }
+.mtn-mark circle { fill: #13232b; stroke: #eef3f1; stroke-width: 1.4; }
+.mtn-mark.past circle { fill: #6fd39a; stroke: #6fd39a; }
+.mtn-flag line { stroke: #f5c84c; stroke-width: 1.2; }
+.mtn-flag path { fill: #f5c84c; }
+.mtn-label { fill: #dfe8e5; font: 600 10px var(--num); letter-spacing: .02em; paint-order: stroke; stroke: #16262e; stroke-width: 2.5px; stroke-linejoin: round; }
+.mtn-label.past { fill: #9fd9b6; }
+.mtn-label.summit { fill: #f5c84c; font-size: 11px; }
+.mtn-km { fill: #8fa7a3; font-weight: 500; }
+.mtn-label.summit .mtn-km { fill: #d9b45a; }
 .mtn-ph.ph-basis { fill: var(--z2); } .mtn-ph.ph-opbouw { fill: var(--z3); } .mtn-ph.ph-specifiek { fill: var(--z5); }
 .mtn-ph.ph-taper { fill: var(--z7); } .mtn-ph.ph-race { fill: var(--signal); }
 .hero-alt { margin: 6px 0 0; font-size: 13px; color: #8fa9a6; }
 .hero-alt b { font: 700 15px var(--num); color: #f5c84c; }
 .coach { margin: 14px 0 16px; font: 600 21px/1.3 var(--text); color: #fff; text-wrap: pretty; max-width: 34ch; }
 .goals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.goal { padding: 10px 12px; border-radius: 10px; background: #ffffff0f; border: 1px solid #ffffff1a; }
-.goal-n { display: block; font: 700 17px var(--num); color: #fff; }
+.goal { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 9px; border-radius: 10px; background: #ffffff0f; border: 1px solid #ffffff1a; }
+.goal-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 700 17px/1.2 var(--num); color: #fff; overflow-wrap: anywhere; }
 .goal-d { display: block; font-size: 12.5px; color: #a9bfbc; margin-top: 2px; }
+.goal-f { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: auto; padding-top: 8px; font-size: 12.5px; color: #a9bfbc; white-space: nowrap; }
+.goal-f b { font: 600 13.5px var(--num); color: #f5c84c; }
 .goal.past { background: #3e9a6226; border-color: #3e9a6266; }
 .goal.past .goal-n::after { content: " ✓"; color: #6fd39a; }
 .climb { margin-top: 16px; }
