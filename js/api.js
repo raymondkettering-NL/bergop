@@ -140,3 +140,10 @@ export class DemoApi {
   }
   async deleteEvent(id) { this.evs = this.evs.filter((e) => e.id !== id); return null; }
 }
+
+// Drempelhartslag (LTHR) van het fietsprofiel, voor hartslagdoelen.
+export function lthrFromAthlete(a) {
+  const list = a?.sportSettings || [];
+  const ride = list.find((s) => (s.types || []).some((t) => /ride/i.test(t))) || list[0];
+  return ride?.lthr || null;
+}

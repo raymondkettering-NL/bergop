@@ -3,8 +3,8 @@ import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
-import { make, fmtHours, HIIT } from './workouts.js';
-import { IntervalsApi, DemoApi, ftpFromAthlete } from './api.js';
+import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
+import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete } from './api.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 
@@ -242,6 +242,9 @@ async function loadData() {
 }
 
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
+const lthr = () => lthrFromAthlete(data.athlete);
+// Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
+const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr() });
 
 function latestWell(field, upto = today()) {
   for (let d = upto, i = 0; i < 30; i++, d = addDays(d, -1)) {
@@ -404,6 +407,7 @@ function eventBody(date, sess) {
 }
 
 async function syncRange(from, days) {
+  rideCtx();
   if (!api) throw new Error('Geen koppeling met intervals.icu. Vul je API-sleutel in bij Instellingen.');
   const start = from < state.settings.planStart ? state.settings.planStart : from;
   const end = addDays(start, days - 1);
@@ -513,6 +517,7 @@ function keepPlace(root, build) {
 }
 
 function render() {
+  rideCtx();
   document.title = (state.settings.appName || 'Bergop').trim() || 'Bergop';
   $main.dataset.tab = tab; $nav.dataset.brand = document.title; // voor de laptopindeling
   for (const b of $nav.querySelectorAll('button')) {
@@ -594,6 +599,8 @@ function minutesLabel(m) {
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 function workoutDetail(sess) {
   const f = ftp();
+  const L = lthr();
+  const hr = !!sess.onHr;
   if (!sess.blocks) return h('pre', { class: 'text' }, sess.text);
   const split = zoneSplit(sess.blocks);
   const tot = Object.values(split).reduce((a, b) => a + b, 0);
@@ -604,11 +611,14 @@ function workoutDetail(sess) {
     for (const st of b.steps) {
       const mid = st.from != null ? (st.from + st.to) / 2 : st.p;
       const z = zoneOf(mid);
+      const [lo, hi] = hrBand(mid);
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
         h('td', { class: 'sw' }, h('span', { class: `swatch z${z.id}`, title: z.name })),
         h('td', { class: 'num' }, minutesLabel(st.m)),
-        h('td', { class: 'num' }, st.from != null ? `${st.from} tot ${st.to}%` : `${st.p}%`),
-        h('td', { class: 'num w' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`)));
+        hr ? h('td', { class: 'num' }, `${lo} tot ${hi}%`)
+          : h('td', { class: 'num' }, st.from != null ? `${st.from} tot ${st.to}%` : `${st.p}%`),
+        hr ? h('td', { class: 'num w' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '')
+          : h('td', { class: 'num w' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`)));
     }
   }
   return h('div', { class: 'detail' },
@@ -620,7 +630,9 @@ function workoutDetail(sess) {
     sess.notes?.length ? h('p', { class: 'note' }, sess.notes.join(' ')) : null,
     h('table', { class: 'sched' },
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Zone')), h('th', { scope: 'col', class: 'num' }, 'Duur'),
-        h('th', { scope: 'col', class: 'num' }, `% van je FTP (${f} W)`), h('th', { scope: 'col', class: 'num w' }, 'Vermogen'))),
+        hr ? h('th', { scope: 'col', class: 'num' }, `% van je drempelhartslag${L ? ` (${L})` : ''}`)
+          : h('th', { scope: 'col', class: 'num' }, `% van je FTP (${f} W)`),
+        h('th', { scope: 'col', class: 'num w' }, hr ? 'Hartslag' : 'Vermogen'))),
       h('tbody', {}, rows)));
 }
 
@@ -1497,7 +1509,7 @@ const INFO = {
   ]],
   trainer: ['Trainen op de trainer', [
     'De app zet de komende 14 dagen in je intervals.icu-kalender, elke keer dat je hem opent en direct na een wijziging. intervals.icu stuurt ze door naar MyWhoosh, Zwift of Rouvy, en naar je Garmin.',
-    'Zonder vermogensmeter op de buitenfiets staan intervallen binnen: die zijn in procenten van je FTP en buiten kun je die niet volgen. Rustige en lange ritten mogen buiten.',
+    'Zonder vermogensmeter op de buitenfiets staan intervallen binnen: die zijn in procenten van je FTP en buiten kun je die niet volgen. Rustige en lange ritten mogen buiten; die staan dan in hartslag, als procent van je drempelhartslag. In elke training staat ook je hartslag als back-up.',
   ]],
   week: ['Week en tijd', [
     'Hier geef je per dag aan hoeveel minuten je hooguit hebt. Dat is een plafond, geen opdracht: de app vult het nooit verder dan dit, behalve met de lange rit in de zomer.',
@@ -1845,10 +1857,14 @@ function partTrainer() {
           ? 'Geef Rouvy in intervals.icu toegang tot je kalender. Rouvy haalt de training van vandaag op als je de Rouvy-app opent.'
           : 'De trainingen staan alleen in je intervals.icu-kalender en op je Garmin.')),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.autoSync !== false, onchange: (e) => { s.autoSync = e.target.checked; settingsChanged(); } }), ' Automatisch bijwerken'),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.outdoorPower, onchange: (e) => { s.outdoorPower = e.target.checked; settingsChanged(); lastAutoSync = 0; autoSync(); } }), ' Vermogensmeter op de buitenfiets'),
-    h('small', { class: 'muted' }, s.outdoorPower
-      ? 'Intervallen kunnen ook buiten. Je Garmin geeft de wattages aan.'
-      : 'Intervallen staan binnen op de trainer, want ze zijn in % van je FTP. Rustige en lange ritten mogen buiten. Wil je toch buiten, tik dan bij de dag op "Toch buiten".'),
+    h('div', { class: 'field' }, h('span', { id: 'pm-q' }, 'Meet je buitenfiets vermogen?'),
+      h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'pm-q' }, [[true, 'Ja, met een vermogensmeter'], [false, 'Nee']].map(([v, l]) => h('button', {
+        class: `segb${!!s.outdoorPower === v ? ' on' : ''}`, role: 'radio', 'aria-checked': !!s.outdoorPower === v ? 'true' : 'false',
+        onclick: () => { if (!!s.outdoorPower !== v) { s.outdoorPower = v; settingsChanged(); lastAutoSync = 0; autoSync(); } },
+      }, h('span', { class: 'segl' }, l)))),
+      h('small', { class: 'muted' }, s.outdoorPower
+        ? 'Intervallen mogen ook buiten; je Garmin toont de wattages. In elke training staat ook je hartslag, als back-up.'
+        : 'Intervallen rijd je binnen, waar de trainer het vermogen meet. Buitenritten staan in hartslag, zodat je Garmin een doel toont dat hij kan meten.')),
     ls ? h('p', { class: `hint${ls.error ? ' bad' : ''}` }, ls.error
       ? `Laatste poging ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} mislukte: ${ls.error}`
       : `Laatst bijgewerkt ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}: ${ls.made} nieuw, ${ls.changed} gewijzigd, ${ls.removed} verwijderd.`) : null,

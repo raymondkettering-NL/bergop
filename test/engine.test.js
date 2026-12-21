@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn } from '../js/engine.js';
-import { make, HIIT } from '../js/workouts.js';
+import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 
@@ -132,6 +132,32 @@ t('tekstformaat voor intervals.icu', () => {
   ok(/^\dx$/m.test(w.text), 'geen herhaling');
   ok(/^- 12m 88%$/m.test(w.text), w.text);
   ok(/^- 10m ramp 50-68%$/m.test(w.text), 'geen ramp');
+});
+
+t('hartslag: buiten zonder vermogensmeter', () => {
+  setRideContext({ outdoorPower: false, lthr: 160 });
+  const w = make({ fn: 'z2', min: 90 });
+  ok(w.onHr, 'niet op hartslag');
+  ok(/^- 75m 69-83% LTHR$/m.test(w.text), w.text);
+  ok(!/^- .* \d+%$/m.test(w.text), 'nog vermogensstappen');
+  ok(w.notes.some((n) => n.includes('staat in hartslag')), 'uitleg ontbreekt');
+  const binnen = make({ fn: 'z2', min: 90, indoor: true });
+  ok(!binnen.onHr && /^- 75m 65%$/m.test(binnen.text), 'binnen hoort in vermogen');
+  ok(!make({ fn: 'ramptest', min: 40 }).onHr, 'test hoort binnen');
+});
+
+t('hartslag als back-up in elke rit', () => {
+  setRideContext({ outdoorPower: true, lthr: 160 });
+  const ss = make({ fn: 'sweetspot', min: 75, lvl: 1 });
+  ok(!ss.onHr && /^- 12m 88%$/m.test(ss.text), 'met vermogensmeter hoort het in watts');
+  const note = ss.notes.find((n) => n.startsWith('Hartslag als back-up'));
+  ok(note && note.includes('Sweet spot: 84-94% van je drempelhartslag (134-150 slagen)'), note);
+  const hiit = make({ fn: 'hiit', v: '3030', lvl: 1, min: 35, indoor: true });
+  ok(hiit.notes.some((n) => n.includes('op gevoel')), 'korte blokken horen op gevoel');
+  for (const fn of ['z2', 'long', 'tempo', 'threshold', 'vo2', 'climb', 'openers', 'recovery']) {
+    ok(make({ fn, min: 90, lvl: 1, phase: 'opbouw', indoor: true }).notes.some((n) => n.startsWith('Hartslag als back-up')), `${fn} mist back-up`);
+  }
+  setRideContext({ outdoorPower: false, lthr: null });
 });
 
 t('advies: rugscore', () => {

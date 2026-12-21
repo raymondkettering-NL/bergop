@@ -15,9 +15,48 @@ function dur(m) {
   return sec ? `${whole}m${sec}s` : `${whole}m`;
 }
 
-function stepLine(s) {
+// Hartslag: vermogenszones (% FTP) omgerekend naar % van je drempelhartslag (LTHR),
+// volgens de zones van Coggan. Hartslag loopt achter, dus bij korte blokken zegt hij weinig.
+const HR_BANDS = [[55, 60, 68], [75, 69, 83], [90, 84, 94], [105, 95, 105], [Infinity, 100, 108]];
+export function hrBand(p) {
+  const b = HR_BANDS.find(([max]) => p <= max);
+  return [b[1], b[2]];
+}
+
+// Context van de rijder, door de app gezet: meet de buitenfiets vermogen, en wat is de drempelhartslag?
+let ctx = { outdoorPower: false, lthr: null };
+export function setRideContext(c) { ctx = { ...ctx, ...c }; }
+
+const stepP = (s) => (s.from != null ? (s.from + s.to) / 2 : s.p);
+
+function stepLine(s, hr) {
+  if (hr) {
+    const [lo, hi] = hrBand(stepP(s));
+    return `- ${dur(s.m)} ${lo}-${hi}% LTHR`;
+  }
   if (s.from != null) return `- ${dur(s.m)} ramp ${s.from}-${s.to}%`;
   return `- ${dur(s.m)} ${s.p}%`;
+}
+
+function hrText(p) {
+  const [lo, hi] = hrBand(p);
+  const bpm = ctx.lthr ? ` (${Math.round((lo * ctx.lthr) / 100)}-${Math.round((hi * ctx.lthr) / 100)} slagen)` : '';
+  return `${lo}-${hi}% van je drempelhartslag${bpm}`;
+}
+
+// Eén regel met de hartslag per hoofdblok, voor als je vermogensmeter het niet doet.
+const SKIP_HR = /^(Warming-up|Cooling-down|Aanloop|Herstel|Wakker maken|Rustig)$/;
+function hrBackup(blocks) {
+  const seen = new Set();
+  const parts = [];
+  for (const b of blocks) {
+    const title = (b.title || '').replace(/, blok \d+$/, '');
+    if (!title || SKIP_HR.test(title) || seen.has(title)) continue;
+    seen.add(title);
+    const work = b.steps.reduce((a, s) => (stepP(s) > stepP(a) ? s : a));
+    parts.push(work.m < 3 ? `${title}: op gevoel, je hartslag loopt achter bij korte blokken` : `${title}: ${hrText(stepP(work))}`);
+  }
+  return parts.length ? `Hartslag als back-up. ${parts.join('. ')}.` : null;
 }
 
 function flatSteps(blocks) {
@@ -41,12 +80,12 @@ export function blocksLoad(blocks) {
 
 // Tekstformaat van de workout-editor van intervals.icu. Een herhaling ("3x")
 // loopt tot de eerstvolgende lege regel, dus elk blok staat apart.
-export function renderBlocks(blocks) {
+export function renderBlocks(blocks, hr = false) {
   const lines = [];
   for (const b of blocks) {
     if (b.title) lines.push(b.title);
     if (b.n && b.n > 1) lines.push(`${b.n}x`);
-    for (const s of b.steps) lines.push(stepLine(s));
+    for (const s of b.steps) lines.push(stepLine(s, hr));
     lines.push('');
   }
   return lines.join('\n').trim();
@@ -59,9 +98,15 @@ const NOTE_FUEL = 'Eten en drinken: 60-80 g koolhydraten per uur, vanaf het eers
 function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const minutes = Math.round(blocksMinutes(blocks));
   const load = Math.round(blocksLoad(blocks));
-  const text = [...notes, '', renderBlocks(blocks)].join('\n').trim();
+  // Buiten zonder vermogensmeter staat de rit in hartslag; anders is hartslag de back-up.
+  const onHr = !indoor && !ctx.outdoorPower && kind !== 'test';
+  const hrNote = kind === 'test' ? null
+    : onHr ? 'Je buitenfiets meet geen vermogen, dus deze rit staat in hartslag: procenten van je drempelhartslag.'
+      : hrBackup(blocks);
+  const allNotes = [...notes, hrNote].filter(Boolean);
+  const text = [...allNotes, '', renderBlocks(blocks, onHr)].join('\n').trim();
   return {
-    key, kind, hard, indoor, minutes, load, text, blocks, notes, spec,
+    key, kind, hard, indoor, minutes, load, text, blocks, notes: allNotes, spec, onHr,
     sport: 'Ride',
     name: `${name}${indoor ? ' (binnen)' : ''}`,
   };

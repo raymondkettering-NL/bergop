@@ -632,3 +632,4 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .copied { font-size: 13px; color: var(--ok); }
 @media (prefers-color-scheme: dark) { .formula code { background: #ffffff0a; } }
 .seg3.seg4 { grid-template-columns: repeat(4, 1fr); }
+.seg3.seg2 { grid-template-columns: 1fr 1fr; }
