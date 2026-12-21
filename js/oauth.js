@@ -2,9 +2,11 @@
 // de browser maakt een eenmalige code, intervals.icu ruilt die om voor een toegangssleutel.
 // De sleutel blijft alleen op dit apparaat, net als een API-sleutel.
 
-// Het client-id krijg je van intervals.icu na goedkeuring van de app (intervals.icu/oauth/apply).
-// Zolang het leeg is, toont de app alleen de route met de API-sleutel.
-export const CLIENT_ID = '2693'; // Bergop, aangevraagd 2026-12-21; werkt pas na goedkeuring
+// Client-id van de app bij intervals.icu (intervals.icu/settings/apps).
+// Live toont de app de inlogknop pas als APPROVED true is; anders alleen de sleutelroute.
+export const CLIENT_ID = '2693'; // Bergop, aangevraagd 2026-12-21
+// Zet op true zodra intervals.icu de app heeft goedgekeurd. Tot dan alleen op localhost.
+export const APPROVED = false;
 
 export const SCOPE = 'ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
 const AUTHORIZE = 'https://intervals.icu/oauth/authorize';
@@ -14,7 +16,8 @@ const KEY = 'kbm.oauth'; // { state, verifier } tijdens het inloggen
 // Op localhost kun je een test-id zetten zonder de code te wijzigen.
 export function clientId() {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  return (local && localStorage.getItem('kbm.oauthClient')) || CLIENT_ID;
+  if (local) return localStorage.getItem('kbm.oauthClient') || CLIENT_ID;
+  return APPROVED ? CLIENT_ID : '';
 }
 
 // Het terugkeeradres moet precies kloppen met wat bij intervals.icu geregistreerd staat.

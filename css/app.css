@@ -341,7 +341,7 @@ nav button.on svg { stroke-width: 2.1; }
 .mtn-flag path { fill: #e0503c; }
 .mtn-flag.summit path { fill: #f5c84c; }
 .mtn-flag.past path { fill: #3e9a62; }
-.mtn-flag text { fill: #eef3f1; font: 700 11px var(--num); }
+.mtn-flag text, .mtn-label { fill: #eef3f1; font: 700 11px var(--num); paint-order: stroke; stroke: #1b2f38; stroke-width: 3px; stroke-linejoin: round; }
 .mtn-ph.ph-basis { fill: var(--z2); } .mtn-ph.ph-opbouw { fill: var(--z3); } .mtn-ph.ph-specifiek { fill: var(--z5); }
 .mtn-ph.ph-taper { fill: var(--z7); } .mtn-ph.ph-race { fill: var(--signal); }
 .hero-alt { margin: 6px 0 0; font-size: 13px; color: #8fa9a6; }

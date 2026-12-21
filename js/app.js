@@ -875,16 +875,29 @@ function mountain(t, all) {
   }
   svg.append(svgEl('path', { class: 'mtn-done', d: line(done) }));
   // Tussendoel en top.
-  const flag = (f, label, cls) => {
-    const x = X(f); const y = Y(f);
-    return svgEl('g', { class: `mtn-flag ${cls}` },
-      svgEl('line', { x1: x, y1: y, x2: x, y2: y - 20 }),
-      svgEl('path', { d: `M${x} ${y - 20}l11 4l-11 4z` }),
-      svgEl('text', { x: x + (f > 0.85 ? -4 : 0), y: y - 25, 'text-anchor': f > 0.85 ? 'end' : 'middle' }, label));
-  };
-  for (const g of midGoals(s)) if (g.date > first && g.date < last) svg.append(flag(fx(g.date), `${midShort(g.name)} ${g.km}`, g.date < t ? 'past' : ''));
+  // Liggen twee doelen dicht bij elkaar, dan gaat het label dat zou overlappen een
+  // verdieping hoger, op een langere stok. Breedte geschat: ~6,3 px per teken bij 11 px.
   const g = mainGoal();
-  svg.append(flag(1, g.alt ? `${g.top || g.short} ${g.alt.toLocaleString('nl-NL')} m` : (g.top || g.short), 'summit'));
+  const flags = midGoals(s).filter((m) => m.date > first && m.date < last)
+    .map((m) => ({ f: fx(m.date), label: `${midShort(m.name)} ${m.km}`, cls: m.date < t ? 'past' : '' }));
+  flags.push({ f: 1, label: g.alt ? `${g.top || g.short} ${g.alt.toLocaleString('nl-NL')} m` : (g.top || g.short), cls: 'summit' });
+  flags.sort((a, b) => a.f - b.f);
+  const placed = []; const labels = [];
+  for (const fl of flags) {
+    const x = X(fl.f); const w = fl.label.length * 6.3 + 4;
+    const end = fl.f > 0.85;
+    const lo = end ? x - 4 - w : x - w / 2; const hi = lo + w;
+    let tier = 0;
+    while (tier < 3 && placed.some((p) => p.tier === tier && lo < p.hi && hi > p.lo)) tier++;
+    placed.push({ tier, lo, hi });
+    const y = Y(fl.f); const pole = 20 + tier * 22;
+    svg.append(svgEl('g', { class: `mtn-flag ${fl.cls}` },
+      svgEl('line', { x1: x, y1: y, x2: x, y2: y - pole }),
+      svgEl('path', { d: `M${x} ${y - pole}l11 4l-11 4z` })));
+    labels.push(svgEl('text', { class: `mtn-label ${fl.cls}`, x: x + (end ? -4 : 0), y: y - pole - 5, 'text-anchor': end ? 'end' : 'middle' }, fl.label));
+  }
+  // Labels na alle stokken, zodat een stok nooit door een label loopt.
+  svg.append(...labels);
   // Jij.
   svg.append(svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
   const topM = g.alt || g.hm;
