@@ -44,4 +44,8 @@ export const EVENTS = [
   { name: 'Kitzbüheler Radmarathon', short: 'Kitzbühel', date: '2027-09-05', confirmed: true,
     summit: { name: 'Horn', alt: 1670 },
     routes: [{ km: 216, hm: 4400 }] },
+  // WTC Neede, start ijsbaan De Kooweide. Gravel alleen met GPX, MTB met pijlen (fietssport.nl).
+  { name: 'Vlearmoestocht', short: 'Vlearmoes', date: '2027-10-10', confirmed: true,
+    routes: [{ label: 'Gravel', km: 85, hm: null }, { label: 'Gravel', km: 55, hm: null },
+      { label: 'MTB', km: 55, hm: null }, { label: 'MTB', km: 40, hm: null }, { label: 'MTB', km: 20, hm: null }] },
 ];

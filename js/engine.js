@@ -239,7 +239,7 @@ export function generateWeek(week, settings, level = 1) {
     if (last) add(last, 'ride', { fn: 'openers', min: 40 });
     const earlier = before.filter((x) => last && x.d <= last.d - 2);
     if (earlier.length) add(earlier[earlier.length - 1], 'ride', { fn: 'z2', min: Math.min(60, earlier[earlier.length - 1].avail) });
-    add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, km: settings.eventKm || MAIN_KM, hm: settings.eventHm || MAIN_HM, top: settings.summitName || '', indoor: false });
+    add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, km: settings.eventKm || MAIN_KM, hm: Number(settings.eventHm) || 0, top: settings.summitName || '', indoor: false });
     return { week, days };
   }
 

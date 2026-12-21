@@ -874,7 +874,7 @@ function mainGoal() {
   const short = (s.eventShort || s.eventName || "de tocht").trim();
   const top = (s.summitName || "").trim();
   return {
-    short, top, km: Number(s.eventKm) || MAIN_KM, hm: Number(s.eventHm) || MAIN_HM,
+    short, top, km: Number(s.eventKm) || MAIN_KM, hm: Number(s.eventHm) || 0, // 0 = onbekend
     alt: Number(s.summitAlt) || 0,
     toWhat: top ? `de ${top}` : short, // "tot de Horn" of "tot Kitzbühel"
   };
@@ -1008,7 +1008,7 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   } else if (ride.kind === 'long') {
     line = goodTxt + pick([`Lange rit: ${fmtHours(ride.minutes)} in het zadel. Elk uur eten, zo bouw je ${mainGoal().short}.`, `${fmtHours(ride.minutes)} vandaag. Rustig beginnen, sterk eindigen.`]);
   } else {
-    line = goodTxt + pick([`Rustige rit. Praattempo: dit is het fundament onder ${mainGoal().toWhat}.`, `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().hm.toLocaleString('nl-NL')} hoogtemeters.`]);
+    line = goodTxt + pick([`Rustige rit. Praattempo: dit is het fundament onder ${mainGoal().toWhat}.`, mainGoal().hm ? `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().hm.toLocaleString('nl-NL')} hoogtemeters.` : `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().km} km.`]);
   }
   if (proposal && verdict.level !== 'groen') line = line.split('. ')[0] + '. Kijk hieronder wat ik voorstel.';
   if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
@@ -1046,7 +1046,7 @@ function hero(t, ctx) {
   const monthStart = `${t.slice(0, 8)}01`;
   const hm = climbed(monthStart, t);
   const g = mainGoal();
-  const pct = Math.round((hm / g.hm) * 100);
+  const pct = g.hm ? Math.round((hm / g.hm) * 100) : 0;
 
   // Doelkaartje: naam op één regel, de datum eronder, onderaan afstand en wat er nog komt.
   const goal = (name, date, left, right, past) => h('div', { class: `goal${past ? ' past' : ''}` },
@@ -1064,18 +1064,18 @@ function hero(t, ctx) {
         ? [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
         : [h('b', {}, '✓'), h('span', {}, `${g.short} gereden`)]),
     m ? h('div', { class: 'hero-mtn' }, m.svg) : null,
-    m ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), g.alt ? ` op weg naar ${g.alt.toLocaleString('nl-NL')} m` : ` op weg naar ${g.short}`) : null,
+    m && m.alt ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), g.alt ? ` op weg naar ${g.alt.toLocaleString('nl-NL')} m` : ` op weg naar ${g.short}`) : null,
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     lastRideNote(t),
     h('div', { class: 'goals' },
       mg ? goal(mg.name, mg.date, `${mg.km} km`, toMid > 1 ? `nog ${toMid} dagen` : toMid === 1 ? 'morgen' : toMid === 0 ? 'vandaag' : '', toMid < 0) : null,
-      goal(g.short, s.eventDate, `${g.km} km`, `${g.hm.toLocaleString('nl-NL')} hm`, toEvent < 0)),
+      goal(g.short, s.eventDate, `${g.km} km`, g.hm ? `${g.hm.toLocaleString('nl-NL')} hm` : '', toEvent < 0)),
     h('div', { class: 'climb' },
       h('div', { class: 'climb-t' }, h('span', {}, 'Geklommen deze maand'), h('b', {}, `${hm.toLocaleString('nl-NL')} m`)),
-      h('div', { class: 'climb-bar', role: 'img', 'aria-label': `${pct} procent van de hoogtemeters van ${g.short}` },
+      g.hm ? h('div', { class: 'climb-bar', role: 'img', 'aria-label': `${pct} procent van de hoogtemeters van ${g.short}` },
         h('span', { style: `width:${Math.min(100, pct)}%` }),
-        pct > 100 ? h('span', { class: 'climb-over', style: `width:${Math.min(100, pct - 100)}%` }) : null),
-      h('p', { class: 'climb-s' }, pct >= 100
+        pct > 100 ? h('span', { class: 'climb-over', style: `width:${Math.min(100, pct - 100)}%` }) : null) : null,
+      !g.hm ? null : h('p', { class: 'climb-s' }, pct >= 100
         ? `Dat is ${num(hm / g.hm, 1)} keer ${g.short}. Knap.`
         : `${pct}% van de ${g.hm.toLocaleString('nl-NL')} hoogtemeters van ${g.short}.`)));
 }
@@ -1951,7 +1951,7 @@ const routeText = (r) => [r.label ? `${r.label}, ${r.km} km` : `${r.km} km`, r.h
 const evDate = (ev) => `${dateNice(ev.date)}${ev.confirmed ? '' : ', datum nog niet zeker'}`;
 const pickOpen = { goal: -1, mid: -1 }; // welke tocht staat open om een afstand te kiezen
 
-function eventPicker(slot, onPick) {
+function eventPicker(slot, onPick, show = () => true) {
   const i = pickOpen[slot];
   const ev = EVENTS[i];
   const choose = (e2, r) => { pickOpen[slot] = -1; onPick(e2, r); };
@@ -1967,7 +1967,7 @@ function eventPicker(slot, onPick) {
     },
   },
   h('option', { value: '' }, 'Kies een tocht uit de lijst'),
-  EVENTS.map((x, n) => h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})`)));
+  EVENTS.map((x, n) => (show(x) ? h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})`) : null)));
   const afstand = ev ? h('select', {
     class: 'pick-route', 'aria-label': `Afstand bij ${ev.name}`,
     onchange: (e) => { const r = ev.routes[Number(e.target.value)]; if (r) choose(ev, r); },
@@ -1983,7 +1983,7 @@ function partGoal() {
   return [
     sField('Kies een tocht', eventPicker('goal', (ev, r) => {
       Object.assign(s, {
-        eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? s.eventHm,
+        eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
         summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
       });
       settingsChanged();
@@ -2035,7 +2035,7 @@ function partMids() {
       s.mids.push({ name: ev.name, date: ev.date, km: r.km });
       settingsChanged();
       toast(`${ev.name} toegevoegd`);
-    }), 'Of voeg met de knop hieronder een eigen tocht toe.'),
+    }, (x) => x.date < s.eventDate && x.name !== s.eventName), 'Of voeg met de knop hieronder een eigen tocht toe.'),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];
       s.mids.push({ name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: 150 });
