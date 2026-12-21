@@ -657,3 +657,6 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .horn-list b { font: 700 18px var(--num); }
 .horn-list small { grid-column: 1 / -1; color: var(--ok); font-size: 12.5px; }
 .horn-time { margin-top: 16px; }
+.plan-sum { margin: -4px 0 14px; font-size: 14px; color: var(--granite); display: grid; gap: 8px; justify-items: start; }
+.plan-sum p { margin: 0; }
+.plan-sum.bad p { color: var(--bad); }

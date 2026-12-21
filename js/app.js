@@ -13,16 +13,30 @@ import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 // ================================================================ opslag
 
 const STORE = 'kbm.v1';
-const DEMO_TODAY = '2027-05-18';
+// Een nieuwe gebruiker begint de eerstvolgende maandag (of vandaag, als het maandag is).
+const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
+function freshSettings() {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  s.planStart = nextMonday();
+  s.kidsAnchor = s.planStart;
+  return s;
+}
+// De demo speelt zich af zo'n 19 weken na de start, maar altijd vóór de tocht.
+function demoDay(s) {
+  const d = addDays(s.planStart, 134);
+  if (d <= addDays(s.eventDate, -10)) return d;
+  return addDays(s.planStart, Math.max(0, Math.floor(daysBetween(s.planStart, s.eventDate) / 2)));
+}
 
 function freshState() {
+  const settings = freshSettings();
   return {
     v: 1,
-    settings: structuredClone(DEFAULT_SETTINGS),
+    settings,
     apiKey: '',
     apiToken: '', // van "Inloggen met intervals.icu"
     demo: true,
-    demoToday: DEMO_TODAY,
+    demoToday: demoDay(settings),
     level: 1,
     weekLevel: {}, // weekstart -> niveau voor die week
     reviewed: {}, // weekstart -> uitkomst terugblik
@@ -2043,7 +2057,35 @@ function partGoal() {
     h('p', { class: 'goal-scale' }, h('b', {}, `${Math.round(goalScale(s) * 100)}%`),
       ` Zo zwaar telt dit doel. Je traint ${Math.round(goalScale(s) * 100)}% van de uren die je beschikbaar hebt; Kitzbühel telt als 100%.`),
     sField('Start van het plan', sInp('planStart', 'date'), null, 'planStart'),
+    planSummary(),
   ];
+}
+
+// Wat het schema met deze start en dit doel wordt: hoeveel weken per fase, of een waarschuwing.
+const PHASE_NAME = { basis: 'basis', opbouw: 'opbouw', specifiek: 'specifiek', taper: 'taper', race: 'eventweek' };
+function planSummary() {
+  const s = state.settings;
+  if (!s.planStart || !s.eventDate) return null;
+  const thisWeek = weekStart(today());
+  const nm = nextMonday(today());
+  const later = !state.demo && s.planStart < thisWeek && nm < s.eventDate
+    ? h('button', { class: 'btn', onclick: () => { s.planStart = nm; settingsChanged(); } }, `Begin opnieuw op ${dateFull(nm)}`) : null;
+  if (s.eventDate <= s.planStart) {
+    return h('div', { class: 'plan-sum bad' }, h('p', {}, 'Je tocht valt vóór de start van je plan. Zet de start eerder, of kies een latere tocht.'), later);
+  }
+  const ws = season(s);
+  const count = {};
+  for (const w of ws) count[w.phase] = (count[w.phase] || 0) + 1;
+  const parts = ['basis', 'opbouw', 'specifiek', 'taper', 'race'].filter((p) => count[p]).map((p) => `${count[p]} ${PHASE_NAME[p]}`);
+  const note = !count.specifiek ? ' Erg kort: alleen nog de taper en de tocht zelf.'
+    : !count.opbouw ? ' Kort: je begint meteen met de specifieke weken, zonder basis en opbouw.'
+      : !count.basis ? ' Minder dan 20 weken: geen basisfase, je begint met de opbouw.'
+        : '';
+  const ago = Math.floor(daysBetween(weekStart(s.planStart), thisWeek) / 7);
+  const past = ago > 0 && !state.demo ? ` Je plan loopt al ${ago} ${ago === 1 ? 'week' : 'weken'}.` : '';
+  return h('div', { class: 'plan-sum' },
+    h('p', {}, h('b', {}, `${ws.length} weken`), `, van ${dateFull(weekStart(s.planStart))} tot ${dateFull(s.eventDate)}: ${parts.join(', ')}.${note}${past}`),
+    later);
 }
 
 function partBody() {
