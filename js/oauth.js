@@ -4,7 +4,7 @@
 
 // Het client-id krijg je van intervals.icu na goedkeuring van de app (intervals.icu/oauth/apply).
 // Zolang het leeg is, toont de app alleen de route met de API-sleutel.
-export const CLIENT_ID = '';
+export const CLIENT_ID = '2693'; // Bergop, aangevraagd 2026-12-21; werkt pas na goedkeuring
 
 export const SCOPE = 'ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
 const AUTHORIZE = 'https://intervals.icu/oauth/authorize';
