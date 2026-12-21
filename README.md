@@ -69,3 +69,15 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 - `tools/make-icons.ps1`: maakt de PNG-iconen opnieuw.
 
 Zonder sleutel draait de app in demo-modus met verzonnen data.
+
+## Widget op je iPhone
+
+In `widget/bergop-widget.js` staat een script voor de gratis app Scriptable. Het laat op je beginscherm je training van vandaag zien: naam, duur, het profiel in zonekleuren, of je hem al gereden hebt, en hoeveel dagen het nog is tot je tocht. Tik erop en Bergop opent.
+
+1. Installeer Scriptable uit de App Store.
+2. Maak een nieuw script, plak de inhoud van `widget/bergop-widget.js` erin en noem het Bergop.
+3. Pas bovenin `CONFIG` aan als je een andere tocht of datum hebt.
+4. Tik op afspelen en vul je intervals.icu-sleutel in. Die blijft in de sleutelhanger van Scriptable.
+5. Zet een Scriptable-widget op je beginscherm (klein, middel of groot) en kies het script Bergop.
+
+iOS bepaalt zelf wanneer de widget ververst, meestal een paar keer per uur.
