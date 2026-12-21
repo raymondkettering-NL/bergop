@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
   // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
   mids: [{ name: 'Amstel Gold Race', date: '2027-04-17', km: 150 }],
   trainerApp: 'mywhoosh', // mywhoosh | zwift | rouvy | geen
+  headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
 };

@@ -354,8 +354,25 @@ async function autoSync() {
   }
 }
 
-// MyWhoosh neemt oplopende blokken (ramps) niet altijd goed over. Daarom maken we
-// er voor MyWhoosh drie trapjes van.
+// Fietscomputer: herkend uit je ritten in intervals.icu (device_name), of zelf gekozen.
+const HEADS = [
+  ['garmin', 'Garmin', /garmin|\bedge\b|fenix|forerunner|vivoactive|venu|epix/i],
+  ['wahoo', 'Wahoo', /wahoo|elemnt/i],
+  ['karoo', 'Hammerhead Karoo', /hammerhead|karoo/i],
+];
+function detectedHead() {
+  const count = {};
+  for (const a of data.acts) {
+    const hd = HEADS.find(([, , re]) => re.test(a.device_name || ''));
+    if (hd) count[hd[0]] = (count[hd[0]] || 0) + 1;
+  }
+  return Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+const headUnit = () => { const h0 = state.settings.headUnit; return h0 && h0 !== 'auto' ? h0 : detectedHead(); };
+const headName = () => HEADS.find(([k]) => k === headUnit())?.[1] || 'fietscomputer';
+
+// MyWhoosh en Wahoo nemen oplopende blokken (ramps) niet goed over. Daarom maken we
+// er voor MyWhoosh (binnen) en voor een Wahoo (altijd) drie trapjes van.
 function stepRamps(text) {
   return text.replace(/^- (\d+)m ramp (\d+)-(\d+)%$/gm, (_, m, a, b) => {
     const secs = Math.round((Number(m) * 60) / 3);
@@ -417,7 +434,7 @@ function eventBody(date, sess) {
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
     name: sess.name,
-    description: `${state.settings.trainerApp === 'mywhoosh' && sess.indoor ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}`,
+    description: `${(state.settings.trainerApp === 'mywhoosh' && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
   };
@@ -2061,7 +2078,8 @@ function partTrainer() {
           ? 'Koppel Zwift in intervals.icu (Settings, Connections). Zwift krijgt je geplande trainingen: in Zwift staan ze bij Workouts, Custom, "Intervals.icu". Zet je FTP in Zwift gelijk aan die in intervals.icu.'
         : s.trainerApp === 'rouvy'
           ? 'Geef Rouvy in intervals.icu toegang tot je kalender. Rouvy haalt de training van vandaag op als je de Rouvy-app opent.'
-          : 'De trainingen staan alleen in je intervals.icu-kalender en op je Garmin.')),
+          : `De trainingen staan alleen in je intervals.icu-kalender en op je ${headName()}.`)),
+    headField(),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.autoSync !== false, onchange: (e) => { s.autoSync = e.target.checked; settingsChanged(); } }), ' Automatisch bijwerken'),
     h('div', { class: 'field' }, h('span', { id: 'pm-q' }, 'Meet je buitenfiets vermogen?'),
       h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'pm-q' }, [[true, 'Ja, met een vermogensmeter'], [false, 'Nee']].map(([v, l]) => h('button', {
@@ -2069,8 +2087,8 @@ function partTrainer() {
         onclick: () => { if (!!s.outdoorPower !== v) { s.outdoorPower = v; settingsChanged(); lastAutoSync = 0; autoSync(); } },
       }, h('span', { class: 'segl' }, l)))),
       h('small', { class: 'muted' }, s.outdoorPower
-        ? 'Intervallen mogen ook buiten; je Garmin toont de wattages. In elke training staat ook je hartslag, als back-up.'
-        : 'Intervallen rijd je binnen, waar de trainer het vermogen meet. Buitenritten staan in hartslag, zodat je Garmin een doel toont dat hij kan meten.')),
+        ? `Intervallen mogen ook buiten; je ${headName()} toont de wattages. In elke training staat ook je hartslag, als back-up.`
+        : `Intervallen rijd je binnen, waar de trainer het vermogen meet. Buitenritten staan in hartslag, zodat je ${headName()} een doel toont dat hij kan meten.`)),
     ls ? h('p', { class: `hint${ls.error ? ' bad' : ''}` }, ls.error
       ? `Laatste poging ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} mislukte: ${ls.error}`
       : `Laatst bijgewerkt ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}: ${ls.made} nieuw, ${ls.changed} gewijzigd, ${ls.removed} verwijderd.`) : null,
@@ -2097,6 +2115,32 @@ function partWeek() {
     gymField(),
     hoursOverview(),
   ];
+}
+
+// Fietscomputer: automatisch uit je ritten, of zelf kiezen. Bij een Wahoo gaan oplopende
+// blokken als trapjes, want Wahoo kent ze niet.
+function headField() {
+  const s = state.settings;
+  const mode = s.headUnit || 'auto';
+  const det = detectedHead();
+  const detName = HEADS.find(([k]) => k === det)?.[1];
+  const seg = h('div', { class: 'seg3 seg4', role: 'radiogroup', 'aria-label': 'Fietscomputer' },
+    [['auto', 'Auto'], ['garmin', 'Garmin'], ['wahoo', 'Wahoo'], ['anders', 'Anders']].map(([k, l]) => h('button', {
+      class: `segb${mode === k ? ' on' : ''}`, role: 'radio', 'aria-checked': mode === k ? 'true' : 'false',
+      onclick: () => { if (mode !== k) { s.headUnit = k; settingsChanged(); lastAutoSync = 0; autoSync(); } },
+    }, h('span', { class: 'segl' }, l))));
+  const cur = headUnit();
+  const how = cur === 'wahoo'
+    ? 'Koppel Wahoo in intervals.icu (Settings, Connections) en zet "Upload planned workouts" aan. Je ELEMNT krijgt je trainingen; oplopende blokken maakt de app als trapjes, want Wahoo kent die niet.'
+    : cur === 'garmin'
+      ? 'Koppel Garmin in intervals.icu (Settings, Connections) en zet het versturen van geplande trainingen aan. Je trainingen staan dan in Garmin Connect en op je toestel.'
+      : cur === 'karoo'
+        ? 'Koppel je Karoo in intervals.icu (Settings, Connections) om je trainingen erop te krijgen.'
+        : 'Je trainingen staan in je intervals.icu-kalender. Kijk bij Settings, Connections of je fietscomputer ze daar kan ophalen.';
+  return h('div', { class: 'field' }, h('span', {}, 'Fietscomputer'), seg,
+    h('small', { class: 'muted' }, mode === 'auto'
+      ? (detName ? `Herkend uit je ritten: ${detName}. ${how}` : `Nog niet herkend: er zijn nog geen ritten met een bekende fietscomputer. Kies hem zelf, of rij eerst een keer. ${how}`)
+      : how));
 }
 
 // Kracht en core naast het fietsen: in de sportschool, thuis alleen de matoefeningen, of niet.

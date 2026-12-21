@@ -81,7 +81,7 @@ export class DemoApi {
             load += l;
             this.acts.push({
               id: `demo${this.acts.length}`, start_date_local: `${d}T08:00:00`, type: 'Ride', name: session.name,
-              moving_time: session.minutes * 60, icu_training_load: l, distance: km * 1000, total_elevation_gain: Math.round(km * 13.5),
+              moving_time: session.minutes * 60, icu_training_load: l, distance: km * 1000, total_elevation_gain: Math.round(km * 13.5), device_name: 'Wahoo ELEMNT BOLT',
             });
             continue;
           }
@@ -107,7 +107,7 @@ export class DemoApi {
       } else if (rand() < 0.4) {
         const l = Math.round(35 + rand() * 30);
         load += l;
-        this.acts.push({ id: `demo${this.acts.length}`, start_date_local: `${d}T18:00:00`, type: 'Ride', name: 'Rit', moving_time: 3600, icu_training_load: l, total_elevation_gain: Math.round(250 + rand() * 300), distance: 26000 });
+        this.acts.push({ id: `demo${this.acts.length}`, start_date_local: `${d}T18:00:00`, type: 'Ride', name: 'Rit', moving_time: 3600, icu_training_load: l, total_elevation_gain: Math.round(250 + rand() * 300), distance: 26000, device_name: 'Wahoo ELEMNT BOLT' });
       }
       const prevCtl = ctl;
       ctl += (load - ctl) / 42;
