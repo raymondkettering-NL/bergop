@@ -1172,7 +1172,7 @@ function viewLog() {
 function exportData() {
   const { apiKey, ...rest } = state;
   const blob = new Blob([JSON.stringify(rest, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `kitzbuhel-coach-${localToday()}.json` });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `bergop-${localToday()}.json` });
   document.body.append(a); a.click(); a.remove();
 }
 
