@@ -17,6 +17,12 @@ const STORE = 'kbm.v1';
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 function freshSettings() {
   const s = structuredClone(DEFAULT_SETTINGS);
+  // Voorbeelddoel voor een nieuwe gebruiker: de Maratona dles Dolomites. In de wizard kiest hij zijn eigen tocht.
+  const ex = EVENTS.find((e) => e.short === 'Maratona');
+  if (ex) {
+    const r = ex.routes[0];
+    Object.assign(s, { eventName: ex.name, eventShort: ex.short, eventDate: ex.date, eventKm: r.km, eventHm: r.hm, summitName: ex.summit.name, summitAlt: ex.summit.alt });
+  }
   s.planStart = nextMonday();
   s.kidsAnchor = s.planStart;
   return s;
