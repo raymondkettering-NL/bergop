@@ -400,6 +400,7 @@ function toast(text, bad = false) {
 }
 
 function render() {
+  document.title = (state.settings.appName || 'Bergop').trim() || 'Bergop';
   for (const b of $nav.querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
   $main.replaceChildren(...[banner(), VIEWS[tab]()].flat().filter(Boolean));
   window.scrollTo(0, 0);
@@ -778,6 +779,7 @@ function hero(t, ctx) {
     h('span', { class: 'goal-d' }, past ? `Gereden op ${dateNice(date)}` : `${cap(dateNice(date))}, ${km} km${extra}`));
 
   return h('header', { class: 'hero' },
+    h('p', { class: 'hero-brand' }, (s.appName || 'Bergop').trim() || 'Bergop'),
     h('div', { class: 'hero-top' },
       h('p', { class: 'hero-date' }, cap(`${dayLong(t)} ${dateNice(t)}`)),
       h('p', { class: 'hero-where' }, where)),
@@ -1205,6 +1207,9 @@ function viewSettings() {
 
   const inp = (key, type = 'text') => h('input', { type, value: String(s[key] ?? ''), onchange: (e) => { s[key] = type === 'number' ? Number(e.target.value) : e.target.value; changed(); } });
   const changed = () => { save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); };
+  out.push(card('Jouw app',
+    field('Naam van de app', inp('appName'), 'Staat bovenaan het voorblad en in het tabblad van je browser. De naam onder het icoon op je beginscherm is altijd Bergop.')));
+
   out.push(card('Doel',
     field('Naam', inp('eventName')),
     field('Korte naam', inp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),

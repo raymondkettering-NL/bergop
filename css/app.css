@@ -460,3 +460,6 @@ nav button.on svg { stroke-width: 2.1; }
 .mid-item .field { margin: 10px 0; }
 .mid-del { color: var(--bad); }
 .mid-add { margin-top: 10px; width: 100%; }
+
+/* de naam van de app, klein bovenaan het voorblad */
+.hero-brand { margin: 0 0 8px; font: 700 15px var(--num); letter-spacing: 0.3px; color: #f5c84c; }

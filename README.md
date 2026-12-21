@@ -1,4 +1,4 @@
-# Kitzbühel Coach
+# Bergop
 
 Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. Het plan past zich aan je rug, je herstel en wat je echt gereden hebt aan, zoals adaptieve trainingsapps dat doen, maar met jouw rugregels als uitgangspunt.
 

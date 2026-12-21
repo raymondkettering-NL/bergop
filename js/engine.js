@@ -5,6 +5,7 @@
 import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dates.js';
 
 export const DEFAULT_SETTINGS = {
+  appName: 'Bergop', // de naam van je app; staat in de titel en op het voorblad
   eventName: 'Kitzbüheler Radmarathon',
   eventDate: '2027-09-05',
   eventShort: 'Kitzbühel', // korte naam voor labels
