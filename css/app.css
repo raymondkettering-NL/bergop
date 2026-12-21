@@ -362,3 +362,32 @@ nav button.on svg { stroke-width: 2.1; }
 .climb-s { margin: 0; font-size: 12.5px; color: #8fa9a6; }
 @media (min-width: 640px) { .hero { margin-left: 0; margin-right: 0; border-radius: 14px; } .hero-mtn { margin: 4px 0 0; } }
 .seg2 { grid-template-columns: 1fr 1fr; }
+
+/* ------------------------------------------------------------ weinig tijd */
+.short { display: flex; align-items: center; gap: 12px; margin: 14px 18px 4px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(100deg, #e0503c14, #f5c84c1f); border: 1px solid #e0503c33; }
+.short > div { flex: 1; }
+.short-t { margin: 0; font: 700 15px var(--text); color: var(--granite); }
+.short-s { margin: 2px 0 0; font-size: 13px; color: var(--slate); text-wrap: pretty; }
+.short .btn { flex: none; background: #e0503c; color: #fff; border-color: #e0503c; }
+
+/* ------------------------------------------------------------ analyse */
+.last-ride { margin: -6px 0 16px; padding: 8px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; color: #d7e4e1; background: #ffffff0f; border-left: 3px solid #8fa9a6; }
+.last-ride b { color: #fff; }
+.last-ride.v-licht { border-left-color: #6fd39a; }
+.last-ride.v-zwaar { border-left-color: #f08a5d; }
+.ana { margin: 10px 0 0; }
+.ana-h { margin: 0; font-weight: 600; }
+.ana-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #d5dbd8; color: var(--granite); }
+.ana.v-licht .ana-v { background: #2f8a5722; color: #1f6b41; }
+.ana.v-zwaar .ana-v { background: #c23b2c1f; color: #a3301f; }
+.ana.v-goed .ana-v { background: #3d7fc11f; color: #285f96; }
+.ana ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--slate); }
+.ana-row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.ana-row .ana { margin: 0; }
+.ana-d { font: 600 14px var(--num); color: var(--slate); padding-top: 2px; }
+.adj { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.adj-c { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #d5dbd8; }
+.adj-c.up { background: #2f8a5722; color: #1f6b41; }
+.adj-c.down { background: #c98a0022; color: #8a5e00; }
+.hint.bad { color: var(--bad); }
+.ana.v-vrij .ana-v { background: #7b4bb41f; color: #5a3590; }

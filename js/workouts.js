@@ -90,7 +90,48 @@ function intervalSession(spec, o) {
   });
 }
 
+// Korte HIIT, 30 tot 40 minuten. Alles zittend: staand sprinten vraagt veel van je rug.
+// Per variant: de opzet per niveau (0 t/m 3), zodat het analyse-niveau het zwaarder of lichter maakt.
+const NOTE_HIIT = 'Blijf zitten, ook in de harde stukken. Hoge cadans (90-100), rustig ademen in de pauzes.';
+export const HIIT = {
+  '3030': { label: '30/30', goal: 'VO2max met korte stukken: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.',
+    sets: [2, 2, 2, 2], reps: [8, 9, 10, 12], steps: [{ m: 0.5, p: 120 }, { m: 0.5, p: 50 }] },
+  '4020': { label: '40/20', goal: 'Korte pauzes, dus je hart blijft hoog. Goed voor je zuurstofopname.',
+    sets: [2, 2, 2, 3], reps: [6, 8, 10, 7], steps: [{ m: 40 / 60, p: 115 }, { m: 20 / 60, p: 50 }] },
+  tabata: { label: 'Tabata', goal: 'Heel kort en heel hard. Vier minuten per blok, maar die tellen.',
+    sets: [2, 2, 3, 3], reps: [6, 8, 8, 8], steps: [{ m: 20 / 60, p: 140 }, { m: 10 / 60, p: 45 }] },
+  overunder: { label: 'Over-unders', goal: 'Net onder en net boven je FTP wisselen. Leert je lichaam melkzuur weg te werken, zoals op een lange klim.',
+    sets: [2, 2, 3, 2], reps: [3, 4, 3, 5], steps: [{ m: 1, p: 95 }, { m: 1, p: 106 }] },
+  vo2short: { label: '2 minuten VO2', goal: 'Blokken van 2 minuten boven je FTP. Het klassieke VO2max-werk, in het kort.',
+    sets: [1, 1, 1, 1], reps: [4, 5, 6, 7], steps: [{ m: 2, p: 113 }, { m: 2, p: 50 }] },
+  pyramid: { label: 'Piramide', goal: '1-2-3-2-1 minuut hard. Wisselend tempo, zoals de hellingen in Limburg.',
+    sets: [1, 1, 1, 1], reps: [1, 1, 1, 1], pyramid: [[1, 2, 2, 1], [1, 2, 3, 2, 1], [2, 3, 3, 2], [2, 3, 4, 3, 2]] },
+};
+
+function hiitSession(spec) {
+  const v = HIIT[spec.v] || HIIT['3030'];
+  const lvl = clamp(spec.lvl || 0, 0, 3);
+  const blocks = [WU(8, 50, 70), { title: 'Wakker maken', steps: [{ m: 1, p: 95 }, { m: 1, p: 55 }] }];
+  if (v.pyramid) {
+    const steps = v.pyramid[lvl].flatMap((m) => [{ m, p: 110 }, { m, p: 50 }]);
+    blocks.push({ title: v.label, steps });
+  } else {
+    for (let s = 0; s < v.sets[lvl]; s++) {
+      blocks.push({ title: `${v.label}, blok ${s + 1}`, n: v.reps[lvl], steps: v.steps });
+      if (s < v.sets[lvl] - 1) blocks.push({ title: 'Herstel', steps: [{ m: 4, p: 55 }] });
+    }
+  }
+  blocks.push(CD(5, 50));
+  const reps = v.pyramid ? v.pyramid[lvl].join('-') : `${v.sets[lvl] > 1 ? `${v.sets[lvl]}x` : ''}${v.reps[lvl]}`;
+  return ride({
+    key: 'hiit', kind: 'quality', hard: true, indoor: spec.indoor, spec,
+    name: `HIIT ${v.label} ${reps}`, notes: [v.goal, NOTE_HIIT], blocks,
+  });
+}
+
 const LIB = {
+  hiit: hiitSession,
+
   z2(spec) {
     const min = Math.max(spec.min, 30);
     return ride({

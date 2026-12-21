@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   midName: 'Amstel Gold Race',
   midDate: '2027-04-17',
   midKm: 150, // 150 of 240
+  trainerApp: 'mywhoosh', // mywhoosh | rouvy | geen
+  autoSync: true,
 };
 
 // Hoe lang je onderweg bent op een toertocht, grof: 25 km/u inclusief stops.
@@ -126,13 +128,35 @@ function longTarget(week, settings) {
   return 0;
 }
 
+// Welke HIIT past bij welke fase. De app wisselt per week, zodat het niet steeds hetzelfde is.
+export const HIIT_BY_PHASE = {
+  basis: ['4020', '3030', 'tabata'],
+  opbouw: ['3030', 'overunder', 'vo2short', 'pyramid', '4020'],
+  specifiek: ['overunder', 'pyramid', '3030', 'vo2short'],
+  taper: ['3030'],
+};
+export const hiitFor = (week, k = 0) => {
+  const list = HIIT_BY_PHASE[week.phase] || HIIT_BY_PHASE.basis;
+  return { fn: 'hiit', v: list[(week.number + k * 2) % list.length] };
+};
+
+// Kwaliteitstrainingen per week. In kidsweken (weinig tijd, binnen) kort en fel: HIIT.
 function qualityFns(week) {
   if (week.recovery) return [];
   const h = week.hardIdx;
+  if (week.kids) {
+    switch (week.phase) {
+      case 'basis': return [h % 2 ? hiitFor(week) : 'tempo'];
+      case 'opbouw': return [hiitFor(week, 0), h % 2 ? 'sweetspot' : hiitFor(week, 1)];
+      case 'specifiek': return [hiitFor(week, 0), 'sweetspot'];
+      case 'taper': return [hiitFor(week)];
+      default: return [];
+    }
+  }
   switch (week.phase) {
-    case 'basis': return [h >= 4 && h % 2 ? 'sweetspot' : 'tempo'];
-    case 'opbouw': return ['sweetspot', h % 2 ? 'vo2' : 'threshold'];
-    case 'specifiek': return ['climb', 'sweetspot'];
+    case 'basis': return [h >= 4 && h % 2 ? 'sweetspot' : h % 3 === 2 ? hiitFor(week) : 'tempo'];
+    case 'opbouw': return ['sweetspot', h % 2 ? hiitFor(week) : 'threshold'];
+    case 'specifiek': return ['climb', h % 2 ? hiitFor(week) : 'sweetspot'];
     case 'taper': return ['sweetspot'];
     default: return [];
   }
@@ -193,7 +217,8 @@ export function generateWeek(week, settings, level = 1) {
   const fns = bigLong ? qualityFns(week).slice(0, 1) : qualityFns(week);
   const cands = usable.filter((x) => x !== longDay && x.avail >= 45).sort((a, b) => b.avail - a.avail || a.d - b.d);
   const qDays = [];
-  for (const fn of fns) {
+  for (const item of fns) {
+    const q = typeof item === 'string' ? { fn: item } : item;
     const day = cands.find((x) => !qDays.includes(x) && !hard.has(x.d - 1) && !hard.has(x.d + 1) && !hard.has(x.d));
     if (!day) break;
     qDays.push(day);
@@ -201,7 +226,8 @@ export function generateWeek(week, settings, level = 1) {
     let min = Math.min(day.avail, Math.max(60, r5(day.avail * f)));
     if (week.kids) min = Math.min(min, 90);
     if (week.phase === 'taper') min = Math.min(min, 60);
-    add(day, 'ride', { fn, min });
+    if (q.fn === 'hiit') min = 35;
+    add(day, 'ride', { ...q, min });
   }
   // FTP-test in de eerste week van basis, opbouw en specifiek.
   if (week.ftpTest && qDays.length) {
@@ -291,12 +317,6 @@ export const rugKey = (n) => (n == null ? null : n >= 6 ? 'slecht' : n >= 4 ? 'm
 
 // c: { rug, radiating, saddle, hrv, hrvBase, sleepH, tsb }
 export function assess(c) {
-  if (c.saddle) {
-    return { level: 'stop', title: 'Ga direct naar de SEH', reasons: ['Doof gevoel in het zadelgebied'] };
-  }
-  if (c.radiating) {
-    return { level: 'stop', title: 'Niet trainen en bel je behandelaar', reasons: ['Uitstraling of krachtverlies in been of voet'] };
-  }
   const red = [];
   const amber = [];
   if (c.rug != null) {
@@ -307,6 +327,8 @@ export function assess(c) {
     const drop = 1 - c.hrv / c.hrvBase;
     if (drop >= 0.15) amber.push(`HRV ${Math.round(drop * 100)}% onder je gemiddelde`);
   }
+  // Zonder HRV (Vivoactive 4) is je rusthartslag het signaal: 5 slagen of meer boven normaal.
+  if (!c.hrv && c.rhr && c.rhrBase && c.rhr - c.rhrBase >= 5) amber.push(`Rusthartslag ${Math.round(c.rhr - c.rhrBase)} slagen hoger dan normaal`);
   if (c.sleepH != null && c.sleepH < 6) amber.push(`Kort geslapen (${c.sleepH.toFixed(1).replace('.', ',')} u)`);
   if (c.tsb != null) {
     if (c.tsb < -30) red.push(`Erg vermoeid (vorm ${Math.round(c.tsb)})`);

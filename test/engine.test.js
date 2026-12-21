@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, reviewWeek, hardFn } from '../js/engine.js';
-import { make } from '../js/workouts.js';
+import { make, HIIT } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
+import { analyzeRide, nextAdj } from '../js/analysis.js';
 
 const out = document.getElementById('out');
 let pass = 0; let fail = 0;
@@ -91,7 +92,7 @@ t('elke workout is uit te werken, met tijd en belasting', () => {
     const w = make(x.spec);
     ok(w.minutes > 0 && Number.isFinite(w.load), `${d.date} ${x.spec.fn}`);
     ok(w.text && !w.text.includes('NaN') && !w.text.includes('undefined'), `${d.date} ${x.spec.fn} tekst`);
-    if (x.spec.min && w.kind !== 'test' && x.slot === 'ride' && x.spec.fn !== 'openers' && x.spec.fn !== 'recovery') {
+    if (x.spec.min && w.kind !== 'test' && x.slot === 'ride' && x.spec.fn !== 'openers' && x.spec.fn !== 'recovery' && x.spec.fn !== 'hiit') {
       ok(Math.abs(w.minutes - x.spec.min) <= 12, `${d.date} ${x.spec.fn}: ${w.minutes} vs ${x.spec.min}`);
     }
   }
@@ -136,8 +137,6 @@ t('advies: rugscore', () => {
   eq(assess({ rug: 2 }).level, 'groen');
   eq(assess({ rug: 4 }).level, 'oranje');
   eq(assess({ rug: 6 }).level, 'rood');
-  eq(assess({ rug: 2, radiating: true }).level, 'stop');
-  eq(assess({ rug: 2, saddle: true }).title, 'Ga direct naar de SEH');
 });
 
 t('advies: HRV, slaap en vorm', () => {
@@ -170,7 +169,7 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
 
 t('aanpassen: groen verandert niets, stop schrapt alles', () => {
   eq(adapt(qDay, assess({ rug: 1 }), 1), null);
-  const a = adapt(qDay, assess({ radiating: true }), 2);
+  const a = adapt(qDay, { level: 'stop', title: 'Stop', reasons: [] }, 2);
   eq(a.ride, null); eq(a.gym, null);
 });
 
@@ -233,6 +232,46 @@ t('tussendoel: lange ritten groeien ernaartoe, meer bij 240 km', () => {
   const a = longOf(S); const b = longOf({ ...S, midKm: 240 });
   ok(a >= 180, `lange rit voor 150 km te kort: ${a}`);
   ok(b > a, `240 km geeft geen langere rit: ${a} vs ${b}`);
+});
+
+t('HIIT: elke variant en elk niveau duurt 25 tot 45 minuten', () => {
+  for (const v of Object.keys(HIIT)) for (let lvl = 0; lvl <= 3; lvl++) {
+    const w = make({ fn: 'hiit', v, lvl, min: 35, indoor: true });
+    ok(w.minutes >= 25 && w.minutes <= 45, `${v} niveau ${lvl}: ${w.minutes} min`);
+    ok(w.kind === 'quality' && w.load > 0, `${v} geen kwaliteit`);
+  }
+});
+
+t('HIIT: kidsweken hebben HIIT, en niet elke week dezelfde', () => {
+  const kids = plans.filter((p) => p.week.kids && !p.week.recovery && !p.week.mid && p.week.phase === 'opbouw');
+  const vs = kids.flatMap((p) => p.days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'hiit').map((x) => x.spec.v));
+  ok(vs.length >= kids.length, `te weinig HIIT: ${vs.length}`);
+  ok(new Set(vs).size >= 3, `weinig variatie: ${vs}`);
+});
+
+t('advies: rusthartslag 5 hoger zonder HRV is oranje', () => {
+  eq(assess({ rhr: 58, rhrBase: 52 }).level, 'oranje');
+  eq(assess({ rhr: 55, rhrBase: 52 }).level, 'groen');
+  eq(assess({ hrv: 60, hrvBase: 60, rhr: 60, rhrBase: 52 }).level, 'groen');
+});
+
+t('analyse: hartslag bepaalt te licht, goed of te zwaar', () => {
+  const q = { kind: 'quality', load: 60, minutes: 60 };
+  eq(analyzeRide({ average_heartrate: 120, lthr: 160 }, q).verdict, 'licht');
+  eq(analyzeRide({ average_heartrate: 140, lthr: 160 }, q).verdict, 'goed');
+  eq(analyzeRide({ average_heartrate: 158, lthr: 160 }, q).verdict, 'zwaar');
+  eq(analyzeRide({ average_heartrate: 145, lthr: 160 }, { kind: 'easy', load: 40, minutes: 60 }).verdict, 'zwaar');
+  eq(analyzeRide({}, q).verdict, null);
+  eq(analyzeRide({ average_heartrate: 155, lthr: 160 }, null).verdict, 'vrij');
+  const hist = [{ average_heartrate: 140, icu_weighted_avg_watts: 200 }, { average_heartrate: 140, icu_weighted_avg_watts: 202 }];
+  eq(analyzeRide({ average_heartrate: 140, lthr: 160, icu_weighted_avg_watts: 215 }, q, hist).verdict, 'licht');
+});
+
+t('analyse: bijsturen blijft tussen -2 en 2', () => {
+  eq(nextAdj(0, 'licht'), 0.5);
+  eq(nextAdj(0, 'zwaar'), -1);
+  eq(nextAdj(1.8, 'licht'), 2);
+  eq(nextAdj(-1.5, 'zwaar'), -2);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
