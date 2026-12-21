@@ -233,7 +233,7 @@ export function applyOverrides(weekPlan, overrides = {}) {
 export const RUG = {
   goed: { value: 2, label: 'Goed', hint: 'niets of bijna niets te merken' },
   matig: { value: 5, label: 'Matig', hint: 'stijf of gevoelig, wel te doen' },
-  slecht: { value: 8, label: 'Slecht', hint: 'pijn, bewegen gaat moeizaam' },
+  slecht: { value: 8, label: 'Slecht', hint: 'bewegen gaat moeizaam' },
 };
 export const rugKey = (n) => (n == null ? null : n >= 6 ? 'slecht' : n >= 4 ? 'matig' : 'goed');
 

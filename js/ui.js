@@ -124,7 +124,7 @@ export function profileChart(blocks, { mini = false, ftp = null } = {}) {
   const W = mini ? 120 : 340;
   const H = mini ? 30 : 120;
   const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : 14; const pb = mini ? 0 : 16;
-  const maxP = Math.max(125, ...steps.map((x) => (x.from != null ? Math.max(x.from, x.to) : x.p))) + 5;
+  const maxP = Math.max(112, ...steps.map((x) => (x.from != null ? Math.max(x.from, x.to) : x.p))) + 5;
   const x = (m) => pl + (m * (W - pl - pr)) / total;
   const y = (p) => pt + ((maxP - p) * (H - pt - pb)) / maxP;
   const base = H - pb;
@@ -146,7 +146,7 @@ export function profileChart(blocks, { mini = false, ftp = null } = {}) {
         const a = st.from + ((st.to - st.from) * i) / k;
         const b = st.from + ((st.to - st.from) * (i + 1)) / k;
         const xa = x0 + ((x1 - x0) * i) / k;
-        const xb = x0 + ((x1 - x0) * (i + 1)) / k + (i < k - 1 ? 0.3 : 0);
+        const xb = x0 + ((x1 - x0) * (i + 1)) / k + (i < k - 1 ? 0.8 : 0);
         svg.append(s('path', { d: `M${xa},${base}L${xa},${y(a)}L${xb},${y(b)}L${xb},${base}Z`, class: `z z${zoneOf((a + b) / 2).id}` }));
       }
     } else {
