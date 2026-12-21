@@ -850,7 +850,7 @@ function ridge(f) {
 
 function mountain(t, all) {
   const s = state.settings;
-  const W = 360; const H = 150; const top = 26; const bottom = 132;
+  const W = 360; const H = 160; const top = 36; const bottom = 142;
   const first = all[0].start; const last = s.eventDate;
   const span = Math.max(1, daysBetween(first, last));
   const fx = (d) => Math.min(1, Math.max(0, daysBetween(first, d) / span));
@@ -889,7 +889,7 @@ function mountain(t, all) {
   // of bij het label van de top), dan onder de lijn, in de berg. Staan twee doelen vlak
   // naast elkaar, dan schuift het tweede label een stukje op. De km staan op de kaartjes.
   const g = mainGoal();
-  const CH = 5.4; // geschatte breedte per teken bij 10 px
+  const CH = 4.7; // gemeten: ~4,65 px per teken bij 10 px in de smalle letter
   const sx = X(1); const sy = Y(1);
   const sumName = g.top || g.short; const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
   const sumLo = sx - 12 - (sumName.length + sumAlt.length) * 5.9;
@@ -977,8 +977,17 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
 }
 
 // Korte naam van het tussendoel voor labels: "Amstel Gold Race" wordt "Amstel".
+// Korte naam van een doel: uit de lijst met tochten als hij daar in staat, anders de
+// eerste twee woorden zonder toevoegingen als "Challenge" of "toerversie".
+const FILLER = /^(challenge|cyclo|toerversie|toertocht|rundfahrt|radmarathon|granfondo|gran|fondo|toer|tour|de|van|voor|wielertoeristen)$/i;
 function midShort(name) {
-  return (name || 'Tussendoel').trim().split(/\s+/)[0];
+  const n = (name || '').trim();
+  if (!n) return 'Tussendoel';
+  const known = [...EVENTS.mids, ...EVENTS.main].find((ev) => ev.name.toLowerCase() === n.toLowerCase());
+  if (known) return known.short;
+  const words = n.split(/\s+/);
+  const kept = words.filter((w, i) => i === 0 || !FILLER.test(w));
+  return kept.slice(0, 2).join(' ');
 }
 
 function hero(t, ctx) {
