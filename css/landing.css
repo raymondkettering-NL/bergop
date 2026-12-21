@@ -49,7 +49,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-hero { max-width: 1160px; margin: 0 auto; padding: 22px 20px 64px; }
 .l-h1 { font-weight: 900; font-size: clamp(76px, 21vw, 184px); line-height: .84; letter-spacing: -.012em; margin: 0; text-wrap: balance; }
 .l-head { width: fit-content; max-width: 100%; }
-.l-lead { width: 0; min-width: 100%; font-size: 17px; line-height: 1.5; max-width: none; margin: 24px 0 22px; color: var(--granite); text-wrap: pretty; }
+.l-lead { width: 0; min-width: 100%; font-size: 17px; line-height: 1.5; max-width: none; margin: 20px 0 22px; color: var(--granite); text-wrap: pretty; }
 
 .l-chips {
   display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
@@ -225,4 +225,5 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
   .l-chip, .l-btn { transition: none; }
 }
 .l-stage.wait .climb-draw, .l-stage.wait .climb-flag { visibility: hidden; }
-.l-sig { margin: 34px 0 0; }
+.l-by { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font: 500 13px/1.3 var(--text); letter-spacing: .01em; color: var(--slate); }
+.l-by svg { flex: none; }
