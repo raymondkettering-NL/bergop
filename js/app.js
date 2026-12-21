@@ -1592,7 +1592,49 @@ function partWidget() {
         h('a', { class: 'btn', href: 'https://calendar.google.com/calendar/u/0/r/settings/addbyurl', target: '_blank', rel: 'noopener' }, 'Google Agenda openen')),
       h('li', {}, h('p', { class: 'strong' }, 'Zet de agendawidget neer'),
         h('p', { class: 'muted small' }, 'Houd je startscherm ingedrukt, kies Widgets en dan Google Agenda. Je trainingen staan erin, met naam en duur. Zie je ze niet? Zet de nieuwe agenda aan bij de agenda\'s die de app laat zien.'))),
+    kwgtGuide(),
   ];
+}
+
+// Android: een eigen widget in KWGT (gratis, zelf in elkaar zetten). Hij leest de agenda-link
+// van intervals.icu, dus zonder sleutel. Nog niet op een echte Android-telefoon getest.
+function kwgtGuide() {
+  const g = state.settings;
+  const [y, m, d] = (g.eventDate || '2027-09-05').split('-');
+  const top = g.summitName ? `de ${g.summitName}` : g.eventShort || 'de tocht';
+  // Het blok van één dag: de eerste afspraak op die datum die geen gym, mat of notitie is.
+  const day = (when) => `$tc(reg, wg(gv(agenda), raw), "(?s)(?:.*?BEGIN:VEVENT(?=(?:(?!END:VEVENT).)*?DTSTART;VALUE=DATE:" + df(yyyyMMdd${when}) + ")(?:(?!END:VEVENT).)*?SUMMARY:((?![^\\r\\n]*(?:Gym|Mat:|Coach|instellingen))[^\\r\\n]+))?.*", "$1")$`;
+  const clean = (v) => `tc(reg, gv(${v}), "^[A-Za-z]+: *", "")`;
+  const F = [
+    ['Global "vandaag" (tekst)', day('')],
+    ['Global "morgen" (tekst)', day(', a1d')],
+    ['Tekst: aftellen', `$mu(ceil, (df(S, ${y}y${m}M${d}d) - df(S)) / 86400)$ dagen tot ${top}`],
+    ['Tekst: training (groot, vet)', `$if(gv(vandaag) = "", "Rustdag", ${clean('vandaag')})$`],
+    ['Tekst: eronder (klein)', `$if(gv(vandaag) = "", if(gv(morgen) = "", "Morgen ook rust", "Morgen: " + ${clean('morgen')}), "Vandaag op het programma")$`],
+  ];
+  const copyRow = ([label, text]) => {
+    const msg = h('span', { class: 'copied', role: 'status' });
+    return h('div', { class: 'formula' },
+      h('div', { class: 'formula-h' }, h('span', { class: 'strong small' }, label),
+        h('button', { type: 'button', class: 'btn small-btn', onclick: async () => {
+          try { await navigator.clipboard.writeText(text); msg.textContent = 'Gekopieerd'; } catch { msg.textContent = 'Kopiëren lukte niet'; }
+          setTimeout(() => { msg.textContent = ''; }, 2500);
+        } }, 'Kopieer'), msg),
+      h('code', {}, text));
+  };
+  return h('details', { class: 'more kwgt' },
+    h('summary', {}, 'Mooier: een eigen widget met KWGT (gratis)'),
+    h('p', { class: 'small muted' }, 'Met de gratis app KWGT bouw je een widget in de stijl van Bergop: donker, met de naam en duur van je training en het aftellen. Een kant-en-klaar ontwerp importeren kan alleen met KWGT Pro, daarom zet je hem zelf in elkaar met de formules hieronder. Het profiel met de gekleurde blokken kan KWGT niet tekenen.'),
+    h('p', { class: 'small muted' }, 'Let op: deze widget is nog niet getest op een Android-telefoon. Werkt een formule niet, laat het weten.'),
+    h('ol', { class: 'kwgt-steps' },
+      h('li', {}, 'Installeer KWGT uit de Play Store en zet een lege KWGT-widget (bijvoorbeeld 4x2) op je startscherm. Tik erop om hem te bewerken.'),
+      h('li', {}, 'Ga naar het tabblad Globals, tik op + en maak een tekst-global "agenda". Plak daarin je agenda-link van intervals.icu (stap 1 hierboven).'),
+      h('li', {}, 'Maak nog twee tekst-globals, "vandaag" en "morgen", en plak daarin de formules hieronder.'),
+      h('li', {}, 'Achtergrond: Background, kies een kleurverloop van #0E1B22 naar #15303A, hoeken 22.'),
+      h('li', {}, 'Voeg drie of vier tekstitems toe, onder elkaar. Bovenaan "Bergop" in #F5C84C, vet, 12. Rechts daarvan het aftellen in #A9BFBC. Dan de training in wit, vet, 22. Daaronder de kleine regel in #A9BFBC, 13.'),
+      h('li', {}, 'Bij Touch van de hele widget: Open link, met de link van Bergop. Sla op met het diskette-icoon.'),
+      h('li', {}, 'KWGT ververst zelf, standaard elk half uur tot uur (instelbaar bij KWGT-instellingen, Update interval). intervals.icu ververst de agenda-link elke 15 minuten.')),
+    F.map(copyRow));
 }
 
 // Een kaart met een uitlegknop naast de titel.

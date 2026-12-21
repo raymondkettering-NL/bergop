@@ -619,3 +619,15 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .advice .effect { margin: 10px 0 0; font-size: 15px; }
 .os-h { font: 600 15px var(--num); margin: 6px 0 12px; color: var(--slate); }
 .os-h ~ .os-h { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.kwgt-steps { padding-left: 20px; font-size: 14px; }
+.kwgt-steps li { margin: 0 0 8px; }
+.formula { margin: 12px 0 0; }
+.formula-h { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.formula-h .strong { flex: 1; }
+.formula code {
+  display: block; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all;
+  background: #1f2a2c0a; border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; user-select: all;
+}
+.small-btn { padding: 6px 12px; font-size: 14px; }
+.copied { font-size: 13px; color: var(--ok); }
+@media (prefers-color-scheme: dark) { .formula code { background: #ffffff0a; } }
