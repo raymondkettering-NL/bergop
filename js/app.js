@@ -1,8 +1,18 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn,
+  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey,
 } from './engine.js';
+
+// Gezichtje per rugstand, als kleine SVG (geen emoji, zodat het overal gelijk is).
+function rugFace(k) {
+  const mouth = { goed: 'M8 14.5q4 3.5 8 0', matig: 'M8.5 15h7', slecht: 'M8 16.5q4-3.5 8 0' }[k];
+  return svgEl('svg', { viewBox: '0 0 24 24', class: 'face' },
+    svgEl('circle', { cx: 12, cy: 12, r: 10 }),
+    svgEl('circle', { cx: 9, cy: 10, r: 1.2, class: 'eye' }),
+    svgEl('circle', { cx: 15, cy: 10, r: 1.2, class: 'eye' }),
+    svgEl('path', { d: mouth }));
+}
 import { make, fmtHours } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete } from './api.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
@@ -398,16 +408,17 @@ function viewToday() {
 
   // Check-in
   const c = state.checkins[t] || {};
-  const rugBtns = h('div', { class: 'scale' }, [...Array(10)].map((_, i) => h('button', {
-    class: c.rug === i + 1 ? 'on' : '', 'aria-label': `Rugscore ${i + 1}`,
-    onclick: () => { state.checkins[t] = { ...c, rug: i + 1 }; save(); log('check-in', `Rugscore ${i + 1}`, t); render(); },
-  }, String(i + 1))));
+  const cur = rugKey(c.rug);
+  const rugBtns = h('div', { class: 'rug3' }, Object.entries(RUG).map(([k, r]) => h('button', {
+    class: `rugb rug-${k}${cur === k ? ' on' : ''}`, 'aria-pressed': cur === k ? 'true' : 'false',
+    onclick: () => { state.checkins[t] = { ...c, rug: r.value }; save(); log('check-in', `Rug ${r.label.toLowerCase()}`, t); render(); },
+  }, h('span', { class: 'rug-face', 'aria-hidden': 'true' }, rugFace(k)), h('span', { class: 'rug-l' }, r.label), h('span', { class: 'rug-h' }, r.hint))));
   const flag = (key, label) => h('label', { class: 'check' }, h('input', {
     type: 'checkbox', checked: !!c[key],
     onchange: (e) => { state.checkins[t] = { ...c, [key]: e.target.checked }; save(); if (e.target.checked) log('rode vlag', label, t); render(); },
   }), label);
   out.push(card('Hoe is je rug vandaag?',
-    h('p', { class: 'muted small' }, '1 = niets te merken, 10 = veel pijn'), rugBtns,
+    rugBtns,
     flag('radiating', 'Uitstraling of krachtverlies in been of voet'),
     flag('saddle', 'Doof gevoel in het zadelgebied')));
 
@@ -422,7 +433,7 @@ function viewToday() {
     tile('Vorm', tsb == null ? '–' : num(tsb), tsb == null ? 'geen data' : tsb < -20 ? 'vermoeid' : tsb > 5 ? 'fris' : 'in balans', tsb != null && tsb < -20 ? 'warn' : ''),
     tile('HRV', hrv ?? '–', base ? `gem. ${Math.round(base)}` : 'geen basislijn', hrv && base && hrv < base * 0.85 ? 'warn' : ''),
     tile('Slaap', sleepH == null ? '–' : `${num(sleepH, 1)} u`, 'vannacht', sleepH != null && sleepH < 6 ? 'warn' : ''),
-    tile('Rug', c.rug ?? '–', c.rug == null ? 'nog invullen' : c.rug >= 6 ? 'rust' : c.rug >= 4 ? 'oppassen' : 'goed', c.rug >= 4 ? 'warn' : '')));
+    tile('Rug', cur ? RUG[cur].label : '–', cur == null ? 'nog invullen' : cur === 'slecht' ? 'rust' : cur === 'matig' ? 'oppassen' : 'trainen', c.rug >= 4 ? 'warn' : '')));
 
   // Advies
   const day = dayPlan(t);
@@ -430,7 +441,7 @@ function viewToday() {
   const proposal = day && !state.overrides[t] && !state.dismissed[t] ? adapt(day, verdict, c.rug) : null;
   const adv = h('section', { class: `card advice lv-${verdict.level}` },
     h('h2', {}, verdict.title),
-    verdict.reasons.length ? h('p', {}, verdict.reasons.join(' · ')) : h('p', { class: 'muted' }, c.rug == null ? 'Vul je rugscore in voor het beste advies.' : 'Alles in orde.'));
+    verdict.reasons.length ? h('p', {}, verdict.reasons.join(' · ')) : h('p', { class: 'muted' }, c.rug == null ? 'Geef aan hoe je rug is voor het beste advies.' : 'Alles in orde.'));
   if (verdict.level === 'stop') {
     adv.append(h('p', { class: 'strong' }, verdict.reasons[0] === 'Doof gevoel in het zadelgebied'
       ? 'Dit kan een spoedgeval zijn. Ga direct naar de spoedeisende hulp.'
@@ -752,11 +763,16 @@ function viewProgress() {
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
   if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2fd27a', values: wts }], { labels: lab })));
 
-  const rugDays = [...Array(42)].map((_, i) => addDays(t, i - 41));
+  const rugDays = [...Array(42)].map((_, i) => addDays(weekStart(t), i - 35));
   const rug = rugDays.map((d) => state.checkins[d]?.rug ?? null);
-  out.push(card('Rugscore (6 weken)', rug.some((x) => x != null)
-    ? lineChart([{ name: 'rugscore', color: '#ff4d5e', values: rug }], { labels: rugDays.map((d) => (dow(d) === 0 ? dateNice(d) : '')) })
-    : h('p', { class: 'muted' }, 'Vul elke dag je rugscore in op Vandaag.')));
+  const counts = { goed: 0, matig: 0, slecht: 0 };
+  rug.forEach((x) => { const k = rugKey(x); if (k) counts[k]++; });
+  out.push(card('Je rug (6 weken)', rug.some((x) => x != null)
+    ? [h('div', { class: 'rugcal' },
+      dayNames.map((dn) => h('span', { class: 'rugcal-h' }, dn.slice(0, 2))),
+      rugDays.map((d, i) => { const k = rugKey(rug[i]); return h('span', { class: `rugcell${k ? ` rug-${k}` : ''}${d === t ? ' now' : ''}`, title: `${dateFull(d)}: ${k ? RUG[k].label : 'niet ingevuld'}` }); })),
+    h('div', { class: 'legend' }, Object.entries(RUG).map(([k, r]) => h('span', {}, h('i', { class: `rug-${k}` }), `${r.label} `, h('b', {}, String(counts[k])))))]
+    : h('p', { class: 'muted' }, 'Geef elke dag op Vandaag aan hoe je rug is.')));
 
   const reviews = all.filter((w) => state.reviewed[w.start] && !state.reviewed[w.start].skipped).slice(-8).reverse();
   out.push(card('Terugblik per week', reviews.length ? h('ul', { class: 'loglist' }, reviews.map((w) => {
@@ -850,8 +866,8 @@ function viewSettings() {
   out.push(card('Rugregels van de coach',
     h('ul', { class: 'small' },
       h('li', {}, 'Nooit twee zware dagen achter elkaar.'),
-      h('li', {}, 'Rugscore 4–5: geen intervallen, alleen rustige Z2. De gym wordt de mat.'),
-      h('li', {}, 'Rugscore 6 of hoger: geen rit, hooguit de mat.'),
+      h('li', {}, 'Rug matig: geen intervallen, alleen rustige Z2. De gym wordt de mat.'),
+      h('li', {}, 'Rug slecht: geen rit, hooguit de mat.'),
       h('li', {}, 'HRV 15% onder je gemiddelde, kort geslapen of erg vermoeid: rustiger aan. Twee van die signalen: herstel.'),
       h('li', {}, 'Uitstraling, krachtverlies of een doof gevoel in het zadelgebied: niet trainen en hulp zoeken.'),
       h('li', {}, 'Gym nooit op de dag vóór een zware training of een lange rit.'),

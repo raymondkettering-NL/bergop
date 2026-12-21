@@ -228,6 +228,15 @@ export function applyOverrides(weekPlan, overrides = {}) {
 
 // ---------------------------------------------------------------- hoe sta je ervoor
 
+// De rug vul je in als goed, matig of slecht. Intern blijft het een getal, zodat
+// de regels (en oude check-ins op de schaal 1-10) gewoon blijven werken.
+export const RUG = {
+  goed: { value: 2, label: 'Goed', hint: 'niets of bijna niets te merken' },
+  matig: { value: 5, label: 'Matig', hint: 'stijf of gevoelig, wel te doen' },
+  slecht: { value: 8, label: 'Slecht', hint: 'pijn, bewegen gaat moeizaam' },
+};
+export const rugKey = (n) => (n == null ? null : n >= 6 ? 'slecht' : n >= 4 ? 'matig' : 'goed');
+
 // c: { rug, radiating, saddle, hrv, hrvBase, sleepH, tsb }
 export function assess(c) {
   if (c.saddle) {
@@ -239,8 +248,8 @@ export function assess(c) {
   const red = [];
   const amber = [];
   if (c.rug != null) {
-    if (c.rug >= 6) red.push(`Rugscore ${c.rug}`);
-    else if (c.rug >= 4) amber.push(`Rugscore ${c.rug}`);
+    if (c.rug >= 6) red.push('Rug slecht');
+    else if (c.rug >= 4) amber.push('Rug matig');
   }
   if (c.hrv && c.hrvBase) {
     const drop = 1 - c.hrv / c.hrvBase;
@@ -346,7 +355,7 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], flags = false, ra
   let f = 1;
   const reasons = [];
   if (flags) { f = 0.8; reasons.push('Er waren rode vlaggen voor je rug'); }
-  else if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push(`Gemiddelde rugscore ${rugAvg.toFixed(1).replace('.', ',')}`); }
+  else if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push('Je rug was die week vaak matig of slecht'); }
   if (compliance != null) {
     const pct = Math.round(compliance * 100);
     if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je reed ${pct}% van het plan`); }

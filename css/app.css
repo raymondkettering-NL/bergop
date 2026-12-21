@@ -141,6 +141,31 @@ b { font-weight: 650; }
 .scale button:nth-child(n+6).on { background: var(--bad); color: #fff; }
 .scale button.on { transform: translateY(-2px); box-shadow: 0 8px 18px -8px currentColor; }
 
+/* drie standen voor de rug */
+.rug3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
+.rugb {
+  --c: var(--ok);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px 12px;
+  background: var(--card2); color: var(--text); border: 1px solid #ffffff12; border-radius: 18px;
+  font-family: inherit; cursor: pointer; transition: transform .12s ease, background .15s ease, box-shadow .15s ease;
+}
+.rugb.rug-matig { --c: var(--sun); }
+.rugb.rug-slecht { --c: var(--bad); }
+.rugb:active { transform: scale(.96); }
+.face { width: 38px; height: 38px; fill: none; stroke: var(--c); stroke-width: 1.7; stroke-linecap: round; }
+.face .eye { fill: var(--c); stroke: none; }
+.rug-l { font-weight: 750; font-size: 15px; }
+.rug-h { font-size: 11px; color: var(--muted); line-height: 1.25; text-align: center; }
+.rugb.on { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--c) 8%, transparent)), var(--card2); border-color: var(--c); box-shadow: 0 10px 24px -12px var(--c); transform: translateY(-2px); }
+.rugb.on .rug-h { color: #d7dce5; }
+.rugcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.rugcal-h { font-size: 11px; color: var(--muted); text-align: center; font-weight: 700; }
+.rugcell { height: 22px; border-radius: 7px; background: #ffffff0a; }
+.rugcell.now { outline: 2px solid #ffffffaa; outline-offset: 1px; }
+.rugcell.rug-goed, .legend i.rug-goed { background: var(--ok); }
+.rugcell.rug-matig, .legend i.rug-matig { background: var(--sun); }
+.rugcell.rug-slecht, .legend i.rug-slecht { background: var(--bad); }
+
 .check { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
 .check input { width: 20px; height: 20px; accent-color: var(--bad); }
 

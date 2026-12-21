@@ -13,13 +13,13 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (EGYM-circuit en mat). In de eerste week van basis, opbouw en specifiek een FTP-test. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
 
-**Elke ochtend.** Je vult je rugscore in (1 = niets, 10 = veel pijn). Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
+**Elke ochtend.** Je geeft aan hoe je rug is: goed, matig of slecht. Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
 
 | Signaal | Gevolg |
 |---|---|
 | Uitstraling, krachtverlies of doof gevoel in het zadelgebied | Niet trainen; hulp zoeken (zadelgebied: direct naar de SEH) |
-| Rugscore 6 of hoger | Geen rit, hooguit de mat |
-| Rugscore 4–5 | Intervallen worden rustige Z2, gym wordt de mat |
+| Rug slecht | Geen rit, hooguit de mat |
+| Rug matig | Intervallen worden rustige Z2, gym wordt de mat |
 | HRV 15% onder je gemiddelde, minder dan 6 uur slaap, of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
 
 Jij beslist: **Pas toe** of **Toch zoals gepland**.
@@ -31,7 +31,7 @@ Jij beslist: **Pas toe** of **Toch zoals gepland**.
 | Wat er gebeurde | Volgende week |
 |---|---|
 | Rode vlaggen voor je rug | ×0,80 |
-| Gemiddelde rugscore 5 of hoger | ×0,85 |
+| Rug die week vooral matig of slecht | ×0,85 |
 | Minder dan 60% van het plan gereden | ×0,85 |
 | 60–85% gereden | ×0,95 |
 | Meer dan 110% gereden en rug rustig | ×1,05 |
