@@ -95,6 +95,86 @@ export function barChart(items, { height = 150, unit = '' } = {}) {
   return h('div', {}, svg, legend);
 }
 
+// ---------------------------------------------------------------- zones en vermogensprofiel
+
+export const ZONES = [
+  { id: 1, name: 'Herstel', max: 55 },
+  { id: 2, name: 'Duur', max: 75 },
+  { id: 3, name: 'Tempo', max: 87 },
+  { id: 4, name: 'Sweet spot', max: 94 },
+  { id: 5, name: 'Drempel', max: 105 },
+  { id: 6, name: 'VO2max', max: 120 },
+  { id: 7, name: 'Anaeroob', max: Infinity },
+];
+
+export const zoneOf = (p) => ZONES.find((z) => p <= z.max);
+
+function flat(blocks) {
+  const out = [];
+  for (const b of blocks || []) for (let i = 0; i < (b.n || 1); i++) out.push(...b.steps);
+  return out;
+}
+
+// Vermogensprofiel van een workout: elke stap een blok in de kleur van zijn zone.
+// mini = klein, zonder assen (voor in een lijst).
+export function profileChart(blocks, { mini = false, ftp = null } = {}) {
+  const steps = flat(blocks);
+  const total = steps.reduce((t, x) => t + x.m, 0);
+  if (!total) return null;
+  const W = mini ? 120 : 340;
+  const H = mini ? 30 : 120;
+  const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : 14; const pb = mini ? 0 : 16;
+  const maxP = Math.max(125, ...steps.map((x) => (x.from != null ? Math.max(x.from, x.to) : x.p))) + 5;
+  const x = (m) => pl + (m * (W - pl - pr)) / total;
+  const y = (p) => pt + ((maxP - p) * (H - pt - pb)) / maxP;
+  const base = H - pb;
+  const gap = mini ? 0.4 : 0.8;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: `profile${mini ? ' mini' : ''}`, role: 'img', 'aria-label': 'Vermogensprofiel', preserveAspectRatio: 'none' });
+  if (!mini) {
+    for (const p of [50, 100]) {
+      svg.append(s('line', { x1: pl, x2: W - pr, y1: y(p), y2: y(p), class: p === 100 ? 'ftp' : 'guide' }));
+    }
+    svg.append(s('text', { x: W - pr, y: y(100) - 3, class: 'ftp-l', 'text-anchor': 'end' }, ftp ? `FTP ${ftp} W` : 'FTP'));
+  }
+  let t = 0;
+  for (const st of steps) {
+    const x0 = x(t) + gap / 2;
+    const x1 = Math.max(x0 + 0.5, x(t + st.m) - gap / 2);
+    if (st.from != null) {
+      const k = Math.max(2, Math.min(16, Math.round(st.m)));
+      for (let i = 0; i < k; i++) {
+        const a = st.from + ((st.to - st.from) * i) / k;
+        const b = st.from + ((st.to - st.from) * (i + 1)) / k;
+        const xa = x0 + ((x1 - x0) * i) / k;
+        const xb = x0 + ((x1 - x0) * (i + 1)) / k + (i < k - 1 ? 0.3 : 0);
+        svg.append(s('path', { d: `M${xa},${base}L${xa},${y(a)}L${xb},${y(b)}L${xb},${base}Z`, class: `z z${zoneOf((a + b) / 2).id}` }));
+      }
+    } else {
+      const top = y(st.p);
+      svg.append(s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: mini ? 0.6 : 1.6, class: `z z${zoneOf(st.p).id}` }));
+    }
+    t += st.m;
+  }
+  if (!mini) {
+    const every = total > 180 ? 60 : total > 75 ? 30 : 15;
+    for (let m = every; m < total - every / 3; m += every) {
+      svg.append(s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': 'middle' }, m % 60 ? `${m}'` : `${m / 60}u`));
+    }
+  }
+  return svg;
+}
+
+// Hoeveel minuten per zone, voor de verdeling onder het profiel.
+export function zoneSplit(blocks) {
+  const mins = {};
+  for (const st of flat(blocks)) {
+    const p = st.from != null ? (st.from + st.to) / 2 : st.p;
+    const z = zoneOf(p).id;
+    mins[z] = (mins[z] || 0) + st.m;
+  }
+  return mins;
+}
+
 export function hash(str) {
   let x = 5381;
   for (let i = 0; i < str.length; i++) x = ((x << 5) + x + str.charCodeAt(i)) >>> 0;

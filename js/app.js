@@ -5,7 +5,7 @@ import {
 } from './engine.js';
 import { make, fmtHours } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete } from './api.js';
-import { h, num, lineChart, barChart, hash } from './ui.js';
+import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 
 // ================================================================ opslag
 
@@ -334,29 +334,55 @@ function workoutDetail(sess) {
   const f = ftp();
   const kids = [];
   if (sess.blocks) {
+    kids.push(h('div', { class: 'profile-wrap' }, profileChart(sess.blocks, { ftp: f })));
+    // Verdeling over de zones als een gekleurde balk.
+    const split = zoneSplit(sess.blocks);
+    const tot = Object.values(split).reduce((a, b) => a + b, 0);
+    kids.push(h('div', { class: 'zbar', 'aria-label': 'Tijd per zone' },
+      ZONES.filter((z) => split[z.id]).map((z) => h('span', { class: `zb z${z.id}`, style: `flex:${split[z.id]}`, title: `${z.name}: ${Math.round(split[z.id])} min` }))));
+    kids.push(h('div', { class: 'zlegend' }, ZONES.filter((z) => split[z.id]).map((z) => h('span', {},
+      h('i', { class: `zdot z${z.id}` }), `Z${z.id} ${z.name} `, h('b', {}, `${Math.round((split[z.id] / tot) * 100)}%`)))));
+    if (sess.notes?.length) kids.push(h('div', { class: 'note' }, h('span', { class: 'note-i', 'aria-hidden': 'true' }, 'i'), h('div', {}, sess.notes.join(' '))));
     for (const b of sess.blocks) {
       const steps = b.steps.map((st) => {
-        const p = st.from != null ? `${st.from}-${st.to}%` : `${st.p}%`;
-        const w = st.from != null ? `${Math.round((st.from * f) / 100)}-${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`;
-        const m = st.m < 1 ? `${Math.round(st.m * 60)} s` : `${num(st.m, st.m % 1 ? 1 : 0)} min`;
-        return h('li', {}, h('b', {}, m), ` op ${p} `, h('span', { class: 'muted' }, `(${w})`));
+        const mid = st.from != null ? (st.from + st.to) / 2 : st.p;
+        const z = zoneOf(mid);
+        const p = st.from != null ? `${st.from}→${st.to}%` : `${st.p}%`;
+        const w = st.from != null ? `${Math.round((st.from * f) / 100)}–${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`;
+        const m = st.m < 1 ? `${Math.round(st.m * 60)}s` : `${num(st.m, st.m % 1 ? 1 : 0)}'`;
+        return h('div', { class: 'step' },
+          h('span', { class: `zpill z${z.id}` }, `Z${z.id}`),
+          h('span', { class: 'step-m' }, m),
+          h('span', { class: 'step-p' }, p),
+          h('span', { class: 'step-w' }, w));
       });
-      kids.push(h('div', { class: 'block' }, h('div', { class: 'block-t' }, b.title, b.n > 1 ? ` · ${b.n}x` : ''), h('ul', {}, steps)));
+      kids.push(h('div', { class: `block${b.n > 1 ? ' rep' : ''}` },
+        h('div', { class: 'block-t' }, h('span', {}, b.title), b.n > 1 ? h('span', { class: 'rep-n' }, `${b.n}×`) : null),
+        h('div', { class: 'steps' }, steps)));
     }
-    if (sess.notes?.length) kids.unshift(h('p', { class: 'note' }, sess.notes.join(' ')));
   } else {
     kids.push(h('pre', { class: 'text' }, sess.text));
   }
   return h('div', { class: 'detail' }, kids);
 }
 
+const KIND_ICON = { quality: '⚡', test: '◎', long: '⛰', easy: '〰', gym: '◆', mat: '◇', event: '★' };
+const KIND_NAME = { quality: 'Kwaliteit', test: 'Test', long: 'Lange rit', easy: 'Rustig', gym: 'Kracht', mat: 'Core', event: 'De tocht' };
+
 function sessionRow(date, sess, { detail = false } = {}) {
   const [st, cls] = statusOf(date, sess);
-  const meta = sess.kind === 'event' ? 'De tocht' : `${fmtHours(sess.minutes)} · belasting ${sess.load}`;
+  const meta = sess.kind === 'event'
+    ? [h('span', { class: 'meta' }, 'Kitzbühel · 216 km · 4.600 hm')]
+    : [h('span', { class: 'meta' }, fmtHours(sess.minutes)), h('span', { class: 'meta' }, `TSS ${sess.load}`), sess.sport === 'Ride' ? h('span', { class: 'meta' }, sess.indoor ? 'binnen' : 'buiten') : null];
   return h('div', { class: `sess k-${sess.kind}` },
     h('div', { class: 'sess-top' },
-      h('div', {}, h('div', { class: 'sess-name' }, sess.name), h('div', { class: 'muted small' }, meta, sess.changed ? ' · aangepast' : '')),
+      h('span', { class: 'kicon', 'aria-hidden': 'true' }, KIND_ICON[sess.kind] || '•'),
+      h('div', { class: 'sess-main' },
+        h('div', { class: 'sess-kind' }, KIND_NAME[sess.kind] || '', sess.changed ? ' · aangepast' : ''),
+        h('div', { class: 'sess-name' }, sess.name),
+        h('div', { class: 'metas' }, meta)),
       chip(st, cls)),
+    !detail && sess.blocks ? h('div', { class: 'profile-wrap small' }, profileChart(sess.blocks, { mini: true })) : null,
     detail ? workoutDetail(sess) : null);
 }
 
@@ -368,12 +394,7 @@ function viewToday() {
   const out = [];
   const toEvent = daysBetween(t, s.eventDate);
   const w = weekFor(weeks(), t);
-  out.push(h('header', { class: 'hero' },
-    h('div', { class: 'hero-big' }, toEvent >= 0 ? `${toEvent}` : '✓'),
-    h('div', {},
-      h('div', { class: 'hero-t' }, toEvent >= 0 ? 'dagen tot Kitzbühel' : 'Kitzbühel is gereden'),
-      h('div', { class: 'muted small' }, w ? `Week ${w.number} · ${PHASES[w.phase].name}${w.recovery ? ' · herstelweek' : ''} · ${w.kids ? 'kidsweek' : 'vrije week'}`
-        : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : ''))));
+  out.push(hero(t, toEvent, w));
 
   // Check-in
   const c = state.checkins[t] || {};
@@ -452,6 +473,41 @@ function viewToday() {
   return out;
 }
 
+// Kop met aftellen, bergsilhouet en een balk door het seizoen.
+function hero(t, toEvent, w) {
+  const s = state.settings;
+  const all = weeks();
+  const mountain = svgEl('svg', { viewBox: '0 0 400 90', class: 'hero-mtn', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    svgEl('path', { class: 'mtn-back', d: 'M0,90 L0,62 L40,48 L70,56 L110,30 L140,44 L175,22 L205,38 L240,18 L262,30 L300,12 L330,34 L360,26 L400,44 L400,90 Z' }),
+    svgEl('path', { class: 'mtn-front', d: 'M0,90 L0,74 L50,64 L90,72 L130,52 L160,60 L200,40 L230,54 L270,46 L305,24 L322,32 L345,50 L380,58 L400,54 L400,90 Z' }),
+    svgEl('path', { class: 'mtn-snow', d: 'M296,29 L305,24 L314,28 L309,31 L303,29 Z' }));
+  const bar = h('div', { class: 'season' });
+  if (all.length) {
+    for (const p of Object.keys(PHASES)) {
+      const n = all.filter((x) => x.phase === p).length;
+      if (n) bar.append(h('span', { class: `seg ph-${p}`, style: `flex:${n}` }));
+    }
+    const first = all[0].start; const last = all[all.length - 1].end;
+    const frac = Math.min(1, Math.max(0, daysBetween(first, t) / Math.max(1, daysBetween(first, last))));
+    bar.append(h('span', { class: 'season-mark', style: `left:${(frac * 100).toFixed(1)}%` }));
+  }
+  return h('header', { class: 'hero' }, mountain,
+    h('div', { class: 'hero-in' },
+      h('div', { class: 'hero-kicker' }, s.eventName || 'Kitzbüheler Radmarathon'),
+      h('div', { class: 'hero-row' },
+        h('div', { class: 'hero-big' }, toEvent >= 0 ? `${toEvent}` : '✓'),
+        h('div', { class: 'hero-side' },
+          h('div', { class: 'hero-t' }, toEvent >= 0 ? 'dagen te gaan' : 'gereden!'),
+          h('div', { class: 'hero-sub' }, '216 km · 4.600 hm · finish op de Horn'))),
+      w ? h('div', { class: 'hero-chips' },
+        h('span', { class: `pchip ph-${w.phase}` }, PHASES[w.phase].name),
+        h('span', { class: 'pchip ghost' }, `week ${w.number}`),
+        w.recovery ? h('span', { class: 'pchip ghost' }, 'herstelweek') : null,
+        h('span', { class: 'pchip ghost' }, w.kids ? 'kidsweek' : 'vrije week'))
+        : h('div', { class: 'hero-sub' }, t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : ''),
+      bar));
+}
+
 function tile(label, value, sub, cls = '') {
   return h('div', { class: `tile ${cls}` }, h('div', { class: 'tile-l' }, label), h('div', { class: 'tile-v' }, String(value)), h('div', { class: 'tile-s' }, sub));
 }
@@ -523,7 +579,8 @@ function viewWeekTab() {
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
           const [st, cls] = statusOf(day.date, x);
           return h('span', { class: 'day-item' }, chip(st === 'gepland' || st === 'vandaag' ? (x.hard ? 'zwaar' : x.kind === 'gym' || x.kind === 'mat' ? 'gym' : 'rustig') : st, st === 'gepland' || st === 'vandaag' ? (x.hard ? 'hard' : '') : cls), x.name);
-        }) : h('span', { class: 'muted' }, day.skipped?.length ? 'overgeslagen' : 'rust'))),
+        }) : h('span', { class: 'muted' }, day.skipped?.length ? 'overgeslagen' : 'rust')),
+        h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true }) : null; })())),
       isOpen ? dayPanel(day, sess) : null);
     list.append(el);
   }
@@ -670,7 +727,7 @@ function viewProgress() {
   const atl = days.map((d) => wellBy[d]?.atl ?? null);
   const tsb = days.map((d, i) => (ctl[i] != null && atl[i] != null ? ctl[i] - atl[i] : null));
   out.push(card('Fitheid en vermoeidheid (90 dagen)',
-    lineChart([{ name: 'fitheid', color: '#4a90d9', values: ctl }, { name: 'vermoeidheid', color: '#9b7fe0', values: atl }, { name: 'vorm', color: '#f0a24a', values: tsb, width: 1.5 }], { labels: lab, zeroLine: true })));
+    lineChart([{ name: 'fitheid', color: '#3b9cff', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#ff4d8d', values: atl, width: 1.5 }, { name: 'vorm', color: '#f5c542', values: tsb, width: 1.5 }], { labels: lab, zeroLine: true })));
 
   const all = weeks();
   const wk = all.filter((w) => w.start <= t).slice(-12);
@@ -693,12 +750,12 @@ function viewProgress() {
     tile('W/kg', num(f / weight, 2), 'Horn: hoe hoger hoe beter')));
 
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
-  if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#5fb36b', values: wts }], { labels: lab })));
+  if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2fd27a', values: wts }], { labels: lab })));
 
   const rugDays = [...Array(42)].map((_, i) => addDays(t, i - 41));
   const rug = rugDays.map((d) => state.checkins[d]?.rug ?? null);
   out.push(card('Rugscore (6 weken)', rug.some((x) => x != null)
-    ? lineChart([{ name: 'rugscore', color: '#e2412c', values: rug }], { labels: rugDays.map((d) => (dow(d) === 0 ? dateNice(d) : '')) })
+    ? lineChart([{ name: 'rugscore', color: '#ff4d5e', values: rug }], { labels: rugDays.map((d) => (dow(d) === 0 ? dateNice(d) : '')) })
     : h('p', { class: 'muted' }, 'Vul elke dag je rugscore in op Vandaag.')));
 
   const reviews = all.filter((w) => state.reviewed[w.start] && !state.reviewed[w.start].skipped).slice(-8).reverse();
