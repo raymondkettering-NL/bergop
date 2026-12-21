@@ -17,19 +17,30 @@ const STORE = 'kbm.v1';
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 function freshSettings() {
   const s = structuredClone(DEFAULT_SETTINGS);
-  // Voorbeelddoel voor een nieuwe gebruiker: de Maratona dles Dolomites. In de wizard kiest hij zijn eigen tocht.
-  const ex = EVENTS.find((e) => e.short === 'Maratona');
-  if (ex) {
-    const r = ex.routes[0];
-    Object.assign(s, { eventName: ex.name, eventShort: ex.short, eventDate: ex.date, eventKm: r.km, eventHm: r.hm, summitName: ex.summit.name, summitAlt: ex.summit.alt });
-  }
+  // Een nieuwe gebruiker begint leeg: geen doel, geen tussendoelen, geen blessure. De wizard vraagt het.
+  Object.assign(s, { eventName: '', eventShort: '', eventDate: '', eventKm: '', eventHm: '', summitName: '', summitAlt: '', mids: [] });
   s.planStart = nextMonday();
   s.kidsAnchor = s.planStart;
   return s;
 }
+const hasGoal = () => !!state.settings.eventDate;
+// Voorbeeld om rond te kijken zonder eigen doel: de Maratona dles Dolomites, met de Amstel als tussendoel.
+function useExample() {
+  const s = state.settings;
+  const ex = EVENTS.find((e) => e.short === 'Maratona');
+  const mid = EVENTS.find((e) => e.short === 'Amstel');
+  const r = ex.routes[0];
+  Object.assign(s, { eventName: ex.name, eventShort: ex.short, eventDate: ex.date, eventKm: r.km, eventHm: r.hm, summitName: ex.summit.name, summitAlt: ex.summit.alt, example: true });
+  s.mids = mid ? [{ name: mid.name, date: mid.date, km: mid.routes[2]?.km || mid.routes[0].km }] : [];
+  state.demo = true;
+  state.demoToday = demoDay(s);
+  settingsChanged();
+  loadData();
+}
 // De demo speelt zich af zo'n 19 weken na de start, maar altijd vóór de tocht.
 function demoDay(s) {
   const d = addDays(s.planStart, 134);
+  if (!s.eventDate) return d;
   if (d <= addDays(s.eventDate, -10)) return d;
   return addDays(s.planStart, Math.max(0, Math.floor(daysBetween(s.planStart, s.eventDate) / 2)));
 }
@@ -41,7 +52,7 @@ function freshState() {
     settings,
     apiKey: '',
     apiToken: '', // van "Inloggen met intervals.icu"
-    demo: true,
+    demo: false, // zonder koppeling en zonder doel: nog geen demo; die start met een voorbeelddoel
     demoToday: demoDay(settings),
     level: 1,
     weekLevel: {}, // weekstart -> niveau voor die week
@@ -582,7 +593,7 @@ function render() {
   }
   const same = renderedTab === tab;
   const y = window.scrollY;
-  keepPlace($main, () => $main.replaceChildren(...[banner(), VIEWS[tab]()].flat().filter(Boolean)));
+  keepPlace($main, () => $main.replaceChildren(...[banner(), (hasGoal() || tab === 'instellingen' ? VIEWS[tab]() : noGoal())].flat().filter(Boolean)));
   window.scrollTo(0, same ? y : 0);
   renderedTab = tab;
   roving($main);
@@ -624,10 +635,20 @@ function errorText(msg = '') {
 function banner() {
   const items = [];
   if (state.demo) items.push(h('p', { class: 'banner demo' }, `Demo met verzonnen data. Vandaag is ${dateFull(state.demoToday)}. Koppel intervals.icu bij Instellen.`));
+  if (state.settings.example && hasGoal()) items.push(h('p', { class: 'banner demo' }, 'Je kijkt naar een voorbeelddoel. Kies je eigen tocht bij Instellen, onder Doel.'));
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
   if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
   if (!state.demo && !hasLink()) items.push(h('p', { class: 'banner' }, 'Nog niet gekoppeld. Koppel intervals.icu bij Instellen.'));
   return items;
+}
+
+// Nog geen doel: dan is er geen plan. Kies je tocht, of kijk eerst rond met een voorbeeld.
+function noGoal() {
+  return card('Kies eerst je doel',
+    h('p', {}, 'Je schema rekent terug vanaf je tocht. Kies welke tocht je gaat rijden, dan staat je plan klaar.'),
+    h('div', { class: 'row wrap' },
+      h('button', { class: 'btn primary', onclick: () => { wiz = { step: WIZ.findIndex((x) => x.body === partGoal) }; renderWizard(); } }, 'Doel kiezen'),
+      h('button', { class: 'btn', onclick: useExample }, 'Bekijk een voorbeeld')));
 }
 
 function card(title, ...kids) {
@@ -1572,7 +1593,7 @@ function viewProgress() {
   const wt = latestWell('weight');
   const weight = wt?.value || state.settings.weight;
   out.push(h('section', { class: 'fields' },
-    tile('FTP', f ? `${f} W` : '–', f ? (ftpFromAthlete(data.athlete) ? 'uit intervals.icu' : 'uit instellingen') : 'nog niet bekend'),
+    tile('FTP', f ? `${f} W` : '–', f ? (ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen') : 'nog niet bekend'),
     tile('Gewicht', weight ? `${num(weight, 1)} kg` : '–', weight ? (wt ? dateNice(wt.date) : 'uit instellingen') : 'nog niet bekend'),
     tile('W/kg', f && weight ? num(f / weight, 2) : '–', f && weight ? 'bergop: hoe hoger hoe beter' : 'vul FTP en gewicht in bij Instellen')));
   const horn = hornCard(t);
@@ -1828,7 +1849,7 @@ function settingsChanged() {
 
 const sInp = (key, type = 'text', extra = {}) => h('input', {
   type, value: String(state.settings[key] ?? ''), ...extra,
-  onchange: (e) => { state.settings[key] = type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; settingsChanged(); },
+  onchange: (e) => { state.settings[key] = type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; if (key.startsWith('event') && state.settings.example) { state.settings.mids = []; delete state.settings.example; } settingsChanged(); },
 });
 
 // Koppelen met intervals.icu, ook voor wie niet technisch is: drie stappen, een plakknop,
@@ -1944,7 +1965,7 @@ function partLink() {
   const msgEl = h('p', { class: `link-msg${linkMsg?.bad ? ' bad' : ' ok'}`, role: 'status', hidden: !linkMsg }, linkMsg?.text || '');
   const ext = (href, label) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, label);
   const second = linked ? h('button', { class: 'btn', onclick: () => { linkForm = false; linkMsg = null; render(); } }, 'Annuleren')
-    : h('button', { class: 'btn', onclick: () => { state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo');
+    : h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); toast('Demo staat aan, met een voorbeelddoel'); return; } state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo');
   const stepAccount = h('li', {},
     h('p', { class: 'strong' }, 'Maak een gratis account op intervals.icu'),
     h('p', { class: 'muted small' }, 'Koppel daar je Garmin, Wahoo of Strava, zodat je ritten binnenkomen. Heb je al een account? Dan sla je dit over.'),
@@ -2050,6 +2071,7 @@ function partGoal() {
         eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
         summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
       });
+      if (s.example) { s.mids = []; delete s.example; } // het voorbeeld gaat weg, ook zijn tussendoel
       settingsChanged();
       if (r.hm == null) toast('De organisatie noemt geen hoogtemeters. Vul ze zelf in.');
     }), picked && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
@@ -2103,12 +2125,12 @@ function partBody() {
   const fromIcu = (v, unit) => h('input', { type: 'text', value: `${num(v, unit === 'kg' ? 1 : 0)} ${unit}`, disabled: true, class: 'from-icu' });
   return [
     h('div', { class: 'two' },
-      icuFtp ? sField('FTP in watt', fromIcu(icuFtp, 'W'), 'Uit intervals.icu. Pas hem daar aan.', 'ftp')
+      icuFtp ? sField('FTP in watt', fromIcu(icuFtp, 'W'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Pas hem daar aan.', 'ftp')
         : sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric', placeholder: 'Bijvoorbeeld 220' }), 'Als intervals.icu er geen heeft', 'ftp'),
-      icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
+      icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), state.demo ? 'Uit de demo.' : `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
         : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: 'Bijvoorbeeld 80' }), 'Als intervals.icu er geen heeft')),
     // Drempelhartslag: alleen uit intervals.icu. Daarmee rekent de app de hartslag van buitenritten en de back-up.
-    lthr() ? h('div', { class: 'two' }, sField('Drempelhartslag', fromIcu(lthr(), 'slagen'), 'Uit intervals.icu. Hiermee rekent de app je hartslag.'))
+    lthr() ? h('div', { class: 'two' }, sField('Drempelhartslag', fromIcu(lthr(), 'slagen'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Hiermee rekent de app je hartslag.'))
       : data.athlete && !state.demo ? h('p', { class: 'hint' }, 'Je drempelhartslag staat niet in intervals.icu. Zet hem daar bij Settings, onder fietsen, dan kloppen de hartslagen in je trainingen.') : null,
   ];
 }
@@ -2137,7 +2159,7 @@ function partMids() {
       s.mids.push({ name: ev.name, date: ev.date, km: r.km });
       settingsChanged();
       toast(`${ev.name} toegevoegd`);
-    }, (x) => (x.name === s.eventName ? false : x.date >= s.eventDate ? 'na je einddoel, telt niet mee in het plan' : true)), 'Of voeg met de knop hieronder een eigen tocht toe.'),
+    }, (x) => (x.name === s.eventName ? false : s.eventDate && x.date >= s.eventDate ? 'na je einddoel, telt niet mee in het plan' : true)), 'Of voeg met de knop hieronder een eigen tocht toe.'),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];
       s.mids.push({ name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: 150 });
@@ -2382,12 +2404,12 @@ function viewSettings() {
 const WIZ = [
   { title: 'Welkom', lead: 'In zeven korte stappen staat je trainingsplan. Alles kun je later bij Instellen aanpassen.', body: () => [
     h('p', {}, 'De app maakt een schema van nu tot je tocht, zet de trainingen in je kalender en past ze aan op hoe het met je gaat.')] },
+  { title: 'Koppelen', lead: 'Koppel eerst intervals.icu. Dan haalt de app je FTP, gewicht en drempelhartslag op, en gebruikte je Bergop al eerder, dan krijg je je eigen instellingen terug. Liever eerst rondkijken? Kies de demo.', body: partLink },
   { title: 'Je doel', lead: 'Voor welke tocht train je? Afstand en hoogtemeters bepalen hoe zwaar je schema wordt.', body: partGoal },
   { title: 'Tussendoelen', lead: 'Toertochten onderweg, als generale repetitie. Geen tussendoel? Dan sla je deze stap over.', body: partMids },
   { title: 'Je week', lead: 'Hoeveel tijd heb je per dag? Dat is het maximum; de coach vult het nooit verder.', body: partWeek },
   { title: 'Blessure', lead: 'Moet de coach ergens rekening mee houden? Dan vraagt de app elke dag hoe het gaat.', body: partInjury },
   { title: 'Je fiets en de trainer', lead: 'Waar rijd je je intervallen, en wat is je FTP?', body: () => [...partTrainer(), ...partBody()] },
-  { title: 'Koppelen', lead: 'Koppel intervals.icu, dan komen je ritten binnen en staan je trainingen in je kalender. Het zijn drie stappen; liever eerst rondkijken kan ook, met de demo.', body: partLink },
 ];
 
 let wiz = null; // { step } zolang de wizard open is

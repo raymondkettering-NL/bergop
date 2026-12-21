@@ -66,6 +66,7 @@ const hardFn = (fn, phase) => {
 // ---------------------------------------------------------------- seizoen
 
 export function season(settings) {
+  if (!settings.eventDate || !settings.planStart) return []; // nog geen doel: nog geen plan
   const start = weekStart(settings.planStart);
   const evW = weekStart(settings.eventDate);
   const n = weeksBetween(start, evW) + 1;
