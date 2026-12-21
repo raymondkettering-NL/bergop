@@ -70,6 +70,10 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 
 Zonder sleutel draait de app in demo-modus met verzonnen data.
 
+## Op al je apparaten
+
+Bergop bewaart je instellingen en voortgang in je eigen intervals.icu-account, als notitie op 1 januari 2000 ("instellingen (niet weghalen)"). Koppel je op je laptop of een nieuwe telefoon dezelfde sleutel, dan haalt de app alles op. Wie het laatst iets veranderde, wint. Je sleutel zelf blijft alleen op het apparaat. Koppel je een sleutel van een ander account, dan begint de app schoon en neemt hij niets mee van de vorige gebruiker.
+
 ## Widget op je iPhone
 
 Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscherm. Je ziet je training van vandaag: naam, duur, het profiel in zonekleuren, of je hem al gereden hebt en hoeveel dagen het nog is tot je tocht. Heeft de coach de training aangepast, dan zie je een gekleurde lijn met de reden. Op een rustdag zie je de eerstvolgende training. Onderaan staan je vorm, rusthartslag en HRV, als intervals.icu die heeft. Tik erop en Bergop opent.

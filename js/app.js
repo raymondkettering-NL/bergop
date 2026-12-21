@@ -51,7 +51,83 @@ function loadState() {
 }
 
 let state = loadState();
-const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+const store = () => localStorage.setItem(STORE, JSON.stringify(state));
+const save = () => {
+  if (!state.demo) state.updatedAt = Date.now();
+  store();
+  schedulePush();
+};
+
+// ---------------------------------------------------------------- tussen apparaten
+// Je instellingen en voortgang staan ook in je eigen intervals.icu-account, als notitie op
+// 1 januari 2000. Zo heb je ze op je telefoon en je laptop, per account, zonder eigen server.
+// Alleen je sleutel vul je per apparaat in. Wie het laatst iets veranderde, wint.
+const CLOUD_DATE = '2000-01-01';
+const CLOUD_EXT = 'kbm-state';
+const LOCAL_ONLY = ['apiKey', 'demo', 'demoToday', 'cloudSeen', 'cloudId'];
+let pushTimer = null;
+// Lokaal testen raakt je echte bewaarde stand niet, tenzij een test het bewust aanzet.
+const cloudOff = () => ['localhost', '127.0.0.1'].includes(location.hostname) && !sessionStorage.getItem('kbm.cloudtest');
+
+function cloudPayload() {
+  const out = {};
+  for (const [k, v] of Object.entries(state)) if (!LOCAL_ONLY.includes(k)) out[k] = v;
+  out.log = (state.log || []).filter((x) => !x.demo).slice(0, 150);
+  return out;
+}
+
+// Een apparaat schrijft pas nadat het één keer heeft opgehaald: zo overschrijft een nieuw
+// apparaat (met de wizard nog op standaardwaarden) nooit je echte instellingen.
+function schedulePush() {
+  if (cloudOff() || state.demo || !state.apiKey || !state.cloudSeen) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushState, 2500);
+}
+
+async function pushState() {
+  if (cloudOff() || state.demo || !api || !state.cloudSeen) return;
+  const body = {
+    category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
+    name: `${(state.settings.appName || 'Bergop').trim() || 'Bergop'}: instellingen (niet weghalen)`,
+    description: `Hier bewaart de app je instellingen, zodat je ze op al je apparaten hebt.\n\n${JSON.stringify(cloudPayload())}`,
+  };
+  try {
+    if (state.cloudId) {
+      try { await api.updateEvent(state.cloudId, body); return; } catch (e) { if (e.status !== 404) throw e; }
+    }
+    const made = await api.createEvent(body);
+    state.cloudId = made?.id || null; store();
+  } catch { /* volgende wijziging probeert het opnieuw */ }
+}
+
+// Haalt de bewaarde stand op. Geeft true als die nieuwer was en is overgenomen.
+async function pullState() {
+  if (cloudOff() || state.demo || !api) return false;
+  let ev = null;
+  try {
+    ev = ((await api.events(CLOUD_DATE, CLOUD_DATE)) || []).find((e) => e.external_id === CLOUD_EXT);
+  } catch { return false; }
+  let remote = null;
+  if (ev) {
+    state.cloudId = ev.id;
+    const desc = ev.description || '';
+    try { remote = JSON.parse(desc.slice(desc.indexOf('{'))); } catch { remote = null; }
+  }
+  const first = !state.cloudSeen;
+  state.cloudSeen = true;
+  if (!remote || (!first && (remote.updatedAt || 0) <= (state.updatedAt || 0))) {
+    store();
+    if (!remote || (state.updatedAt || 0) > (remote.updatedAt || 0)) schedulePush();
+    return false;
+  }
+  const keep = Object.fromEntries(LOCAL_ONLY.map((k) => [k, state[k]]));
+  const next = { ...freshState(), ...remote, ...keep };
+  next.settings = { ...DEFAULT_SETTINGS, ...(remote.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(remote.settings?.avail || {}) } };
+  state = next;
+  store();
+  cache.key = '';
+  return true;
+}
 
 function log(type, text, date = today()) {
   state.log.unshift({ t: new Date().toISOString(), date, type, text, demo: state.demo || undefined });
@@ -139,6 +215,12 @@ async function loadData() {
   if (!api) { data = { ...data, error: null, loadedAt: null }; render(); return; }
   data.loading = true;
   render();
+  // Eerst de bewaarde stand: misschien heb je op een ander apparaat iets veranderd.
+  if (await pullState()) {
+    api = makeApi();
+    if (wiz) closeWizard();
+    toast('Je instellingen zijn bijgewerkt vanaf je andere apparaat');
+  }
   const t = today();
   const oldest = addDays(t, -120);
   const newest = addDays(t, 28);
@@ -1432,8 +1514,18 @@ async function connectIntervals(raw, athleteId) {
   linkMsg = { text: 'Even controleren bij intervals.icu…' }; render();
   try {
     const who = await new IntervalsApi(key, athleteId || '0').athlete();
+    // Een ander account op dit apparaat: begin schoon, zodat de gegevens van de vorige
+    // gebruiker niet in jouw account belanden. Jouw eigen stand komt daarna uit intervals.icu.
+    const prevId = state.athleteIcu || null;
+    const other = (prevId && who?.id && prevId !== who.id) || (!prevId && state.apiKey && state.athleteName && who?.name && who.name !== state.athleteName);
+    if (other) {
+      clearTimeout(pushTimer);
+      state = { ...freshState(), wizardDone: true };
+      viewWeek = null; openDay = null;
+    }
     state.apiKey = key; state.settings.athleteId = athleteId || '0';
-    state.athleteName = who?.name || '';
+    state.athleteName = who?.name || ''; state.athleteIcu = who?.id || null;
+    if (other || prevId !== state.athleteIcu) { state.cloudSeen = false; state.cloudId = null; }
     state.demo = false; save(); linkForm = false;
     linkMsg = { text: `Gelukt! Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}.` };
     log('systeem', 'Gekoppeld met intervals.icu');
@@ -1464,7 +1556,7 @@ function partLink() {
           svgEl('circle', { cx: 12, cy: 12, r: 11, fill: 'currentColor' }),
           svgEl('path', { d: 'M7 12.5l3.2 3.2L17 9', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
-          h('p', { class: 'muted small' }, 'Je ritten komen binnen en je trainingen staan in je kalender.'))),
+          h('p', { class: 'muted small' }, 'Je ritten komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar koppel je alleen dezelfde sleutel.'))),
       msg,
       h('div', { class: 'row wrap' },
         h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, 'Andere sleutel'),
