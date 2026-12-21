@@ -2001,19 +2001,18 @@ function partLink() {
   const keyBtn = h('button', { class: 'btn primary', onclick: () => connectIntervals(keyIn.value, athIn.value.trim()) }, 'Koppelen');
   const more = sField('Athlete-id', athIn, 'Laat op 0 staan: dan gebruikt de app het account van de sleutel. Alleen nodig als je voor iemand anders traint.');
 
-  // Met inlogknop: inloggen voorop, de sleutel als tweede route.
+  // Met inlogknop: één knop voorop. Een account maak je op de inlogpagina van intervals.icu,
+  // dus die stap hoeft hier niet apart. De sleutel blijft de tweede route.
   if (clientId()) {
     return [
-      h('ol', { class: 'link-steps' },
-        stepAccount,
-        h('li', {},
-          h('p', { class: 'strong' }, 'Log in en geef toestemming'),
-          h('p', { class: 'muted small' }, 'Je logt in op de site van intervals.icu en geeft de app toegang tot je ritten, herstel en kalender. Intrekken kan daar altijd, bij Settings.'),
-          h('button', { class: 'btn primary', onclick: login }, 'Inloggen met intervals.icu'))),
+      h('div', { class: 'login-one' },
+        h('button', { class: 'btn primary big', onclick: login }, 'Inloggen met intervals.icu'),
+        h('p', { class: 'muted small' }, 'Nog geen account? Op de inlogpagina maak je er gratis een. Koppel daar daarna je Garmin, Wahoo of Strava, zodat je ritten binnenkomen.'),
+        h('p', { class: 'muted small' }, 'Je geeft de app toegang tot je ritten, herstel en kalender. Intrekken kan altijd, op intervals.icu bij Settings.')),
       msgEl,
       h('div', { class: 'row wrap' }, second),
       h('details', { class: 'more' }, h('summary', {}, 'Liever met een sleutel'),
-        h('ol', { class: 'link-steps' }, keySteps),
+        h('ol', { class: 'link-steps' }, stepAccount, keySteps),
         h('div', { class: 'row wrap' }, keyBtn),
         more),
     ];
@@ -2432,7 +2431,14 @@ function viewSettings() {
 const WIZ = [
   { title: 'Welkom', lead: 'In zeven korte stappen staat je trainingsplan. Alles kun je later bij Instellen aanpassen.', body: () => [
     h('p', {}, 'De app maakt een schema van nu tot je tocht, zet de trainingen in je kalender en past ze aan op hoe het met je gaat.')] },
-  { title: 'Koppelen', lead: 'Koppel eerst intervals.icu. Dan haalt de app je FTP, gewicht en drempelhartslag op, en gebruikte je Bergop al eerder, dan krijg je je eigen instellingen terug. Liever eerst rondkijken? Kies de demo.', body: partLink },
+  { title: 'Koppelen',
+    // Met de inlogknop is koppelen één tik; met een sleutel zijn het een paar stappen.
+    get lead() {
+      return clientId()
+        ? 'Log in met intervals.icu, dan past je plan bij waar je nu staat. De app haalt je FTP, gewicht en drempelhartslag op, en gebruikte je Bergop al eerder, dan krijg je je eigen instellingen terug. Liever eerst rondkijken? Kies de demo.'
+        : 'Koppel eerst intervals.icu. Dan haalt de app je FTP, gewicht en drempelhartslag op, en gebruikte je Bergop al eerder, dan krijg je je eigen instellingen terug. Liever eerst rondkijken? Kies de demo.';
+    },
+    body: partLink },
   { title: 'Je doel', lead: 'Voor welke tocht train je? Afstand en hoogtemeters bepalen hoe zwaar je schema wordt.', body: partGoal },
   { title: 'Tussendoelen', lead: 'Toertochten onderweg, als generale repetitie. Geen tussendoel? Dan sla je deze stap over.', body: partMids },
   { title: 'Je week', lead: 'Hoeveel tijd heb je per dag? Dat is het maximum; de coach vult het nooit verder.', body: partWeek },

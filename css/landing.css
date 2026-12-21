@@ -178,6 +178,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-steps b { font: 800 30px/1 var(--disp); color: #fff; letter-spacing: .005em; }
 .l-steps span { font-size: 16px; line-height: 1.5; color: #c9d2cf; margin-top: 4px; max-width: 40ch; }
 .l-free { font-size: 15px; color: #aab6b2; max-width: 52ch; margin: 0; }
+.l-free strong { display: block; font: 900 56px/.9 var(--disp); color: var(--signal); letter-spacing: .005em; margin-bottom: 10px; }
 
 /* slot */
 .l-close { max-width: 1160px; margin: 0 auto; padding: 64px 20px 64px; }

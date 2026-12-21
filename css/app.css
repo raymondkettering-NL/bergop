@@ -676,3 +676,8 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .banner.demo-bar p { margin: 0; flex: 1 1 220px; }
 .banner.demo-bar .btn { flex: none; }
 .demo-lock { opacity: .45; filter: grayscale(1); user-select: none; }
+
+/* Koppelen met één knop: de inlogknop over de volle breedte, uitleg eronder. */
+.login-one { display: grid; gap: 10px; margin: 4px 0 8px; }
+.login-one .btn.big { width: 100%; min-height: 56px; font-size: 18px; }
+.login-one p { margin: 0; }

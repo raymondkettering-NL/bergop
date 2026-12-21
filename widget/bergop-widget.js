@@ -202,22 +202,35 @@ function stat(row, value, label, color) {
   text(s, label, 10, C.dim, 'semibold');
 }
 
-// Vorm, rusthartslag en HRV als kleine getallen in de hoek rechtsonder.
-function body(w, d) {
+// Vorm, rusthartslag en HRV als kleine getallen, rechts in de rij die je meegeeft.
+function body(row, d) {
   const items = [];
   if (d.form != null) items.push([signed(d.form), 'vorm', formColor(d.form)]);
   if (d.rhr) items.push([`${d.rhr}`, 'rust-hs']);
   if (d.hrv) items.push([`${d.hrv}`, 'hrv']);
   if (!items.length) return;
-  const row = w.addStack(); row.bottomAlignContent();
   row.addSpacer();
   items.forEach(([v, l, c], i) => { if (i) row.addSpacer(14); stat(row, v, l, c); });
+}
+
+// Breedte van de inhoud (widget min de rand van 16 aan elke kant), zodat het profiel precies
+// even breed is als de tekst erboven. Maten van Apple per schermformaat; onbekend: geschat.
+const SIZES = [ // [schermbreedte, schermhoogte, klein, middel]
+  [440, 956, 170, 364], [430, 932, 170, 364], [428, 926, 170, 364], [414, 896, 169, 360],
+  [414, 736, 159, 348], [402, 874, 164, 344], [393, 852, 158, 338], [390, 844, 158, 338],
+  [375, 812, 155, 329], [360, 780, 155, 329], [375, 667, 148, 321], [320, 568, 141, 292],
+];
+function contentWidth(fam) {
+  const s = Device.screenSize();
+  const sw = Math.round(Math.min(s.width, s.height)); const sh = Math.round(Math.max(s.width, s.height));
+  const hit = SIZES.find(([w, h]) => w === sw && h === sh) || SIZES.find(([w]) => w <= sw) || SIZES[SIZES.length - 1];
+  return (fam === 'small' ? hit[2] : hit[3]) - 32;
 }
 
 // ---- beginscherm ------------------------------------------------------------------
 function home(d, fam) {
   const small = fam === 'small'; const large = fam === 'large';
-  const width = small ? 130 : 300;
+  const width = contentWidth(fam);
   const w = new ListWidget();
   const g = new LinearGradient();
   g.colors = [C.bgTop, C.bgBottom]; g.locations = [0, 1];
@@ -245,26 +258,31 @@ function home(d, fam) {
     // Rustdag: rust voorop, daarna wat er aankomt.
     text(w, 'Rustdag', small ? 20 : 24, C.text, 'bold');
     if (!small || !d.next) text(w, 'Wandelen, de mat, en vroeg naar bed.', 13, C.soft, 'regular', 2);
+    // Wat er aankomt onderin: links datum en training, rechts je vorm, daaronder het profiel
+    // over de volle breedte, gelijk met de onderrand.
+    w.addSpacer(small ? 4 : 8); w.addSpacer();
+    const row = w.addStack(); row.bottomAlignContent();
     if (d.next) {
       const n = d.next;
-      w.addSpacer(small ? 6 : 10);
-      text(w, whenNice(n.date), 11, C.gold, 'semibold');
-      text(w, `${n.name}, ${fmtMin(n.min)}`, small ? 12 : 13, C.text, 'semibold', 2);
-      if (!small) { w.addSpacer(6); profile(w, n, width, large ? 60 : 24); }
+      const col = row.addStack(); col.layoutVertically();
+      text(col, whenNice(n.date), 11, C.gold, 'semibold');
+      text(col, `${n.name}, ${fmtMin(n.min)}`, small ? 12 : 13, C.text, 'semibold', 2);
     }
-    w.addSpacer();
-    if (!small) body(w, d);
+    if (!small) body(row, d);
+    if (d.next && !small) { w.addSpacer(6); profile(w, d.next, width, large ? 60 : 24); }
     return w;
   }
 
   if (r.status) { statusBar(w, r.status, width); w.addSpacer(6); }
   text(w, r.name, small ? 17 : 20, C.text, 'bold', 2);
-  const meta = w.addStack(); meta.centerAlignContent();
+  const meta = w.addStack(); meta.bottomAlignContent();
   text(meta, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}`, 13, C.soft, 'semibold');
   if (d.done) { meta.addSpacer(8); text(meta, 'gedaan', 13, C.ok, 'bold'); }
   else if (r.status && !small) { meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
+  if (!small) body(meta, d); // vorm rechts op dezelfde regel
 
-  w.addSpacer(large ? 14 : 8);
+  // Het profiel over de volle breedte; op middel en klein gelijk met de onderrand.
+  if (large) w.addSpacer(14); else { w.addSpacer(6); w.addSpacer(); }
   profile(w, r, width, large ? 90 : small ? 34 : 40);
 
   if (large) {
@@ -279,9 +297,8 @@ function home(d, fam) {
       .find((x) => x && !x.startsWith('-') && !/^\d+x$/.test(x) && !x.includes('#kbm') && !x.startsWith('Coach:') && x.length > 25);
     if (note) text(w, note, 13, C.soft, 'regular', 4);
     if (d.others.length) { w.addSpacer(6); text(w, `En: ${d.others.map((o) => o.name).join(', ')}`, 12, C.soft, 'regular', 2); }
+    w.addSpacer();
   }
-  w.addSpacer();
-  if (!small) body(w, d);
   return w;
 }
 
