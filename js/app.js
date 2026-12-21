@@ -454,9 +454,10 @@ function viewToday() {
     }
   }
 
-  // Rug goed: de training voorop, de rug klein onderaan. Anders gaan rug en advies voor.
-  if (cur === 'goed') out.push(adv, roadbook, fields, rugSec, tomorrow);
-  else out.push(rugSec, adv, roadbook, fields, tomorrow);
+  // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
+  // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
+  if (cur === 'goed') out.push(fields, adv, roadbook, rugSec, tomorrow);
+  else out.push(fields, rugSec, adv, roadbook, tomorrow);
   return out.filter(Boolean);
 }
 
