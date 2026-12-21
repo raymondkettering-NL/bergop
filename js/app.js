@@ -1951,6 +1951,7 @@ const routeText = (r) => [r.label ? `${r.label}, ${r.km} km` : `${r.km} km`, r.h
 const evDate = (ev) => `${dateNice(ev.date)}${ev.confirmed ? '' : ', datum nog niet zeker'}`;
 const pickOpen = { goal: -1, mid: -1 }; // welke tocht staat open om een afstand te kiezen
 
+// show(x): false = niet tonen, een tekst = tonen met die opmerking erachter.
 function eventPicker(slot, onPick, show = () => true) {
   const i = pickOpen[slot];
   const ev = EVENTS[i];
@@ -1967,7 +1968,7 @@ function eventPicker(slot, onPick, show = () => true) {
     },
   },
   h('option', { value: '' }, 'Kies een tocht uit de lijst'),
-  EVENTS.map((x, n) => (show(x) ? h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})`) : null)));
+  EVENTS.map((x, n) => { const v = show(x); return v ? h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})${typeof v === 'string' ? `, ${v}` : ''}`) : null; }));
   const afstand = ev ? h('select', {
     class: 'pick-route', 'aria-label': `Afstand bij ${ev.name}`,
     onchange: (e) => { const r = ev.routes[Number(e.target.value)]; if (r) choose(ev, r); },
@@ -2035,7 +2036,7 @@ function partMids() {
       s.mids.push({ name: ev.name, date: ev.date, km: r.km });
       settingsChanged();
       toast(`${ev.name} toegevoegd`);
-    }, (x) => x.date < s.eventDate && x.name !== s.eventName), 'Of voeg met de knop hieronder een eigen tocht toe.'),
+    }, (x) => (x.name === s.eventName ? false : x.date >= s.eventDate ? 'na je einddoel, telt niet mee in het plan' : true)), 'Of voeg met de knop hieronder een eigen tocht toe.'),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];
       s.mids.push({ name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: 150 });
