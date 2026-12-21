@@ -225,3 +225,4 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
   .l-chip, .l-btn { transition: none; }
 }
 .l-stage.wait .climb-draw, .l-stage.wait .climb-flag { visibility: hidden; }
+.l-sig { margin: 34px 0 0; }

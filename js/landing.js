@@ -279,7 +279,12 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
         h('div', { class: 'l-sheet-h' }, title, meta),
         stage, scrub, sum,
         h('p', { class: 'l-note' }, 'Dit is het echte schema voor deze tocht, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.')),
-      h('div', { class: 'l-cta' }, startBtn(), demoBtn())),
+      h('div', { class: 'l-cta' }, startBtn(), demoBtn()),
+      // Dezelfde afzender als onderaan de app.
+      h('footer', { class: 'sig l-sig' },
+        svg('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
+          svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
+        h('p', {}, 'Gemaakt door Ketje, samen met Claude'))),
 
     h('section', { class: 'l-photo l-mist' },
       h('img', { src: PHOTOS.mist, alt: 'Een renner alleen op een natte weg in de mist', loading: 'lazy', decoding: 'async' }),
@@ -324,7 +329,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
       h('div', { class: 'l-cta' }, startBtn('big'), demoBtn())),
 
     h('footer', { class: 'l-foot' },
-      h('p', {}, 'Gemaakt door Ketje, samen met Claude. ', h('a', { href: 'privacy.html' }, 'Privacy')),
+      h('p', {}, h('a', { href: 'privacy.html' }, 'Privacy')),
       h('p', { class: 'l-credit' }, "Foto's: Angel Santos, Luca J, Anton Savinov en jean wimmerlin, via Unsplash.")));
 
   document.body.append(page);
