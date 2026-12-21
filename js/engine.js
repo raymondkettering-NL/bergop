@@ -472,6 +472,59 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
   return out;
 }
 
+// Vooruit een training overslaan, en de week laten kloppen.
+// Een sleuteltraining (kwaliteit, HIIT of de lange rit) schuift naar een dag later in de week
+// met genoeg tijd, zonder twee zware dagen achter elkaar; een rustige rit op die dag maakt plaats.
+// Lukt dat niet, of was het een rustige rit, dan gaat een deel van de minuten (max. de helft)
+// naar de rustige ritten die nog komen, de langste eerst, met hooguit 30 minuten erbij per rit.
+// days: weekdagen na overrides (met avail); geeft { changes: { datum: { ride } }, steps: [...] } of null.
+export function planSkip(days, date, today) {
+  const day = days.find((x) => x.date === date);
+  const rideOf = (x) => x?.sessions.find((y) => y.slot === 'ride');
+  const s = rideOf(day);
+  if (!s || s.spec.fn === 'event' || date < today) return null;
+  const isKey = (spec) => hardFn(spec.fn, spec.phase) || spec.fn === 'hiit' || spec.fn === 'long';
+  const keyOn = (d) => { if (d === date) return false; const r = rideOf(days.find((x) => x.date === d)); return !!r && isKey(r.spec); };
+  const min = s.spec.min || 60;
+  const changes = { [date]: { ride: null } };
+  const steps = [{ date, type: 'skip', spec: s.spec }];
+  const future = days.filter((x) => x.date >= today && x.date !== date);
+
+  if (isKey(s.spec)) {
+    const need = s.spec.fn === 'long' ? Math.min(min, 120) : 45;
+    const room = future.filter((x) => {
+      const cur = rideOf(x);
+      if (cur && (isKey(cur.spec) || cur.spec.fn === 'event')) return false;
+      return x.avail >= need && !keyOn(addDays(x.date, -1)) && !keyOn(addDays(x.date, 1));
+    });
+    // De lange rit naar de dag met de meeste tijd, kwaliteit naar de eerste vrije plek.
+    const t = s.spec.fn === 'long' ? room.reduce((a, b) => (!a || b.avail > a.avail ? b : a), null) : room[0];
+    if (t) {
+      const nm = Math.min(min, t.avail);
+      changes[t.date] = { ride: { ...s.spec, min: nm, indoor: t.indoor } };
+      steps.push({ date: t.date, type: 'move', spec: changes[t.date].ride, replaced: rideOf(t)?.spec || null, shorter: nm < min });
+      return { changes, steps };
+    }
+  }
+
+  let budget = Math.floor((min * 0.5) / 5) * 5;
+  const easy = future
+    .map((x) => ({ x, r: rideOf(x) }))
+    .filter(({ r }) => r && ['z2', 'long'].includes(r.spec.fn) && !hardFn(r.spec.fn, r.spec.phase))
+    .sort((a, b) => (b.r.spec.min || 0) - (a.r.spec.min || 0));
+  for (const { x, r } of easy) {
+    if (budget < 10) break;
+    const cur = r.spec.min || 60;
+    const add = Math.floor(Math.min(30, budget, x.avail - cur) / 5) * 5;
+    if (add < 10) continue;
+    changes[x.date] = { ride: { ...r.spec, min: cur + add } };
+    steps.push({ date: x.date, type: 'longer', spec: changes[x.date].ride, add });
+    budget -= add;
+  }
+  if (steps.length === 1) steps.push({ type: 'none', key: isKey(s.spec) });
+  return { changes, steps };
+}
+
 // ---------------------------------------------------------------- terugblik per week
 
 export function reviewWeek({ plannedLoad, doneLoad, rugs = [], flags = false, rampRate = null, level = 1, label = 'rug' }) {

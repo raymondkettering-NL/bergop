@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, reviewWeek, hardFn } from '../js/engine.js';
+import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn } from '../js/engine.js';
 import { make, HIIT } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -325,6 +325,36 @@ t('drukke weken: standaard uit, per week om te zetten', () => {
   ok(b[5].kids && b.filter((w) => w.kids).length === 1, 'week niet omgezet');
   const c = season({ ...S, busyWeeks: { [S.kidsAnchor]: false } });
   ok(!c[0].kids, 'drukke week in het ritme niet vrij te maken');
+});
+
+// Een vaste week om overslaan op te testen: wo kwaliteit, za Z2, zo lange rit.
+const skipWeek = (rides, avail = [0, 60, 90, 60, 0, 120, 240]) => ['2027-03-08', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14']
+  .map((date, d) => ({ date, d, avail: avail[d], indoor: d < 5, sessions: rides[d] ? [{ slot: 'ride', spec: rides[d] }] : [] }));
+
+t('overslaan: kwaliteit schuift naar een dag zonder zware buren', () => {
+  const days = skipWeek({ 1: { fn: 'z2', min: 60 }, 2: { fn: 'sweetspot', lvl: 1 }, 3: { fn: 'z2', min: 60 }, 5: { fn: 'z2', min: 90 }, 6: { fn: 'long', phase: 'opbouw', min: 210 } });
+  const p = planSkip(days, '2027-03-10', '2027-03-08');
+  eq(p.changes['2027-03-10'].ride, null, 'wo eruit');
+  const move = p.steps.find((s) => s.type === 'move');
+  ok(move, 'niet verplaatst');
+  ok(move.date !== '2027-03-13', 'zaterdag naast de lange rit van zondag');
+  eq(p.changes[move.date].ride.fn, 'sweetspot');
+});
+
+t('overslaan: een Z2 op zaterdag gaat deels naar de lange rit', () => {
+  const days = skipWeek({ 2: { fn: 'sweetspot', lvl: 1 }, 5: { fn: 'z2', min: 90 }, 6: { fn: 'long', phase: 'basis', min: 180 } });
+  const p = planSkip(days, '2027-03-13', '2027-03-08');
+  const longer = p.steps.find((s) => s.type === 'longer');
+  ok(longer && longer.date === '2027-03-14', 'zondag niet verlengd');
+  ok(longer.add <= 30 && longer.add >= 10, `+${longer.add}`);
+  ok(p.changes['2027-03-14'].ride.min <= 240, 'over de beschikbare tijd');
+});
+
+t('overslaan: geen ruimte, dan wordt de week lichter', () => {
+  const days = skipWeek({ 2: { fn: 'sweetspot', lvl: 1 } }, [0, 0, 60, 0, 0, 0, 0]);
+  const p = planSkip(days, '2027-03-10', '2027-03-08');
+  eq(p.steps[1].type, 'none');
+  eq(Object.keys(p.changes).length, 1);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

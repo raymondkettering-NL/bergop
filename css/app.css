@@ -555,3 +555,17 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .linked .muted { color: var(--slate); }
 details.more { margin-top: 14px; }
 details.more summary { cursor: pointer; color: var(--slate); font-size: 14px; }
+
+/* vooruit overslaan: kruisje rechts in de dagregel */
+.day { position: relative; }
+.day.has-x .day-h { padding-right: 52px; }
+.day-x {
+  position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 10px; color: var(--slate); cursor: pointer;
+}
+.day-x:hover { color: var(--bad); background: #c23b2c12; }
+.day-x:focus-visible { outline: 2px solid var(--larch); outline-offset: -2px; }
+.skip-list { list-style: none; margin: 0 0 18px; padding: 0; }
+.skip-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.skip-list li:first-child { border-top: 0; }
+dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }

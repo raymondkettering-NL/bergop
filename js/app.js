@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, injuryWord, INJURY_KINDS, goalScale,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete } from './api.js';
@@ -893,6 +893,58 @@ async function undoDay(date) {
   }
 }
 
+// Vooruit een training overslaan. Eerst laat de coach zien wat hij met de rest van de week doet;
+// pas na "Overslaan" verandert er iets, ook in je kalender.
+function skipSteps(steps) {
+  const nm = (spec) => make(spec).name;
+  return steps.map((st) => {
+    const d = `${dayLong(st.date || today())} ${dateNice(st.date || today())}`;
+    if (st.type === 'skip') return [d, `${nm(st.spec)} gaat eruit.`];
+    if (st.type === 'move') return [d, `${nm(st.spec)} schuift hierheen${st.replaced ? `, in plaats van ${nm(st.replaced)}` : ''}${st.shorter ? ', iets korter omdat je die dag minder tijd hebt' : ''}.`];
+    if (st.type === 'longer') return [d, `${nm(st.spec)}: ${st.add} minuten langer.`];
+    return ['', st.key
+      ? 'Er is deze week geen goede plek om hem in te halen zonder twee zware dagen achter elkaar. De week wordt iets lichter; dat vangt de volgende week weer op.'
+      : 'De andere ritten zitten al aan je beschikbare tijd. De week wordt iets lichter; dat is geen probleem.'];
+  });
+}
+
+function skipAhead(date) {
+  const w = weekFor(weeks(), date);
+  const plan = w && planSkip(weekPlan(w).days, date, today());
+  if (!plan) return;
+  const lines = skipSteps(plan.steps);
+  const name = make(plan.steps[0].spec).name;
+  const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'skip-t' },
+    h('h2', { id: 'skip-t', tabindex: '-1' }, `${name} overslaan?`),
+    h('p', { class: 'muted' }, 'Weet je het zeker? Zo vangt de coach het op:'),
+    h('ul', { class: 'skip-list' }, lines.map(([when, what]) => h('li', {}, when ? h('span', { class: 'strong' }, when) : null, h('span', {}, what)))),
+    h('form', { method: 'dialog', class: 'row' },
+      h('button', { class: 'btn', value: 'nee' }, 'Laat staan'),
+      h('button', { class: 'btn danger', value: 'ja' }, 'Overslaan')));
+  d.addEventListener('close', async () => {
+    d.remove();
+    if (d.returnValue !== 'ja') return;
+    const summary = lines.map(([when, what]) => (when ? `${when}: ${what}` : what)).join(' ');
+    for (const [dt, ov] of Object.entries(plan.changes)) {
+      const why = dt === date ? `${name} overgeslagen.` : `${name} overgeslagen op ${dayLong(date)}; de coach vangt het hier op.`;
+      state.overrides[dt] = { ...(state.overrides[dt] || {}), ...ov, why };
+    }
+    save();
+    log('aanpassing', `Vooruit overgeslagen. ${summary}`, date);
+    render();
+    if (!api) return;
+    const dates = Object.keys(plan.changes).sort();
+    try {
+      await syncRange(dates[0], daysBetween(dates[0], dates[dates.length - 1]) + 1);
+      toast('Overgeslagen, ook in je kalender');
+    } catch (e) { toast(`Kalender lukte niet: ${e.message}`, true); }
+  });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
+  document.body.append(d);
+  d.showModal();
+  d.querySelector('h2').focus();
+}
+
 // ---------------------------------------------------------------- Week
 
 function viewWeekTab() {
@@ -930,7 +982,15 @@ function viewWeekTab() {
   for (const day of plan.days) {
     const sess = materialize(day);
     const isOpen = openDay === day.date;
-    const el = h('div', { class: `day${day.date === t ? ' today' : ''}` },
+    const ride = day.sessions.find((x) => x.slot === 'ride');
+    const canSkip = ride && ride.spec.fn !== 'event' && day.date >= t && !(day.date === t && (actsBy[t] || []).some(isRideAct));
+    const skipBtn = canSkip ? h('button', {
+      class: 'day-x', type: 'button', 'aria-label': `${make(ride.spec).name} op ${dayLong(day.date)} overslaan`,
+      onclick: () => skipAhead(day.date),
+    }, svgEl('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' },
+      svgEl('path', { d: 'M7 7l10 10M17 7L7 17', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }))) : null;
+    const el = h('div', { class: `day${day.date === t ? ' today' : ''}${skipBtn ? ' has-x' : ''}` },
+      skipBtn,
       h('button', { class: 'day-h', onclick: () => { openDay = isOpen ? null : day.date; render(); } },
         h('span', { class: 'day-d' }, dayShort(day.date), h('small', {}, dateNice(day.date))),
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
@@ -1030,7 +1090,7 @@ function dayPanel(day, sess) {
   const btns = h('div', { class: 'row wrap' });
   if (ride && ride.spec.fn !== 'event') {
     btns.append(
-      h('button', { class: 'btn', onclick: () => change(day.date, { ride: null }, `${make(ride.spec).name} overgeslagen (geen tijd)`) }, 'Rit overslaan'),
+      h('button', { class: 'btn', onclick: () => skipAhead(day.date) }, 'Rit overslaan'),
       h('button', { class: 'btn', onclick: () => shorten(day.date, ride.spec) }, 'Weinig tijd'),
       h('button', { class: 'btn', onclick: () => change(day.date, { ride: { ...ride.spec, indoor: !ride.spec.indoor } }, `${make(ride.spec).name}: ${ride.spec.indoor ? 'buiten' : 'binnen'} in plaats van ${ride.spec.indoor ? 'binnen' : 'buiten'}`) }, ride.spec.indoor ? 'Toch buiten' : 'Toch binnen'),
       hardFn(ride.spec.fn, ride.spec.phase)
