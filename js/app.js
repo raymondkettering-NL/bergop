@@ -395,29 +395,22 @@ function sessionRow(date, sess, { detail = false } = {}) {
 
 // ---------------------------------------------------------------- Vandaag
 
+// Hoe streng een advies is: groen < oranje < rood < stop.
+const SEV = { groen: 0, oranje: 1, rood: 2, stop: 3 };
+// Een eerdere "Houd het plan" geldt alleen voor een advies dat even streng of milder is.
+const dismissedLevel = (t) => {
+  const d = state.dismissed[t];
+  if (!d) return null;
+  return d === true ? 'oranje' : d.level;
+};
+
 function viewToday() {
   const t = today();
   const out = [];
   out.push(topBar(t));
 
-  // Rug: de stand blijft staan tot je hem verandert.
   const rug = rugOn(t);
   const cur = rugKey(rug?.value);
-  const setRug = (k) => {
-    if (cur === k) return;
-    state.checkins[t] = { ...(state.checkins[t] || {}), rug: RUG[k].value };
-    save(); log('rug', `Rug ${RUG[k].label.toLowerCase()}`, t); render();
-  };
-  out.push(h('section', { class: 'sec rug' },
-    h('h2', {}, 'Je rug'),
-    h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Hoe is je rug' }, Object.entries(RUG).map(([k, r]) => h('button', {
-      class: `segb rug-${k}${cur === k ? ' on' : ''}`, role: 'radio', 'aria-label': `${r.label}: ${r.hint}`, 'aria-checked': cur === k ? 'true' : 'false', onclick: () => setRug(k),
-    }, h('span', { class: 'segl' }, r.label), h('span', { class: 'segh' }, r.hint)))),
-    h('p', { class: 'hint' }, cur
-      ? (rug.since === t ? 'Vandaag ingesteld. Blijft staan tot je het aanpast.' : `Zo sinds ${dateFull(rug.since)}. Blijft staan tot je het aanpast.`)
-      : 'Kies hoe je rug is. De stand blijft staan tot je hem verandert.')));
-
-  // Advies
   const day = dayPlan(t);
   const wl = wellBy[t] || {};
   const ctl = latestWell('ctl'); const atl = latestWell('atl');
@@ -426,54 +419,108 @@ function viewToday() {
   const base = hrvBaseline(t);
   const sleepH = wl.sleepSecs ? wl.sleepSecs / 3600 : null;
   const verdict = assess({ rug: rug?.value ?? null, hrv, hrvBase: base, sleepH, tsb });
-  const proposal = day && !state.overrides[t] && !state.dismissed[t] ? adapt(day, verdict, rug?.value) : null;
-  if (proposal || state.overrides[t] || verdict.level !== 'groen') {
-    const adv = h('section', { class: `advice lv-${verdict.level}` },
-      h('h2', {}, verdict.title),
-      verdict.reasons.length ? h('p', {}, `${verdict.reasons.join('. ')}.`) : null);
-    if (proposal) {
-      const before = day ? materialize(day) : [];
-      const lines = [];
-      for (const slot of ['ride', 'gym']) {
-        if (!(slot in proposal)) continue;
-        const old = before.find((x) => x.slot === slot);
-        const neu = proposal[slot] ? make(proposal[slot]) : null;
-        lines.push(h('li', {}, h('s', {}, old ? old.name : '–'), h('b', {}, neu ? neu.name : 'Overslaan')));
-      }
-      adv.append(h('ul', { class: 'swap' }, lines),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, 'Pas toe'),
-          h('button', { class: 'btn', onclick: () => { state.dismissed[t] = true; save(); log('advies', `Advies genegeerd: ${verdict.reasons.join(', ')}`, t); render(); } }, 'Houd het plan')));
-    } else if (state.overrides[t]) {
-      adv.append(h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan')));
-    }
-    out.push(adv);
-  }
+  const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
-  // Training van vandaag: het roadbook.
-  if (day) {
-    const sess = materialize(day);
-    out.push(h('section', { class: 'roadbook' },
-      sess.length ? sess.map((x) => sessionRow(t, x, { detail: true })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen of de mat mag altijd.'),
-      day.skipped?.length ? h('p', { class: 'hint' }, `Overgeslagen: ${day.skipped.map((x) => make(x.spec).name).join(', ')}`) : null));
-  } else if (t < state.settings.planStart) {
-    out.push(card('Voor de start', h('p', {}, `Het plan begint ${dateFull(state.settings.planStart)}. Tot die tijd rustig fietsen en twee keer per week de gym of de mat.`)));
-  }
+  // Voorstel op basis van de dag zoals hij nu is (met eerdere aanpassingen).
+  // Wordt je rug slechter, dan komt er gewoon een nieuw, strenger voorstel.
+  const dl = dismissedLevel(t);
+  const declined = dl != null && SEV[dl] >= SEV[verdict.level] && verdict.level !== 'groen';
+  const proposal = day && !declined ? adapt(day, verdict, rug?.value) : null;
+
+  const rugSec = rugSection(t, rug, cur, { compact: cur === 'goed' });
+  const adv = adviceSection(t, day, verdict, proposal, { declined, strict });
+
+  const roadbook = day
+    ? h('section', { class: `roadbook${proposal ? ' pending' : ''}` },
+      proposal ? h('p', { class: 'planned-l' }, 'Gepland') : null,
+      (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !proposal })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen of de mat mag altijd.'); })(),
+      day.skipped?.length ? h('p', { class: 'hint skipped' }, `Overgeslagen: ${day.skipped.map((x) => make(x.spec).name).join(', ')}`) : null)
+    : t < state.settings.planStart
+      ? card('Voor de start', h('p', {}, `Het plan begint ${dateFull(state.settings.planStart)}. Tot die tijd rustig fietsen en twee keer per week de gym of de mat.`))
+      : null;
 
   // Cijfers, zoals de velden op je fietscomputer.
-  out.push(h('section', { class: 'fields', 'aria-label': 'Herstel' },
+  const fields = h('section', { class: 'fields', 'aria-label': 'Herstel' },
     field3('Vorm', tsb == null ? '–' : num(tsb), tsb == null ? 'geen data' : tsb < -20 ? 'vermoeid' : tsb > 5 ? 'fris' : 'in balans', tsb != null && tsb < -20),
     field3('HRV', hrv ?? '–', base ? `gemiddeld ${Math.round(base)}` : 'geen basislijn', hrv && base && hrv < base * 0.85),
-    field3('Slaap', sleepH == null ? '–' : num(sleepH, 1), 'uur vannacht', sleepH != null && sleepH < 6)));
+    field3('Slaap', sleepH == null ? '–' : num(sleepH, 1), 'uur vannacht', sleepH != null && sleepH < 6));
 
+  let tomorrow = null;
   if (day) {
-    const tomorrow = dayPlan(addDays(t, 1));
-    if (tomorrow) {
-      const ts = materialize(tomorrow);
-      out.push(card('Morgen', ts.length ? ts.map((x) => sessionRow(addDays(t, 1), x)) : h('p', { class: 'hint' }, 'Rustdag')));
+    const tm = dayPlan(addDays(t, 1));
+    if (tm) {
+      const ts = materialize(tm);
+      tomorrow = card('Morgen', ts.length ? ts.map((x) => sessionRow(addDays(t, 1), x)) : h('p', { class: 'hint' }, 'Rustdag'));
     }
   }
-  return out;
+
+  // Rug goed: de training voorop, de rug klein onderaan. Anders gaan rug en advies voor.
+  if (cur === 'goed') out.push(adv, roadbook, fields, rugSec, tomorrow);
+  else out.push(rugSec, adv, roadbook, fields, tomorrow);
+  return out.filter(Boolean);
+}
+
+function rugSection(t, rug, cur, { compact }) {
+  const setRug = (k) => {
+    if (cur === k) return;
+    state.checkins[t] = { ...(state.checkins[t] || {}), rug: RUG[k].value };
+    save(); log('rug', `Rug ${RUG[k].label.toLowerCase()}`, t); render();
+  };
+  const since = cur ? (rug.since === t ? 'vandaag' : `sinds ${dateFull(rug.since)}`) : null;
+  return h('section', { class: `sec rug${compact ? ' compact' : ''}` },
+    h('h2', {}, 'Je rug'),
+    h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Hoe is je rug' }, Object.entries(RUG).map(([k, r]) => h('button', {
+      class: `segb rug-${k}${cur === k ? ' on' : ''}`, role: 'radio', 'aria-label': `${r.label}: ${r.hint}`, 'aria-checked': cur === k ? 'true' : 'false', onclick: () => setRug(k),
+    }, h('span', { class: 'segl' }, r.label), compact ? null : h('span', { class: 'segh' }, r.hint)))),
+    h('p', { class: 'hint' }, cur
+      ? `${RUG[cur].label} ${since}. Blijft staan tot je het aanpast.`
+      : 'Kies hoe je rug is. De stand blijft staan tot je hem verandert.'));
+}
+
+function adviceSection(t, day, verdict, proposal, { declined, strict }) {
+  const ov = state.overrides[t];
+  const reasons = verdict.reasons.length ? h('p', {}, `${verdict.reasons.join('. ')}.`) : null;
+
+  if (proposal) {
+    const before = day ? materialize(day) : [];
+    const lines = [];
+    for (const slot of ['ride', 'gym']) {
+      if (!(slot in proposal)) continue;
+      const old = before.find((x) => x.slot === slot);
+      const neu = proposal[slot] ? make(proposal[slot]) : null;
+      lines.push(h('li', {},
+        h('span', { class: 'swap-old' }, h('span', { class: 'sr' }, 'In plaats van '), h('s', {}, old ? old.name : '–')),
+        h('b', {}, neu ? neu.name : 'Overslaan'),
+        neu?.blocks ? h('span', { class: 'swap-prof' }, profileChart(neu.blocks, { mini: true })) : null));
+    }
+    const decline = () => { state.dismissed[t] = { level: verdict.level }; save(); log('advies', `Advies niet toegepast: ${verdict.reasons.join(', ')}`, t); render(); };
+    return h('section', { class: `advice lv-${verdict.level}` },
+      h('h2', {}, verdict.title), reasons,
+      h('ul', { class: 'swap' }, lines),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, 'Pas toe'),
+        strict
+          ? h('button', { class: 'linkbtn', onclick: decline }, 'Toch rijden zoals gepland')
+          : h('button', { class: 'btn', onclick: decline }, 'Houd het plan')));
+  }
+
+  if (declined) {
+    return h('section', { class: `advice lv-${verdict.level}` },
+      h('h2', {}, 'Je houdt vandaag het plan aan'), reasons,
+      h('div', { class: 'row' }, h('button', { class: 'linkbtn', onclick: () => { delete state.dismissed[t]; save(); log('advies', 'Toch het advies bekijken', t); render(); } }, 'Toch aanpassen')));
+  }
+
+  if (ov) {
+    return h('section', { class: `advice lv-${verdict.level}` },
+      h('h2', {}, 'Plan vandaag aangepast'),
+      verdict.level === 'groen' ? h('p', {}, 'Je rug en herstel zijn in orde. Wil je toch de oorspronkelijke training?') : reasons,
+      verdict.level === 'groen' ? h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan')) : null);
+  }
+
+  if (verdict.level !== 'groen') {
+    return h('section', { class: `advice lv-${verdict.level}` }, h('h2', {}, verdict.title), reasons);
+  }
+  return null;
 }
 
 function field3(label, value, sub, warn) {
