@@ -1,0 +1,71 @@
+# Kitzbühel Coach
+
+Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. Het plan past zich aan je rug, je herstel en wat je echt gereden hebt aan, zoals adaptieve trainingsapps dat doen, maar met jouw rugregels als uitgangspunt.
+
+- Draait als webpagina, gratis op GitHub Pages. Op de iPhone: openen in Safari, Deel → Zet op beginscherm.
+- Haalt je data rechtstreeks uit intervals.icu en zet workouts in je intervals.icu-kalender. Van daaruit gaan ze naar MyWhoosh en je Garmin.
+- Je API-sleutel staat alleen in de browser van je telefoon. Hij staat niet in deze code en gaat alleen naar intervals.icu.
+- Er staan geen medische gegevens in deze code, alleen algemene trainingsregels.
+
+## Wat de coach doet
+
+**Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de wedstrijdweek. Elke 4e week is een herstelweek. Kidsweken (binnen op de trainer) en vrije weken wisselen elkaar af. De tijd per dag stel je zelf in.
+
+**De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (EGYM-circuit en mat). In de eerste week van basis, opbouw en specifiek een FTP-test. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
+
+**Elke ochtend.** Je vult je rugscore in (1 = niets, 10 = veel pijn). Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
+
+| Signaal | Gevolg |
+|---|---|
+| Uitstraling, krachtverlies of doof gevoel in het zadelgebied | Niet trainen; hulp zoeken (zadelgebied: direct naar de SEH) |
+| Rugscore 6 of hoger | Geen rit, hooguit de mat |
+| Rugscore 4–5 | Intervallen worden rustige Z2, gym wordt de mat |
+| HRV 15% onder je gemiddelde, minder dan 6 uur slaap, of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
+
+Jij beslist: **Pas toe** of **Toch zoals gepland**.
+
+**Gemist of geen tijd.** Een gemiste zware training wordt verplaatst naar een dag waar hij past zonder twee zware dagen achter elkaar; anders vervalt hij. Een gemiste rustige rit hoeft niet ingehaald te worden. Per dag kun je een training overslaan, inkorten, rustig maken, verplaatsen of binnen/buiten wisselen.
+
+**Elke week.** Na afloop van een week kijkt de app terug en stelt het niveau voor de volgende week bij:
+
+| Wat er gebeurde | Volgende week |
+|---|---|
+| Rode vlaggen voor je rug | ×0,80 |
+| Gemiddelde rugscore 5 of hoger | ×0,85 |
+| Minder dan 60% van het plan gereden | ×0,85 |
+| 60–85% gereden | ×0,95 |
+| Meer dan 110% gereden en rug rustig | ×1,05 |
+| Fitheid steeg meer dan 7 punten in een week | ×0,90 |
+
+Het niveau blijft tussen 0,75 en 1,15.
+
+**Vaste regels.** Nooit twee zware dagen achter elkaar. Gym nooit op de dag vóór een zware training of lange rit. Klimmen zittend op een licht verzet met een neutrale onderrug.
+
+## Bijhouden wat de app doet
+
+1. **Logboek in de app.** Elke beslissing en elke aanpassing, met de reden. Exporteer alles als JSON (tab Logboek).
+2. **Notities in intervals.icu.** Elke aanpassing komt ook als notitie in je kalender, zodat je (en Claude bij een check-in) het later terugziet.
+3. **Tab Voortgang.** Fitheid, vermoeidheid en vorm, uren gepland tegenover gedaan, FTP, gewicht, W/kg, rugscore en de terugblik per week.
+4. **CHANGELOG.md.** Wijzigingen aan de app zelf.
+
+De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft gemaakt (herkenbaar aan `#kbm` in de beschrijving). Workouts die je zelf invoert blijven staan.
+
+## Instellen
+
+1. Maak een account op intervals.icu en koppel Garmin Connect en MyWhoosh (Settings → Connections). Zet het uploaden van geplande workouts aan.
+2. Zet in MyWhoosh je Quarq als vermogensbron, zodat binnen en buiten dezelfde watts zijn.
+3. Maak in intervals.icu een API-sleutel: Settings → Developer Settings.
+4. Open de app, ga naar Instellen, vul de sleutel in en tik op Opslaan en koppelen.
+5. Controleer de datum van de tocht, de startdatum, de kidsweken en je tijd per dag.
+6. Week → Zet 14 dagen in de kalender. Doe dat daarna elke week (of na een wijziging).
+
+## Ontwikkelen
+
+- `js/engine.js`: seizoen, weekplanning, advies, gemiste trainingen en de terugblik. Puur rekenwerk.
+- `js/workouts.js`: de workoutbibliotheek (% FTP) en het tekstformaat van intervals.icu.
+- `js/api.js`: intervals.icu en de demo met verzonnen data.
+- `js/app.js`: de schermen, opslag (localStorage) en de kalendersynchronisatie.
+- `test/`: tests van de regels. Start `tools/serve.ps1` en open http://localhost:8765/test/index.html.
+- `tools/make-icons.ps1`: maakt de PNG-iconen opnieuw.
+
+Zonder sleutel draait de app in demo-modus met verzonnen data.

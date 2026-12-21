@@ -1,0 +1,5 @@
+.claude/
+*.json.bak
+kitzbuhel-coach-*.json
+.DS_Store
+Thumbs.db

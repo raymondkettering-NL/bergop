@@ -1,0 +1,257 @@
+// Workoutbibliotheek. Alle vermogens zijn een percentage van je FTP, zodat
+// intervals.icu, MyWhoosh en je Garmin ze bij een nieuwe FTP vanzelf goed zetten.
+//
+// Een workout wordt bewaard als "spec" ({fn, min, lvl, phase, indoor}) en pas bij
+// het tonen of synchroniseren uitgewerkt met make(spec). Zo kan een workout
+// eenvoudig verschoven, ingekort of vervangen worden.
+
+const r5 = (m) => Math.max(5, Math.round(m / 5) * 5);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+function dur(m) {
+  if (m < 1) return `${Math.round(m * 60)}s`;
+  const whole = Math.floor(m);
+  const sec = Math.round((m - whole) * 60);
+  return sec ? `${whole}m${sec}s` : `${whole}m`;
+}
+
+function stepLine(s) {
+  if (s.from != null) return `- ${dur(s.m)} ramp ${s.from}-${s.to}%`;
+  return `- ${dur(s.m)} ${s.p}%`;
+}
+
+function flatSteps(blocks) {
+  const out = [];
+  for (const b of blocks) {
+    for (let i = 0; i < (b.n || 1); i++) out.push(...b.steps);
+  }
+  return out;
+}
+
+export function blocksMinutes(blocks) {
+  return flatSteps(blocks).reduce((t, s) => t + s.m, 0);
+}
+
+export function blocksLoad(blocks) {
+  return flatSteps(blocks).reduce((t, s) => {
+    const p = (s.from != null ? (s.from + s.to) / 2 : s.p) / 100;
+    return t + (s.m / 60) * p * p * 100;
+  }, 0);
+}
+
+// Tekstformaat van de workout-editor van intervals.icu. Een herhaling ("3x")
+// loopt tot de eerstvolgende lege regel, dus elk blok staat apart.
+export function renderBlocks(blocks) {
+  const lines = [];
+  for (const b of blocks) {
+    if (b.title) lines.push(b.title);
+    if (b.n && b.n > 1) lines.push(`${b.n}x`);
+    for (const s of b.steps) lines.push(stepLine(s));
+    lines.push('');
+  }
+  return lines.join('\n').trim();
+}
+
+const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
+const NOTE_CLIMB = 'Zittend klimmen op een licht verzet, cadans 75-85. Niet trekken of wringen aan het stuur.';
+const NOTE_FUEL = 'Eten en drinken: 60-80 g koolhydraten per uur, vanaf het eerste uur.';
+
+function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
+  const minutes = Math.round(blocksMinutes(blocks));
+  const load = Math.round(blocksLoad(blocks));
+  const text = [...notes, '', renderBlocks(blocks)].join('\n').trim();
+  return {
+    key, kind, hard, indoor, minutes, load, text, blocks, notes, spec,
+    sport: 'Ride',
+    name: `${name}${indoor ? ' (binnen)' : ''}`,
+  };
+}
+
+const WU = (m = 10, from = 50, to = 68) => ({ title: 'Warming-up', steps: [{ m, from, to }] });
+const CD = (m = 5, p = 50) => ({ title: 'Cooling-down', steps: [{ m, p }] });
+
+// Intervalblok dat de beschikbare tijd vult: warming-up, n herhalingen, rest in Z2.
+function intervalSession(spec, o) {
+  const min = Math.max(spec.min, 40);
+  const short = min <= 70; // korte sessie: kortere warming-up en cooling-down
+  const wu = short ? 10 : 15;
+  const cd = short ? 5 : 10;
+  const per = o.work + o.rest;
+  const n = clamp(Math.floor((min - wu - cd) / per), 1, o.nMax || 6);
+  const extra = r5(min - wu - cd - n * per);
+  const blocks = [WU(10, 50, 68)];
+  if (!short) blocks.push({ title: 'Aanloop', steps: [{ m: 5, p: 65 }] });
+  blocks.push({ title: o.title, n, steps: [{ m: o.work, p: o.pWork }, { m: o.rest, p: o.pRest || 55 }] });
+  if (extra >= 5) blocks.push({ title: 'Duur Z2', steps: [{ m: extra, p: 65 }] });
+  blocks.push(CD(cd, 50));
+  return ride({
+    key: spec.fn, kind: o.kind || 'quality', hard: true, indoor: spec.indoor, spec,
+    name: `${o.name} ${n}x${o.work}'`, notes: [o.note, NOTE_POSITION].filter(Boolean), blocks,
+  });
+}
+
+const LIB = {
+  z2(spec) {
+    const min = Math.max(spec.min, 30);
+    return ride({
+      key: 'z2', kind: 'easy', hard: false, indoor: spec.indoor, spec,
+      name: `Z2 duur ${min}'`, notes: ['Rustig en constant. Je kunt praten in hele zinnen.', NOTE_POSITION],
+      blocks: [WU(10, 50, 65), { title: 'Duur Z2', steps: [{ m: Math.max(10, min - 15), p: 65 }] }, CD(5)],
+    });
+  },
+
+  recovery(spec) {
+    const min = clamp(spec.min, 30, 60);
+    return ride({
+      key: 'recovery', kind: 'easy', hard: false, indoor: spec.indoor, spec,
+      name: `Herstelrit ${min}'`, notes: ['Heel licht trappen, alleen om los te draaien.', NOTE_POSITION],
+      blocks: [WU(5, 45, 55), { title: 'Los', steps: [{ m: min - 10, p: 55 }] }, CD(5, 45)],
+    });
+  },
+
+  tempo(spec) {
+    const work = [12, 15, 15, 20][spec.lvl || 0];
+    return intervalSession(spec, { title: 'Tempo', name: 'Tempo', work, rest: 5, pWork: 80 + (spec.lvl || 0), nMax: 4, pRest: 60 });
+  },
+
+  sweetspot(spec) {
+    const lvl = spec.lvl || 0;
+    const work = [10, 12, 15, 20][lvl];
+    return intervalSession(spec, { title: 'Sweet spot', name: 'Sweet spot', work, rest: 5, pWork: lvl >= 2 ? 90 : 88, nMax: 4 });
+  },
+
+  threshold(spec) {
+    const lvl = spec.lvl || 0;
+    return intervalSession(spec, { title: 'Drempel', name: 'Drempel', work: lvl >= 2 ? 10 : 8, rest: 4, pWork: 97, nMax: 4 });
+  },
+
+  vo2(spec) {
+    const lvl = spec.lvl || 0;
+    return intervalSession(spec, {
+      title: 'VO2max', name: 'VO2max', work: 3, rest: 3, pWork: 110, pRest: 50, nMax: lvl >= 2 ? 6 : 5,
+      note: 'Blijf zitten, ook als het zwaar wordt.',
+    });
+  },
+
+  climb(spec) {
+    const lvl = spec.lvl || 0;
+    return intervalSession(spec, {
+      title: 'Klimblok', name: 'Klimsimulatie', work: [15, 15, 20, 20][lvl], rest: 6, pWork: 87 + Math.min(lvl, 3),
+      nMax: 3, note: NOTE_CLIMB,
+    });
+  },
+
+  long(spec) {
+    const min = Math.max(spec.min, 60);
+    const lvl = spec.lvl || 0;
+    const withTempo = spec.phase === 'specifiek' && min >= 150;
+    const notes = ['Lange duurrit. Blijf in Z2; op klimmen rustig zittend omhoog.', NOTE_FUEL, NOTE_POSITION];
+    if (!withTempo) {
+      return ride({
+        key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec,
+        name: `Lange rit ${fmtHours(min)}`, notes,
+        blocks: [WU(15, 50, 65), { title: 'Duur Z2', steps: [{ m: min - 25, p: 65 }] }, CD(10, 50)],
+      });
+    }
+    const n = clamp(1 + lvl, 1, 3);
+    const rest = min - 25 - n * 30;
+    const a = r5(rest / 2);
+    const b = Math.max(5, rest - a);
+    return ride({
+      key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec,
+      name: `Lange rit ${fmtHours(min)} met tempo`, notes: [...notes, NOTE_CLIMB],
+      blocks: [
+        WU(15, 50, 65),
+        { title: 'Duur Z2', steps: [{ m: a, p: 65 }] },
+        { title: 'Tempo, als een col', n, steps: [{ m: 20, p: 80 }, { m: 10, p: 65 }] },
+        { title: 'Duur Z2', steps: [{ m: b, p: 65 }] },
+        CD(10, 50),
+      ],
+    });
+  },
+
+  openers(spec) {
+    const min = clamp(spec.min, 40, 60);
+    return ride({
+      key: 'openers', kind: 'quality', hard: false, indoor: spec.indoor, spec,
+      name: `Openers ${min}'`, notes: ['Kort en fris: de benen wakker maken, niet vermoeien.', NOTE_POSITION],
+      blocks: [
+        WU(10, 50, 65),
+        { title: 'Duur Z2', steps: [{ m: Math.max(5, min - 32), p: 65 }] },
+        { title: 'Openers', n: 3, steps: [{ m: 1, p: 105 }, { m: 3, p: 55 }] },
+        CD(10, 50),
+      ],
+    });
+  },
+
+  ramptest(spec) {
+    const steps = [];
+    for (let p = 45; p <= 150; p += 8) steps.push({ m: 1, p });
+    return ride({
+      key: 'ramptest', kind: 'test', hard: true, indoor: true, spec,
+      name: 'FTP-test (ramp)', notes: [
+        'Elke minuut wordt het zwaarder. Ga door tot je het vermogen niet meer haalt, stop dan direct en fiets uit.',
+        'Je nieuwe FTP is ongeveer 75% van je beste minuut. Zet die in intervals.icu (Settings, Ride, FTP).',
+        NOTE_POSITION,
+      ],
+      blocks: [WU(10, 45, 60), { title: 'Rustig', steps: [{ m: 3, p: 45 }] }, { title: 'Ramp', steps }, CD(10, 45)],
+    });
+  },
+};
+
+const GYM_TEXT = [
+  'EGYM-circuit, daarna 10 minuten mat.',
+  '',
+  'Machines:',
+  '- Chest press',
+  '- Seated row',
+  '- Lat pulldown',
+  '- Leg extension',
+  '- Leg curl',
+  '- Leg press: kleine uitslag, onderrug blijft tegen de leuning',
+  '- Back extension: niet verder strekken dan rechtop',
+  '- Hip abduction (als die er is)',
+  '',
+  'Mat (in plaats van de abdominal crunch):',
+  '- Bird dog',
+  '- Zijplank',
+  '- McGill curl-up',
+  '- Glute bridge',
+  '- Pallof press',
+].join('\n');
+
+const MAT_TEXT = [
+  'Alleen de mat, rustig en gecontroleerd:',
+  '- Bird dog',
+  '- Zijplank',
+  '- McGill curl-up',
+  '- Glute bridge',
+  '- Pallof press',
+].join('\n');
+
+const OTHER = {
+  gym(spec) {
+    return { key: 'gym', kind: 'gym', hard: false, sport: 'WeightTraining', minutes: 45, load: 30, name: 'Gym: EGYM en mat', text: GYM_TEXT, spec };
+  },
+  mat(spec) {
+    return { key: 'mat', kind: 'mat', hard: false, sport: 'WeightTraining', minutes: 15, load: 5, name: 'Mat: core en bilspieren', text: MAT_TEXT, spec };
+  },
+  event(spec) {
+    return { key: 'event', kind: 'event', hard: true, sport: 'Ride', minutes: 600, load: 0, name: spec.name || 'Kitzbüheler Radmarathon', text: 'De dag waar je voor traint. Rustig starten, eten vanaf het eerste uur, en de Horn op je eigen tempo.', spec };
+  },
+};
+
+export function make(spec) {
+  const f = LIB[spec.fn] || OTHER[spec.fn];
+  if (!f) throw new Error(`Onbekende workout: ${spec.fn}`);
+  return f(spec);
+}
+
+export function fmtHours(min) {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  if (!h) return `${m}'`;
+  return m ? `${h}u${String(m).padStart(2, '0')}` : `${h}u`;
+}
+
+export const KINDS_HARD = new Set(['quality', 'long', 'test', 'event']);

@@ -1,0 +1,218 @@
+import { DEFAULT_SETTINGS, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, reviewWeek, hardFn } from '../js/engine.js';
+import { make } from '../js/workouts.js';
+import { addDays } from '../js/dates.js';
+
+const out = document.getElementById('out');
+let pass = 0; let fail = 0;
+const results = [];
+function t(name, fn) {
+  try { fn(); pass++; results.push(`✓ ${name}`); } catch (e) { fail++; results.push(`✗ ${name}\n    ${e.message}`); }
+}
+const eq = (a, b, msg = '') => { if (a !== b) throw new Error(`${msg} verwacht ${JSON.stringify(b)}, kreeg ${JSON.stringify(a)}`); };
+const ok = (c, msg) => { if (!c) throw new Error(msg); };
+
+const S = structuredClone(DEFAULT_SETTINGS);
+const W = season(S);
+const plans = W.map((w) => generateWeek(w, S, 1));
+const allDays = plans.flatMap((p) => p.days);
+const isHardDay = (day) => day.sessions.some((x) => x.slot === 'ride' && hardFn(x.spec.fn, x.spec.phase));
+
+t('35 weken van 4 januari tot de tocht', () => {
+  eq(W.length, 35);
+  eq(W[0].start, '2027-01-04');
+  eq(W[34].start, '2027-08-30');
+});
+
+t('fases: 15 basis, 10 opbouw, 8 specifiek, 1 taper, 1 wedstrijd', () => {
+  const c = {};
+  for (const w of W) c[w.phase] = (c[w.phase] || 0) + 1;
+  eq(JSON.stringify(c), JSON.stringify({ basis: 15, opbouw: 10, specifiek: 8, taper: 1, race: 1 }));
+});
+
+t('kidsweken wisselen om de week', () => {
+  ok(W[0].kids && !W[1].kids && W[2].kids, 'patroon klopt niet');
+});
+
+t('nooit twee zware dagen achter elkaar (ook over het weekend heen)', () => {
+  for (let i = 1; i < allDays.length; i++) {
+    if (isHardDay(allDays[i]) && isHardDay(allDays[i - 1]) && allDays[i].sessions.every((x) => x.spec.fn !== 'event')) {
+      throw new Error(`${allDays[i - 1].date} en ${allDays[i].date}`);
+    }
+  }
+});
+
+t('gym nooit op de dag vóór een zware training', () => {
+  for (let i = 0; i < allDays.length; i++) {
+    const d = allDays[i];
+    if (!d.sessions.some((x) => x.spec.fn === 'gym')) continue;
+    if (allDays[i + 1]) ok(!isHardDay(allDays[i + 1]), `gym op dag vóór zware dag ${d.date}`);
+  }
+});
+
+t('twee keer gym in een normale week', () => {
+  for (const p of plans.filter((x) => !x.week.recovery && ['basis', 'opbouw', 'specifiek'].includes(x.week.phase))) {
+    const n = p.days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')).length;
+    eq(n, 2, `week ${p.week.number}:`);
+  }
+});
+
+t('herstelweken hebben geen intervallen', () => {
+  for (const p of plans.filter((x) => x.week.recovery)) {
+    for (const d of p.days) for (const x of d.sessions) ok(!['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest'].includes(x.spec.fn), `${d.date} ${x.spec.fn}`);
+  }
+});
+
+t('FTP-test in de eerste week van basis, opbouw en specifiek', () => {
+  for (const ph of ['basis', 'opbouw', 'specifiek']) {
+    const p = plans.find((x) => x.week.phase === ph);
+    ok(p.days.some((d) => d.sessions.some((x) => x.spec.fn === 'ramptest')), ph);
+  }
+});
+
+t('lange rit in vrije specifieke weken groeit naar 6 uur', () => {
+  const longs = plans.filter((p) => p.week.phase === 'specifiek' && !p.week.kids && !p.week.recovery)
+    .map((p) => p.days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long').spec.min);
+  ok(longs.length >= 3, 'te weinig vrije weken');
+  for (let i = 1; i < longs.length; i++) ok(longs[i] > longs[i - 1], `geen groei: ${longs}`);
+  ok(Math.max(...longs) <= 360, `te lang: ${longs}`);
+});
+
+t('kidsweek: alles binnen, lange rit maximaal 2 uur', () => {
+  for (const p of plans.filter((x) => x.week.kids && x.week.phase !== 'race')) {
+    for (const d of p.days) for (const x of d.sessions) if (x.slot === 'ride') {
+      ok(x.spec.indoor, `${d.date} buiten`);
+      if (x.spec.fn === 'long') ok(x.spec.min <= 120, `${d.date} ${x.spec.min}`);
+    }
+  }
+});
+
+t('elke workout is uit te werken, met tijd en belasting', () => {
+  for (const d of allDays) for (const x of d.sessions) {
+    const w = make(x.spec);
+    ok(w.minutes > 0 && Number.isFinite(w.load), `${d.date} ${x.spec.fn}`);
+    ok(w.text && !w.text.includes('NaN') && !w.text.includes('undefined'), `${d.date} ${x.spec.fn} tekst`);
+    if (x.spec.min && w.kind !== 'test' && x.slot === 'ride' && x.spec.fn !== 'openers' && x.spec.fn !== 'recovery') {
+      ok(Math.abs(w.minutes - x.spec.min) <= 12, `${d.date} ${x.spec.fn}: ${w.minutes} vs ${x.spec.min}`);
+    }
+  }
+});
+
+t('wedstrijdweek: tocht op zondag, openers ervoor', () => {
+  const p = plans[plans.length - 1];
+  const sun = p.days.find((d) => d.date === S.eventDate);
+  ok(sun.sessions.some((x) => x.spec.fn === 'event'), 'geen tocht');
+  ok(p.days.some((d) => d.sessions.some((x) => x.spec.fn === 'openers')), 'geen openers');
+});
+
+t('weekuren redelijk: 2 tot 7,5 uur, zomerweken met lange rit tot 8,5 uur', () => {
+  for (const p of plans) {
+    if (p.week.phase === 'race') continue;
+    const rides = p.days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride');
+    const min = rides.reduce((a, x) => a + make(x.spec).minutes, 0);
+    const long = rides.find((x) => x.spec.fn === 'long');
+    const max = long && long.spec.min > 240 ? 8.5 * 60 : 7.5 * 60;
+    ok(min >= 120 && min <= max, `week ${p.week.number}: ${min} min`);
+  }
+});
+
+t('zomerweek met lange rit: maar één intervaltraining', () => {
+  for (const p of plans) {
+    const rides = p.days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride');
+    const long = rides.find((x) => x.spec.fn === 'long');
+    if (!long || long.spec.min <= 240) continue;
+    const q = rides.filter((x) => ['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest'].includes(x.spec.fn));
+    ok(q.length <= 1, `week ${p.week.number}: ${q.length}`);
+  }
+});
+
+t('tekstformaat voor intervals.icu', () => {
+  const w = make({ fn: 'sweetspot', min: 75, lvl: 1, phase: 'opbouw', indoor: true });
+  ok(/^\dx$/m.test(w.text), 'geen herhaling');
+  ok(/^- 12m 88%$/m.test(w.text), w.text);
+  ok(/^- 10m ramp 50-68%$/m.test(w.text), 'geen ramp');
+});
+
+t('advies: rugscore', () => {
+  eq(assess({ rug: 2 }).level, 'groen');
+  eq(assess({ rug: 4 }).level, 'oranje');
+  eq(assess({ rug: 6 }).level, 'rood');
+  eq(assess({ rug: 2, radiating: true }).level, 'stop');
+  eq(assess({ rug: 2, saddle: true }).title, 'Ga direct naar de SEH');
+});
+
+t('advies: HRV, slaap en vorm', () => {
+  eq(assess({ hrv: 45, hrvBase: 55 }).level, 'oranje');
+  eq(assess({ hrv: 45, hrvBase: 55, sleepH: 5 }).level, 'rood');
+  eq(assess({ tsb: -25 }).level, 'oranje');
+  eq(assess({ tsb: -35 }).level, 'rood');
+  eq(assess({ hrv: 52, hrvBase: 55, sleepH: 7, tsb: -10 }).level, 'groen');
+});
+
+const qDay = { date: '2027-04-06', sessions: [
+  { slot: 'ride', spec: { fn: 'sweetspot', min: 90, lvl: 1, phase: 'opbouw', indoor: true } },
+  { slot: 'gym', spec: { fn: 'gym', phase: 'opbouw' } },
+] };
+
+t('aanpassen: oranje maakt een zware rit rustig en de gym wordt de mat', () => {
+  const a = adapt(qDay, assess({ rug: 4 }), 4);
+  eq(a.ride.fn, 'z2'); ok(a.ride.min <= 75, 'te lang'); eq(a.gym.fn, 'mat');
+});
+
+t('aanpassen: rugscore 7 betekent geen rit', () => {
+  const a = adapt(qDay, assess({ rug: 7 }), 7);
+  eq(a.ride, null); eq(a.gym.fn, 'mat');
+});
+
+t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
+  const a = adapt(qDay, assess({ tsb: -35 }), 2);
+  eq(a.ride.fn, 'recovery');
+});
+
+t('aanpassen: groen verandert niets, stop schrapt alles', () => {
+  eq(adapt(qDay, assess({ rug: 1 }), 1), null);
+  const a = adapt(qDay, assess({ radiating: true }), 2);
+  eq(a.ride, null); eq(a.gym, null);
+});
+
+t('overrides: overslaan en vervangen', () => {
+  const p = plans[10];
+  const d = p.days.find((x) => x.sessions.some((y) => y.slot === 'ride'));
+  const r = applyOverrides(p, { [d.date]: { ride: null } });
+  const nd = r.days.find((x) => x.date === d.date);
+  ok(!nd.sessions.some((x) => x.slot === 'ride'), 'rit niet weg');
+  eq(nd.skipped.length, 1);
+});
+
+t('gemiste zware training wordt verplaatst zonder twee zware dagen', () => {
+  const p = plans.find((x) => x.week.phase === 'opbouw' && !x.week.kids && !x.week.recovery);
+  const q = p.days.find((d) => d.sessions.some((x) => x.slot === 'ride' && ['sweetspot', 'threshold', 'vo2', 'ramptest'].includes(x.spec.fn)));
+  const today = addDays(q.date, 1);
+  const fixes = suggestFixes(p.days, {}, today, {});
+  const f = fixes.find((x) => x.from === q.date);
+  ok(f, 'geen voorstel');
+  if (f.type === 'move') {
+    const ti = p.days.findIndex((d) => d.date === f.to);
+    const nb = [p.days[ti - 1], p.days[ti + 1]].filter(Boolean).filter((d) => d.date >= today);
+    ok(!nb.some((d) => isHardDay(d)), `naast zware dag: ${f.to}`);
+  }
+});
+
+t('gemiste rustige rit hoeft niet ingehaald', () => {
+  const days = [{ date: '2027-03-01', avail: 60, indoor: true, sessions: [{ slot: 'ride', spec: { fn: 'z2', min: 60, phase: 'basis' } }] }];
+  const f = suggestFixes(days, {}, '2027-03-02', {});
+  eq(f[0].type, 'drop');
+});
+
+t('terugblik: weinig gereden of onrustige rug maakt de week lichter', () => {
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 150, level: 1 }).newLevel, 0.85);
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 230, level: 1 }).newLevel, 0.95);
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, rugs: [5, 6, 5], level: 1 }).newLevel, 0.85);
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, flags: true, level: 1 }).newLevel, 0.8);
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 360, rugs: [2, 2], level: 1 }).newLevel, 1.05);
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, rampRate: 9, level: 1 }).newLevel, 0.9);
+  eq(reviewWeek({ plannedLoad: 300, doneLoad: 50, level: 0.8 }).newLevel, 0.75);
+});
+
+out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
+document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
+window.testResult = { pass, fail, results };

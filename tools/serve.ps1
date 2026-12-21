@@ -1,0 +1,27 @@
+# Eenvoudige lokale webserver om de app te testen: http://localhost:8765/
+param([int]$Port = 8765, [string]$Root = (Split-Path -Parent $PSScriptRoot))
+$types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8';
+  '.svg'='image/svg+xml'; '.png'='image/png'; '.json'='application/json'; '.webmanifest'='application/manifest+json'; '.md'='text/plain; charset=utf-8' }
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add("http://localhost:$Port/")
+$listener.Start()
+Write-Host "Server draait op http://localhost:$Port/ (map $Root)"
+$rootFull = [System.IO.Path]::GetFullPath($Root)
+while ($listener.IsListening) {
+  $ctx = $listener.GetContext()
+  try {
+    $rel = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
+    if ($rel -eq '' -or $rel.EndsWith('/')) { $rel = $rel + 'index.html' }
+    $file = [System.IO.Path]::GetFullPath((Join-Path $rootFull $rel))
+    if (-not $file.StartsWith($rootFull) -or -not (Test-Path $file -PathType Leaf)) {
+      $ctx.Response.StatusCode = 404
+    } else {
+      $bytes = [System.IO.File]::ReadAllBytes($file)
+      $ext = [System.IO.Path]::GetExtension($file).ToLower()
+      $ctx.Response.ContentType = $(if ($types[$ext]) { $types[$ext] } else { 'application/octet-stream' })
+      $ctx.Response.Headers.Add('Cache-Control', 'no-store')
+      $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+    }
+  } catch { $ctx.Response.StatusCode = 500 }
+  $ctx.Response.Close()
+}
