@@ -5,7 +5,6 @@
 import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dates.js';
 
 export const DEFAULT_SETTINGS = {
-  appName: 'Bergop', // de naam van je app; staat in de titel en op het voorblad
   // Blessure waar de coach rekening mee houdt. Uit = geen blessureveld en geen blessureregels.
   injury: { on: true, kind: 'rug', name: '' },
   eventName: 'Kitzbüheler Radmarathon',

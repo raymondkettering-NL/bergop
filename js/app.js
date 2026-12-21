@@ -91,7 +91,7 @@ async function pushState() {
   if (cloudOff() || state.demo || !api || !state.cloudSeen) return;
   const body = {
     category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
-    name: `${(state.settings.appName || 'Bergop').trim() || 'Bergop'}: instellingen (niet weghalen)`,
+    name: 'Bergop: instellingen (niet weghalen)',
     description: `Hier bewaart de app je instellingen, zodat je ze op al je apparaten hebt.\n\n${JSON.stringify(cloudPayload())}`,
   };
   try {
@@ -521,7 +521,7 @@ function keepPlace(root, build) {
 
 function render() {
   rideCtx();
-  document.title = (state.settings.appName || 'Bergop').trim() || 'Bergop';
+  document.title = 'Bergop';
   $main.dataset.tab = tab; $nav.dataset.brand = document.title; // voor de laptopindeling
   for (const b of $nav.querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.tab === tab);
@@ -983,7 +983,7 @@ function hero(t, ctx) {
     h('span', { class: 'goal-d' }, past ? `Gereden op ${dateNice(date)}` : `${cap(dateNice(date))}, ${km} km${extra}`));
 
   return h('header', { class: 'hero' },
-    h('p', { class: 'hero-brand' }, (s.appName || 'Bergop').trim() || 'Bergop'),
+    h('p', { class: 'hero-brand' }, 'Bergop'),
     h('div', { class: 'hero-top' },
       h('p', { class: 'hero-date' }, cap(`${dayLong(t)} ${dateNice(t)}`)),
       h('p', { class: 'hero-where' }, where)),
@@ -1490,10 +1490,6 @@ function importData(e) {
 // laat ze één voor één zien. Een uitlegknop (i) opent een korte uitleg.
 
 const INFO = {
-  app: ['Jouw app', [
-    'Geef de app een naam die bij jou past. Die staat bovenaan het voorblad en in het tabblad van je browser.',
-    'De naam onder het icoon op je beginscherm wordt bij het installeren vastgezet en is altijd Bergop.',
-  ]],
   link: ['Koppeling met intervals.icu', [
     'intervals.icu is de gratis dienst waar je ritten, hartslag, slaap en fitheid binnenkomen, bijvoorbeeld vanuit Garmin. De app leest daar je gegevens en zet je trainingen in je kalender.',
     'De API-sleutel vind je in intervals.icu onder Settings, Developer Settings. Hij blijft alleen op dit apparaat en gaat nergens anders heen.',
@@ -1837,10 +1833,6 @@ function partLink() {
   ];
 }
 
-function partApp() {
-  return [sField('Naam van de app', sInp('appName'), 'Staat bovenaan het voorblad en in het tabblad van je browser.')];
-}
-
 function partInjury() {
   const s = state.settings;
   const injS = { on: true, kind: 'rug', name: '', ...(s.injury || {}) };
@@ -2034,7 +2026,6 @@ function viewSettings() {
     h('div', {}, h('h2', {}, 'Instellingen stap voor stap'), h('p', { class: 'muted small' }, 'Zeven korte stappen, met uitleg bij elke keuze.')),
     h('button', { class: 'btn primary', onclick: openWizard }, 'Start')));
   out.push(scard('Koppeling met intervals.icu', 'link', ...partLink()));
-  out.push(scard('Jouw app', 'app', ...partApp()));
   out.push(scard('Blessure', 'injury', ...partInjury()));
   out.push(scard('Doel', 'goal', ...partGoal(), ...partBody()));
   out.push(scard('Tussendoelen', 'mids', ...partMids()));
@@ -2071,8 +2062,7 @@ function viewSettings() {
 
 const WIZ = [
   { title: 'Welkom', lead: 'In zeven korte stappen staat je trainingsplan. Alles kun je later bij Instellen aanpassen.', body: () => [
-    h('p', {}, 'De app maakt een schema van nu tot je tocht, zet de trainingen in je kalender en past ze aan op hoe het met je gaat.'),
-    ...partApp()] },
+    h('p', {}, 'De app maakt een schema van nu tot je tocht, zet de trainingen in je kalender en past ze aan op hoe het met je gaat.')] },
   { title: 'Je doel', lead: 'Voor welke tocht train je? Afstand en hoogtemeters bepalen hoe zwaar je schema wordt.', body: partGoal },
   { title: 'Tussendoelen', lead: 'Toertochten onderweg, als generale repetitie. Geen tussendoel? Dan sla je deze stap over.', body: partMids },
   { title: 'Je week', lead: 'Hoeveel tijd heb je per dag? Dat is het maximum; de coach vult het nooit verder.', body: partWeek },
