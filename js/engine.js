@@ -365,7 +365,7 @@ export function goalScale(settings) {
   return Math.round(Math.min(1, Math.max(0.65, 0.55 + 0.45 * (demand / ref))) * 100) / 100;
 }
 
-// c: { rug, radiating, saddle, hrv, hrvBase, sleepH, tsb }
+// c: { rug, hrv, hrvBase, sleepH, tsb }
 export function assess(c) {
   const red = [];
   const amber = [];
@@ -528,13 +528,12 @@ export function planSkip(days, date, today) {
 
 // ---------------------------------------------------------------- terugblik per week
 
-export function reviewWeek({ plannedLoad, doneLoad, rugs = [], flags = false, rampRate = null, level = 1, label = 'rug' }) {
+export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug' }) {
   const compliance = plannedLoad > 0 ? doneLoad / plannedLoad : null;
   const rugAvg = rugs.length ? rugs.reduce((a, b) => a + b, 0) / rugs.length : null;
   let f = 1;
   const reasons = [];
-  if (flags) { f = 0.8; reasons.push(`Er waren rode vlaggen voor je ${label}`); }
-  else if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push(`Je ${label} was die week vaak matig of slecht`); }
+  if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push(`Je ${label} was die week vaak matig of slecht`); }
   if (compliance != null) {
     const pct = Math.round(compliance * 100);
     if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je reed ${pct}% van het plan`); }

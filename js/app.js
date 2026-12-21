@@ -24,7 +24,7 @@ function freshState() {
     weekLevel: {}, // weekstart -> niveau voor die week
     reviewed: {}, // weekstart -> uitkomst terugblik
     overrides: {}, // datum -> { ride?, gym? }
-    checkins: {}, // datum -> { rug, radiating, saddle, note }
+    checkins: {}, // datum -> { rug, note }
     handled: {}, // 'datum|slot' -> 'verplaatst' | 'vervallen' | 'genegeerd'
     dismissed: {}, // datum -> true (advies van vandaag genegeerd)
     analysis: {}, // activiteit-id -> { date, fam, name, verdict, reasons }
@@ -357,7 +357,6 @@ function runReviews() {
     let plannedLoad = 0;
     let doneLoad = 0;
     const rugs = [];
-    const flags = false;
     for (const day of plan.days) {
       for (const sess of materialize(day)) if (sess.kind !== 'event') plannedLoad += sess.load;
       for (const a of actsBy[day.date] || []) doneLoad += a.icu_training_load || 0;
@@ -369,7 +368,7 @@ function runReviews() {
     const ctlStart = latestWell('ctl', addDays(w.start, -1));
     const rampRate = ctlEnd && ctlStart ? ctlEnd.value - ctlStart.value : null;
     const lvl = levelFor(w);
-    const r = reviewWeek({ plannedLoad, doneLoad, rugs, flags, rampRate, level: lvl, label: inj() || 'rug' });
+    const r = reviewWeek({ plannedLoad, doneLoad, rugs, rampRate, level: lvl, label: inj() || 'rug' });
     state.reviewed[w.start] = { ...r, plannedLoad, doneLoad };
     state.weekLevel[w.start] = lvl;
     state.weekLevel[addDays(w.start, 7)] = r.newLevel;
@@ -492,7 +491,10 @@ const $main = document.getElementById('main');
 const $nav = document.getElementById('nav');
 
 function toast(text, bad = false) {
-  const el = h('div', { class: `toast${bad ? ' bad' : ''}` }, text);
+  // In de demo gaat er niets naar je echte kalender: zeg dat dan ook.
+  if (state.demo) text = text.replace(/(, ook in je kalender| en in je kalender gezet)/, ' (demo: je echte kalender blijft zoals hij is)');
+  // role=status/alert: een schermlezer leest de melding voor.
+  const el = h('div', { class: `toast${bad ? ' bad' : ''}`, role: bad ? 'alert' : 'status' }, text);
   document.body.append(el);
   setTimeout(() => el.remove(), bad ? 6000 : 3000);
 }
@@ -513,20 +515,56 @@ function keepPlace(root, build) {
 function render() {
   document.title = (state.settings.appName || 'Bergop').trim() || 'Bergop';
   $main.dataset.tab = tab; $nav.dataset.brand = document.title; // voor de laptopindeling
-  for (const b of $nav.querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
+  for (const b of $nav.querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
   const same = renderedTab === tab;
   const y = window.scrollY;
   keepPlace($main, () => $main.replaceChildren(...[banner(), VIEWS[tab]()].flat().filter(Boolean)));
   window.scrollTo(0, same ? y : 0);
   renderedTab = tab;
+  roving($main);
   if (wiz) renderWizard(); // de wizard toont dezelfde instellingen: houd hem bij
+}
+
+// Keuzeknoppen (role=radiogroup): één tabstop per groep, pijltjes om te kiezen.
+function roving(root) {
+  for (const g of root.querySelectorAll('[role="radiogroup"]')) {
+    const btns = [...g.querySelectorAll('[role="radio"], button')];
+    const on = btns.find((b) => b.getAttribute('aria-checked') === 'true') || btns[0];
+    for (const b of btns) b.tabIndex = b === on ? 0 : -1;
+  }
+}
+document.addEventListener('keydown', (e) => {
+  const g = e.target.closest?.('[role="radiogroup"]');
+  if (!g || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  const btns = [...g.querySelectorAll('[role="radio"], button')];
+  const i = btns.indexOf(e.target.closest('button'));
+  if (i < 0) return;
+  e.preventDefault();
+  const next = btns[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length];
+  next.click();
+  // Na het opnieuw tekenen staat de focus op dezelfde plek; zet hem op de gekozen knop.
+  const again = [...(document.activeElement?.closest('[role="radiogroup"]') || g).querySelectorAll('[role="radio"], button')];
+  (again[btns.indexOf(next)] || next).focus();
+});
+
+// Technische fouten in gewone taal, met wat je eraan kunt doen.
+function errorText(msg = '') {
+  if (/\b40[13]\b/.test(msg)) return 'intervals.icu accepteert je sleutel niet meer. Koppel hem opnieuw bij Instellen.';
+  if (/\b404\b/.test(msg)) return 'intervals.icu vindt je account niet. Controleer het athlete-id bij Instellen, onder Meer opties.';
+  if (/\b429\b/.test(msg)) return 'intervals.icu krijgt even te veel verzoeken. Probeer het over een minuut opnieuw.';
+  if (/\b5\d\d\b/.test(msg)) return 'intervals.icu heeft even een storing. Je plan staat er nog; probeer het later opnieuw.';
+  if (/fetch|network|Load failed|NetworkError/i.test(msg)) return 'Geen verbinding met intervals.icu. Controleer je internet; je plan staat er nog.';
+  return `Ophalen bij intervals.icu lukte niet (${msg}).`;
 }
 
 function banner() {
   const items = [];
   if (state.demo) items.push(h('p', { class: 'banner demo' }, `Demo met verzonnen data. Vandaag is ${dateFull(state.demoToday)}. Koppel intervals.icu bij Instellen.`));
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
-  if (data.error) items.push(h('p', { class: 'banner bad' }, `Ophalen mislukt: ${data.error}`));
+  if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
   if (!state.demo && !state.apiKey) items.push(h('p', { class: 'banner' }, 'Nog niet gekoppeld. Vul je API-sleutel in bij Instellen.'));
   return items;
 }
@@ -570,7 +608,7 @@ function workoutDetail(sess) {
         h('td', { class: 'sw' }, h('span', { class: `swatch z${z.id}`, title: z.name })),
         h('td', { class: 'num' }, minutesLabel(st.m)),
         h('td', { class: 'num' }, st.from != null ? `${st.from} tot ${st.to}%` : `${st.p}%`),
-        h('td', { class: 'num w' }, st.from != null ? `${Math.round((st.from * f) / 100)}–${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`)));
+        h('td', { class: 'num w' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)} W` : `${Math.round((st.p * f) / 100)} W`)));
     }
   }
   return h('div', { class: 'detail' },
@@ -580,7 +618,10 @@ function workoutDetail(sess) {
       h('figcaption', { class: 'zlegend' }, used.map((z) => h('span', {},
         h('i', { class: `swatch z${z.id}` }), `${z.name} ${Math.round((split[z.id] / tot) * 100)}%`)))),
     sess.notes?.length ? h('p', { class: 'note' }, sess.notes.join(' ')) : null,
-    h('table', { class: 'sched' }, h('tbody', {}, rows)));
+    h('table', { class: 'sched' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Zone')), h('th', { scope: 'col', class: 'num' }, 'Duur'),
+        h('th', { scope: 'col', class: 'num' }, `% van je FTP (${f} W)`), h('th', { scope: 'col', class: 'num w' }, 'Vermogen'))),
+      h('tbody', {}, rows)));
 }
 
 function sessionRow(date, sess, { detail = false } = {}) {
@@ -594,7 +635,7 @@ function sessionRow(date, sess, { detail = false } = {}) {
         h('h3', { class: 'sess-name' }, sess.name)),
       sess.kind === 'event'
         ? h('p', { class: 'sess-dur' }, h('b', {}, String(sess.spec?.km || mainGoal().km)), ' km')
-        : h('p', { class: 'sess-dur' }, h('b', {}, String(sess.minutes)), ' min', h('small', {}, `TSS ${sess.load}`))),
+        : h('p', { class: 'sess-dur' }, h('b', {}, String(sess.minutes)), ' min', h('small', {}, `belasting ${sess.load}`))),
     st !== 'gepland' && st !== 'vandaag' ? chip(st, cls) : null,
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true })) : null,
     detail ? workoutDetail(sess) : null);
@@ -651,7 +692,7 @@ function viewToday() {
   const fields = h('section', { class: 'fields', 'aria-label': 'Herstel' },
     field3('Vorm', tsb == null ? '–' : num(tsb), tsb == null ? 'geen data' : tsb < -20 ? 'vermoeid' : tsb > 5 ? 'fris' : 'in balans', tsb != null && tsb < -20),
     hrv || !rhr
-      ? field3('HRV', hrv ?? '–', base ? `gemiddeld ${Math.round(base)}` : 'geen basislijn', hrv && base && hrv < base * 0.85)
+      ? field3('HRV', hrv ?? '–', hrv == null ? 'niet gemeten' : base ? `gemiddeld ${Math.round(base)}` : 'nog geen gemiddelde', hrv && base && hrv < base * 0.85)
       : field3('Rust-HR', rhr, rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis', rhrBase && rhr - rhrBase >= 5),
     field3('Slaap', sleepH == null ? '–' : num(sleepH, 1), 'uur vannacht', sleepH != null && sleepH < 6));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
@@ -713,14 +754,26 @@ function adviceSection(t, day, verdict, proposal, { declined, strict }) {
         h('b', {}, neu ? neu.name : 'Overslaan'),
         neu?.blocks ? h('span', { class: 'swap-prof' }, profileChart(neu.blocks, { mini: true })) : null));
     }
+    // Niet alleen waarom, ook wat de wijziging voor je doet.
+    const effects = [];
+    for (const slot of ['ride', 'gym']) {
+      if (!(slot in proposal)) continue;
+      const old = before.find((x) => x.slot === slot);
+      const neu = proposal[slot] ? make(proposal[slot]) : null;
+      if (slot === 'ride' && !neu) effects.push('Een dag rust: je fitheid lijdt daar niet onder, en je herstel gaat voor.');
+      else if (slot === 'ride' && old && neu) effects.push(`Je blijft fietsen, met minder belasting (${old.load} wordt ${neu.load}).`);
+      else if (slot === 'gym' && !neu) effects.push(inj() ? `Geen gym vandaag, zodat je ${inj()} rust krijgt.` : 'Geen gym vandaag.');
+      else if (slot === 'gym' && neu) effects.push(`Rustig bewegen in plaats van belasten: dat helpt je ${inj() || 'lijf'} nu meer.`);
+    }
     const decline = () => { state.dismissed[t] = { level: verdict.level }; save(); log('advies', `Advies niet toegepast: ${verdict.reasons.join(', ')}`, t); render(); };
     return h('section', { class: `advice lv-${verdict.level}` },
       h('h2', {}, verdict.title), reasons,
       h('ul', { class: 'swap' }, lines),
+      effects.length ? h('p', { class: 'effect' }, effects.join(' ')) : null,
       h('div', { class: 'row' },
         h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, 'Pas toe'),
         strict
-          ? h('button', { class: 'linkbtn', onclick: decline }, 'Toch rijden zoals gepland')
+          ? h('button', { class: 'linkbtn', onclick: decline }, !('ride' in proposal) ? 'Toch het plan aanhouden' : 'Toch rijden zoals gepland')
           : h('button', { class: 'btn', onclick: decline }, 'Houd het plan')));
   }
 
@@ -1130,7 +1183,7 @@ async function syncButton(e) {
   e.target.disabled = true;
   try {
     const r = await syncRange(today(), 14);
-    const text = `Kalender bijgewerkt (${dateNice(r.start)} – ${dateNice(r.end)}): ${r.made} nieuw, ${r.changed} gewijzigd, ${r.removed} verwijderd.`;
+    const text = `Kalender bijgewerkt (${dateNice(r.start)} tot ${dateNice(r.end)}): ${r.made} nieuw, ${r.changed} gewijzigd, ${r.removed} verwijderd.`;
     log('kalender', text);
     toast(text);
   } catch (err) {
@@ -1364,6 +1417,8 @@ function viewProgress() {
     const r = state.reviewed[w.start];
     return h('li', {}, h('b', {}, `Week ${w.number}: `), `${r.compliance == null ? '–' : `${Math.round(r.compliance * 100)}%`} gereden, niveau → ${num(r.newLevel, 2)}. `, h('span', { class: 'muted' }, r.reasons.join('. ')));
   })) : h('p', { class: 'muted' }, 'Na de eerste week verschijnt hier de terugblik.')));
+  // Het logboek hoort bij je voortgang: wat de coach besloot en waarom.
+  out.push(...viewLog());
   return out;
 }
 
@@ -1880,9 +1935,10 @@ function renderWizard() {
         closeWizard(); tab = 'vandaag'; render(); toast('Je plan staat klaar');
       } }, last ? 'Klaar' : 'Volgende'))));
   d.scrollTop = top; // na een wijziging op dezelfde plek blijven
+  roving(d);
 }
 
-const VIEWS = { vandaag: viewToday, week: viewWeekTab, plan: viewPlan, voortgang: viewProgress, logboek: viewLog, instellingen: viewSettings };
+const VIEWS = { vandaag: viewToday, week: viewWeekTab, plan: viewPlan, voortgang: viewProgress, logboek: viewProgress, instellingen: viewSettings };
 
 $nav.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');

@@ -207,7 +207,6 @@ t('terugblik: weinig gereden of onrustige rug maakt de week lichter', () => {
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 150, level: 1 }).newLevel, 0.85);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 230, level: 1 }).newLevel, 0.95);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, rugs: [5, 6, 5], level: 1 }).newLevel, 0.85);
-  eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, flags: true, level: 1 }).newLevel, 0.8);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 360, rugs: [2, 2], level: 1 }).newLevel, 1.05);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, rampRate: 9, level: 1 }).newLevel, 0.9);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 50, level: 0.8 }).newLevel, 0.75);

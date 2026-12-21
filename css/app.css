@@ -171,7 +171,7 @@ pre.text { white-space: pre-wrap; font: inherit; font-size: 15px; margin: 14px 0
 .f3-l { font-size: 13px; color: var(--slate); }
 .f3-v { font: 700 30px/1.1 var(--num); }
 .f3-s { font-size: 12px; color: var(--slate); }
-.f3.warn .f3-v { color: var(--warn); }
+.f3.warn .f3-v { color: #8a5d00; } /* donkerder dan --warn: leesbaar als tekst (4,5:1) */
 
 /* ------------------------------------------------------------ week */
 .weeknav { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
@@ -613,3 +613,7 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
   nav button:hover { background: #ffffff0d; color: #fff; }
   nav button.on { background: #ffffff12; }
 }
+@media (prefers-color-scheme: dark) { .f3.warn .f3-v { color: var(--warn); } }
+.sched thead th { font: 600 12px var(--text); color: var(--slate); padding: 4px 0 6px; border-bottom: 1px solid var(--rule); }
+.sched thead th.num { text-align: right; }
+.advice .effect { margin: 10px 0 0; font-size: 15px; }
