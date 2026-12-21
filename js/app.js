@@ -9,6 +9,7 @@ import { clientId, startLogin, finishLogin } from './oauth.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
+import { showLanding, splash } from './landing.js';
 
 // ================================================================ opslag
 
@@ -24,14 +25,15 @@ function freshSettings() {
   return s;
 }
 const hasGoal = () => !!state.settings.eventDate;
-// Voorbeeld om rond te kijken zonder eigen doel: de Maratona dles Dolomites, met de Amstel als tussendoel.
-function useExample() {
+// Voorbeeld om rond te kijken zonder eigen doel: standaard de Maratona dles Dolomites, met de
+// Amstel als tussendoel. Vanaf de landingspagina: de tocht die je daar koos.
+function useExample(evPick, rPick) {
   const s = state.settings;
-  const ex = EVENTS.find((e) => e.short === 'Maratona');
+  const ex = evPick || EVENTS.find((e) => e.short === 'Maratona');
+  const r = rPick || ex.routes[0];
   const mid = EVENTS.find((e) => e.short === 'Amstel');
-  const r = ex.routes[0];
-  Object.assign(s, { eventName: ex.name, eventShort: ex.short, eventDate: ex.date, eventKm: r.km, eventHm: r.hm, summitName: ex.summit.name, summitAlt: ex.summit.alt, example: true });
-  s.mids = mid ? [{ name: mid.name, date: mid.date, km: mid.routes[2]?.km || mid.routes[0].km }] : [];
+  Object.assign(s, { eventName: ex.name, eventShort: ex.short, eventDate: ex.date, eventKm: r.km, eventHm: r.hm ?? '', summitName: r.summit?.name ?? ex.summit?.name ?? '', summitAlt: r.summit?.alt ?? ex.summit?.alt ?? null, example: true });
+  s.mids = mid && mid !== ex && mid.date <= addDays(ex.date, -42) && mid.date >= addDays(s.planStart, 42) ? [{ name: mid.name, date: mid.date, km: mid.routes[2]?.km || mid.routes[0].km }] : [];
   state.demo = true;
   state.demoToday = demoDay(s);
   settingsChanged();
@@ -2495,5 +2497,27 @@ window.kbm = { get state() { return state; }, get data() { return data; }, weeks
 const returning = /[?&](code|error)=/.test(location.search);
 if (returning) loginReturn().then((ok) => { if (!ok) loadData(); });
 else loadData();
-// Nieuwe gebruiker zonder koppeling: begin met de wizard.
-if (!state.wizardDone && !hasLink() && !returning) openWizard();
+// Eerste bezoek (niets ingesteld, niet gekoppeld): eerst het openingsscherm en de landingspagina.
+// Wie al bezig is, ziet hooguit één keer per sessie kort het openingsscherm.
+const firstVisit = !state.wizardDone && !hasLink() && !hasGoal() && !state.demo && !returning;
+function startFromLanding(ev, r) {
+  const s = state.settings;
+  if (ev && r) {
+    Object.assign(s, {
+      eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
+      summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
+    });
+    settingsChanged();
+  }
+  tab = 'vandaag'; render();
+  wiz = { step: WIZ.findIndex((x) => x.body === partLink) }; renderWizard(); // koppelen eerst
+}
+if (firstVisit) {
+  const shown = splash({ first: true });
+  showLanding({
+    ready: shown,
+    onStart: startFromLanding,
+    onDemo: (ev, r) => { useExample(ev, r); tab = 'vandaag'; render(); toast('Demo staat aan, met verzonnen ritten'); },
+    onSkip: () => openWizard(),
+  });
+} else if (!returning) splash();

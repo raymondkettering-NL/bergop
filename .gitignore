@@ -4,3 +4,5 @@ kitzbuhel-coach-*.json
 bergop-*.json
 .DS_Store
 Thumbs.db
+
+.impeccable/

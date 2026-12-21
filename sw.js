@@ -3,7 +3,8 @@
 const VERSION = 'kbm-44';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
-  'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js', 'js/events.js',
+  'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js', 'js/events.js', 'js/landing.js', 'css/landing.css',
+  'assets/fonts/sofia-sans-extra-condensed-latin.woff2', 'img/land/afzien-m.webp',
 ];
 
 self.addEventListener('install', (e) => {
