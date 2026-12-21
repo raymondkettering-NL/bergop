@@ -512,6 +512,7 @@ function keepPlace(root, build) {
 
 function render() {
   document.title = (state.settings.appName || 'Bergop').trim() || 'Bergop';
+  $main.dataset.tab = tab; $nav.dataset.brand = document.title; // voor de laptopindeling
   for (const b of $nav.querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === tab);
   const same = renderedTab === tab;
   const y = window.scrollY;
@@ -654,7 +655,8 @@ function viewToday() {
       : field3('Rust-HR', rhr, rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis', rhrBase && rhr - rhrBase >= 5),
     field3('Slaap', sleepH == null ? '–' : num(sleepH, 1), 'uur vannacht', sleepH != null && sleepH < 6));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
-  if (api && !state.demo && data.wellness.length && !data.wellness.slice(-14).some((x) => x.restingHR || x.sleepSecs || x.hrv)) {
+  const recent = data.wellness.filter((x) => x.id <= t && x.id > addDays(t, -14));
+  if (api && !state.demo && recent.length && !recent.some((x) => x.restingHR || x.sleepSecs || x.hrv)) {
     fields.append(h('p', { class: 'hint well-tip' },
       'Je rusthartslag en slaap komen niet binnen. Je Garmin meet ze wel: zet op intervals.icu bij je Garmin-koppeling het ophalen van wellness-gegevens aan. Daarna stuurt de coach ook op je herstel. ',
       h('a', { href: 'https://intervals.icu/settings', target: '_blank', rel: 'noopener' }, 'Instellingen openen')));
