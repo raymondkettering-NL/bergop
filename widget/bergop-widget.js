@@ -12,7 +12,7 @@ const CONFIG = {
   eventDate: '2027-09-05',
   countdownTo: 'de Horn', // "dagen tot de Horn"
   athleteId: '0', // 0 = het account van de sleutel
-  appUrl: 'https://raymondkettering-nl.github.io/bergop/',
+  appUrl: 'https://bergop.cc/',
 };
 // --------------------------------------------------------------------------------
 

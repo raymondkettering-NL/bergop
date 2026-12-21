@@ -7,7 +7,7 @@ const MIJN = {
   countdownTo: 'de Horn',
 };
 
-const BRON = 'https://raymondkettering-nl.github.io/bergop/widget/bergop-widget.js';
+const BRON = 'https://bergop.cc/widget/bergop-widget.js';
 // De opgehaalde code staat in de eigen opslag van Scriptable, los van waar dit script staat.
 const fm = FileManager.local();
 const opslag = fm.joinPath(fm.libraryDirectory(), 'bergop-widget-code.js');
