@@ -350,6 +350,6 @@ export function splash({ first = false } = {}) {
       setTimeout(() => el.remove(), quick ? 0 : 650);
     };
     el.addEventListener('click', leave);
-    setTimeout(leave, quick ? 500 : first ? 2100 : 1300);
+    setTimeout(leave, quick ? 900 : first ? 3400 : 2400);
   });
 }
