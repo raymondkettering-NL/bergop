@@ -391,3 +391,14 @@ nav button.on svg { stroke-width: 2.1; }
 .adj-c.down { background: #c98a0022; color: #8a5e00; }
 .hint.bad { color: var(--bad); }
 .ana.v-vrij .ana-v { background: #7b4bb41f; color: #5a3590; }
+
+/* fasen in Plan: de kopjes in de kleur van hun stuk van de balk */
+.phasebar .ph { min-width: 12px; }
+.phases dt { display: flex; align-items: baseline; gap: 8px; padding-left: 10px; border-left: 4px solid currentColor; }
+.phases dt .ph-n { font: 500 13px var(--text); color: var(--slate); }
+.phases dd { padding-left: 14px; }
+.pht-basis { color: var(--z2); }
+.pht-opbouw { color: #2f7d4e; }
+.pht-specifiek { color: #c4621a; }
+.pht-taper { color: var(--z7); }
+.pht-race { color: #9a7600; }
