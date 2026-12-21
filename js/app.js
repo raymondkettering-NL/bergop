@@ -411,7 +411,7 @@ function viewToday() {
   out.push(h('section', { class: 'sec rug' },
     h('h2', {}, 'Je rug'),
     h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Hoe is je rug' }, Object.entries(RUG).map(([k, r]) => h('button', {
-      class: `segb rug-${k}${cur === k ? ' on' : ''}`, role: 'radio', 'aria-checked': cur === k ? 'true' : 'false', onclick: () => setRug(k),
+      class: `segb rug-${k}${cur === k ? ' on' : ''}`, role: 'radio', 'aria-label': `${r.label}: ${r.hint}`, 'aria-checked': cur === k ? 'true' : 'false', onclick: () => setRug(k),
     }, h('span', { class: 'segl' }, r.label), h('span', { class: 'segh' }, r.hint)))),
     h('p', { class: 'hint' }, cur
       ? (rug.since === t ? 'Vandaag ingesteld. Blijft staan tot je het aanpast.' : `Zo sinds ${dateFull(rug.since)}. Blijft staan tot je het aanpast.`)
