@@ -1055,7 +1055,7 @@ function viewPlan() {
     h('p', {}, `${all.length} weken, van ${dateFull(s.planStart)} tot ${dateFull(s.eventDate)}.`),
     h('div', { class: 'phasebar' }, Object.keys(PHASES).map((p) => {
       const n = all.filter((w) => w.phase === p).length;
-      return n ? h('div', { class: `ph ph-${p}`, style: `flex:${n}`, title: PHASES[p].name }, n >= 4 ? PHASES[p].name : '') : null;
+      return n ? h('div', { class: `ph ph-${p}`, style: `flex:${n}`, title: PHASES[p].name, 'aria-hidden': 'true' }) : null;
     })),
     h('dl', { class: 'phases' }, Object.entries(PHASES).map(([k, v]) => [h('dt', { class: `pht-${k}` }, v.name, h('span', { class: 'ph-n' }, `${all.filter((x) => x.phase === k).length} ${all.filter((x) => x.phase === k).length === 1 ? 'week' : 'weken'}`)), h('dd', {}, v.goal)]))));
   const list = h('div', { class: 'weeks' });
