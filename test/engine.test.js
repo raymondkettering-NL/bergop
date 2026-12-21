@@ -216,11 +216,12 @@ t('tussendoel: tocht op zijn dag, openers ervoor, herstelweek erna', () => {
   const mi = W.findIndex((w) => w.mid);
   ok(mi >= 0, 'geen week met tussendoel');
   const days = plans[mi].days;
-  const ev = days.find((d) => d.date === S.midDate);
+  const M = S.mids[0];
+  const ev = days.find((d) => d.date === M.date);
   const e = ev.sessions.find((x) => x.spec.fn === 'event');
-  ok(e && e.spec.km === S.midKm, 'tocht staat niet op de dag');
+  ok(e && e.spec.km === M.km, 'tocht staat niet op de dag');
   eq(make(e.spec).minutes, 360, '150 km duurt');
-  ok(days.some((d) => d.date < S.midDate && d.sessions.some((x) => x.spec.fn === 'openers')), 'geen openers');
+  ok(days.some((d) => d.date < M.date && d.sessions.some((x) => x.spec.fn === 'openers')), 'geen openers');
   ok(W[mi + 1].recovery, 'week erna is geen herstelweek');
 });
 
@@ -229,7 +230,7 @@ t('tussendoel: lange ritten groeien ernaartoe, meer bij 240 km', () => {
     const ws = season(set); const mi = ws.findIndex((w) => w.mid);
     return Math.max(...ws.slice(mi - 4, mi).flatMap((w) => generateWeek(w, set, 1).days).flatMap((d) => d.sessions.filter((x) => x.spec.fn === 'long').map((x) => x.spec.min)));
   };
-  const a = longOf(S); const b = longOf({ ...S, midKm: 240 });
+  const a = longOf(S); const b = longOf({ ...S, mids: [{ ...S.mids[0], km: 240 }] });
   ok(a >= 180, `lange rit voor 150 km te kort: ${a}`);
   ok(b > a, `240 km geeft geen langere rit: ${a} vs ${b}`);
 });
@@ -275,7 +276,7 @@ t('analyse: bijsturen blijft tussen -2 en 2', () => {
 });
 
 t('eigen tocht: afstand en top uit de instellingen, lange rit schaalt mee', () => {
-  const s2 = { ...S, eventShort: 'Ventoux', eventKm: 120, eventHm: 2200, summitName: 'Ventoux', summitAlt: 1910, midDate: '' };
+  const s2 = { ...S, eventShort: 'Ventoux', eventKm: 120, eventHm: 2200, summitName: 'Ventoux', summitAlt: 1910, mids: [] };
   const all2 = season(s2);
   const last = generateWeek(all2[all2.length - 1], s2);
   const ev = last.days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'event');
@@ -283,6 +284,18 @@ t('eigen tocht: afstand en top uit de instellingen, lange rit schaalt mee', () =
   ok(make(ev.spec).text.includes('de Ventoux'), 'top niet in de tekst');
   const longest = Math.max(...all2.map((w) => generateWeek(w, s2)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.spec.fn === 'long' || x.spec.fn === 'longTempo').map((x) => make(x.spec).minutes));
   ok(longest <= 240, `langste rit ${longest} min is te lang voor 120 km`);
+});
+
+t('meerdere tussendoelen: elk een eigen week, lange rit naar de juiste tocht', () => {
+  const s2 = { ...S, mids: [{ name: 'Amstel Gold Race', date: '2027-04-17', km: 150 }, { name: 'Limburgs Mooiste', date: '2027-06-12', km: 200 }, { name: 'Kapot' }] };
+  const ws = season(s2);
+  const m = ws.filter((w) => w.mid);
+  eq(m.length, 2, 'aantal weken met tussendoel');
+  eq(m[1].midGoal.name, 'Limburgs Mooiste');
+  const i = ws.indexOf(m[1]);
+  eq(ws[i - 1].toMidKm, 200, 'lange rit groeit naar de tweede tocht');
+  const p = generateWeek(m[1], s2, 1);
+  ok(p.days.find((d) => d.date === '2027-06-12').sessions.some((x) => x.spec.fn === 'event' && x.spec.km === 200), 'tweede tocht staat niet op zijn dag');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

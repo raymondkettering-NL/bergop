@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor,
+  sessionDone, suggestFixes, reviewWeek, isRideAct, isGymAct, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals,
 } from './engine.js';
 import { make, fmtHours, HIIT } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete } from './api.js';
@@ -39,7 +39,11 @@ function loadState() {
     const raw = localStorage.getItem(STORE);
     if (!raw) return freshState();
     const st = { ...freshState(), ...JSON.parse(raw) };
-    st.settings = { ...DEFAULT_SETTINGS, ...st.settings, avail: { ...DEFAULT_SETTINGS.avail, ...(st.settings?.avail || {}) } };
+    // Oude opslag had één tussendoel in losse velden: zet dat om naar de lijst.
+    const old = st.settings || {};
+    if (!Array.isArray(old.mids) && 'midDate' in old) old.mids = old.midDate ? [{ name: old.midName, date: old.midDate, km: old.midKm }] : [];
+    delete old.midName; delete old.midDate; delete old.midKm;
+    st.settings = { ...DEFAULT_SETTINGS, ...old, avail: { ...DEFAULT_SETTINGS.avail, ...(st.settings?.avail || {}) } };
     return st;
   } catch {
     return freshState();
@@ -686,7 +690,7 @@ function mountain(t, all) {
       svgEl('path', { d: `M${x} ${y - 20}l11 4l-11 4z` }),
       svgEl('text', { x: x + (f > 0.85 ? -4 : 0), y: y - 25, 'text-anchor': f > 0.85 ? 'end' : 'middle' }, label));
   };
-  if (s.midDate && s.midDate > first && s.midDate < last) svg.append(flag(fx(s.midDate), `${midShort()} ${s.midKm}`, s.midDate < t ? 'past' : ''));
+  for (const g of midGoals(s)) if (g.date > first && g.date < last) svg.append(flag(fx(g.date), `${midShort(g.name)} ${g.km}`, g.date < t ? 'past' : ''));
   const g = mainGoal();
   svg.append(flag(1, g.alt ? `${g.top || g.short} ${g.alt.toLocaleString('nl-NL')} m` : (g.top || g.short), 'summit'));
   // Jij.
@@ -714,7 +718,8 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   const ride = sess.find((x) => x.slot === 'ride');
   const pick = (arr) => arr[parseInt(hash(t), 36) % arr.length];
   const doneToday = (actsBy[t] || []).some(isRideAct);
-  const toMid = s.midDate ? daysBetween(t, s.midDate) : -1;
+  const nextMid = midGoals(s).find((g) => g.date > t);
+  const toMid = nextMid ? daysBetween(t, nextMid.date) : -1;
   const good = [];
   if (hrv && base && hrv >= base) good.push('HRV boven je gemiddelde');
   if (sleepH && sleepH >= 7) good.push(`${num(sleepH, 1)} uur geslapen`);
@@ -740,13 +745,13 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
     line = goodTxt + pick([`Rustige rit. Praattempo: dit is het fundament onder ${mainGoal().toWhat}.`, `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().hm.toLocaleString('nl-NL')} hoogtemeters.`]);
   }
   if (proposal && verdict.level !== 'groen') line = line.split('. ')[0] + '. Kijk hieronder wat ik voorstel.';
-  if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort()}.`;
+  if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
   return line;
 }
 
 // Korte naam van het tussendoel voor labels: "Amstel Gold Race" wordt "Amstel".
-function midShort() {
-  return (state.settings.midName || 'Tussendoel').trim().split(/\s+/)[0];
+function midShort(name) {
+  return (name || 'Tussendoel').trim().split(/\s+/)[0];
 }
 
 function hero(t, ctx) {
@@ -754,7 +759,10 @@ function hero(t, ctx) {
   const all = weeks();
   const w = weekFor(all, t);
   const toEvent = daysBetween(t, s.eventDate);
-  const toMid = s.midDate ? daysBetween(t, s.midDate) : null;
+  // Op het voorblad: het eerstvolgende tussendoel, of anders het laatst gereden.
+  const ms = midGoals(s);
+  const mg = ms.find((g) => g.date >= t) || ms[ms.length - 1];
+  const toMid = mg ? daysBetween(t, mg.date) : null;
   const where = w
     ? `Week ${w.number} van ${all.length}, ${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.mid ? ', tussendoel' : ''}`
     : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : '';
@@ -782,7 +790,7 @@ function hero(t, ctx) {
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     lastRideNote(t),
     h('div', { class: 'goals' },
-      s.midDate ? goal(s.midName, s.midDate, s.midKm, toMid > 0 ? `, nog ${toMid} dagen` : toMid === 0 ? ', vandaag' : '', toMid < 0) : null,
+      mg ? goal(mg.name, mg.date, mg.km, toMid > 0 ? `, nog ${toMid} dagen` : toMid === 0 ? ', vandaag' : '', toMid < 0) : null,
       goal(g.short, s.eventDate, g.km, `, ${g.hm.toLocaleString('nl-NL')} hm`, toEvent < 0)),
     h('div', { class: 'climb' },
       h('div', { class: 'climb-t' }, h('span', {}, 'Geklommen deze maand'), h('b', {}, `${hm.toLocaleString('nl-NL')} m`)),
@@ -1080,7 +1088,7 @@ function viewPlan() {
     list.append(h('button', { class: `wk ph-${w.phase}-b${cur ? ' cur' : ''}${w.end < t ? ' past' : ''}`, onclick: () => { viewWeek = w.start; openDay = null; tab = 'week'; render(); } },
       h('span', { class: 'wk-n' }, String(w.number)),
       h('span', { class: 'wk-d' }, dateNice(w.start)),
-      h('span', { class: 'wk-p' }, PHASES[w.phase].name, w.mid ? `, ${state.settings.midName.split(' ')[0]}` : w.recovery ? ', herstel' : ''),
+      h('span', { class: 'wk-p' }, PHASES[w.phase].name, w.mid ? `, ${midShort(w.midGoal?.name)}` : w.recovery ? ', herstel' : ''),
       h('span', { class: 'wk-k' }, w.kids ? 'kids' : 'vrij'),
       h('span', { class: 'wk-h' }, fmtHours(min))));
   }
@@ -1212,15 +1220,31 @@ function viewSettings() {
     field('FTP (als intervals.icu er geen heeft)', inp('ftp', 'number')),
     field('Gewicht in kg (als intervals.icu er geen heeft)', inp('weight', 'number'))));
 
-  const kmSeg = h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-label': 'Afstand' }, [150, 240].map((km) => h('button', {
-    class: `segb${s.midKm === km ? ' on' : ''}`, role: 'radio', 'aria-checked': s.midKm === km ? 'true' : 'false',
-    onclick: () => { if (s.midKm !== km) { s.midKm = km; changed(); } },
-  }, h('span', { class: 'segl' }, `${km} km`), h('span', { class: 'segh' }, km === 150 ? 'ongeveer 6 uur' : 'ongeveer 9,5 uur'))));
-  out.push(card('Tussendoel',
-    h('p', { class: 'muted small' }, `Een toertocht onderweg naar ${mainGoal().short}. De lange ritten in de weken ervoor groeien naar deze afstand toe, en de week erna is een herstelweek.`),
-    field('Naam', inp('midName')),
-    field('Datum', inp('midDate', 'date'), 'De Amstel Gold Race Tourversie is meestal de zaterdag voor de wedstrijd. Zet de datum goed zodra hij bekend is.'),
-    h('div', { class: 'field' }, h('span', {}, 'Afstand'), kmSeg)));
+  // Tussendoelen: een lijst. Elk met naam, datum en afstand; met het plusje komt er een bij.
+  if (!Array.isArray(s.mids)) s.mids = [];
+  const midField = (g, key, label, type = 'text', hint) => field(label, h('input', {
+    type, value: String(g[key] ?? ''), ...(key === 'name' ? { placeholder: 'Bijvoorbeeld Limburgs Mooiste' } : {}), ...(type === 'number' ? { min: 20, max: 400, step: 10, inputmode: 'numeric' } : {}),
+    onchange: (e) => { g[key] = type === 'number' ? Number(e.target.value) : e.target.value; changed(); },
+  }), hint);
+  const sorted = [...s.mids].sort((a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1));
+  out.push(card('Tussendoelen',
+    h('p', { class: 'muted small' }, `Toertochten onderweg naar ${mainGoal().short}. De lange ritten in de weken ervoor groeien naar de afstand toe, de week zelf is rustig en de week erna is een herstelweek.`),
+    sorted.length ? null : h('p', { class: 'hint' }, 'Nog geen tussendoel. Voeg er een toe met de knop hieronder.'),
+    ...sorted.map((g) => h('div', { class: 'mid-item' },
+      midField(g, 'name', 'Naam'),
+      h('div', { class: 'two' },
+        midField(g, 'date', 'Datum', 'date'),
+        midField(g, 'km', 'Afstand in km', 'number', g.km ? `ongeveer ${fmtHours(Math.round(((g.km / 25) * 60) / 15) * 15)}` : '')),
+      h('button', { class: 'linkbtn mid-del', onclick: () => {
+        if (!confirm(`${g.name || 'Dit tussendoel'} weghalen?`)) return;
+        s.mids = s.mids.filter((x) => x !== g); changed();
+      } }, 'Weghalen'))),
+    h('button', { class: 'btn mid-add', onclick: () => {
+      const last = sorted[sorted.length - 1];
+      s.mids.push({ name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: 150 });
+      changed();
+      requestAnimationFrame(() => [...document.querySelectorAll('.mid-item')].pop()?.querySelector('input')?.focus());
+    } }, '+ Tussendoel toevoegen')));
 
   const appSeg = h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Trainerapp' }, [['mywhoosh', 'MyWhoosh'], ['rouvy', 'Rouvy'], ['geen', 'Geen']].map(([k, l]) => h('button', {
     class: `segb${s.trainerApp === k ? ' on' : ''}`, role: 'radio', 'aria-checked': s.trainerApp === k ? 'true' : 'false',

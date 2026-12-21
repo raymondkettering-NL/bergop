@@ -454,3 +454,9 @@ nav button.on svg { stroke-width: 2.1; }
 /* twee velden naast elkaar in Instellen */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .two .field { min-width: 0; }
+
+/* tussendoelen in Instellen */
+.mid-item { padding: 4px 0 10px; border-top: 1px solid var(--rule); }
+.mid-item .field { margin: 10px 0; }
+.mid-del { color: var(--bad); }
+.mid-add { margin-top: 10px; width: 100%; }

@@ -24,9 +24,8 @@ export const DEFAULT_SETTINGS = {
   gymDays: [0, 2],
   athleteId: '0',
   // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
-  midName: 'Amstel Gold Race',
-  midDate: '2027-04-17',
-  midKm: 150, // 150 of 240
+  // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
+  mids: [{ name: 'Amstel Gold Race', date: '2027-04-17', km: 150 }],
   trainerApp: 'mywhoosh', // mywhoosh | rouvy | geen
   autoSync: true,
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
@@ -92,18 +91,26 @@ export function season(settings) {
       w.factor = round2(w.factor);
     });
   }
-  // Tussendoel: die week een mini-taper rond de tocht, de week erna herstel,
+  // Tussendoelen: die week een mini-taper rond de tocht, de week erna herstel,
   // en in de weken ervoor groeit de lange rit naar de afstand toe.
-  const midW = settings.midDate ? weekStart(settings.midDate) : null;
-  const mi = midW ? weeks.findIndex((w) => w.start === midW) : -1;
-  if (mi >= 0 && !['race', 'taper'].includes(weeks[mi].phase)) {
-    weeks[mi].mid = true;
-    weeks[mi].recovery = false;
+  const midIdx = [];
+  for (const g of midGoals(settings)) {
+    const mi = weeks.findIndex((w) => w.start === weekStart(g.date));
+    if (mi < 0 || weeks[mi].mid || ['race', 'taper'].includes(weeks[mi].phase)) continue;
+    weeks[mi].mid = true; weeks[mi].midGoal = g; weeks[mi].recovery = false;
+    midIdx.push(mi);
+  }
+  for (const mi of midIdx) {
     const nx = weeks[mi + 1];
-    if (nx && !['race', 'taper'].includes(nx.phase)) { nx.recovery = true; nx.factor = 0.6; }
+    if (nx && !nx.mid && !['race', 'taper'].includes(nx.phase)) { nx.recovery = true; nx.factor = 0.6; }
+  }
+  for (const mi of midIdx) {
     for (let k = 1; k <= 6; k++) {
       const w = weeks[mi - k];
-      if (w) { w.toMid = k; if (k <= 2) w.recovery = false; }
+      if (!w || w.mid) break;
+      if (w.toMid && w.toMid <= k) continue; // een dichterbij tussendoel gaat voor
+      w.toMid = k; w.toMidKm = weeks[mi].midGoal.km;
+      if (k <= 2) w.recovery = false;
     }
   }
   // FTP-test in de eerste gewone (geen herstel-)week van basis, opbouw en specifiek.
@@ -112,6 +119,14 @@ export function season(settings) {
     if (w) w.ftpTest = true;
   }
   return weeks;
+}
+
+// De tussendoelen als lijst, gesorteerd op datum. Leest ook de oude losse velden.
+export function midGoals(settings) {
+  const list = Array.isArray(settings.mids) ? settings.mids
+    : settings.midDate ? [{ name: settings.midName, date: settings.midDate, km: settings.midKm }] : [];
+  return list.filter((g) => g && g.date).map((g) => ({ name: g.name || 'Tussendoel', date: g.date, km: Number(g.km) || 150 }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
 export function weekFor(weeks, date) {
@@ -125,7 +140,7 @@ function longTarget(week, settings) {
   if (week.kids || week.recovery) return 0;
   if (week.toMid) {
     // Naar de tussentocht toe: de lange rit groeit naar ongeveer 75% van de verwachte tijd.
-    const goal = eventMinutes(settings.midKm || 150) * 0.75;
+    const goal = eventMinutes(week.toMidKm || 150) * 0.75;
     const t = goal * (1 - (week.toMid - 1) * 0.12);
     return Math.round(Math.max(150, t) / 15) * 15;
   }
@@ -281,13 +296,14 @@ export function generateWeek(week, settings, level = 1) {
 // De week van de tussentocht: vroeg in de week nog één keer kort scherp,
 // de dag ervoor openers, de tocht zelf, daarna rustig losfietsen.
 function midWeek(week, days, settings, add) {
-  const ev = dow(settings.midDate);
+  const g = week.midGoal;
+  const ev = dow(g.date);
   const before = days.filter((x) => x.d < ev && x.avail >= 30);
   const last = before[before.length - 1];
   if (last) add(last, 'ride', { fn: 'openers', min: 40 });
   const early = before.filter((x) => last && x.d <= last.d - 2);
   if (early.length) add(early[0], 'ride', { fn: 'sweetspot', min: Math.min(60, early[0].avail) });
-  add(days[ev], 'ride', { fn: 'event', name: settings.midName, km: settings.midKm, mid: true, main: settings.eventShort || 'de grote tocht', indoor: false });
+  add(days[ev], 'ride', { fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'de grote tocht', indoor: false });
   const after = days.find((x) => x.d > ev && x.avail >= 30);
   if (after) add(after, 'ride', { fn: 'recovery', min: 45 });
   if (ev >= 3) add(days[0], 'gym', { fn: 'mat' });
