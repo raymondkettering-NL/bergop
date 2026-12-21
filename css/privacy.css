@@ -1,0 +1,8 @@
+/* Privacypagina: gewone leestekst op de kleuren van de app. */
+body.doc { display: block; padding: 24px 20px 48px; }
+body.doc main { max-width: 640px; margin: 0 auto; line-height: 1.55; }
+body.doc h1 { font-size: 28px; margin: 18px 0 4px; }
+body.doc h2 { font-size: 19px; margin: 24px 0 6px; }
+body.doc ul { padding-left: 20px; }
+body.doc li { margin: 6px 0; }
+body.doc hr { border: 0; border-top: 1px solid currentColor; opacity: 0.15; margin: 36px 0 12px; }
