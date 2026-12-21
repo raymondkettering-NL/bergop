@@ -670,3 +670,9 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .daychip.on { border-color: transparent; box-shadow: inset 0 -3px 0 var(--ok); background: var(--paper); }
 .daychip.on.mat { box-shadow: inset 0 -3px 0 var(--warn); }
 .daychip.on .dc-w { color: var(--granite); font-weight: 600; }
+
+/* Demo: balk met een weg terug, en vastgezette instellingen. */
+.banner.demo-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.banner.demo-bar p { margin: 0; flex: 1 1 220px; }
+.banner.demo-bar .btn { flex: none; }
+.demo-lock { opacity: .45; filter: grayscale(1); user-select: none; }

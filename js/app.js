@@ -634,10 +634,25 @@ function errorText(msg = '') {
   return `Ophalen bij intervals.icu lukte niet (${msg}).`;
 }
 
+// Uit de demo. Kwam je via het voorbeeld (de landingspagina): alles terug naar af en
+// opnieuw naar het begin, waar je je eigen berg kiest. Had je al een eigen doel: alleen de demo uit.
+function stopDemo() {
+  if (state.settings.example || !hasGoal()) {
+    const key = state.apiKey; const tok = state.apiToken; state = freshState(); state.apiKey = key; state.apiToken = tok; save(); cache.key = '';
+    try { sessionStorage.removeItem('bergop.landed'); sessionStorage.setItem('bergop.splash', '1'); } catch { /* privémodus */ }
+    if (!hasLink()) { location.href = location.pathname; return; }
+    openWizard(); return;
+  }
+  state.demo = false; save(); cache.key = ''; tab = 'vandaag'; render(); loadData();
+}
+
 function banner() {
   const items = [];
-  if (state.demo) items.push(h('p', { class: 'banner demo' }, `Demo met verzonnen data. Vandaag is ${dateFull(state.demoToday)}. Koppel intervals.icu bij Instellen.`));
-  if (state.settings.example && hasGoal()) items.push(h('p', { class: 'banner demo' }, 'Je kijkt naar een voorbeelddoel. Kies je eigen tocht bij Instellen, onder Doel.'));
+  if (state.demo) {
+    items.push(h('div', { class: 'banner demo demo-bar' },
+      h('p', {}, `Demo met verzonnen ritten. Vandaag is ${dateFull(state.demoToday)}. Probeer een drukke week of "weinig tijd"; je instellingen staan vast.`),
+      h('button', { class: 'btn primary', onclick: stopDemo }, 'Start je eigen plan')));
+  } else if (state.settings.example && hasGoal()) items.push(h('p', { class: 'banner demo' }, 'Je kijkt naar een voorbeelddoel. Kies je eigen tocht bij Instellen, onder Doel.'));
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
   if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
   if (!state.demo && !hasLink()) items.push(h('p', { class: 'banner' }, 'Nog niet gekoppeld. Koppel intervals.icu bij Instellen.'));
@@ -2377,6 +2392,10 @@ function viewSettings() {
   out.push(scard('Widget op je telefoon', 'widget', ...partWidget()));
 
   if (state.demo) {
+    // In de demo staan de instellingen vast (grijs, niet aan te klikken); de koppeling
+    // blijft open, want koppelen is ook een weg uit de demo.
+    const link = out[1];
+    for (const c of out) if (c !== link) { c.inert = true; c.classList.add('demo-lock'); }
     out.push(card('Demo', sField('Doe alsof het vandaag is', h('input', { type: 'date', value: state.demoToday, onchange: (e) => { state.demoToday = e.target.value; save(); loadData(); } }))));
   }
 
