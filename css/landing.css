@@ -228,3 +228,4 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-stage.wait .climb-draw, .l-stage.wait .climb-flag { visibility: hidden; }
 .l-by { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font: 500 13px/1.3 var(--text); letter-spacing: .01em; color: var(--slate); }
 .l-by svg { flex: none; }
+.l-copy .l-fine { font-size: 14px; line-height: 1.45; color: #b9c4c0; }

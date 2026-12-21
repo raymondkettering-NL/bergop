@@ -2042,6 +2042,7 @@ function partInjury() {
     on ? sField('Welke blessure', h('select', { onchange: (e) => setInj({ kind: e.target.value }) },
       INJURY_KINDS.map((k) => h('option', { value: k, selected: injS.kind === k }, k === 'anders' ? 'Iets anders' : cap(k))))) : null,
     on && injS.kind === 'anders' ? sField('Hoe noem je het?', h('input', { type: 'text', value: injS.name || '', placeholder: 'Bijvoorbeeld hamstring', onchange: (e) => setInj({ name: e.target.value }) })) : null,
+    on ? h('p', { class: 'hint' }, 'Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.') : null,
   ];
 }
 
