@@ -733,7 +733,16 @@ function viewToday() {
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
   if (cur === 'goed' || !rugSec) out.push(fields, adv, roadbook, rugSec, tomorrow);
   else out.push(fields, rugSec, adv, roadbook, tomorrow);
+  out.push(signature());
   return out.filter(Boolean);
+}
+
+// Rustige afzender onderaan het voorblad, als een stempel in een topboek.
+function signature() {
+  return h('footer', { class: 'sig' },
+    svgEl('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
+      svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
+    h('p', {}, 'Gemaakt door Ketje, samen met Claude'));
 }
 
 function rugSection(t, rug, cur, { compact }) {
