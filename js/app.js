@@ -995,7 +995,7 @@ const FILLER = /^(challenge|cyclo|toerversie|toertocht|rundfahrt|radmarathon|gra
 function midShort(name) {
   const n = (name || '').trim();
   if (!n) return 'Tussendoel';
-  const known = [...EVENTS.mids, ...EVENTS.main].find((ev) => ev.name.toLowerCase() === n.toLowerCase());
+  const known = EVENTS.find((ev) => ev.name.toLowerCase() === n.toLowerCase());
   if (known) return known.short;
   const words = n.split(/\s+/);
   const kept = words.filter((w, i) => i === 0 || !FILLER.test(w));
@@ -1891,42 +1891,50 @@ function partInjury() {
   ];
 }
 
-// Kies een bekende tocht: vult naam, datum, afstand, hoogtemeters en de top in.
-// Elke route is een eigen keuze. Daarna blijft alles met de hand aan te passen.
-const routeLabel = (ev, r) => (ev.routes.length > 1 && r.label && r.label !== `${r.km} km` ? `${ev.name}, ${r.label}` : ev.name);
-const routeInfo = (r) => [r.km ? `${r.km} km` : '', r.hm ? `${r.hm.toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ');
+// Kies een bekende tocht in twee stappen: eerst de tocht, dan de afstand. Heeft een tocht
+// maar één route, dan is hij meteen gekozen. Vult naam, datum, afstand, hoogtemeters en de
+// top in; daarna blijft alles met de hand aan te passen.
+const routeText = (r) => [r.label ? `${r.label}, ${r.km} km` : `${r.km} km`, r.hm ? `${r.hm.toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ');
+const evDate = (ev) => `${dateNice(ev.date)}${ev.confirmed ? '' : ', datum nog niet zeker'}`;
+const pickOpen = { goal: -1, mid: -1 }; // welke tocht staat open om een afstand te kiezen
 
-function eventPicker(list, { onPick, placeholder }) {
-  const opts = [];
-  list.forEach((ev, i) => ev.routes.forEach((r, j) => opts.push({ v: `${i}.${j}`, ev, r })));
-  const sel = h('select', {
-    'aria-label': placeholder,
+function eventPicker(slot, onPick) {
+  const i = pickOpen[slot];
+  const ev = EVENTS[i];
+  const choose = (e2, r) => { pickOpen[slot] = -1; onPick(e2, r); };
+  const tocht = h('select', {
+    'aria-label': 'Tocht',
     onchange: (e) => {
-      const o = opts.find((x) => x.v === e.target.value);
-      if (o) onPick(o.ev, o.r);
-      e.target.value = '';
+      const n = Number(e.target.value);
+      const chosen = EVENTS[n];
+      if (!chosen) { pickOpen[slot] = -1; render(); return; }
+      if (chosen.routes.length === 1) return choose(chosen, chosen.routes[0]);
+      pickOpen[slot] = n; render();
+      requestAnimationFrame(() => document.querySelector(`.pick-${slot} .pick-route`)?.focus());
     },
   },
-  h('option', { value: '' }, placeholder),
-  opts.map((o) => h('option', { value: o.v },
-    `${routeLabel(o.ev, o.r)} (${[dateNice(o.ev.date) + (o.ev.confirmed ? '' : ', datum nog niet zeker'), routeInfo(o.r)].filter(Boolean).join(', ')})`)));
-  return sel;
+  h('option', { value: '' }, 'Kies een tocht uit de lijst'),
+  EVENTS.map((x, n) => h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})`)));
+  const afstand = ev ? h('select', {
+    class: 'pick-route', 'aria-label': `Afstand bij ${ev.name}`,
+    onchange: (e) => { const r = ev.routes[Number(e.target.value)]; if (r) choose(ev, r); },
+  },
+  h('option', { value: '' }, 'Kies de afstand'),
+  ev.routes.map((r, n) => h('option', { value: String(n) }, routeText(r)))) : null;
+  return h('div', { class: `pick pick-${slot}` }, tocht, afstand);
 }
 
 function partGoal() {
   const s = state.settings;
-  const picked = EVENTS.main.find((ev) => ev.name === s.eventName);
+  const picked = EVENTS.find((ev) => ev.name === s.eventName);
   return [
-    sField('Kies een tocht', eventPicker(EVENTS.main, {
-      placeholder: 'Kies uit de lijst, of vul hieronder zelf in',
-      onPick: (ev, r) => {
-        Object.assign(s, {
-          eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? s.eventHm,
-          summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
-        });
-        settingsChanged();
-        if (r.hm == null) toast('De organisatie noemt geen hoogtemeters. Vul ze zelf in.');
-      },
+    sField('Kies een tocht', eventPicker('goal', (ev, r) => {
+      Object.assign(s, {
+        eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? s.eventHm,
+        summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
+      });
+      settingsChanged();
+      if (r.hm == null) toast('De organisatie noemt geen hoogtemeters. Vul ze zelf in.');
     }), picked && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
     sField('Naam', sInp('eventName')),
     sField('Korte naam', sInp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),
@@ -1970,13 +1978,10 @@ function partMids() {
         if (!confirm(`${g.name || 'Dit tussendoel'} weghalen?`)) return;
         s.mids = s.mids.filter((x) => x !== g); settingsChanged();
       } }, 'Weghalen'))),
-    sField('Kies een bekende tocht', eventPicker(EVENTS.mids, {
-      placeholder: 'Kies een tussendoel uit de lijst',
-      onPick: (ev, r) => {
-        s.mids.push({ name: ev.name, date: ev.date, km: r.km });
-        settingsChanged();
-        toast(`${ev.name} toegevoegd`);
-      },
+    sField('Kies een bekende tocht', eventPicker('mid', (ev, r) => {
+      s.mids.push({ name: ev.name, date: ev.date, km: r.km });
+      settingsChanged();
+      toast(`${ev.name} toegevoegd`);
     }), 'Of voeg met de knop hieronder een eigen tocht toe.'),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];

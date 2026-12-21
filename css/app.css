@@ -645,3 +645,6 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .sig { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 28px 0 8px; color: var(--slate); opacity: .7; }
 .sig::before { content: ""; width: 48px; border-top: 1px solid var(--rule); margin-bottom: 4px; }
 .sig p { margin: 0; font: 500 12px/1.3 var(--text); letter-spacing: .01em; }
+
+/* Tocht kiezen in twee stappen: de afstand verschijnt onder de tocht. */
+.pick { display: flex; flex-direction: column; gap: 8px; }
