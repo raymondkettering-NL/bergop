@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS = {
   // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
   // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
   mids: [{ name: 'Amstel Gold Race', date: '2027-04-17', km: 150 }],
-  trainerApp: 'mywhoosh', // mywhoosh | rouvy | geen
+  trainerApp: 'mywhoosh', // mywhoosh | zwift | rouvy | geen
   autoSync: true,
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
 };

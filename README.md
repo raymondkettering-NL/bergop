@@ -3,7 +3,7 @@
 Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. Het plan past zich aan je rug, je herstel en wat je echt gereden hebt aan, zoals adaptieve trainingsapps dat doen, maar met jouw rugregels als uitgangspunt.
 
 - Draait als webpagina, gratis op GitHub Pages. Op de iPhone: openen in Safari, Deel → Zet op beginscherm.
-- Haalt je data rechtstreeks uit intervals.icu en zet workouts in je intervals.icu-kalender. Van daaruit gaan ze naar MyWhoosh en je Garmin.
+- Haalt je data rechtstreeks uit intervals.icu en zet workouts in je intervals.icu-kalender. Van daaruit gaan ze naar je trainerapp (MyWhoosh, Zwift of Rouvy) en je Garmin.
 - Je API-sleutel staat alleen in de browser van je telefoon. Hij staat niet in deze code en gaat alleen naar intervals.icu.
 - Er staan geen medische gegevens in deze code, alleen algemene trainingsregels.
 
@@ -52,7 +52,7 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 
 ## Instellen
 
-1. Maak een account op intervals.icu en koppel Garmin Connect en MyWhoosh (Settings → Connections). Zet het uploaden van geplande workouts aan.
+1. Maak een account op intervals.icu en koppel Garmin Connect en je trainerapp, zoals MyWhoosh, Zwift of Rouvy (Settings → Connections). Zet het uploaden van geplande workouts aan.
 2. Zet in MyWhoosh je Quarq als vermogensbron, zodat binnen en buiten dezelfde watts zijn.
 3. Maak in intervals.icu een API-sleutel: Settings → Developer Settings.
 4. Open de app, ga naar Instellen, vul de sleutel in en tik op Opslaan en koppelen.

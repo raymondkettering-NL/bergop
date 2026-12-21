@@ -1174,7 +1174,7 @@ function viewWeekTab() {
   out.push(list);
 
   out.push(card('Kalender',
-    h('p', { class: 'small muted' }, 'Zet de komende 14 dagen in je intervals.icu-kalender. Van daaruit gaan ze naar MyWhoosh en je Garmin. Alleen trainingen die deze app zelf heeft gemaakt worden aangepast of verwijderd.'),
+    h('p', { class: 'small muted' }, 'Zet de komende 14 dagen in je intervals.icu-kalender. Van daaruit gaan ze naar je trainerapp en je Garmin. Alleen trainingen die deze app zelf heeft gemaakt worden aangepast of verwijderd.'),
     h('button', { class: 'btn primary', disabled: !api, onclick: syncButton }, 'Zet 14 dagen in de kalender')));
   return out;
 }
@@ -1496,7 +1496,7 @@ const INFO = {
     'In de 6 weken ervoor groeit de lange rit naar ongeveer 75% van de tochtduur. De week zelf is rustig met openers, de week erna is een herstelweek.',
   ]],
   trainer: ['Trainen op de trainer', [
-    'De app zet de komende 14 dagen in je intervals.icu-kalender, elke keer dat je hem opent en direct na een wijziging. intervals.icu stuurt ze door naar MyWhoosh of Rouvy, en naar je Garmin.',
+    'De app zet de komende 14 dagen in je intervals.icu-kalender, elke keer dat je hem opent en direct na een wijziging. intervals.icu stuurt ze door naar MyWhoosh, Zwift of Rouvy, en naar je Garmin.',
     'Zonder vermogensmeter op de buitenfiets staan intervallen binnen: die zijn in procenten van je FTP en buiten kun je die niet volgen. Rustige en lange ritten mogen buiten.',
   ]],
   week: ['Week en tijd', [
@@ -1830,7 +1830,7 @@ function partMids() {
 
 function partTrainer() {
   const s = state.settings;
-  const appSeg = h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Trainerapp' }, [['mywhoosh', 'MyWhoosh'], ['rouvy', 'Rouvy'], ['geen', 'Geen']].map(([k, l]) => h('button', {
+  const appSeg = h('div', { class: 'seg3 seg4', role: 'radiogroup', 'aria-label': 'Trainerapp' }, [['mywhoosh', 'MyWhoosh'], ['zwift', 'Zwift'], ['rouvy', 'Rouvy'], ['geen', 'Geen']].map(([k, l]) => h('button', {
     class: `segb${s.trainerApp === k ? ' on' : ''}`, role: 'radio', 'aria-checked': s.trainerApp === k ? 'true' : 'false',
     onclick: () => { if (s.trainerApp !== k) { s.trainerApp = k; settingsChanged(); lastAutoSync = 0; autoSync(); } },
   }, h('span', { class: 'segl' }, l))));
@@ -1839,6 +1839,8 @@ function partTrainer() {
     h('div', { class: 'field' }, h('span', {}, 'Trainerapp'), appSeg,
       h('small', { class: 'muted' }, s.trainerApp === 'mywhoosh'
         ? 'Zet in intervals.icu bij de MyWhoosh-koppeling het versturen van geplande trainingen aan. MyWhoosh krijgt de komende 7 dagen. Oplopende blokken maakt de app voor MyWhoosh op als trapjes.'
+        : s.trainerApp === 'zwift'
+          ? 'Koppel Zwift in intervals.icu (Settings, Connections). Zwift krijgt je geplande trainingen: in Zwift staan ze bij Workouts, Custom, "Intervals.icu". Zet je FTP in Zwift gelijk aan die in intervals.icu.'
         : s.trainerApp === 'rouvy'
           ? 'Geef Rouvy in intervals.icu toegang tot je kalender. Rouvy haalt de training van vandaag op als je de Rouvy-app opent.'
           : 'De trainingen staan alleen in je intervals.icu-kalender en op je Garmin.')),
