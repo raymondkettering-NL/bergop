@@ -463,3 +463,74 @@ nav button.on svg { stroke-width: 2.1; }
 
 /* de naam van de app, klein bovenaan het voorblad */
 .hero-brand { margin: 0 0 8px; font: 700 15px var(--num); letter-spacing: 0.3px; color: #f5c84c; }
+
+/* ------------------------------------------------------------ uitleg en wizard */
+.sec-h { display: flex; align-items: center; gap: 6px; }
+.sec-h h2, .sec-h h3 { margin: 0; }
+.sec > .sec-h { margin-bottom: 12px; }
+.field-l { display: inline-flex; align-items: center; gap: 4px; }
+.info {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0;
+  padding: 0; border: 0; border-radius: 50%; background: none; color: var(--slate); cursor: pointer;
+}
+.info:hover { color: var(--larch); background: #1f5e4e12; }
+.info:focus-visible { outline: 2px solid var(--larch); outline-offset: 1px; }
+
+dialog.sheet, dialog.wizard {
+  border: 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); color: var(--granite); background: var(--paper);
+  box-shadow: 0 -8px 30px #0f171b33;
+}
+dialog.sheet {
+  width: min(560px, 100vw); max-height: 80vh; margin: auto auto 0; border-radius: 18px 18px 0 0;
+}
+dialog.sheet h2 { margin: 0 0 10px; font: 700 22px var(--num); }
+dialog.sheet p { margin: 0 0 10px; line-height: 1.5; text-wrap: pretty; }
+dialog.sheet form { margin-top: 16px; }
+dialog.sheet form .btn { width: 100%; }
+dialog::backdrop { background: #0f171b80; }
+dialog[open].sheet { animation: sheet-in 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+
+dialog.wizard {
+  width: 100vw; max-width: 600px; height: 100dvh; max-height: 100dvh; margin: 0 auto;
+  padding-top: calc(16px + env(safe-area-inset-top)); display: flex; flex-direction: column; overflow-y: auto;
+}
+dialog.wizard:not([open]) { display: none; }
+.wiz-top { display: flex; justify-content: space-between; align-items: center; }
+.wiz-n { margin: 0; font: 600 14px var(--text); color: var(--slate); }
+.wiz-bar { display: flex; gap: 4px; margin: 10px 0 22px; }
+.wiz-bar span { flex: 1; height: 4px; border-radius: 2px; background: var(--rule); transition: background 0.3s; }
+.wiz-bar span.on { background: var(--signal); }
+.wizard h2 { margin: 0 0 6px; font: 700 30px/1.1 var(--num); }
+.wiz-lead { margin: 0 0 18px; color: var(--slate); text-wrap: pretty; }
+.wiz-body { flex: 1; }
+.wiz-nav {
+  position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); display: flex; justify-content: space-between; gap: 12px;
+  margin: 20px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  background: var(--paper); border-top: 1px solid var(--rule);
+}
+.wiz-nav .btn { min-width: 120px; }
+
+.wiz-cta { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); }
+.wiz-cta h2 { margin: 0 0 2px; font-size: 18px; }
+.wiz-cta p { margin: 0; }
+
+.goal-scale { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 4px; font-size: 14px; color: var(--slate); }
+.goal-scale b { font: 700 24px var(--num); color: var(--granite); }
+.avail-sum { font-weight: 400; color: var(--slate); }
+
+.hours { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.hours h3 { font: 700 17px var(--num); }
+.hours-t { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+.hours-t th { text-align: left; font: 600 13px var(--text); color: var(--slate); padding: 4px 0; }
+.hours-t td { padding: 7px 0; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.ph-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+
+@media (prefers-color-scheme: dark) {
+  .info:hover { background: #3fa88a1f; }
+  dialog::backdrop { background: #000a; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open].sheet { animation: none; }
+}
+.seg2.busy { margin: 12px 0 4px; }

@@ -13,6 +13,7 @@ const eq = (a, b, msg = '') => { if (a !== b) throw new Error(`${msg} verwacht $
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
 
 const S = structuredClone(DEFAULT_SETTINGS);
+S.kidsMode = 'alternate'; // de tests rekenen met drukke weken om de week
 const W = season(S);
 const plans = W.map((w) => generateWeek(w, S, 1));
 const allDays = plans.flatMap((p) => p.days);
@@ -313,6 +314,17 @@ t('belasting schaalt mee met het doel: kleiner doel, minder uren', () => {
   const mins = (set) => season(set).map((w) => generateWeek(w, set, 1)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.slot === 'ride').reduce((a, x) => a + make(x.spec).minutes, 0);
   const a = mins({ ...S, mids: [] }); const b = mins(small);
   ok(b < a * 0.9, `kleiner doel geeft niet minder uren: ${a} vs ${b}`);
+});
+
+t('drukke weken: standaard uit, per week om te zetten', () => {
+  eq(DEFAULT_SETTINGS.kidsMode, 'never');
+  const a = season({ ...DEFAULT_SETTINGS });
+  ok(a.every((w) => !w.kids), 'standaard geen drukke weken');
+  const wk = a[5].start;
+  const b = season({ ...DEFAULT_SETTINGS, busyWeeks: { [wk]: true } });
+  ok(b[5].kids && b.filter((w) => w.kids).length === 1, 'week niet omgezet');
+  const c = season({ ...S, busyWeeks: { [S.kidsAnchor]: false } });
+  ok(!c[0].kids, 'drukke week in het ritme niet vrij te maken');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

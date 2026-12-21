@@ -18,7 +18,9 @@ export const DEFAULT_SETTINGS = {
   planStart: '2027-01-04',
   ftp: 235,
   weight: 104,
-  kidsMode: 'alternate', // alternate | always | never
+  // Drukke weken: minder tijd, binnen op de trainer. never = zelf per week aanwijzen in Week.
+  kidsMode: 'never', // never | alternate | always
+  busyWeeks: {}, // weekstart -> true (druk) of false (vrij), afwijkend van het ritme
   kidsAnchor: '2027-01-04', // een maandag waarop een kidsweek begint
   avail: {
     kids: [0, 60, 0, 60, 0, 60, 90], // minuten per dag, ma t/m zo, binnen op de trainer
@@ -71,7 +73,8 @@ export function season(settings) {
     const fromEnd = n - 1 - i;
     const phase = fromEnd === 0 ? 'race' : fromEnd === 1 ? 'taper' : fromEnd <= 9 ? 'specifiek' : fromEnd <= 19 ? 'opbouw' : 'basis';
     const ws = addDays(start, i * 7);
-    const kids = settings.kidsMode === 'always' ? true
+    const ov = settings.busyWeeks?.[ws];
+    const kids = ov != null ? ov : settings.kidsMode === 'always' ? true
       : settings.kidsMode === 'never' ? false
       : mod(weeksBetween(settings.kidsAnchor, ws), 2) === 0;
     weeks.push({ idx: i, number: i + 1, start: ws, end: addDays(ws, 6), phase, kids });

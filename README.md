@@ -9,7 +9,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 ## Wat de coach doet
 
-**Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Kidsweken (binnen op de trainer) en vrije weken wisselen elkaar af. De tijd per dag stel je zelf in.
+**Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Drukke weken (korter, binnen op de trainer) kun je om de week laten terugkomen of per week zelf aanwijzen. De tijd per dag stel je zelf in.
 
 **De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (EGYM-circuit en mat). In de eerste week van basis, opbouw en specifiek een FTP-test. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
 
@@ -56,7 +56,7 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 2. Zet in MyWhoosh je Quarq als vermogensbron, zodat binnen en buiten dezelfde watts zijn.
 3. Maak in intervals.icu een API-sleutel: Settings → Developer Settings.
 4. Open de app, ga naar Instellen, vul de sleutel in en tik op Opslaan en koppelen.
-5. Controleer de datum van de tocht, de startdatum, de kidsweken en je tijd per dag.
+5. Controleer de datum van de tocht, de startdatum, de drukke weken en je tijd per dag.
 6. Week → Zet 14 dagen in de kalender. Doe dat daarna elke week (of na een wijziging).
 
 ## Ontwikkelen
