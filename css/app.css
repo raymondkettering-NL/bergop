@@ -617,3 +617,5 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .sched thead th { font: 600 12px var(--text); color: var(--slate); padding: 4px 0 6px; border-bottom: 1px solid var(--rule); }
 .sched thead th.num { text-align: right; }
 .advice .effect { margin: 10px 0 0; font-size: 15px; }
+.os-h { font: 600 15px var(--num); margin: 6px 0 12px; color: var(--slate); }
+.os-h ~ .os-h { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); }

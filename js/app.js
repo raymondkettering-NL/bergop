@@ -1505,6 +1505,12 @@ const INFO = {
     'Heb je een vast ritme, zoals co-ouderschap, kies dan om de week. Anders zet je ze uit en wijs je in Week zelf een drukke week aan wanneer dat nodig is.',
     'Gymdagen zijn de dagen voor kracht of de mat. De coach legt nooit gym op de dag voor een zware training.',
   ]],
+  widget: ['Widget op je telefoon', [
+    'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
+    'Je plakt één keer een kort laadscript. Dat haalt zelf steeds de nieuwste widget op, dus verbeteringen komen vanzelf binnen.',
+    'Tik je op de widget, dan opent iOS eerst Scriptable en daarna Bergop in Safari. Dat bepaalt iOS; wil je de app schermvullend, tik dan op het Bergop-icoon.',
+    'Op Android gaat het via Google Agenda: die volgt je intervals.icu-agenda, en de gewone agendawidget laat je trainingen zien. Google ververst zo\'n gevolgde agenda zelf, soms pas na een paar uur. Een aanpassing van vandaag kan dus even op zich laten wachten.',
+  ]],
   hours: ['Waarom zoveel uur?', [
     'De uren per week komen in vier stappen tot stand:',
     '1. Je beschikbare minuten per dag zijn het maximum.',
@@ -1538,6 +1544,56 @@ const infoBtn = (key) => h('button', {
   type: 'button', class: 'info', 'aria-label': `Uitleg: ${INFO[key][0]}`,
   onclick: (e) => { e.preventDefault(); e.stopPropagation(); infoDialog(key); },
 }, infoIcon());
+
+// Widget: het laadscript met één tik op je klembord. De tekst halen we vooraf op,
+// want Safari staat kopiëren alleen toe direct bij de tik.
+let loaderText = null;
+function partWidget() {
+  if (loaderText == null) {
+    loaderText = '';
+    fetch('widget/bergop-loader.js').then((r) => (r.ok ? r.text() : '')).then((t) => { loaderText = t; }).catch(() => { loaderText = null; });
+  }
+  const g = state.settings;
+  // Je eigen tocht en datum staan meteen goed in het script.
+  const personal = () => loaderText
+    .replace(/eventDate: '[^']*'/, `eventDate: '${g.eventDate}'`)
+    .replace(/countdownTo: '[^']*'/, `countdownTo: '${(g.summitName ? `de ${g.summitName}` : g.eventShort || 'de tocht').replace(/'/g, '')}'`);
+  const msg = h('p', { class: 'link-msg ok', role: 'status', hidden: true });
+  const copy = async () => {
+    if (!loaderText) { msg.textContent = 'Het script is nog niet geladen. Probeer het zo nog eens.'; msg.className = 'link-msg bad'; msg.hidden = false; return; }
+    try {
+      await navigator.clipboard.writeText(personal());
+      msg.textContent = 'Gekopieerd. Plak het nu in Scriptable.'; msg.className = 'link-msg ok';
+    } catch {
+      msg.textContent = 'Kopiëren lukte niet. Open het script via de link hieronder.'; msg.className = 'link-msg bad';
+    }
+    msg.hidden = false;
+  };
+  return [
+    h('h3', { class: 'os-h' }, 'iPhone'),
+    h('ol', { class: 'link-steps' },
+      h('li', {}, h('p', { class: 'strong' }, 'Installeer Scriptable'),
+        h('p', { class: 'muted small' }, 'Gratis, uit de App Store.'),
+        h('a', { class: 'btn', href: 'https://apps.apple.com/app/scriptable/id1405459188', target: '_blank', rel: 'noopener' }, 'Scriptable in de App Store')),
+      h('li', {}, h('p', { class: 'strong' }, 'Kopieer het laadscript'),
+        h('button', { type: 'button', class: 'btn primary', onclick: copy }, 'Kopieer het laadscript'), msg),
+      h('li', {}, h('p', { class: 'strong' }, 'Plak het in Scriptable'),
+        h('p', { class: 'muted small' }, 'Tik op + voor een nieuw script, of open je bestaande script en haal de oude tekst weg. Houd het lege scherm ingedrukt, kies Plakken, noem het script Bergop en tik op afspelen. De eerste keer vraagt hij je intervals.icu-sleutel.')),
+      h('li', {}, h('p', { class: 'strong' }, 'Zet de widget neer'),
+        h('p', { class: 'muted small' }, 'Houd je beginscherm ingedrukt, tik op +, kies Scriptable en een formaat. Tik op de widget en kies bij Script "Bergop". Op het toegangsscherm gaat het net zo, via Pas aan.'))),
+    h('p', { class: 'small muted' }, 'Lukt kopiëren niet? ', h('a', { href: 'widget/bergop-loader.js', target: '_blank', rel: 'noopener' }, 'Open het script'), '.'),
+    h('h3', { class: 'os-h' }, 'Android'),
+    h('ol', { class: 'link-steps' },
+      h('li', {}, h('p', { class: 'strong' }, 'Kopieer je agenda-link op intervals.icu'),
+        h('p', { class: 'muted small' }, 'Open je kalender op intervals.icu, tik op Options en kies de export van je kalender. Kopieer de link die je krijgt.'),
+        h('a', { class: 'btn', href: 'https://intervals.icu/calendar', target: '_blank', rel: 'noopener' }, 'Kalender openen')),
+      h('li', {}, h('p', { class: 'strong' }, 'Volg die link in Google Agenda'),
+        h('p', { class: 'muted small' }, 'Dit gaat alleen in de browser, niet in de app: open Google Agenda, kies bij Andere agenda\'s het plusje, dan Via URL, en plak de link.'),
+        h('a', { class: 'btn', href: 'https://calendar.google.com/calendar/u/0/r/settings/addbyurl', target: '_blank', rel: 'noopener' }, 'Google Agenda openen')),
+      h('li', {}, h('p', { class: 'strong' }, 'Zet de agendawidget neer'),
+        h('p', { class: 'muted small' }, 'Houd je startscherm ingedrukt, kies Widgets en dan Google Agenda. Je trainingen staan erin, met naam en duur. Zie je ze niet? Zet de nieuwe agenda aan bij de agenda\'s die de app laat zien.'))),
+  ];
+}
 
 // Een kaart met een uitlegknop naast de titel.
 const scard = (title, key, ...kids) => h('section', { class: 'sec' },
@@ -1856,6 +1912,7 @@ function viewSettings() {
   out.push(scard('Tussendoelen', 'mids', ...partMids()));
   out.push(scard('Trainen op de trainer', 'trainer', ...partTrainer()));
   out.push(scard('Week en tijd', 'week', ...partWeek()));
+  out.push(scard('Widget op je telefoon', 'widget', ...partWidget()));
 
   if (state.demo) {
     out.push(card('Demo', sField('Doe alsof het vandaag is', h('input', { type: 'date', value: state.demoToday, onchange: (e) => { state.demoToday = e.target.value; save(); loadData(); } }))));
