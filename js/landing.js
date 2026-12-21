@@ -243,7 +243,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     const total = plan.reduce((t, w) => t + w.min, 0);
     const hard = Math.max(...plan.map((w) => w.min));
     sum.textContent = `${plan.length} weken vanaf ${dayShort(plan[0].start)} ${dateNice(plan[0].start)}. Samen ${hoursText(total)} op de fiets, de zwaarste week ${hoursText(hard)}.`;
-    for (const b of goBtns) b.textContent = `Maak mijn schema voor ${ev.short === 'Kitzbühel' ? 'Kitzbühel' : `de ${ev.short}`}`;
+    for (const b of goBtns) b.textContent = 'Maak mijn schema';
     scrub.textContent = '';
     draw(animate);
   };
