@@ -24,7 +24,7 @@ export function hrBand(p) {
 }
 
 // Context van de rijder, door de app gezet: meet de buitenfiets vermogen, en wat is de drempelhartslag?
-let ctx = { outdoorPower: false, lthr: null };
+let ctx = { outdoorPower: false, lthr: null, back: false }; // back: rug als blessure, dan rugtips in de tekst
 export function setRideContext(c) { ctx = { ...ctx, ...c }; }
 
 const stepP = (s) => (s.from != null ? (s.from + s.to) / 2 : s.p);
@@ -103,7 +103,7 @@ function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const hrNote = kind === 'test' ? null
     : onHr ? 'Je buitenfiets meet geen vermogen, dus deze rit staat in hartslag: procenten van je drempelhartslag.'
       : hrBackup(blocks);
-  const allNotes = [...notes, hrNote].filter(Boolean);
+  const allNotes = [...notes.filter((n) => ctx.back || n !== NOTE_POSITION), hrNote].filter(Boolean);
   const text = [...allNotes, '', renderBlocks(blocks, onHr)].join('\n').trim();
   return {
     key, kind, hard, indoor, minutes, load, text, blocks, notes: allNotes, spec, onHr,
@@ -342,7 +342,7 @@ const OTHER = {
     const km = spec.km || 216;
     const minutes = Math.round(((km / 25) * 60) / 15) * 15;
     const text = spec.mid
-      ? `Je tussendoel, ${km} km. Generale repetitie voor ${spec.main || 'de grote tocht'}: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo. Kijk na afloop hoe je rug het vond.`
+      ? `Je tussendoel, ${km} km. Generale repetitie voor ${spec.main || 'de grote tocht'}: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo.${ctx.back ? ' Kijk na afloop hoe je rug het vond.' : ''}`
       : `De dag waar je voor traint: ${km} km${spec.hm ? `, ${spec.hm.toLocaleString('nl-NL')} hoogtemeters` : ''}. Rustig starten, eten vanaf het eerste uur, en ${spec.top ? `de ${spec.top}` : 'de laatste klim'} op je eigen tempo.`;
     return { key: 'event', kind: 'event', hard: true, sport: 'Ride', minutes, load: 0, name: spec.name || 'De tocht', text, spec };
   },

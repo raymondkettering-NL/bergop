@@ -283,7 +283,7 @@ async function loadData() {
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
 const lthr = () => lthrFromAthlete(data.athlete);
 // Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
-const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr() });
+const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug' });
 
 function latestWell(field, upto = today()) {
   for (let d = upto, i = 0; i < 30; i++, d = addDays(d, -1)) {
