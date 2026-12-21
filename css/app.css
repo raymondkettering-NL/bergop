@@ -640,7 +640,9 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 @media (prefers-color-scheme: dark) { .formula code { background: #ffffff0a; } }
 .seg3.seg4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seg3.seg4 .segb { padding-left: 4px; padding-right: 4px; min-width: 0; }
-.seg3.seg4 .segl { font-size: 15.5px; gap: 5px; }
+.seg3.seg4 .segl { font-size: 17px; gap: 0; }
+.seg3.seg4 .segl::before { display: none; }
+.seg3.seg4 .segb { align-items: center; text-align: center; }
 .seg3.seg2 { grid-template-columns: 1fr 1fr; }
 
 /* Afzender onderaan het voorblad: aanwezig, niet opvallend. */
@@ -661,3 +663,10 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .plan-sum p { margin: 0; }
 .plan-sum.bad p { color: var(--bad); }
 .field input.from-icu { color: var(--slate); background: transparent; border-style: dashed; cursor: default; -webkit-text-fill-color: var(--slate); opacity: 1; }
+.daychips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.daychip { border: 1px solid var(--rule); background: transparent; color: var(--granite); border-radius: 10px; padding: 7px 0 8px; display: grid; gap: 2px; justify-items: center; font: inherit; cursor: pointer; }
+.daychip .dc-d { font: 600 15px var(--num); }
+.daychip .dc-w { font-size: 11px; color: var(--slate); }
+.daychip.on { border-color: transparent; box-shadow: inset 0 -3px 0 var(--ok); background: var(--paper); }
+.daychip.on.mat { box-shadow: inset 0 -3px 0 var(--warn); }
+.daychip.on .dc-w { color: var(--granite); font-weight: 600; }

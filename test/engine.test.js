@@ -487,6 +487,13 @@ t('Kracht en core: geen = niets, thuis = alleen de mat', () => {
   ok(slots('gym').some((x) => x.spec.fn === 'gym'), 'sportschool heeft gym');
 });
 
+t('Kracht en core: beide = sportschool en thuis door elkaar', () => {
+  const s2 = { ...structuredClone(S), gymMode: 'mix', gymDays: [0], matDays: [3] };
+  const w = season(s2).find((x) => x.phase === 'opbouw' && !x.recovery && !x.mid);
+  const fns = generateWeek(w, s2, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'gym').map((x) => x.spec.fn).sort();
+  eq(fns.join(','), 'gym,mat', 'een gym en een mat');
+});
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results };

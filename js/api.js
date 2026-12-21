@@ -124,7 +124,7 @@ export class DemoApi {
     }
   }
 
-  async athlete() { return { id: 'demo', name: 'Demo', sportSettings: [{ types: ['Ride', 'VirtualRide'], ftp: 240 }] }; }
+  async athlete() { return { id: 'demo', name: 'Demo', sportSettings: [{ types: ['Ride', 'VirtualRide'], ftp: 240, lthr: 160 }] }; }
   async wellness(oldest, newest) { return this.well.filter((w) => w.id >= oldest && w.id <= newest); }
   async activities(oldest, newest) {
     return this.acts.filter((a) => a.start_date_local.slice(0, 10) >= oldest && a.start_date_local.slice(0, 10) <= newest);

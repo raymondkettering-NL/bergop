@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   },
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
+  matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
   athleteId: '0',
   // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
   // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
@@ -311,24 +312,34 @@ export function generateWeek(week, settings, level = 1) {
 
   // Gym: nooit op de dag vóór een zware training of lange rit (spierpijn).
   // Liefst op een rustige dag; lukt dat niet, dan na de rit op een zware dag.
-  // gymMode: 'gym' = sportschool (kracht en core), 'mat' = thuis alleen core, 'none' = geen.
+  // gymMode: 'gym' = sportschool (kracht en core), 'mat' = thuis alleen core, 'mix' = per dag
+  // sportschool (gymDays) of thuis (matDays), 'none' = geen.
   const mode = settings.gymMode || 'gym';
-  const gymFn = mode === 'mat' || week.recovery || week.phase === 'taper' ? 'mat' : 'gym';
-  const count = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : settings.gymDays.length;
+  const easyWeek = week.recovery || week.phase === 'taper';
   const isHard = (d) => hard.has(d);
-  const allowed = (d) => gymFn === 'mat' || !isHard(d + 1);
-  const best = (d) => gymFn === 'mat' || (!isHard(d) && !isHard(d + 1));
   const taken = new Set();
-  for (const pref of settings.gymDays.slice(0, count)) {
-    let d = pref;
-    if (!best(d) || taken.has(d)) {
-      const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10;
-      const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x)).sort((a, b) => score(a) - score(b));
-      d = alt.length ? alt[0] : null;
+  let left = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : Infinity;
+  const place = (prefs, fn) => {
+    const allowed = (d) => fn === 'mat' || !isHard(d + 1);
+    const best = (d) => fn === 'mat' || (!isHard(d) && !isHard(d + 1));
+    for (const pref of prefs) {
+      if (left <= 0) return;
+      let d = pref;
+      if (!best(d) || taken.has(d)) {
+        const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10;
+        const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x)).sort((a, b) => score(a) - score(b));
+        d = alt.length ? alt[0] : null;
+      }
+      if (d == null) continue;
+      taken.add(d); left--;
+      add(days[d], 'gym', { fn });
     }
-    if (d == null) continue;
-    taken.add(d);
-    add(days[d], 'gym', { fn: gymFn });
+  };
+  if (mode === 'mix') {
+    place(settings.gymDays || [], easyWeek ? 'mat' : 'gym');
+    place(settings.matDays || [], 'mat');
+  } else {
+    place(settings.gymDays || [], mode === 'mat' || easyWeek ? 'mat' : 'gym');
   }
   return { week, days };
 }
