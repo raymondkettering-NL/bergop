@@ -314,3 +314,51 @@ nav button.on svg { stroke-width: 2.1; }
 .day-s .day-item { width: 100%; }
 .day-item .dmin { margin-left: auto; padding-left: 8px; }
 .day-prof:empty { display: block; }
+
+/* ------------------------------------------------------------ hero: de klim naar de Horn */
+.hero {
+  margin: -4px -18px 22px; padding: 20px 20px 22px; color: #eef3f1;
+  background:
+    radial-gradient(120% 70% at 85% 0%, #f2b23a33 0%, transparent 55%),
+    linear-gradient(180deg, #0e1b22 0%, #15303a 58%, #13232b 100%);
+  position: relative; overflow: hidden;
+}
+.hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hero-date { margin: 0; font: 600 16px var(--text); color: #cfe0dc; }
+.hero-where { margin: 0; font-size: 13px; color: #8fa9a6; }
+.hero-count { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; }
+.hero-count b { font: 700 76px/0.9 var(--num); letter-spacing: -1px; color: #fff; }
+.hero-count span { font: 600 18px var(--text); color: #f5c84c; }
+.hero-mtn { margin: 4px -20px 0; }
+.mtn { display: block; width: 100%; height: auto; overflow: visible; }
+.mtn-ahead { fill: none; stroke: #ffffff55; stroke-width: 1.5; stroke-dasharray: 3 4; }
+.mtn-done { fill: none; stroke: #f5c84c; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px #f5c84c88); }
+.mtn-me { fill: #fff; stroke: #f5c84c; stroke-width: 3; }
+.mtn-ring { fill: none; stroke: #f5c84c; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 2.4s ease-out infinite; }
+@keyframes ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.2); } }
+@media (prefers-reduced-motion: reduce) { .mtn-ring { animation: none; opacity: .5; } }
+.mtn-flag line { stroke: #eef3f1; stroke-width: 1.5; }
+.mtn-flag path { fill: #e0503c; }
+.mtn-flag.summit path { fill: #f5c84c; }
+.mtn-flag.past path { fill: #3e9a62; }
+.mtn-flag text { fill: #eef3f1; font: 700 11px var(--num); }
+.mtn-ph.ph-basis { fill: var(--z2); } .mtn-ph.ph-opbouw { fill: var(--z3); } .mtn-ph.ph-specifiek { fill: var(--z5); }
+.mtn-ph.ph-taper { fill: var(--z7); } .mtn-ph.ph-race { fill: var(--signal); }
+.hero-alt { margin: 6px 0 0; font-size: 13px; color: #8fa9a6; }
+.hero-alt b { font: 700 15px var(--num); color: #f5c84c; }
+.coach { margin: 14px 0 16px; font: 600 21px/1.3 var(--text); color: #fff; text-wrap: pretty; max-width: 34ch; }
+.goals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.goal { padding: 10px 12px; border-radius: 10px; background: #ffffff0f; border: 1px solid #ffffff1a; }
+.goal-n { display: block; font: 700 17px var(--num); color: #fff; }
+.goal-d { display: block; font-size: 12.5px; color: #a9bfbc; margin-top: 2px; }
+.goal.past { background: #3e9a6226; border-color: #3e9a6266; }
+.goal.past .goal-n::after { content: " ✓"; color: #6fd39a; }
+.climb { margin-top: 16px; }
+.climb-t { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: #a9bfbc; }
+.climb-t b { font: 700 22px var(--num); color: #fff; }
+.climb-bar { position: relative; height: 8px; margin: 6px 0 6px; border-radius: 4px; background: #ffffff1a; overflow: hidden; }
+.climb-bar span { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: linear-gradient(90deg, #3d7fc1, #3e9a62 50%, #f5c84c); }
+.climb-bar .climb-over { background: #ffffffcc; }
+.climb-s { margin: 0; font-size: 12.5px; color: #8fa9a6; }
+@media (min-width: 640px) { .hero { margin-left: 0; margin-right: 0; border-radius: 14px; } .hero-mtn { margin: 4px 0 0; } }
+.seg2 { grid-template-columns: 1fr 1fr; }

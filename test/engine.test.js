@@ -50,7 +50,7 @@ t('gym nooit op de dag vóór een zware training', () => {
 });
 
 t('twee keer gym in een normale week', () => {
-  for (const p of plans.filter((x) => !x.week.recovery && ['basis', 'opbouw', 'specifiek'].includes(x.week.phase))) {
+  for (const p of plans.filter((x) => !x.week.recovery && !x.week.mid && ['basis', 'opbouw', 'specifiek'].includes(x.week.phase))) {
     const n = p.days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')).length;
     eq(n, 2, `week ${p.week.number}:`);
   }
@@ -62,9 +62,9 @@ t('herstelweken hebben geen intervallen', () => {
   }
 });
 
-t('FTP-test in de eerste week van basis, opbouw en specifiek', () => {
+t('FTP-test in de eerste gewone week van basis, opbouw en specifiek', () => {
   for (const ph of ['basis', 'opbouw', 'specifiek']) {
-    const p = plans.find((x) => x.week.phase === ph);
+    const p = plans.find((x) => x.week.phase === ph && !x.week.recovery && !x.week.mid);
     ok(p.days.some((d) => d.sessions.some((x) => x.spec.fn === 'ramptest')), ph);
   }
 });
@@ -78,7 +78,7 @@ t('lange rit in vrije specifieke weken groeit naar 6 uur', () => {
 });
 
 t('kidsweek: alles binnen, lange rit maximaal 2 uur', () => {
-  for (const p of plans.filter((x) => x.week.kids && x.week.phase !== 'race')) {
+  for (const p of plans.filter((x) => x.week.kids && !x.week.mid && x.week.phase !== 'race')) {
     for (const d of p.days) for (const x of d.sessions) if (x.slot === 'ride') {
       ok(x.spec.indoor, `${d.date} buiten`);
       if (x.spec.fn === 'long') ok(x.spec.min <= 120, `${d.date} ${x.spec.min}`);
@@ -106,7 +106,7 @@ t('wedstrijdweek: tocht op zondag, openers ervoor', () => {
 
 t('weekuren redelijk: 2 tot 7,5 uur, zomerweken met lange rit tot 8,5 uur', () => {
   for (const p of plans) {
-    if (p.week.phase === 'race') continue;
+    if (p.week.phase === 'race' || p.week.mid) continue;
     const rides = p.days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride');
     const min = rides.reduce((a, x) => a + make(x.spec).minutes, 0);
     const long = rides.find((x) => x.spec.fn === 'long');
@@ -211,6 +211,28 @@ t('terugblik: weinig gereden of onrustige rug maakt de week lichter', () => {
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 360, rugs: [2, 2], level: 1 }).newLevel, 1.05);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 300, rampRate: 9, level: 1 }).newLevel, 0.9);
   eq(reviewWeek({ plannedLoad: 300, doneLoad: 50, level: 0.8 }).newLevel, 0.75);
+});
+
+t('tussendoel: tocht op zijn dag, openers ervoor, herstelweek erna', () => {
+  const mi = W.findIndex((w) => w.mid);
+  ok(mi >= 0, 'geen week met tussendoel');
+  const days = plans[mi].days;
+  const ev = days.find((d) => d.date === S.midDate);
+  const e = ev.sessions.find((x) => x.spec.fn === 'event');
+  ok(e && e.spec.km === S.midKm, 'tocht staat niet op de dag');
+  eq(make(e.spec).minutes, 360, '150 km duurt');
+  ok(days.some((d) => d.date < S.midDate && d.sessions.some((x) => x.spec.fn === 'openers')), 'geen openers');
+  ok(W[mi + 1].recovery, 'week erna is geen herstelweek');
+});
+
+t('tussendoel: lange ritten groeien ernaartoe, meer bij 240 km', () => {
+  const longOf = (set) => {
+    const ws = season(set); const mi = ws.findIndex((w) => w.mid);
+    return Math.max(...ws.slice(mi - 4, mi).flatMap((w) => generateWeek(w, set, 1).days).flatMap((d) => d.sessions.filter((x) => x.spec.fn === 'long').map((x) => x.spec.min)));
+  };
+  const a = longOf(S); const b = longOf({ ...S, midKm: 240 });
+  ok(a >= 180, `lange rit voor 150 km te kort: ${a}`);
+  ok(b > a, `240 km geeft geen langere rit: ${a} vs ${b}`);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

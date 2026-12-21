@@ -73,21 +73,35 @@ export class DemoApi {
       let load = 0;
       if (d === today) { /* nog niets gereden */ } else if (d >= planStart) {
         for (const { slot, session } of planFor(d)) {
-          if (session.kind === 'event') continue;
+          if (session.kind === 'event') {
+            // Een tussentocht in het verleden: gereden, met de hellingen erbij.
+            const km = session.spec.km || 150;
+            const l = Math.round(km * 1.9);
+            load += l;
+            this.acts.push({
+              id: `demo${this.acts.length}`, start_date_local: `${d}T08:00:00`, type: 'Ride', name: session.name,
+              moving_time: session.minutes * 60, icu_training_load: l, distance: km * 1000, total_elevation_gain: Math.round(km * 13.5),
+            });
+            continue;
+          }
           if (rand() < (slot === 'gym' ? 0.8 : 0.87)) {
             const l = Math.round(session.load * (0.85 + rand() * 0.25));
             load += l;
+            const ride = slot !== 'gym';
+            const hmPerMin = session.indoor ? 5 : session.kind === 'long' ? 9 : 7;
             this.acts.push({
               id: `demo${this.acts.length}`, start_date_local: `${d}T18:00:00`,
               type: slot === 'gym' ? 'WeightTraining' : session.indoor ? 'VirtualRide' : 'Ride',
               name: session.name, moving_time: session.minutes * 60, icu_training_load: l,
+              total_elevation_gain: ride ? Math.round(session.minutes * hmPerMin * (0.7 + rand() * 0.6)) : 0,
+              distance: ride ? Math.round(session.minutes * (session.indoor ? 470 : 430)) : 0,
             });
           }
         }
       } else if (rand() < 0.4) {
         const l = Math.round(35 + rand() * 30);
         load += l;
-        this.acts.push({ id: `demo${this.acts.length}`, start_date_local: `${d}T18:00:00`, type: 'Ride', name: 'Rit', moving_time: 3600, icu_training_load: l });
+        this.acts.push({ id: `demo${this.acts.length}`, start_date_local: `${d}T18:00:00`, type: 'Ride', name: 'Rit', moving_time: 3600, icu_training_load: l, total_elevation_gain: Math.round(250 + rand() * 300), distance: 26000 });
       }
       const prevCtl = ctl;
       ctl += (load - ctl) / 42;

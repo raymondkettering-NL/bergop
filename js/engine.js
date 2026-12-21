@@ -18,7 +18,16 @@ export const DEFAULT_SETTINGS = {
   },
   gymDays: [0, 2],
   athleteId: '0',
+  // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
+  midName: 'Amstel Gold Race',
+  midDate: '2027-04-17',
+  midKm: 150, // 150 of 240
 };
+
+// Hoe lang je onderweg bent op een toertocht, grof: 25 km/u inclusief stops.
+export const eventMinutes = (km) => Math.round(((km / 25) * 60) / 15) * 15;
+export const MAIN_KM = 216;
+export const MAIN_HM = 4600;
 
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
@@ -75,6 +84,25 @@ export function season(settings) {
       w.factor = round2(w.factor);
     });
   }
+  // Tussendoel: die week een mini-taper rond de tocht, de week erna herstel,
+  // en in de weken ervoor groeit de lange rit naar de afstand toe.
+  const midW = settings.midDate ? weekStart(settings.midDate) : null;
+  const mi = midW ? weeks.findIndex((w) => w.start === midW) : -1;
+  if (mi >= 0 && !['race', 'taper'].includes(weeks[mi].phase)) {
+    weeks[mi].mid = true;
+    weeks[mi].recovery = false;
+    const nx = weeks[mi + 1];
+    if (nx && !['race', 'taper'].includes(nx.phase)) { nx.recovery = true; nx.factor = 0.6; }
+    for (let k = 1; k <= 6; k++) {
+      const w = weeks[mi - k];
+      if (w) { w.toMid = k; if (k <= 2) w.recovery = false; }
+    }
+  }
+  // FTP-test in de eerste gewone (geen herstel-)week van basis, opbouw en specifiek.
+  for (const ph of ['basis', 'opbouw', 'specifiek']) {
+    const w = weeks.find((x) => x.phase === ph && !x.recovery && !x.mid);
+    if (w) w.ftpTest = true;
+  }
   return weeks;
 }
 
@@ -85,8 +113,14 @@ export function weekFor(weeks, date) {
 
 // ---------------------------------------------------------------- een week
 
-function longTarget(week) {
+function longTarget(week, settings) {
   if (week.kids || week.recovery) return 0;
+  if (week.toMid) {
+    // Naar de tussentocht toe: de lange rit groeit naar ongeveer 75% van de verwachte tijd.
+    const goal = eventMinutes(settings.midKm || 150) * 0.75;
+    const t = goal * (1 - (week.toMid - 1) * 0.12);
+    return Math.round(Math.max(150, t) / 15) * 15;
+  }
   if (week.phase === 'specifiek') return Math.min(360, 180 + 30 * week.hardIdx);
   if (week.phase === 'opbouw') return Math.min(210, 150 + 15 * week.hardIdx);
   return 0;
@@ -127,9 +161,11 @@ export function generateWeek(week, settings, level = 1) {
     if (last) add(last, 'ride', { fn: 'openers', min: 40 });
     const earlier = before.filter((x) => last && x.d <= last.d - 2);
     if (earlier.length) add(earlier[earlier.length - 1], 'ride', { fn: 'z2', min: Math.min(60, earlier[earlier.length - 1].avail) });
-    add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, indoor: false });
+    add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, km: MAIN_KM, indoor: false });
     return { week, days };
   }
+
+  if (week.mid) return midWeek(week, days, settings, add);
 
   const usable = days.filter((x) => x.avail >= 30);
   if (!usable.length) return { week, days };
@@ -139,12 +175,12 @@ export function generateWeek(week, settings, level = 1) {
   const pool = weekend.length ? weekend : usable;
   const longDay = pool.reduce((a, b) => (b.avail >= a.avail ? b : a));
   let longMin = r5(longDay.avail * f);
-  const target = longTarget(week);
+  const target = longTarget(week, settings);
   if (target) longMin = Math.max(longMin, target);
   if (week.kids) longMin = Math.min(longMin, 120);
   if (week.recovery) longMin = Math.min(longMin, 120);
   if (week.phase === 'taper') longMin = Math.min(longMin, 150);
-  if (week.phase === 'basis') longMin = Math.min(longMin, longDay.avail);
+  if (week.phase === 'basis' && !week.toMid) longMin = Math.min(longMin, longDay.avail);
   longMin = Math.max(60, longMin);
   add(longDay, 'ride', { fn: 'long', min: longMin });
 
@@ -168,7 +204,7 @@ export function generateWeek(week, settings, level = 1) {
     add(day, 'ride', { fn, min });
   }
   // FTP-test in de eerste week van basis, opbouw en specifiek.
-  if (week.phaseWeek === 0 && ['basis', 'opbouw', 'specifiek'].includes(week.phase) && qDays.length) {
+  if (week.ftpTest && qDays.length) {
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
     s.spec = { ...s.spec, fn: 'ramptest', indoor: true };
   }
@@ -204,6 +240,22 @@ export function generateWeek(week, settings, level = 1) {
     taken.add(d);
     add(days[d], 'gym', { fn: gymFn });
   }
+  return { week, days };
+}
+
+// De week van de tussentocht: vroeg in de week nog één keer kort scherp,
+// de dag ervoor openers, de tocht zelf, daarna rustig losfietsen.
+function midWeek(week, days, settings, add) {
+  const ev = dow(settings.midDate);
+  const before = days.filter((x) => x.d < ev && x.avail >= 30);
+  const last = before[before.length - 1];
+  if (last) add(last, 'ride', { fn: 'openers', min: 40 });
+  const early = before.filter((x) => last && x.d <= last.d - 2);
+  if (early.length) add(early[0], 'ride', { fn: 'sweetspot', min: Math.min(60, early[0].avail) });
+  add(days[ev], 'ride', { fn: 'event', name: settings.midName, km: settings.midKm, mid: true, indoor: false });
+  const after = days.find((x) => x.d > ev && x.avail >= 30);
+  if (after) add(after, 'ride', { fn: 'recovery', min: 45 });
+  if (ev >= 3) add(days[0], 'gym', { fn: 'mat' });
   return { week, days };
 }
 
