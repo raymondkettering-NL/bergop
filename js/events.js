@@ -26,8 +26,9 @@ export const EVENTS = {
       summit: { name: 'Timmelsjoch', alt: null },
       routes: [{ label: '227 km', km: 227, hm: 5500 }] },
     { name: 'Kitzbüheler Radmarathon', short: 'Kitzbühel', date: '2027-09-05', confirmed: true,
-      routes: [{ label: 'Klassik, finish op de Horn', km: 216, hm: 4600, summit: { name: 'Alpenhaus, Horn', alt: 1670 } },
-        { label: 'Kitz, finish in Kitzbühel', km: 209, hm: 3800, summit: { name: '', alt: null } }] },
+      // Volgens echtsteil.at (de organisator): 4.400 hm, finish bij het Alpenhaus op 1.670 m.
+      summit: { name: 'Horn', alt: 1670 },
+      routes: [{ label: '216 km', km: 216, hm: 4400 }] },
   ],
 
   mids: [
