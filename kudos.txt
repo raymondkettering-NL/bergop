@@ -1,0 +1,3 @@
+# Kudo's voor Bergop. Eén per regel: naam, komma, het doel waarvoor diegene trainde.
+# Bijvoorbeeld:  Merijn, Marmotte
+# Regels met # worden overgeslagen. Zet alleen mensen erbij die daar zelf om vroegen.

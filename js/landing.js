@@ -265,6 +265,26 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   const sample = list.length ? sampleWorkout(ev, r) : null;
   const wo = sample?.w;
 
+  // Kudo's uit kudos.txt in de repo: "naam, doel" per regel, als kasseienmuur.
+  // Zonder namen blijft het blok weg. Alleen textContent, dus een naam kan geen HTML zijn.
+  const wall = h('ul', { class: 'l-wall', 'aria-label': "Kudo's" });
+  const kudos = h('section', { class: 'l-kudos', hidden: true },
+    h('h2', { class: 'l-h2' }, "Kudo's op de kasseien."),
+    h('p', { class: 'l-kudos-s' }, 'Van wie met Bergop naar de top trainde.'),
+    wall,
+    h('p', { class: 'l-kudos-s' }, 'Ook op de muur? Mail je naam en je tocht naar ',
+      h('a', { href: 'mailto:feedback@bergop.cc?subject=Kudo%20voor%20Bergop' }, 'feedback@bergop.cc'), '.'));
+  fetch('kudos.txt', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')).then((txt) => {
+    const seen = new Set();
+    const list = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+      .map((l) => { const [n, ...g] = l.split(','); return { name: n.trim().slice(0, 30), goal: g.join(',').trim().slice(0, 40) }; })
+      .filter((k) => k.name && !seen.has(k.name.toLowerCase()) && seen.add(k.name.toLowerCase()));
+    if (!list.length) return;
+    wall.replaceChildren(...list.map((k, i) => h('li', { class: `cob c${i % 7}` },
+      h('b', {}, k.name), k.goal ? h('span', {}, k.goal) : null)));
+    kudos.hidden = false;
+  }).catch(() => {});
+
   const page = h('div', { id: 'landing', class: 'landing' },
     h('header', { class: 'l-bar' },
       h('span', { class: 'l-logo' }, mark(), 'Bergop'),
@@ -330,6 +350,8 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
         h('li', {}, h('b', {}, 'Koppel intervals.icu'), h('span', {}, 'Een gratis account. Daar komen je ritten binnen en gaan je trainingen naartoe.')),
         h('li', {}, h('b', {}, 'Fiets'), h('span', {}, 'Elke week kijkt de coach terug en stuurt bij.'))),
       h('p', { class: 'l-free' }, 'Gratis, zonder abonnement en zonder advertenties. Je gegevens staan alleen in je browser en in je eigen intervals.icu.')),
+
+    kudos,
 
     h('section', { class: 'l-close' },
       h('h2', { class: 'l-h1' }, 'Op naar de top.'),
