@@ -1,6 +1,6 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
-const VERSION = 'kbm-45';
+const VERSION = 'kbm-46';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
   'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js', 'js/events.js', 'js/landing.js', 'css/landing.css',

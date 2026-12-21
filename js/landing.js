@@ -13,6 +13,8 @@ const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const year = (d) => toD(d).getUTCFullYear();
 const longDate = (d) => `${dayShort(d)} ${dateNice(d)} ${year(d)}`;
+// Op de knoppen de herkenbare naam, zonder toevoegingen als "Cyclo" of "toerversie".
+const chipName = (e) => e.name.replace(/ (Cyclo|Challenge|toerversie|Granfondo Alpes)$/, '');
 const nl = (n) => n.toLocaleString('nl-NL');
 const hoursText = (min) => {
   const hh = Math.floor(min / 60); const mm = Math.round((min % 60) / 5) * 5;
@@ -179,8 +181,8 @@ function sampleWorkout(ev, r) {
 
 export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve() }) {
   const list = choices();
-  let ev = list.find((e) => e.short === 'Maratona') || list[0];
-  let r = ev?.routes[0];
+  let ev = list.find((e) => e.short === 'Amstel') || list[0];
+  let r = ev?.routes.find((x) => x.km === 240) || ev?.routes[0];
   let plan = [];
   let shown = false;
   document.body.classList.add('is-landing');
@@ -212,7 +214,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     chips.replaceChildren(...list.map((e) => h('button', {
       class: `l-chip${e === ev ? ' on' : ''}`, role: 'radio', 'aria-checked': e === ev ? 'true' : 'false',
       onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
-    }, h('span', { class: 'l-chip-n' }, e.short), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
+    }, h('span', { class: 'l-chip-n' }, chipName(e)), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
     const on = chips.querySelector('.on');
     if (on && on.isConnected) {
       const left = on.offsetLeft - (chips.clientWidth - on.offsetWidth) / 2;
