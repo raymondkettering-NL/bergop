@@ -519,9 +519,8 @@ function viewToday() {
 
   const roadbook = day
     ? h('section', { class: `roadbook${proposal ? ' pending' : ''}` },
-      proposal ? h('p', { class: 'planned-l' }, 'Gepland') : null,
+      proposal ? h('p', { class: 'planned-l' }, 'Gepland') : shortOption(t, day),
       (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !proposal })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen of de mat mag altijd.'); })(),
-      proposal ? null : shortOption(t, day),
       day.skipped?.length ? h('p', { class: 'hint skipped' }, `Overgeslagen: ${day.skipped.map((x) => make(x.spec).name).join(', ')}`) : null)
     : t < state.settings.planStart
       ? card('Voor de start', h('p', {}, `Het plan begint ${dateFull(state.settings.planStart)}. Tot die tijd rustig fietsen en twee keer per week de gym of de mat.`))
@@ -1210,6 +1209,10 @@ function viewSettings() {
           ? 'Geef Rouvy in intervals.icu toegang tot je kalender. Rouvy haalt de training van vandaag op als je de Rouvy-app opent.'
           : 'De trainingen staan alleen in je intervals.icu-kalender en op je Garmin.')),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.autoSync !== false, onchange: (e) => { s.autoSync = e.target.checked; changed(); } }), ' Automatisch bijwerken'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.outdoorPower, onchange: (e) => { s.outdoorPower = e.target.checked; changed(); lastAutoSync = 0; autoSync(); } }), ' Vermogensmeter op de buitenfiets'),
+    h('small', { class: 'muted' }, s.outdoorPower
+      ? 'Intervallen kunnen ook buiten. Je Garmin geeft de wattages aan.'
+      : 'Intervallen staan binnen op de trainer, want ze zijn in % van je FTP. Rustige en lange ritten mogen buiten. Wil je toch buiten, tik dan bij de dag op "Toch buiten".'),
     ls ? h('p', { class: `hint${ls.error ? ' bad' : ''}` }, ls.error
       ? `Laatste poging ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} mislukte: ${ls.error}`
       : `Laatst bijgewerkt ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}: ${ls.made} nieuw, ${ls.changed} gewijzigd, ${ls.removed} verwijderd.`) : null));

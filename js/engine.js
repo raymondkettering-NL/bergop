@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
   midKm: 150, // 150 of 240
   trainerApp: 'mywhoosh', // mywhoosh | rouvy | geen
   autoSync: true,
+  outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
 };
 
 // Hoe lang je onderweg bent op een toertocht, grof: 25 km/u inclusief stops.
@@ -227,7 +228,8 @@ export function generateWeek(week, settings, level = 1) {
     if (week.kids) min = Math.min(min, 90);
     if (week.phase === 'taper') min = Math.min(min, 60);
     if (q.fn === 'hiit') min = 35;
-    add(day, 'ride', { ...q, min });
+    // Zonder vermogensmeter buiten zijn intervallen op % FTP niet goed te rijden: dan binnen op de trainer.
+    add(day, 'ride', { ...q, min, ...(settings.outdoorPower ? {} : { indoor: true }) });
   }
   // FTP-test in de eerste week van basis, opbouw en specifiek.
   if (week.ftpTest && qDays.length) {

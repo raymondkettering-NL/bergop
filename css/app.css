@@ -364,7 +364,7 @@ nav button.on svg { stroke-width: 2.1; }
 .seg2 { grid-template-columns: 1fr 1fr; }
 
 /* ------------------------------------------------------------ weinig tijd */
-.short { display: flex; align-items: center; gap: 12px; margin: 14px 18px 4px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(100deg, #e0503c14, #f5c84c1f); border: 1px solid #e0503c33; }
+.short { display: flex; align-items: center; gap: 12px; margin: 0 18px 14px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(100deg, #e0503c14, #f5c84c1f); border: 1px solid #e0503c33; }
 .short > div { flex: 1; }
 .short-t { margin: 0; font: 700 15px var(--text); color: var(--granite); }
 .short-s { margin: 2px 0 0; font-size: 13px; color: var(--slate); text-wrap: pretty; }
