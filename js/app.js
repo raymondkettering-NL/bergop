@@ -9,7 +9,7 @@ import { clientId, startLogin, finishLogin } from './oauth.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
-import { showLanding, splash } from './landing.js';
+import { showLanding, splash, splashSeen } from './landing.js';
 import { VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 
 // ================================================================ opslag
@@ -271,6 +271,17 @@ function makeApi() {
   return new IntervalsApi(state.apiKey, state.settings.athleteId, state.apiToken);
 }
 
+// De pagina gaat weg (herladen, inloggen): verzoeken die daardoor afbreken zijn geen fout.
+let leaving = false;
+window.addEventListener('pagehide', () => { leaving = true; });
+window.addEventListener('pageshow', (e) => {
+  leaving = false;
+  if (!e.persisted) return;
+  // Met de terugknop terug van intervals.icu: de pagina staat er nog zoals hij was.
+  linkMsg = null; render(); renderWizard();
+  if (data.loading) loadData();
+});
+
 async function loadData() {
   api = makeApi();
   if (!api) { data = { ...data, error: null, loadedAt: null }; render(); return; }
@@ -292,6 +303,7 @@ async function loadData() {
     data = { athlete, wellness: wellness || [], acts: acts || [], events: events || [], loadedAt: new Date(), error: null, loading: false };
     if (data.athlete?.name && !state.demo && state.athleteName !== data.athlete.name) { state.athleteName = data.athlete.name; save(); }
   } catch (e) {
+    if (leaving) return;
     data = { ...data, error: e.message || String(e), loading: false };
   }
   actsBy = {};
@@ -663,10 +675,8 @@ function dropExample() {
 
 // Terug naar de landingspagina, zonder nog een keer het openingsscherm.
 function toLanding() {
-  try {
-    sessionStorage.removeItem('bergop.landed'); sessionStorage.setItem('bergop.splash', '1');
-    localStorage.setItem('bergop.splashAt', String(Date.now()));
-  } catch { /* privémodus */ }
+  try { sessionStorage.removeItem('bergop.landed'); } catch { /* privémodus */ }
+  splashSeen(); leaving = true;
   location.href = location.pathname;
 }
 
@@ -2730,6 +2740,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const reloadIfQuiet = () => {
     // Ook niet tijdens het inloggen: de code van intervals.icu werkt maar één keer.
     if (loggingIn || document.querySelector('dialog[open]')) { reloadDue = true; return; }
+    leaving = true;
     location.reload();
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadIfQuiet(); });
@@ -2782,6 +2793,7 @@ if (firstVisit) {
     onDemo: leaveLanding((ev, r) => { useExample(ev, r); tab = 'vandaag'; render(); toast('Demo staat aan, met verzonnen ritten'); }),
     onSkip: leaveLanding(() => { if (!state.demo) openWizard(); }),
   });
-} else if (!returning) splash(); // wie al bezig is: één keer per sessie kort
+} else if (returning) splashSeen(); // terug van het inloggen: geen openingsscherm, ook straks niet
+else splash(); // wie al bezig is: één keer per sessie kort
 document.body.classList.remove('boot'); // vanaf hier staat er iets echts
 lookVersion();

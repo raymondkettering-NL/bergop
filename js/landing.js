@@ -471,13 +471,21 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
 // Kort en krachtig: een renner die afziet en het woord BERGOP. Tik om door te gaan.
 // first = eerste bezoek (iets langer); daarna hooguit één keer per sessie, kort.
 // Herlaadt de app zichzelf voor een nieuwe versie, dan komt het scherm niet meteen nog een keer.
+// Het openingsscherm telt als gezien, ook als het bewust is overgeslagen (bijvoorbeeld bij
+// terugkomst van het inloggen). Anders komt het bij de volgende herlaadbeurt alsnog, over een melding heen.
+export function splashSeen() {
+  try {
+    sessionStorage.setItem('bergop.splash', '1');
+    localStorage.setItem('bergop.splashAt', String(Date.now()));
+  } catch { /* privémodus */ }
+}
+
 export function splash({ first = false } = {}) {
   try {
     const justSeen = Math.abs(Date.now() - Number(localStorage.getItem('bergop.splashAt') || 0)) < 60e3;
     if (justSeen || (!first && sessionStorage.getItem('bergop.splash'))) return Promise.resolve();
-    sessionStorage.setItem('bergop.splash', '1');
-    localStorage.setItem('bergop.splashAt', String(Date.now()));
   } catch { /* privémodus */ }
+  splashSeen();
   const quick = still();
   const word = h('p', { class: 'sp-word', 'aria-hidden': 'true' }, ...'BERGOP'.split('').map((c, i) => h('span', { class: `sp-c c${i}` }, c)));
   const el = h('div', { id: 'splash', class: `splash${first ? ' first' : ''}`, role: 'img', 'aria-label': 'Bergop' },

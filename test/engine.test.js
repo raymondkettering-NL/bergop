@@ -8,6 +8,24 @@ import { VERSION, versionLabel, checkVersion } from '../js/version.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
 const indexText = await (await fetch('../index.html', { cache: 'no-store' })).text();
+// De echte app in een frame: terug van een mislukte login, en daarna herladen. De opslag gaat daarna terug.
+async function afterFailedLogin() {
+  const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
+  const back = () => [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
+  localStorage.clear(); sessionStorage.clear();
+  localStorage.setItem('kbm.v1', JSON.stringify({ settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', eventKm: 200, eventHm: 3000 } }));
+  sessionStorage.setItem('bergop.landed', '1'); sessionStorage.setItem('kbm.wizStep', '1');
+  const f = document.createElement('iframe'); f.src = '../index.html?error=access_denied';
+  const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
+  const doc = () => f.contentDocument;
+  let p = loaded(); document.body.append(f); await p;
+  const first = `${doc().querySelector('.link-msg.bad') ? 'melding' : 'geen melding'}${doc().getElementById('splash') ? ' met' : ' zonder'} openingsscherm`;
+  p = loaded(); f.contentWindow.location.reload(); await p;
+  const reload = doc().getElementById('splash') ? 'openingsscherm' : 'geen openingsscherm';
+  f.remove(); back();
+  return { first, reload };
+}
+const loginError = await afterFailedLogin();
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
 const versions = [
   await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
@@ -637,6 +655,10 @@ t('laden: elk script staat vooraf klaar en in de bewaarde versie', () => {
   const pre = [...indexText.matchAll(/modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
   const shell = [...swText.matchAll(/'(js\/[a-z]+\.js)'/g)].map((m) => m[1]).sort();
   eq(pre.join(), shell.join());
+});
+
+t('openingsscherm: na een mislukte login komt het niet alsnog over de melding heen', () => {
+  eq(loginError.first, 'melding zonder openingsscherm'); eq(loginError.reload, 'geen openingsscherm');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
