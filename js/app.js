@@ -660,11 +660,19 @@ function dropExample() {
   store(); cache.key = '';
 }
 
+// Terug naar de landingspagina, zonder nog een keer het openingsscherm.
+function toLanding() {
+  try {
+    sessionStorage.removeItem('bergop.landed'); sessionStorage.setItem('bergop.splash', '1');
+    localStorage.setItem('bergop.splashAt', String(Date.now()));
+  } catch { /* privémodus */ }
+  location.href = location.pathname;
+}
+
 function stopDemo() {
   if (state.settings.example || !hasGoal()) {
     dropExample();
-    try { sessionStorage.removeItem('bergop.landed'); sessionStorage.setItem('bergop.splash', '1'); } catch { /* privémodus */ }
-    if (!hasLink()) { location.href = location.pathname; return; }
+    if (!hasLink()) { toLanding(); return; }
     tab = 'vandaag'; openWizard(); loadData(); return; // je eigen plan gevonden: de wizard gaat vanzelf dicht
   }
   state.demo = false; save(); cache.key = ''; tab = 'vandaag'; render(); loadData();
@@ -2639,6 +2647,8 @@ function closeWizard() {
   state.wizardDone = true; save();
   const d = document.getElementById('wizard');
   if (d) { d.close(); d.remove(); }
+  // Zonder doel en zonder koppeling is er niets te zien: terug naar het begin.
+  if (!hasLink() && !hasGoal()) toLanding();
 }
 
 function renderWizard() {
@@ -2723,7 +2733,7 @@ else loadData();
 const ownPlan = hasLink() || (state.wizardDone && hasGoal() && !state.settings.example);
 let landed = false;
 try { landed = !!sessionStorage.getItem('bergop.landed'); } catch { /* privémodus */ }
-const firstVisit = !ownPlan && !returning && !landed;
+const firstVisit = !ownPlan && !returning && (!landed || !hasGoal()); // zonder doel altijd de landingspagina
 const leaveLanding = (fn) => (...a) => { try { sessionStorage.setItem('bergop.landed', '1'); } catch { /* privémodus */ } fn(...a); };
 function startFromLanding(ev, r) {
   const s = state.settings;
