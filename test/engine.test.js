@@ -7,6 +7,7 @@ import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
+const indexText = await (await fetch('../index.html', { cache: 'no-store' })).text();
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
 const versions = [
   await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
@@ -630,6 +631,12 @@ t('Marathon: gedaan, advies en overslaan', () => {
 t('versie: gelijk in app en sw.js, en een oude kopie wordt herkend', () => {
   eq(swText.match(/kbm-(\d+)/)?.[1], VERSION); eq(versions, 'ok,nieuw,kopie,kopie');
   eq(['ok', 'nieuw', 'kopie'].map((v) => versionLabel(v)).join('|'), `Versie ${VERSION}|Versie ${VERSION} (lokale kopie)|Versie ${VERSION} (lokale kopie)`);
+});
+
+t('laden: elk script staat vooraf klaar en in de bewaarde versie', () => {
+  const pre = [...indexText.matchAll(/modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
+  const shell = [...swText.matchAll(/'(js\/[a-z]+\.js)'/g)].map((m) => m[1]).sort();
+  eq(pre.join(), shell.join());
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

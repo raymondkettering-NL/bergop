@@ -162,7 +162,14 @@ const PHOTOS = {
   mist: 'img/land/mist.webp',
   afloop: 'img/land/na-afloop.webp',
   stelvio: 'img/land/stelvio.webp',
+  mistM: 'img/land/mist-m.webp',
+  afloopM: 'img/land/na-afloop-m.webp',
+  stelvioM: 'img/land/stelvio-m.webp',
 };
+// Telefoons krijgen een kleinere foto, met alleen het deel dat daar in beeld komt.
+const photo = (name, alt) => h('picture', {},
+  h('source', { media: '(max-width: 500px)', srcset: PHOTOS[`${name}M`] }),
+  h('img', { src: PHOTOS[name], alt, loading: 'lazy', decoding: 'async' }));
 
 // Adres van de kudo-Worker bij Cloudflare (worker/kudo-worker.js). Leeg = geen formulier.
 // Staat het adres erin, zet het dan ook in connect-src van de CSP in index.html.
@@ -396,7 +403,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
       h('div', { class: 'l-cta' }, startBtn(), demoBtn())),
 
     h('section', { class: 'l-photo l-mist' },
-      h('img', { src: PHOTOS.mist, alt: 'Een renner alleen op een natte weg in de mist', loading: 'lazy', decoding: 'async' }),
+      photo('mist', 'Een renner alleen op een natte weg in de mist'),
       h('div', { class: 'l-photo-t' },
         h('h2', { class: 'l-h2' }, 'Half zeven, mist. Je weet precies wat je gaat doen.'))),
     h('section', { class: 'l-band' },
@@ -410,7 +417,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
         profileChart(wo.blocks),) : null),
 
     h('section', { class: 'l-photo l-afloop' },
-      h('img', { src: PHOTOS.afloop, alt: 'Een renner zit uitgeput naast zijn fiets', loading: 'lazy', decoding: 'async' }),
+      photo('afloop', 'Een renner zit uitgeput naast zijn fiets'),
       h('div', { class: 'l-photo-t' },
         h('h2', { class: 'l-h2' }, 'Kapot of geblesseerd? Het plan schakelt terug.'))),
     h('section', { class: 'l-band dark' },
@@ -431,7 +438,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
           h('p', { class: 'l-swap-new' }, 'Rustig Z2, 45 minuten')))),
 
     h('section', { class: 'l-photo l-stelvio' },
-      h('img', { src: PHOTOS.stelvio, alt: 'De haarspeldbochten van de Stelviopas van bovenaf', loading: 'lazy', decoding: 'async' }),
+      photo('stelvio', 'De haarspeldbochten van de Stelviopas van bovenaf'),
       h('div', { class: 'l-photo-t' }, h('h2', { class: 'l-h2' }, 'Zo begin je.'))),
     h('section', { class: 'l-band l-steps-b' },
       h('ol', { class: 'l-steps' },

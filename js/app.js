@@ -682,7 +682,9 @@ function stopDemo() {
 // Zie je een bewaarde kopie in plaats van de nieuwste versie, dan staat dat bovenaan.
 let versionState = 'ok';
 async function lookVersion() {
-  const v = await checkVersion();
+  let v = await checkVersion();
+  // Een nieuwe versie haalt de app meestal zelf op en dan herlaadt hij: pas melden als dat uitblijft.
+  if (v === 'nieuw') { await new Promise((r) => setTimeout(r, 12000)); v = await checkVersion(); }
   if (v === versionState) return;
   versionState = v;
   showVersionNote(); render();
@@ -2781,4 +2783,5 @@ if (firstVisit) {
     onSkip: leaveLanding(() => { if (!state.demo) openWizard(); }),
   });
 } else if (!returning) splash(); // wie al bezig is: één keer per sessie kort
+document.body.classList.remove('boot'); // vanaf hier staat er iets echts
 lookVersion();

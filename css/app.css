@@ -53,6 +53,10 @@ b { font-weight: 600; }
 :focus-visible { outline: 2px solid var(--larch); outline-offset: 2px; }
 
 .sec { margin: 30px 0; }
+/* Tot de app er is: geen lege menubalk die even opflitst. "Laden…" komt pas als het lang duurt. */
+body.boot > #nav { visibility: hidden; }
+body.boot > main { animation: boot-late 0s 1.5s both; }
+@keyframes boot-late { from { visibility: hidden; } to { visibility: visible; } }
 .banner { font-size: 14px; color: var(--slate); margin: 0 0 10px; padding-left: 10px; border-left: 3px solid var(--rule); }
 .banner.demo { border-color: var(--z7); }
 .banner.bad { border-color: var(--bad); color: var(--granite); }
@@ -146,12 +150,16 @@ select.btn { appearance: auto; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 
 .note { font-size: 14px; color: var(--slate); margin: 16px 0 6px; max-width: 60ch; }
-.sched { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+/* Vaste kolommen: kop en waarden staan op dezelfde lijn, en "80 min" breekt nooit af. */
+.sched { width: 100%; max-width: 560px; table-layout: fixed; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
 .sched th { text-align: left; font: 600 16px var(--num); padding: 14px 0 4px; }
 .sched .rep { font: 500 14px var(--text); color: var(--slate); margin-left: 8px; }
-.sched td { padding: 6px 0; border-top: 1px solid #1f2a2c12; }
+.sched td { padding: 6px 0; border-top: 1px solid #1f2a2c12; white-space: nowrap; }
 .sched tr.in-rep td:first-child { box-shadow: inset 2px 0 0 var(--rule); }
-.sched .sw { width: 26px; padding-left: 8px; }
+.sched .sw { padding-left: 8px; }
+.sched thead th:nth-child(1) { width: 26px; }
+.sched thead th:nth-child(2) { width: 70px; }
+.sched thead th:nth-child(4) { width: 104px; }
 .sched .num { font-family: var(--num); font-size: 17px; }
 .sched .w { text-align: right; color: var(--slate); }
 pre.text { white-space: pre-wrap; font: inherit; font-size: 15px; margin: 14px 0 0; color: var(--granite); }
@@ -625,8 +633,9 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
   nav button.on { background: #ffffff12; }
 }
 @media (prefers-color-scheme: dark) { .f3.warn .f3-v { color: var(--warn); } }
-.sched thead th { font: 600 12px var(--text); color: var(--slate); padding: 4px 0 6px; border-bottom: 1px solid var(--rule); }
-.sched thead th.num { text-align: right; }
+.sched thead th { font: 600 12px/1.35 var(--text); color: var(--slate); padding: 4px 0 6px; border-bottom: 1px solid var(--rule); vertical-align: bottom; }
+.sched thead th:nth-child(3) { padding-right: 12px; }
+.sched thead th.w { text-align: right; }
 .advice .effect { margin: 10px 0 0; font-size: 15px; }
 .os-h { font: 600 15px var(--num); margin: 6px 0 12px; color: var(--slate); }
 .os-h ~ .os-h { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); }
