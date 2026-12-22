@@ -4,7 +4,7 @@ import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
-import { VERSION, checkVersion } from '../js/version.js';
+import { VERSION, versionLabel, checkVersion } from '../js/version.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
@@ -629,6 +629,7 @@ t('Marathon: gedaan, advies en overslaan', () => {
 
 t('versie: gelijk in app en sw.js, en een oude kopie wordt herkend', () => {
   eq(swText.match(/kbm-(\d+)/)?.[1], VERSION); eq(versions, 'ok,nieuw,kopie,kopie');
+  eq(['ok', 'nieuw', 'kopie'].map((v) => versionLabel(v)).join('|'), `Versie ${VERSION}|Versie ${VERSION} (lokale kopie)|Versie ${VERSION} (lokale kopie)`);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

@@ -10,7 +10,7 @@ import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash } from './landing.js';
-import { VERSION, VERSION_NOTE, checkVersion } from './version.js';
+import { VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 
 // ================================================================ opslag
 
@@ -690,6 +690,7 @@ async function lookVersion() {
 function showVersionNote() {
   const el = document.getElementById('l-version');
   if (!el) return;
+  document.getElementById('l-vnr').textContent = versionLabel(versionState);
   el.textContent = VERSION_NOTE[versionState] || '';
   el.hidden = !el.textContent;
 }
@@ -913,7 +914,7 @@ function signature() {
     svgEl('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
       svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
     h('p', {}, 'Gemaakt door Ketje, samen met Claude'),
-    h('p', { class: 'sig-v' }, `Versie ${VERSION}`));
+    h('p', { class: 'sig-v' }, versionLabel(versionState)));
 }
 
 // Wie de app kreeg toen "rug" nog de standaard was en zijn rug nooit invulde, krijgt één keer

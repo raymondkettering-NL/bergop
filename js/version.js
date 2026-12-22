@@ -15,6 +15,9 @@ export async function checkVersion(fetchFn = fetch) {
   }
 }
 
+// Onderaan de app en de landingspagina.
+export const versionLabel = (state = 'ok') => `Versie ${VERSION}${state === 'ok' ? '' : ' (lokale kopie)'}`;
+
 export const VERSION_NOTE = {
   nieuw: 'Er is een nieuwere versie van Bergop. Ververs de pagina om hem op te halen.',
   kopie: `Je ziet een bewaarde kopie van Bergop (versie ${VERSION}), want de site is nu niet bereikbaar. Er kan een nieuwere versie zijn. Ververs als je weer verbinding hebt.`,

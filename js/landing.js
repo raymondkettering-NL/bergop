@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, PHASES, season, generateWeek } from './engine.js';
 import { make, fmtHours } from './workouts.js';
 import { EVENTS } from './events.js';
 import { h, s as svg, profileChart } from './ui.js';
-import { VERSION } from './version.js';
+import { versionLabel } from './version.js';
 
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -448,7 +448,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
 
     h('footer', { class: 'l-foot' },
       h('p', {}, h('a', { href: 'privacy.html' }, 'Privacy')),
-      h('p', {}, `Versie ${VERSION}`),
+      h('p', { id: 'l-vnr' }, versionLabel()),
       h('p', { class: 'l-credit' }, "Foto's: Angel Santos, Luca J, Anton Savinov en jean wimmerlin, via Unsplash.")));
 
   document.body.append(page);
