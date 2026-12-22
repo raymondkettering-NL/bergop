@@ -8,6 +8,13 @@ import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
+// Klopt een controlegetal niet, dan komt geen enkele telefoon meer bij: draai tools/stamp.sh.
+const wrongSums = (await Promise.all([...swText.matchAll(/^ {2}'([^']+)': '([0-9a-f]*)'/gm)].map(async ([, f, sum]) => {
+  const bytes = await (await fetch(`../${f}?vers=${Date.now()}`, { cache: 'no-store' })).arrayBuffer();
+  const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+  return hex === sum ? null : f;
+}))).filter(Boolean);
+const imported = [...(await (await fetch('../js/app.js', { cache: 'no-store' })).text()).matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => `js/${m[1]}`);
 const indexText = await (await fetch('../index.html', { cache: 'no-store' })).text();
 // De echte app in een frame: terug van een mislukte login, en daarna herladen. De opslag gaat daarna terug.
 async function afterFailedLogin() {
@@ -736,6 +743,11 @@ t('Marathon: gedaan, advies en overslaan', () => {
   const p = runPlans(runGoal(42.2))[1]; const q = p.days.find((d) => d.sessions.some((x) => ['runint', 'runtempo', 'runmp'].includes(x.spec.fn)));
   const plan = planSkip(p.days, q.date, p.days[0].date);
   ok(plan && plan.changes[q.date].ride === null, 'overslaan');
+});
+
+t('versie: controlegetallen in sw.js kloppen en alle modules staan erin', () => {
+  eq(wrongSums.join(), '');
+  eq(imported.filter((f) => !swText.includes(`'${f}': '`)).join(), '');
 });
 
 t('versie: gelijk in app en sw.js, en een oude kopie wordt herkend', () => {

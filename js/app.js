@@ -10,7 +10,7 @@ import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash, splashSeen } from './landing.js';
-import { VERSION_NOTE, versionLabel, checkVersion } from './version.js';
+import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { installBar } from './install.js';
 
 // ================================================================ opslag
@@ -769,8 +769,11 @@ async function lookVersion() {
 }
 // Haalt de nieuwe versie op en herlaadt pas als die binnen is: verversen alleen toont anders de bewaarde versie.
 async function updateNow(ev) {
-  if (ev?.currentTarget) { ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Bezig…'; }
+  const btn = ev?.currentTarget;
+  if (btn) { btn.disabled = true; btn.textContent = 'Bezig…'; }
+  let ready = !('serviceWorker' in navigator);
   try {
+    const before = await caches.keys();
     const reg = await navigator.serviceWorker.getRegistration();
     await reg?.update();
     const sw = reg?.installing || reg?.waiting;
@@ -780,7 +783,16 @@ async function updateNow(ev) {
         sw.addEventListener('statechange', look); look(); setTimeout(done, 20000);
       });
     }
-  } catch { /* dan gewoon herladen */ }
+    // Gelukt als er een andere bewaarde versie staat, of als er niets bewaard was.
+    const now = (await caches.keys()).filter((k) => k.startsWith('kbm-'));
+    ready ||= !now.length || now.some((k) => !before.includes(k)) || !now.includes(`kbm-${VERSION}`);
+  } catch { /* geen verbinding of nog niet alles binnen */ }
+  if (!ready) {
+    // Vlak na een publicatie staan nog niet alle bestanden klaar; herladen geeft dan de oude versie.
+    if (btn) { btn.disabled = false; btn.textContent = 'Bijwerken'; }
+    toast('De nieuwe versie staat nog niet helemaal klaar. Probeer het over tien minuten opnieuw.', true);
+    return;
+  }
   leaving = true;
   location.reload();
 }

@@ -1,17 +1,53 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-66';
-const SHELL = [
-  './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
-  'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js', 'js/events.js', 'js/landing.js', 'js/version.js', 'js/install.js', 'css/landing.css',
-  'assets/fonts/sofia-sans-extra-condensed-latin.woff2', 'img/land/afzien-m.webp',
-];
-const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.registration.scope).href));
+const VERSION = 'kbm-67';
+// Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
+const SHELL = {
+  './': 'a939ba43d18c',
+  'index.html': 'a939ba43d18c',
+  'css/app.css': '85b14cb211f4',
+  'manifest.webmanifest': '080a3a419bbf',
+  'icon.svg': '56f454b99b79',
+  'icon-180.png': '305430ca6265',
+  'icon-512.png': 'd38c0b38153a',
+  'js/app.js': 'c17c09b10dc0',
+  'js/engine.js': 'f06c66a8ba5d',
+  'js/workouts.js': '90424ca249ff',
+  'js/api.js': '891956064966',
+  'js/dates.js': '6c9d5dca2fed',
+  'js/ui.js': 'dc3c2ec3d1f4',
+  'js/analysis.js': 'e82275f9f7b2',
+  'js/oauth.js': 'cebb57946856',
+  'js/events.js': 'effa0372785f',
+  'js/landing.js': '0b672051c16a',
+  'js/version.js': 'e4d15168b839',
+  'js/install.js': 'a35d75daac39',
+  'css/landing.css': '2df6a3841646',
+  'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
+  'img/land/afzien-m.webp': '2b2298f6b531',
+};
+const SHELL_URLS = new Set(Object.keys(SHELL).map((u) => new URL(u, self.registration.scope).href));
+
+// GitHub bewaart elk bestand los, tot tien minuten. Vlak na een publicatie kan sw.js dus nieuw zijn
+// en de rest nog oud. Klopt één controlegetal niet, dan gaat de update niet door: de oude versie
+// blijft heel, en de browser probeert het bij de volgende keer kijken opnieuw.
+async function fetchExact(path) {
+  const req = new Request(path, { cache: 'reload' }); // echt van de site, niet uit het geheugen van de browser
+  const res = await fetch(req);
+  const sum = await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer());
+  const hex = [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+  if (!res.ok || hex !== SHELL[path]) throw new Error(`nog niet de nieuwe versie: ${path}`);
+  return [req, res];
+}
 
 self.addEventListener('install', (e) => {
-  // reload: echt van de site, niet uit het geheugen van de browser. Zo horen alle bestanden bij elkaar.
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const all = await Promise.all(Object.keys(SHELL).map(fetchExact)); // eerst alles goed, dan pas bewaren
+    const c = await caches.open(VERSION);
+    await Promise.all(all.map(([req, res]) => c.put(req, res)));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (e) => {

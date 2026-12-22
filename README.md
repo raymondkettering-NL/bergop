@@ -96,3 +96,9 @@ Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscher
 Tikken op de widget opent de browser: iOS laat een widget geen beginscherm-app openen. Wil je dat wel, zet Bergop dan op je beginscherm en vul bij de widget als Parameter `app` in. De widget opent dan `webapp://bergop.cc/`; Apple beschrijft dat adres niet. Werkt het niet, maak dan in Opdrachten een opdracht met de taak "Open URL's" en dat adres, en vul de naam van die opdracht in als Parameter.
 
 iOS bepaalt zelf wanneer de widget ververst, meestal een paar keer per uur. Zonder internet laat hij de laatst opgehaalde versie zien.
+
+## Een nieuwe versie publiceren
+
+1. Verhoog het nummer in `js/version.js` en `sw.js`.
+2. Draai `sh tools/stamp.sh`. Dat zet in `sw.js` van elk app-bestand een controlegetal. GitHub bewaart bestanden tot tien minuten, dus vlak na het publiceren kan een telefoon oude en nieuwe bestanden door elkaar krijgen. Klopt een getal niet, dan houdt de app de oude versie en probeert hij het later opnieuw.
+3. Open `test/index.html`: een test controleert het nummer en de controlegetallen.
