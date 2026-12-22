@@ -307,7 +307,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     const b = h('button', { class: `l-btn primary ${cls || ''}`, onclick: close(onStart) });
     goBtns.push(b); return b;
   };
-  const demoBtn = () => h('button', { class: 'l-btn ghost', onclick: close(onDemo) }, 'Bekijk eerst de demo');
+  const demoBtn = (cls = '') => h('button', { class: `l-btn ghost ${cls}`, onclick: close(onDemo) }, 'Bekijk eerst de demo');
 
   const drawChips = () => {
     chips.replaceChildren(...list.map((e) => h('button', {
@@ -453,7 +453,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
 
     h('section', { class: 'l-close' },
       h('h2', { class: 'l-h1' }, 'Op naar de top.'),
-      h('div', { class: 'l-cta' }, startBtn('big'), demoBtn())),
+      h('div', { class: 'l-cta' }, startBtn('big'), demoBtn('big'))),
 
     h('footer', { class: 'l-foot' },
       h('p', {}, h('a', { href: 'privacy.html' }, 'Privacy')),
