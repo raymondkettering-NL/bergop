@@ -450,6 +450,14 @@ function lock(d, fam) {
   return w;
 }
 
+// iOS opent een gewone link uit een widget altijd in de browser, nooit in de app op je beginscherm.
+// Vul je bij de widget een Parameter in, dan start tikken de opdracht met die naam in de app
+// Opdrachten. Die opdracht opent de beginscherm-app. Zonder Parameter blijft het de browser.
+function tapUrl() {
+  const name = String(args.widgetParameter || '').trim();
+  return name ? `shortcuts://run-shortcut?name=${encodeURIComponent(name)}` : CONFIG.appUrl;
+}
+
 // ---- starten ------------------------------------------------------------------------
 // Het laadscript (bergop-loader.js) haalt dit bestand op en roept main() aan,
 // eventueel met eigen instellingen: main({ eventDate: '2027-07-03', countdownTo: 'de Ventoux' }).
@@ -463,7 +471,7 @@ async function main(opts = {}) {
     if (problem || data.login) { await askLogin(problem); Script.complete(); return; }
   } else data = await load();
   const widget = fam.startsWith('accessory') ? lock(data, fam) : home(data, fam);
-  if (data.login) widget.url = URLScheme.forRunningScript(); // tikken opent het script, dat om inloggen vraagt
+  widget.url = data.login ? URLScheme.forRunningScript() : tapUrl(); // zonder inlog: tikken opent het script, dat om inloggen vraagt
   if (config.runsInWidget) Script.setWidget(widget);
   else await widget.presentMedium();
   Script.complete();

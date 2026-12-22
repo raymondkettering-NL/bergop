@@ -77,7 +77,7 @@ const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins
 
 // De widget in een nagebootste Scriptable: inloggen, terugkomen, gegevens ophalen.
 const widgetText = await (await fetch('../widget/bergop-widget.js', { cache: 'no-store' })).text();
-async function runWidget({ store = {}, query = {}, inWidget = false, family = 'medium', reply = () => ({ json: [] }), choose = 0, opts } = {}) {
+async function runWidget({ store = {}, query = {}, inWidget = false, family = 'medium', reply = () => ({ json: [] }), choose = 0, param = null, opts } = {}) {
   const seen = { texts: [], alerts: [], opened: [], calls: [], url: null };
   const bag = () => new Proxy(function f() {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 1 : k in t ? t[k] : bag()), set: (t, k, v) => { t[k] = v; return true; }, apply: () => bag(), construct: () => bag() });
   const stack = () => ({ addStack: stack, addText: (s) => { seen.texts.push(s); return bag(); }, addSpacer() {}, addImage: bag, layoutVertically() {}, centerAlignContent() {}, bottomAlignContent() {}, setPadding() {}, presentMedium: async () => {} });
@@ -85,7 +85,7 @@ async function runWidget({ store = {}, query = {}, inWidget = false, family = 'm
   const g = {
     Keychain: { contains: (k) => k in store, get: (k) => store[k], set: (k, v) => { store[k] = v; }, remove: (k) => { delete store[k]; } },
     config: { runsInWidget: inWidget, runsInApp: !inWidget, widgetFamily: inWidget ? family : undefined },
-    args: { queryParameters: query },
+    args: { queryParameters: query, widgetParameter: param },
     UUID: { string: () => crypto.randomUUID().toUpperCase() },
     Data: { fromString: (s) => ({ toBase64String: () => b64(new TextEncoder().encode(s)) }), fromBytes: (a) => ({ toBase64String: () => b64(a) }) },
     Alert: class { addAction() {} addCancelAction() {} async present() { seen.alerts.push(`${this.title}: ${this.message}`); return choose; } },
@@ -116,6 +116,8 @@ const wOther = await runWidget({ store: { ...wLogin.store }, query: { code: 'c',
 const wNone = await runWidget({ inWidget: true, store: { 'bergop.intervals.key': 'oud' } });
 const wRevoked = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: () => ({ status: 401, json: { error: 'x' } }) });
 const wDown = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => { throw new Error('offline'); } });
+const wIn = { inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: wReply };
+const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'Bergop' })].map((w) => w.url);
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
 const versions = [
   await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
@@ -774,6 +776,10 @@ t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonde
   for (const w of [wNone, wRevoked]) { ok(w.texts.some((x) => /in te loggen/.test(x)), w.texts.join('|')); eq(w.url, 'scriptable:///run/Bergop'); }
   eq(wNone.calls.length, 0);
   ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
+});
+
+t('widget: tikken opent de browser, of met een Parameter de opdracht die de app opent', () => {
+  eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop');
 });
 
 t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {
