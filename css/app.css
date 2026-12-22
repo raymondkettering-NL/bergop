@@ -705,3 +705,9 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .install.plain { border: 0; padding: 0; }
 .install.on-land { margin: 14px 20px 0; }
 main > .install { margin: 0 0 14px; }
+dialog.sheet .stack { display: grid; gap: 10px; margin-top: 16px; }
+/* Gekozen tocht: de keuzelijsten zijn dicht. */
+.pick-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; }
+.pick-done p { margin: 0; display: grid; gap: 2px; }
+.pick-done .btn { flex: none; }
+.code-line { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }

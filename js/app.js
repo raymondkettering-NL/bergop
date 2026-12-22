@@ -128,6 +128,9 @@ const CLOUD_DATE = '2000-01-01';
 const CLOUD_EXT = 'kbm-state';
 const LOCAL_ONLY = ['apiKey', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId'];
 let pushTimer = null;
+let pushing = null; // het bewaren dat nu bezig is: wissen wacht daarop
+// Ook aan de inhoud te herkennen, voor het geval intervals.icu het external_id weglaat.
+const isStateNote = (e) => e.external_id === CLOUD_EXT || (e.category === 'NOTE' && /"settings":\{|"wipedAt":\d/.test(e.description || ''));
 // Lokaal testen raakt je echte bewaarde stand niet, tenzij een test het bewust aanzet.
 const hasLink = () => !!(state.apiKey || state.apiToken);
 const cloudOff = () => ['localhost', '127.0.0.1'].includes(location.hostname) && !sessionStorage.getItem('kbm.cloudtest');
@@ -149,7 +152,11 @@ function schedulePush() {
   pushTimer = setTimeout(pushState, 2500);
 }
 
-async function pushState() {
+function pushState() {
+  pushing = doPush().finally(() => { pushing = null; });
+  return pushing;
+}
+async function doPush() {
   pushTimer = null;
   if (cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings)) return;
   const body = {
@@ -169,41 +176,49 @@ async function pushState() {
 // Haalt de bewaarde stand op. Geeft true als die nieuwer was en is overgenomen.
 async function pullState() {
   if (cloudOff() || state.demo || !api) return false;
-  // Met een sleutel of via inloggen gemaakt: ook aan de inhoud te herkennen, voor het geval
-  // het external_id ontbreekt. Staan er meer, dan telt de nieuwste met een echt plan.
+  // Staan er meer, dan telt de nieuwste met een echt plan.
   let found = [];
   try {
     found = ((await api.events(CLOUD_DATE, CLOUD_DATE)) || [])
-      .filter((e) => e.external_id === CLOUD_EXT || (e.category === 'NOTE' && /"settings":\{/.test(e.description || '')))
+      .filter(isStateNote)
       .map((e) => {
         const desc = e.description || '';
         try { return { id: e.id, st: JSON.parse(desc.slice(desc.indexOf('{'))) }; } catch { return { id: e.id, st: null }; }
       });
   } catch { return false; }
-  const best = found.filter((x) => realPlan(x.st?.settings)).sort((a, b) => (b.st.updatedAt || 0) - (a.st.updatedAt || 0))[0];
+  // Elk plan onthoudt wanneer er voor het laatst gewist is (wipedAt). Een plan van vóór de laatste
+  // keer wissen telt nooit meer mee, ook niet als een ander apparaat daarna nog iets bewaarde.
+  const wipedAt = Math.max(0, ...found.map((x) => x.st?.wipedAt || 0));
+  const best = found.filter((x) => realPlan(x.st?.settings) && (x.st.wipedAt || 0) >= wipedAt).sort((a, b) => (b.st.updatedAt || 0) - (a.st.updatedAt || 0))[0];
   state.cloudId = (best || found[0])?.id || null;
   const remote = best?.st || null;
   const first = !state.cloudSeen;
+  // Net ingelogd en er staat al een plan: jij kiest. Tot je kiest wordt er niets bewaard of overgenomen.
+  if (first && remote && !(await askFoundPlan(remote))) return 'nieuw';
+  if (signedOut) return false;
   state.cloudSeen = true;
-  // Op een ander apparaat alles gewist, na de laatste wijziging hier: dan ook hier opnieuw beginnen.
-  // Zonder deze markering zou dit apparaat het oude plan weer terugzetten.
-  const wipedAt = Math.max(0, ...found.map((x) => x.st?.wipedAt || 0));
-  if (!remote && !first && wipedAt > (state.updatedAt || 0)) {
+  // Op een ander apparaat gewist: dan ook hier opnieuw beginnen. Een stand van vóór versie 67
+  // weet niet wanneer er gewist is; daar beslist de laatste wijziging.
+  const wipedLater = !first && wipedAt > (state.wipedAt ?? state.updatedAt ?? 0);
+  if (!remote && wipedLater) {
     const { cloudId } = state;
     dropExample();
-    Object.assign(state, { cloudSeen: true, cloudId });
+    Object.assign(state, { cloudSeen: true, cloudId, wipedAt });
     store();
     return 'gewist';
   }
-  if (!remote || (!first && (remote.updatedAt || 0) <= (state.updatedAt || 0))) {
+  const mineNewer = (state.wipedAt || 0) > wipedAt || (remote?.updatedAt || 0) <= (state.updatedAt || 0);
+  if (!remote || (!first && !wipedLater && mineNewer)) {
+    state.wipedAt = Math.max(state.wipedAt || 0, wipedAt);
     store();
-    if (!remote || (state.updatedAt || 0) > (remote.updatedAt || 0)) schedulePush();
+    if (!remote || (state.updatedAt || 0) > (remote.updatedAt || 0) || (state.wipedAt || 0) > (remote.wipedAt || 0)) schedulePush();
     return false;
   }
   const keep = Object.fromEntries(LOCAL_ONLY.map((k) => [k, state[k]]));
   const next = { ...freshState(), ...remote, ...keep };
   next.settings = { ...DEFAULT_SETTINGS, ...(remote.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(remote.settings?.avail || {}) } };
   fixKitz(next.settings);
+  next.wipedAt = wipedAt;
   state = fixInjury(next);
   store();
   cache.key = '';
@@ -312,7 +327,9 @@ async function loadData() {
   // Eerst de bewaarde stand: misschien heb je op een ander apparaat iets veranderd.
   const pulled = await pullState();
   if (signedOut) return;
-  if (pulled) {
+  if (pulled === 'nieuw') {
+    if (!wiz) openWizard(); // anders loopt de wizard gewoon door
+  } else if (pulled) {
     api = makeApi();
     if (wiz) closeWizard();
     toast(pulled === 'gewist' ? 'Je plan is op een ander apparaat gewist. Kies een nieuw doel.' : 'Je plan is opgehaald uit je intervals.icu-account');
@@ -625,13 +642,16 @@ function toast(text, bad = false) {
 // Het veld waar je op stond krijgt de focus terug (zelfde volgorde = zelfde veld).
 const FOCUSABLE = 'input, select, textarea, button, a[href], summary';
 let renderedTab = null;
+const touch = () => matchMedia('(pointer: coarse)').matches;
 function keepPlace(root, build) {
   const all = [...root.querySelectorAll(FOCUSABLE)];
   const idx = all.indexOf(document.activeElement);
   const open = [...root.querySelectorAll('details')].map((d) => d.open);
   build();
   [...root.querySelectorAll('details')].forEach((d, i) => { if (open[i]) d.open = true; });
-  if (idx >= 0) root.querySelectorAll(FOCUSABLE)[idx]?.focus({ preventScroll: true });
+  const el = idx >= 0 ? root.querySelectorAll(FOCUSABLE)[idx] : null;
+  // Op een iPhone klapt een keuzelijst open zodra hij de focus krijgt. Daar dus niet doen.
+  if (el && !(el.tagName === 'SELECT' && touch())) el.focus({ preventScroll: true });
 }
 
 function render() {
@@ -721,32 +741,69 @@ async function logout() {
   forgetDevice();
 }
 
-// Alles wissen: ook wat Bergop in je intervals.icu-account heeft gezet. Lukt dat niet,
-// dan blijft alles staan; anders haalt de app bij het inloggen het oude plan weer op.
+// Haalt weg wat Bergop in je intervals.icu-account heeft gezet: de geplande trainingen vanaf
+// vandaag en je plan. Er blijft één notitie met het moment van wissen, voor je andere apparaten.
+async function wipeCloud() {
+  clearTimeout(pushTimer);
+  await pushing; // anders zet een bewaaractie die nog loopt het oude plan terug
+  const real = new IntervalsApi(state.apiKey, state.settings.athleteId, state.apiToken);
+  const drop = async (e) => { try { await real.deleteEvent(e.id); } catch (err) { if (err.status !== 404) throw err; } };
+  const t = localToday();
+  for (const e of ((await real.events(t, addDays(t, 400))) || []).filter(isMine)) await drop(e);
+  const [keep, ...rest] = ((await real.events(CLOUD_DATE, CLOUD_DATE)) || []).filter(isStateNote);
+  const wipedAt = Date.now();
+  const mark = {
+    category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT, name: 'Bergop: gewist',
+    description: `Je plan in Bergop is gewist. Deze notitie laat dat aan je andere apparaten weten.\n\n${JSON.stringify({ wipedAt })}`,
+  };
+  const made = keep ? await real.updateEvent(keep.id, mark) : await real.createEvent(mark);
+  for (const e of rest) await drop(e);
+  return { wipedAt, cloudId: keep?.id || made?.id || null };
+}
+
+// Alles wissen. Lukt het in intervals.icu niet, dan blijft ook hier alles staan.
 async function wipeAll() {
   if (hasLink() && !cloudOff()) {
-    clearTimeout(pushTimer);
     api = null; // een kalendersynchronisatie die nog loopt, zet niets meer terug
-    const real = new IntervalsApi(state.apiKey, state.settings.athleteId, state.apiToken);
-    const t = localToday();
-    for (const e of ((await real.events(t, addDays(t, 400))) || []).filter(isMine)) {
-      try { await real.deleteEvent(e.id); } catch (err) { if (err.status !== 404) throw err; }
-    }
-    const notes = ((await real.events(CLOUD_DATE, CLOUD_DATE)) || [])
-      .filter((e) => e.external_id === CLOUD_EXT || (e.category === 'NOTE' && /"settings":\{/.test(e.description || '')));
-    // De eerste notitie wordt een markering, zodat je andere apparaten weten dat er gewist is.
-    for (const [i, e] of notes.entries()) {
-      if (i) await real.deleteEvent(e.id);
-      else {
-        await real.updateEvent(e.id, {
-          category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT, name: 'Bergop: gewist',
-          description: `Je plan in Bergop is gewist. Deze notitie laat dat aan je andere apparaten weten.\n\n${JSON.stringify({ wipedAt: Date.now() })}`,
-        });
-      }
-    }
+    await wipeCloud();
   }
   forgetDevice();
 }
+
+// Na het inloggen staat er al een plan in je account. Geeft true als je daarmee verdergaat, en
+// false als je een nieuw plan maakt; het oude is dan gewist.
+function askFoundPlan(remote) {
+  const s = remote.settings;
+  return new Promise((done) => {
+    const msg = h('p', { class: 'link-msg bad', role: 'alert', hidden: true });
+    const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'found-t' });
+    const close = (v) => { d.close(); d.remove(); done(v); };
+    const fresh = h('button', { class: 'btn', onclick: async () => {
+      msg.hidden = true; fresh.disabled = true; keep.disabled = true; fresh.textContent = 'Oude plan wissen…';
+      try {
+        const { wipedAt, cloudId } = await wipeCloud();
+        Object.assign(state, { wipedAt, cloudId, cloudSeen: true, sync: {} });
+        save(); close(false);
+      } catch (err) {
+        fresh.disabled = false; keep.disabled = false; fresh.textContent = 'Nieuw plan maken';
+        msg.textContent = `Het oude plan wissen lukte niet. ${errorText(err.message)}`; msg.hidden = false;
+      }
+    } }, 'Nieuw plan maken');
+    const keep = h('button', { class: 'btn primary', onclick: () => close(true) }, 'Verder met dit plan');
+    d.append(h('h2', { id: 'found-t' }, 'Je hebt al een plan'),
+      h('p', {}, `In je intervals.icu-account staat een plan voor ${s.eventName || s.eventShort || 'je tocht'} op ${dateFull(s.eventDate)} ${s.eventDate.slice(0, 4)}.`),
+      h('p', { class: 'muted small' }, 'Maak je een nieuw plan, dan wist de app het oude: je instellingen, check-ins en de geplande trainingen van Bergop vanaf vandaag. Je ritten blijven staan. Dit kan niet ongedaan worden gemaakt.'),
+      msg, h('div', { class: 'stack' }, keep, fresh));
+    d.addEventListener('cancel', (e) => e.preventDefault()); // eerst kiezen
+    document.body.append(d); d.showModal();
+  });
+}
+
+// Uitgelogd of gewist in een ander tabblad: dit tabblad mag de oude stand niet terugschrijven.
+addEventListener('storage', (e) => {
+  if (signedOut || (e.key !== STORE && e.key !== null) || localStorage.getItem(STORE)) return;
+  signedOut = true; clearTimeout(pushTimer); toLanding();
+});
 
 function stopDemo() {
   if (state.settings.example || !hasGoal()) {
@@ -2027,22 +2084,17 @@ const infoBtn = (key) => h('button', {
   onclick: (e) => { e.preventDefault(); e.stopPropagation(); infoDialog(key); },
 }, infoIcon());
 
-// Widget: het laadscript met één tik op je klembord. De tekst halen we vooraf op,
-// want Safari staat kopiëren alleen toe direct bij de tik.
-let loaderText = null;
+// Widget: de regel voor Scriptable met één tik op je klembord.
+// Eén regel; widget/start.js zet daarna zelf het laadscript neer.
+const WIDGET_LINE = "await eval(await new Request('https://bergop.cc/widget/start.js').loadString())";
 function partWidget() {
-  if (loaderText == null) {
-    loaderText = '';
-    fetch('widget/bergop-loader.js').then((r) => (r.ok ? r.text() : '')).then((t) => { loaderText = t; }).catch(() => { loaderText = null; });
-  }
   const msg = h('p', { class: 'link-msg ok', role: 'status', hidden: true });
   const copy = async () => {
-    if (!loaderText) { msg.textContent = 'Het script is nog niet geladen. Probeer het zo nog eens.'; msg.className = 'link-msg bad'; msg.hidden = false; return; }
     try {
-      await navigator.clipboard.writeText(loaderText);
+      await navigator.clipboard.writeText(WIDGET_LINE);
       msg.textContent = 'Gekopieerd. Plak het nu in Scriptable.'; msg.className = 'link-msg ok';
     } catch {
-      msg.textContent = 'Kopiëren lukte niet. Open het script via de link hieronder.'; msg.className = 'link-msg bad';
+      msg.textContent = 'Kopiëren lukte niet. Houd de regel hieronder ingedrukt en kies Kopieer.'; msg.className = 'link-msg bad';
     }
     msg.hidden = false;
   };
@@ -2052,8 +2104,9 @@ function partWidget() {
       h('li', {}, h('p', { class: 'strong' }, 'Installeer Scriptable'),
         h('p', { class: 'muted small' }, 'Gratis, uit de App Store.'),
         h('a', { class: 'btn', href: 'https://apps.apple.com/app/scriptable/id1405459188', target: '_blank', rel: 'noopener' }, 'Scriptable in de App Store')),
-      h('li', {}, h('p', { class: 'strong' }, 'Kopieer het laadscript'),
-        h('button', { type: 'button', class: 'btn primary', onclick: copy }, 'Kopieer het laadscript'), msg),
+      h('li', {}, h('p', { class: 'strong' }, 'Kopieer deze regel'),
+        h('p', { class: 'code-line' }, WIDGET_LINE),
+        h('button', { type: 'button', class: 'btn primary', onclick: copy }, 'Kopieer de regel'), msg),
       h('li', {}, h('p', { class: 'strong' }, 'Plak het in Scriptable'),
         h('p', { class: 'muted small' }, 'Tik op + voor een nieuw script, of open je bestaande script en haal de oude tekst weg. Houd het lege scherm ingedrukt, kies Plakken, noem het script Bergop en tik op afspelen.')),
       h('li', {}, h('p', { class: 'strong' }, 'Log in met intervals.icu'),
@@ -2063,7 +2116,7 @@ function partWidget() {
       h('li', {}, h('p', { class: 'strong' }, 'Laat de widget de app openen'),
         h('p', { class: 'muted small' }, 'Mag je overslaan. iOS opent een widget anders in de browser, ook als Bergop op je beginscherm staat.'),
         h('p', { class: 'muted small' }, 'Zet Bergop eerst op je beginscherm. Houd dan de widget ingedrukt, kies Wijzig widget en vul bij Parameter in: app.'))),
-    h('p', { class: 'small muted' }, 'Lukt kopiëren niet? ', h('a', { href: 'widget/bergop-loader.js', target: '_blank', rel: 'noopener' }, 'Open het script'), '.'),
+
     h('h3', { class: 'os-h' }, 'Android'),
     h('ol', { class: 'link-steps' },
       h('li', {}, h('p', { class: 'strong' }, 'Kopieer je agenda-link op intervals.icu'),
@@ -2231,9 +2284,12 @@ function partLink() {
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
           h('p', { class: 'muted small' }, `Je ritten komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: ${state.apiToken ? 'daar log je ook in met intervals.icu' : 'daar koppel je alleen dezelfde sleutel'}.`))),
       msg,
+      state.apiToken ? h('p', { class: 'muted small' }, 'Een ander account gebruiken? Log hier uit en ook op intervals.icu, en log daarna opnieuw in.') : null,
       h('div', { class: 'row wrap' },
         h('button', { class: 'btn', onclick: (e) => { e.currentTarget.disabled = true; logout(); } }, 'Uitloggen'),
-        h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, clientId() ? 'Ander account' : 'Andere sleutel'),
+        state.apiToken
+          ? (data.error ? h('button', { class: 'btn', onclick: login }, 'Opnieuw inloggen') : null)
+          : h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, clientId() ? 'Anders koppelen' : 'Andere sleutel'),
         h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); return; } state.demo = true; save(); loadData(); } }, 'Demo aan')),
     ];
   }
@@ -2251,7 +2307,7 @@ function partLink() {
   };
   const msgEl = h('p', { class: `link-msg${linkMsg?.bad ? ' bad' : ' ok'}`, role: 'status', hidden: !linkMsg }, linkMsg?.text || '');
   const ext = (href, label) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, label);
-  const second = linked ? h('button', { class: 'btn', onclick: () => { linkForm = false; linkMsg = null; render(); } }, 'Annuleren')
+  const second = linked ? h('button', { class: 'btn', onclick: () => { linkForm = false; linkMsg = null; render(); } }, 'Terug')
     : h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); toast('Demo staat aan, met een voorbeelddoel'); return; } state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo');
   const stepAccount = h('li', {},
     h('p', { class: 'strong' }, 'Maak een gratis account op intervals.icu'),
@@ -2323,29 +2379,40 @@ const evDate = (ev) => `${dateNice(ev.date)}${ev.confirmed ? '' : ', datum nog n
 const pickOpen = { goal: -1, mid: -1 }; // welke tocht staat open om een afstand te kiezen
 
 // show(x): false = niet tonen, een tekst = tonen met die opmerking erachter.
-function eventPicker(slot, onPick, show = () => true) {
-  const i = pickOpen[slot];
+// cur: de tocht die al gekozen is; die blijft in de lijst staan, met zijn afstand.
+function eventPicker(slot, onPick, show = () => true, cur = null) {
+  const i = pickOpen[slot] >= 0 ? pickOpen[slot] : EVENTS.findIndex((x) => x.name === cur?.name);
   const ev = EVENTS[i];
   const choose = (e2, r) => { pickOpen[slot] = -1; onPick(e2, r); };
+  // Een iPhone kan de keuzelijst open laten staan als het veld tijdens het kiezen vervangen wordt.
+  // Daar dus eerst het veld loslaten, dan pas opnieuw tekenen.
+  const settle = (e, fn) => { if (!touch()) return fn(); e.target.blur(); setTimeout(fn, 80); };
+  const now = ev && ev.name === cur?.name ? ev.routes.findIndex((r) => r.km === Number(cur.km)) : -1;
+  // Gekozen: de lijsten gaan dicht en je ziet alleen je tocht. pickOpen -2 = je tikte op Wijzig.
+  if (now >= 0 && (pickOpen[slot] ?? -1) === -1) {
+    return h('div', { class: `pick-done pick-${slot}` },
+      h('p', {}, h('b', {}, ev.name), h('span', { class: 'muted small' }, `${evDate(ev)}, ${routeText(ev.routes[now])}`)),
+      h('button', { type: 'button', class: 'btn', 'aria-label': 'Andere tocht of afstand kiezen', onclick: () => { pickOpen[slot] = -2; render(); } }, 'Wijzig'));
+  }
   const tocht = h('select', {
     'aria-label': 'Tocht',
-    onchange: (e) => {
-      const n = Number(e.target.value);
+    onchange: (e) => settle(e, () => {
+      const n = e.target.value === '' ? -1 : Number(e.target.value);
       const chosen = EVENTS[n];
       if (!chosen) { pickOpen[slot] = -1; render(); return; }
       if (chosen.routes.length === 1) return choose(chosen, chosen.routes[0]);
       pickOpen[slot] = n; render();
-      requestAnimationFrame(() => document.querySelector(`.pick-${slot} .pick-route`)?.focus());
-    },
+      if (!touch()) requestAnimationFrame(() => document.querySelector(`.pick-${slot} .pick-route`)?.focus());
+    }),
   },
   h('option', { value: '' }, 'Kies een tocht uit de lijst'),
   EVENTS.map((x, n) => { const v = show(x); return v ? h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})${typeof v === 'string' ? `, ${v}` : ''}`) : null; }));
-  const afstand = ev ? h('select', {
+  const afstand = ev && (now < 0 || ev.routes.length > 1) ? h('select', {
     class: 'pick-route', 'aria-label': `Afstand bij ${ev.name}`,
-    onchange: (e) => { const r = ev.routes[Number(e.target.value)]; if (r) choose(ev, r); },
+    onchange: (e) => settle(e, () => { const r = e.target.value === '' ? null : ev.routes[Number(e.target.value)]; if (r) choose(ev, r); }),
   },
   h('option', { value: '' }, 'Kies de afstand'),
-  ev.routes.map((r, n) => h('option', { value: String(n) }, routeText(r)))) : null;
+  ev.routes.map((r, n) => h('option', { value: String(n), selected: n === now }, routeText(r)))) : null;
   return h('div', { class: `pick pick-${slot}` }, tocht, afstand);
 }
 
@@ -2362,7 +2429,7 @@ function partGoal() {
       if (s.example) { s.mids = []; delete s.example; } // het voorbeeld gaat weg, ook zijn tussendoel
       settingsChanged();
       if (r.hm == null && ev.sport !== 'Run') toast('De organisatie noemt geen hoogtemeters. Vul ze zelf in.');
-    }), picked && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
+    }, undefined, { name: s.eventName, km: s.eventKm }), picked && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
     // Een eigen doel: zelf kiezen of het fietsen of lopen is. Bij een tocht uit de lijst staat dat vast.
     picked ? null : h('div', { class: 'field' }, h('span', {}, 'Fietsen of hardlopen'),
       h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-label': 'Fietsen of hardlopen' }, [['Ride', 'Fietsen'], ['Run', 'Hardlopen']].map(([v, l]) => h('button', {

@@ -156,9 +156,11 @@ async function get(path, key) {
 async function loadGoal(key) {
   let g = null;
   try {
-    const notes = (await get('events?oldest=2000-01-01&newest=2000-01-01', key)).map((e) => {
+    const all = (await get('events?oldest=2000-01-01&newest=2000-01-01', key)).map((e) => {
       try { return JSON.parse(e.description.slice(e.description.indexOf('{'))); } catch (x) { return null; }
-    }).filter((s) => s && s.settings && s.settings.eventDate && !s.settings.example)
+    }).filter(Boolean);
+    const wipedAt = Math.max(0, ...all.map((s) => s.wipedAt || 0)); // een plan van vóór het wissen telt niet
+    const notes = all.filter((s) => s.settings && s.settings.eventDate && !s.settings.example && (s.wipedAt || 0) >= wipedAt)
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (notes.length) {
       const s = notes[0].settings;
@@ -269,7 +271,9 @@ async function load() {
       form, rhr: (well && well.restingHR) || null, hrv: well && well.hrv ? Math.round(well.hrv) : null,
     };
   } catch (e) {
-    return e.login ? NEED_LOGIN : { error: 'intervals.icu is niet bereikbaar.' };
+    if (!e.login) return { error: 'intervals.icu is niet bereikbaar.' };
+    CONFIG.eventDate = ''; if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // uitgelogd: niet meer aftellen
+    return NEED_LOGIN;
   }
 }
 
@@ -425,7 +429,7 @@ function lock(d, fam) {
 
   if (fam === 'accessoryCircular') {
     w.addAccessoryWidgetBackground = true;
-    const big = r ? `${r.min}` : `${Math.max(0, daysTo(CONFIG.eventDate))}`;
+    const big = r ? `${r.min}` : CONFIG.eventDate ? `${Math.max(0, daysTo(CONFIG.eventDate))}` : '–';
     const unit = r ? (d.done ? 'klaar' : 'min') : 'dagen';
     const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
     const a = text(s, big, 20, white, 'bold'); a.centerAlignText();
@@ -462,9 +466,12 @@ function tapUrl() {
 
 // ---- starten ------------------------------------------------------------------------
 // Het laadscript (bergop-loader.js) haalt dit bestand op en roept main() aan,
-// eventueel met eigen instellingen: main({ eventDate: '2027-07-03', countdownTo: 'de Ventoux' }).
+// eventueel met eigen instellingen, zoals main({ appName: 'Training' }).
 async function main(opts = {}) {
-  Object.assign(CONFIG, opts); // oudere laadscripts geven datum en doel mee; je plan gaat voor
+  // Oudere laadscripts geven een vaste datum en tocht mee. Die negeren we: aftellen doet de widget
+  // alleen naar het doel in je plan, anders blijft een oud doel staan.
+  const { eventDate, countdownTo, ...rest } = opts;
+  Object.assign(CONFIG, rest);
   const fam = config.widgetFamily || 'medium';
   let data = null;
   if (!config.runsInWidget) {

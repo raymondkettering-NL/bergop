@@ -36,11 +36,11 @@ async function afterFailedLogin() {
 const loginError = await afterFailedLogin();
 
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
-async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, act }) {
+async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
-  localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal }));
+  localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
   localStorage.setItem('bergop.splashAt', String(Date.now())); sessionStorage.setItem('bergop.splash', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
   const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
@@ -58,13 +58,20 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
   w.confirm = () => true;
   sessionStorage.setItem('kbm.cloudtest', '1');
   w.kbm.state.apiToken = 'nep';
-  await w.kbm.loadData();
+  let busy = true; let asked = false;
+  const load = w.kbm.loadData().finally(() => { busy = false; });
+  for (let i = 0; busy && i < 100; i++) { // staat er al een plan, dan vraagt de app wat je wilt
+    await new Promise((r) => { setTimeout(r, 20); });
+    const b = [...f.contentDocument.querySelectorAll('dialog.sheet button')].find((x) => x.textContent === pick);
+    if (b && !asked) { asked = true; b.click(); }
+  }
+  await load;
   const click = async (label, away) => {
     f.contentDocument.querySelector('[data-tab=instellingen]').click();
     p = away ? loaded() : new Promise((r) => { setTimeout(r, 400); });
     [...f.contentDocument.querySelectorAll('button')].find((b) => b.textContent === label).click(); await p;
   };
-  const res = await act({ click, w, doc: () => f.contentDocument, calls });
+  const res = await act({ click, w, doc: () => f.contentDocument, calls, asked, loaded });
   f.remove();
   [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
   return res;
@@ -78,6 +85,27 @@ const appWipeFail = await inApp({ notes: [note(plan)], fail: true, act: async (x
 const goalNow = ({ w }) => [w.kbm.state.settings.eventDate, !!w.kbm.state.apiToken].join();
 const appOther = await inApp({ notes: [note({ wipedAt: 2000 })], act: goalNow });
 const appNewer = await inApp({ notes: [note({ wipedAt: 500 })], act: goalNow });
+const bare = (st) => ({ ...note(st), external_id: null });
+const appBare = await inApp({ notes: [bare({ wipedAt: 2000 })], act: goalNow });
+const planB = { ...plan, settings: { eventDate: '2092-01-01', eventShort: 'Oud' } };
+const appFresh = await inApp({ cloudSeen: false, notes: [note(planB)], pick: 'Nieuw plan maken', act: (x) => ({ ...after(x), asked: x.asked, goal: goalNow(x), wizard: !!x.doc().querySelector('#wizard') }) });
+const appKeep = await inApp({ cloudSeen: false, notes: [note(planB)], act: (x) => ({ asked: x.asked, goal: goalNow(x), calls: x.calls.length }) });
+const appClean = await inApp({ cloudSeen: false, notes: [note({ wipedAt: 2000 })], act: (x) => ({ asked: x.asked, goal: goalNow(x) }) });
+const appStale = await inApp({ extra: { wipedAt: 3000 }, notes: [note({ ...planB, updatedAt: 9000 })], act: goalNow });
+const appWiped = await inApp({ updatedAt: 9000, extra: { wipedAt: 100 }, notes: [note({ wipedAt: 2000 })], act: goalNow });
+const appTab = await inApp({ notes: [note(plan)], act: async (x) => { const p = x.loaded(); localStorage.removeItem('kbm.v1'); await p; return after(x); } });
+const appButtons = await inApp({ notes: [note(plan)], act: async (x) => { x.doc().querySelector('[data-tab=instellingen]').click(); await new Promise((r) => { setTimeout(r, 300); }); return [...x.doc().querySelectorAll('button')].map((b) => b.textContent).filter((b) => /Uitloggen|Ander account|Annuleren|Alles wissen/.test(b)).join(); } });
+const appPick = await inApp({ notes: [note(plan)], act: async ({ doc }) => {
+  const rest = () => new Promise((r) => { setTimeout(r, 200); });
+  const pick = async (sel, re) => { const s = doc().querySelector(sel); s.value = [...s.options].find((o) => re.test(o.text)).value; s.dispatchEvent(new Event('change', { bubbles: true })); await rest(); };
+  const n = (q) => doc().querySelectorAll(q).length;
+  doc().querySelector('[data-tab=instellingen]').click(); await rest();
+  const seen = [n('.pick-goal select')];
+  await pick('.pick-goal select', /Amstel/); seen.push(n('.pick-goal .pick-route'));
+  await pick('.pick-goal .pick-route', /240/); seen.push(n('.pick-goal select'), n('.pick-done.pick-goal'));
+  doc().querySelector('.pick-done.pick-goal button').click(); await rest(); seen.push(n('.pick-goal .pick-route'));
+  return seen;
+} });
 const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
@@ -125,6 +153,27 @@ const wRevoked = await runWidget({ inWidget: true, store: { 'bergop.intervals.to
 const wDown = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => { throw new Error('offline'); } });
 const wIn = { inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: wReply };
 const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'app' }), await runWidget({ ...wIn, param: 'App ' })].map((w) => w.url);
+const wOld = { eventDate: '2091-05-05', countdownTo: 'de Vaste' };
+const wFixed = [
+  await runWidget({ inWidget: true, opts: wOld }), await runWidget({ ...wIn, opts: wOld, reply: () => ({ json: [] }) }),
+  await runWidget({ inWidget: true, opts: wOld, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => ({ status: 401, json: { error: 'x' } }) }),
+  await runWidget({ ...wIn, reply: (u) => (/oldest=2000-01-01/.test(u) ? { json: [{ wipedAt: 5 }, { updatedAt: 9, settings: { eventDate: '2090-01-01' } }].map((x) => ({ description: JSON.stringify(x) })) } : { json: [] }) }),
+];
+// De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
+const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
+const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
+const appLine = (await (await fetch('../js/app.js', { cache: 'no-store' })).text()).match(/WIDGET_LINE = "(.*)";/)[1];
+async function runLine(content) {
+  const file = '/x/iCloud~dk~simonbs~Scriptable/Documents/Bergop.js'; const disk = { [file]: content }; let ran = 0;
+  const fm = { readString: (p) => disk[p], writeString: (p, t2) => { disk[p] = t2; } };
+  const g = { module: { filename: file }, FileManager: { iCloud: () => fm, local: () => { throw new Error('verkeerde map'); } },
+    ranIt: () => { ran++; },
+    Request: class { constructor(u) { this.u = u; } async loadString() { return /start\.js$/.test(this.u) ? startText : /loader\.js$/.test(this.u) ? loaderFile : 'module.exports = async () => window.lineRan();'; } } };
+  window.lineRan = g.ranIt;
+  await new Function(...Object.keys(g), `return (async () => { ${appLine} })()`)(...Object.values(g));
+  return [disk[file] === loaderFile, ran];
+}
+const line = [await runLine(`// Variables used by Scriptable.\n// icon-color: gray;\n${appLine}\n`), await runLine(`const eigen = 1;\n${appLine}`)].join(' ');
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
 const versions = [
   await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
@@ -790,6 +839,16 @@ t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonde
   ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
 });
 
+t('widget: één regel plakken zet het laadscript neer, een ander script blijft staan', () => { eq(line, 'true,1 false,1'); });
+
+t('widget: telt alleen af naar het doel uit je plan, niet naar een oude vaste datum of gewist plan', () => {
+  for (const w of wFixed) ok(!w.texts.some((x) => /dagen tot/.test(x)), w.texts.join('|'));
+});
+
+t('tocht kiezen: daarna gaan de lijsten dicht, en Wijzig opent ze weer', () => {
+  eq(appPick.join(), '1,1,0,1,1');
+});
+
 t('widget: tikken opent de browser, of met een Parameter de app of een opdracht', () => {
   eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop webapp://bergop.cc/');
 });
@@ -817,6 +876,21 @@ t('beginscherm: herkent telefoon en tablet, niet de computer', () => {
   eq(phoneOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0), null);
   eq(phoneOf('Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5), 'android');
   eq(phoneOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10), null);
+});
+
+t('wissen: markering herkend zonder kenmerk, en een later bewaard oud plan telt niet meer', () => {
+  eq(appBare, ',true'); eq(appWiped, ',true'); eq(appStale, '2091-09-05,true');
+});
+
+t('inloggen met een bestaand plan: jij kiest tussen verdergaan en een nieuw plan', () => {
+  ok(appKeep.asked, 'gevraagd'); eq(appKeep.goal, '2092-01-01,true');
+  ok(appFresh.asked && appFresh.wizard, 'wizard open'); eq(appFresh.goal, '2091-09-05,true');
+  eq(appFresh.calls.slice(0, 2).map((c) => `${c[0]} ${c[1]}`).join(), 'DELETE 1,PUT 9'); ok(/"wipedAt":\d/.test(appFresh.calls[1][2].description), 'markering');
+  ok(!appClean.asked, 'na wissen niets te vragen'); eq(appClean.goal, '2091-09-05,true');
+});
+
+t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
+  ok(appTab.landing && !/nep|2091/.test(appTab.left || ''), 'tabblad leeg'); eq(appButtons, 'Uitloggen,Alles wissen');
 });
 
 t('blessure: oude standaard "rug" gaat uit, een echt ingevulde blijft', () => { eq(oldRug, false); eq(keptRug, true); });
