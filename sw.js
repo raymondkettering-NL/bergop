@@ -4,7 +4,7 @@
 const VERSION = 'kbm-65';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
-  'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js', 'js/events.js', 'js/landing.js', 'js/version.js', 'css/landing.css',
+  'js/app.js', 'js/engine.js', 'js/workouts.js', 'js/api.js', 'js/dates.js', 'js/ui.js', 'js/analysis.js', 'js/oauth.js', 'js/events.js', 'js/landing.js', 'js/version.js', 'js/install.js', 'css/landing.css',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2', 'img/land/afzien-m.webp',
 ];
 const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.registration.scope).href));

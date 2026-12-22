@@ -2,7 +2,7 @@
 
 Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. Het plan past zich aan je rug, je herstel en wat je echt gereden hebt aan, zoals adaptieve trainingsapps dat doen, maar met jouw rugregels als uitgangspunt.
 
-- Draait als webpagina, gratis op GitHub Pages. Op de iPhone: openen in Safari, Deel → Zet op beginscherm.
+- Draait als webpagina, gratis op GitHub Pages. Op telefoon en tablet wijst de app hoe je hem op je beginscherm zet; vanaf daar opent hij schermvullend, zonder adresbalk.
 - Haalt je data rechtstreeks uit intervals.icu en zet workouts in je intervals.icu-kalender. Van daaruit gaan ze naar je trainerapp (MyWhoosh, Zwift of Rouvy) en je Garmin.
 - Je API-sleutel staat alleen in de browser van je telefoon. Hij staat niet in deze code en gaat alleen naar intervals.icu.
 - Er staan geen medische gegevens in deze code, alleen algemene trainingsregels.

@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals } from '../js/engine.js';
+import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -790,6 +791,14 @@ t('wissen: alleen eigen trainingen weg, notitie wordt markering, uitgelogd', () 
 
 t('wissen: ander apparaat zet het oude plan niet terug, maar houdt een nieuwer plan', () => {
   eq(appOther, ',true'); eq(appNewer, '2091-09-05,true');
+});
+
+t('beginscherm: herkent telefoon en tablet, niet de computer', () => {
+  eq(phoneOf('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), 'ios');
+  eq(phoneOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5), 'ios');
+  eq(phoneOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0), null);
+  eq(phoneOf('Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5), 'android');
+  eq(phoneOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10), null);
 });
 
 t('blessure: oude standaard "rug" gaat uit, een echt ingevulde blijft', () => { eq(oldRug, false); eq(keptRug, true); });

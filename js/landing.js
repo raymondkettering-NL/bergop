@@ -9,6 +9,7 @@ import { make, fmtHours } from './workouts.js';
 import { EVENTS } from './events.js';
 import { h, s as svg, profileChart } from './ui.js';
 import { versionLabel } from './version.js';
+import { installBar } from './install.js';
 
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,6 +386,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
       h('span', { class: 'l-logo' }, mark(), 'Bergop'),
       h('button', { class: 'l-skip', onclick: close(onSkip) }, 'Naar de app')),
     h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
+    installBar({ cls: 'on-land' }),
 
     h('section', { class: 'l-hero' },
       h('div', { class: 'l-head' },

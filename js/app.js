@@ -11,6 +11,7 @@ import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit,
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash, splashSeen } from './landing.js';
 import { VERSION_NOTE, versionLabel, checkVersion } from './version.js';
+import { installBar } from './install.js';
 
 // ================================================================ opslag
 
@@ -805,6 +806,7 @@ function banner() {
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
   if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
   if (!state.demo && !hasLink()) items.push(h('p', { class: 'banner' }, 'Nog niet gekoppeld. Koppel intervals.icu bij Instellen.'));
+  if (tab === 'vandaag' && !state.demo) items.push(installBar()); // als laatste: op een brede tablet staat hij in de rechterkolom
   return items;
 }
 
@@ -2676,6 +2678,8 @@ function viewSettings() {
   out.push(h('section', { class: 'wiz-cta' },
     h('div', {}, h('h2', {}, 'Instellingen stap voor stap'), h('p', { class: 'muted small' }, 'Zeven korte stappen, met uitleg bij elke keuze.')),
     h('button', { class: 'btn primary', onclick: openWizard }, 'Start')));
+  const inst = installBar({ always: true, cls: 'plain' });
+  if (inst) out.push(card('Op je beginscherm', inst));
   out.push(scard('Koppeling met intervals.icu', 'link', ...partLink()));
   out.push(scard('Blessure', 'injury', ...partInjury()));
   out.push(scard('Doel', 'goal', ...partGoal(), ...partBody()));
