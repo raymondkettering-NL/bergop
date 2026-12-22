@@ -84,6 +84,15 @@ function fixKitz(s) {
   return s;
 }
 
+// "Rug" stond ooit standaard aan. Wie daar nooit iets mee deed, heeft gewoon geen blessure.
+function fixInjury(st) {
+  const s = st.settings;
+  if (injuryWord(s) === 'rug' && !s.injuryAsked && !Object.values(st.checkins || {}).some((c) => c?.rug != null)) {
+    s.injury = { kind: 'rug', name: '', ...(s.injury || {}), on: false };
+  }
+  return st;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE);
@@ -95,14 +104,15 @@ function loadState() {
     delete old.midName; delete old.midDate; delete old.midKm;
     st.settings = { ...DEFAULT_SETTINGS, ...old, avail: { ...DEFAULT_SETTINGS.avail, ...(st.settings?.avail || {}) } };
     fixKitz(st.settings);
-    return st;
+    return fixInjury(st);
   } catch {
     return freshState();
   }
 }
 
 let state = loadState();
-const store = () => localStorage.setItem(STORE, JSON.stringify(state));
+let signedOut = false; // na uitloggen of wissen schrijft een nog lopend verzoek niets meer terug
+const store = () => { if (!signedOut) localStorage.setItem(STORE, JSON.stringify(state)); };
 const save = () => {
   if (!state.demo) state.updatedAt = Date.now();
   store();
@@ -133,12 +143,13 @@ function cloudPayload() {
 // Een voorbeelddoel uit de demo, of een app zonder doel, wordt nooit bewaard of overgenomen.
 const realPlan = (s) => !!s?.eventDate && !s.example;
 function schedulePush() {
-  if (cloudOff() || state.demo || !hasLink() || !state.cloudSeen || !realPlan(state.settings)) return;
+  if (signedOut || cloudOff() || state.demo || !hasLink() || !state.cloudSeen || !realPlan(state.settings)) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(pushState, 2500);
 }
 
 async function pushState() {
+  pushTimer = null;
   if (cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings)) return;
   const body = {
     category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
@@ -173,6 +184,16 @@ async function pullState() {
   const remote = best?.st || null;
   const first = !state.cloudSeen;
   state.cloudSeen = true;
+  // Op een ander apparaat alles gewist, na de laatste wijziging hier: dan ook hier opnieuw beginnen.
+  // Zonder deze markering zou dit apparaat het oude plan weer terugzetten.
+  const wipedAt = Math.max(0, ...found.map((x) => x.st?.wipedAt || 0));
+  if (!remote && !first && wipedAt > (state.updatedAt || 0)) {
+    const { cloudId } = state;
+    dropExample();
+    Object.assign(state, { cloudSeen: true, cloudId });
+    store();
+    return 'gewist';
+  }
   if (!remote || (!first && (remote.updatedAt || 0) <= (state.updatedAt || 0))) {
     store();
     if (!remote || (state.updatedAt || 0) > (remote.updatedAt || 0)) schedulePush();
@@ -182,7 +203,7 @@ async function pullState() {
   const next = { ...freshState(), ...remote, ...keep };
   next.settings = { ...DEFAULT_SETTINGS, ...(remote.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(remote.settings?.avail || {}) } };
   fixKitz(next.settings);
-  state = next;
+  state = fixInjury(next);
   store();
   cache.key = '';
   return true;
@@ -288,10 +309,12 @@ async function loadData() {
   data.loading = true;
   render();
   // Eerst de bewaarde stand: misschien heb je op een ander apparaat iets veranderd.
-  if (await pullState()) {
+  const pulled = await pullState();
+  if (signedOut) return;
+  if (pulled) {
     api = makeApi();
     if (wiz) closeWizard();
-    toast('Je instellingen zijn bijgewerkt vanaf je andere apparaat');
+    toast(pulled === 'gewist' ? 'Je plan is op een ander apparaat gewist. Kies een nieuw doel.' : 'Je plan is opgehaald uit je intervals.icu-account');
   }
   const t = today();
   const oldest = addDays(t, -120);
@@ -680,6 +703,50 @@ function toLanding() {
   location.href = location.pathname;
 }
 
+// Dit apparaat vergeet alles: inlog, plan en instellingen. Daarna sta je weer op de landingspagina.
+function forgetDevice() {
+  signedOut = true;
+  clearTimeout(pushTimer);
+  try {
+    localStorage.removeItem(STORE);
+    for (const k of ['bergop.landed', 'kbm.wizStep']) sessionStorage.removeItem(k);
+  } catch { /* privémodus */ }
+  toLanding();
+}
+
+// Uitloggen: je plan blijft in je intervals.icu-account en komt terug als je weer inlogt.
+async function logout() {
+  if (pushTimer) { clearTimeout(pushTimer); await pushState(); } // laatste wijziging eerst bewaren
+  forgetDevice();
+}
+
+// Alles wissen: ook wat Bergop in je intervals.icu-account heeft gezet. Lukt dat niet,
+// dan blijft alles staan; anders haalt de app bij het inloggen het oude plan weer op.
+async function wipeAll() {
+  if (hasLink() && !cloudOff()) {
+    clearTimeout(pushTimer);
+    api = null; // een kalendersynchronisatie die nog loopt, zet niets meer terug
+    const real = new IntervalsApi(state.apiKey, state.settings.athleteId, state.apiToken);
+    const t = localToday();
+    for (const e of ((await real.events(t, addDays(t, 400))) || []).filter(isMine)) {
+      try { await real.deleteEvent(e.id); } catch (err) { if (err.status !== 404) throw err; }
+    }
+    const notes = ((await real.events(CLOUD_DATE, CLOUD_DATE)) || [])
+      .filter((e) => e.external_id === CLOUD_EXT || (e.category === 'NOTE' && /"settings":\{/.test(e.description || '')));
+    // De eerste notitie wordt een markering, zodat je andere apparaten weten dat er gewist is.
+    for (const [i, e] of notes.entries()) {
+      if (i) await real.deleteEvent(e.id);
+      else {
+        await real.updateEvent(e.id, {
+          category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT, name: 'Bergop: gewist',
+          description: `Je plan in Bergop is gewist. Deze notitie laat dat aan je andere apparaten weten.\n\n${JSON.stringify({ wipedAt: Date.now() })}`,
+        });
+      }
+    }
+  }
+  forgetDevice();
+}
+
 function stopDemo() {
   if (state.settings.example || !hasGoal()) {
     dropExample();
@@ -699,17 +766,37 @@ async function lookVersion() {
   versionState = v;
   showVersionNote(); render();
 }
+// Haalt de nieuwe versie op en herlaadt pas als die binnen is: verversen alleen toont anders de bewaarde versie.
+async function updateNow(ev) {
+  if (ev?.currentTarget) { ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Bezig…'; }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg?.update();
+    const sw = reg?.installing || reg?.waiting;
+    if (sw) {
+      await new Promise((done) => {
+        const look = () => { if (['activated', 'redundant'].includes(sw.state)) done(); };
+        sw.addEventListener('statechange', look); look(); setTimeout(done, 20000);
+      });
+    }
+  } catch { /* dan gewoon herladen */ }
+  leaving = true;
+  location.reload();
+}
 function showVersionNote() {
   const el = document.getElementById('l-version');
   if (!el) return;
   document.getElementById('l-vnr').textContent = versionLabel(versionState);
-  el.textContent = VERSION_NOTE[versionState] || '';
-  el.hidden = !el.textContent;
+  el.replaceChildren(VERSION_NOTE[versionState] || '', versionState === 'nieuw' ? h('button', { class: 'linkbtn', onclick: updateNow }, 'Bijwerken') : '');
+  el.hidden = !VERSION_NOTE[versionState];
 }
 
 function banner() {
   const items = [];
-  if (VERSION_NOTE[versionState]) items.push(h('p', { class: 'banner', role: 'status' }, VERSION_NOTE[versionState]));
+  if (versionState === 'nieuw') {
+    items.push(h('div', { class: 'banner demo-bar', role: 'status' }, h('p', {}, VERSION_NOTE.nieuw),
+      h('button', { class: 'btn', onclick: updateNow }, 'Bijwerken')));
+  } else if (VERSION_NOTE[versionState]) items.push(h('p', { class: 'banner', role: 'status' }, VERSION_NOTE[versionState]));
   if (state.demo) {
     items.push(h('div', { class: 'banner demo demo-bar' },
       h('p', {}, `Demo met verzonnen ritten. Vandaag is ${dateFull(state.demoToday)}. Probeer een drukke week of "weinig tijd"; je instellingen staan vast.`),
@@ -872,7 +959,7 @@ function viewToday() {
   const declined = dl != null && SEV[dl] >= SEV[verdict.level] && verdict.level !== 'groen';
   const proposal = day && !declined ? adapt(day, verdict, rug?.value) : null;
 
-  const rugSec = needInjuryAsk() ? injuryAsk() : inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
+  const rugSec = inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
   const adv = adviceSection(t, day, verdict, proposal, { declined, strict });
 
   const roadbook = day
@@ -927,23 +1014,6 @@ function signature() {
       svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
     h('p', {}, 'Gemaakt door Ketje, samen met Claude'),
     h('p', { class: 'sig-v' }, versionLabel(versionState)));
-}
-
-// Wie de app kreeg toen "rug" nog de standaard was en zijn rug nooit invulde, krijgt één keer
-// de vraag of hij wel een blessure heeft. Daarna nooit meer.
-function needInjuryAsk() {
-  const s = state.settings;
-  return !!inj() && !s.injuryAsked && !Object.values(state.checkins).some((c) => c?.rug != null);
-}
-function injuryAsk() {
-  const s = state.settings;
-  const answer = (on) => { s.injury = { ...(s.injury || {}), on }; s.injuryAsked = true; settingsChanged(); if (!on) toast('Blessure uit. Aanzetten kan bij Instellen.'); };
-  return h('section', { class: 'sec ask' },
-    h('h2', {}, 'Heb je een blessure?'),
-    h('p', {}, `De app vraagt nu elke dag naar je ${inj()}. Heb je daar geen last van, dan zet je het uit en let de coach alleen op je herstel.`),
-    h('div', { class: 'row wrap' },
-      h('button', { class: 'btn primary', onclick: () => answer(false) }, 'Nee, geen blessure'),
-      h('button', { class: 'btn', onclick: () => answer(true) }, `Ja, mijn ${inj()}`)));
 }
 
 function rugSection(t, rug, cur, { compact }) {
@@ -2145,6 +2215,7 @@ function partLink() {
           h('p', { class: 'muted small' }, `Je ritten komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: ${state.apiToken ? 'daar log je ook in met intervals.icu' : 'daar koppel je alleen dezelfde sleutel'}.`))),
       msg,
       h('div', { class: 'row wrap' },
+        h('button', { class: 'btn', onclick: (e) => { e.currentTarget.disabled = true; logout(); } }, 'Uitloggen'),
         h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, clientId() ? 'Ander account' : 'Andere sleutel'),
         h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); return; } state.demo = true; save(); loadData(); } }, 'Demo aan')),
     ];
@@ -2632,16 +2703,21 @@ function viewSettings() {
       inj() === 'rug' ? h('li', {}, 'Klimmen zittend op een licht verzet, neutrale onderrug.') : null,
       h('li', {}, `Elke week: reed je minder dan gepland${inj() ? ` of was je ${inj()} onrustig` : ''}, dan wordt de volgende week lichter. Ging alles goed, dan iets zwaarder.`))));
 
-  out.push(card('Opnieuw beginnen',
-    h('p', { class: 'small muted' }, 'Wist alle aanpassingen, check-ins en het logboek op dit apparaat. Je kalender in intervals.icu blijft staan.'),
-    h('button', { class: 'btn danger', onclick: () => {
-      if (!confirm('Alles in deze app wissen? Dit kan niet ongedaan worden gemaakt.')) return;
-      // De koppeling blijft; de rest begint opnieuw. Zonder koppeling: terug naar de landingspagina.
-      const key = state.apiKey; const tok = state.apiToken; state = freshState(); state.apiKey = key; state.apiToken = tok; save(); cache.key = '';
-      try { sessionStorage.removeItem('bergop.landed'); sessionStorage.removeItem('bergop.splash'); } catch { /* privémodus */ }
-      if (!hasLink()) { location.reload(); return; }
-      tab = 'vandaag'; render(); loadData();
-    } }, 'Alles wissen')));
+  if (!state.demo) {
+    out.push(card('Alles wissen',
+      h('p', { class: 'small muted' }, hasLink()
+        ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je ritten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
+        : 'Wist je plan, instellingen, check-ins en logboek op dit apparaat. Daarna begin je opnieuw.'),
+      h('button', { class: 'btn danger', onclick: async (e) => {
+        const b = e.currentTarget;
+        if (!confirm(hasLink() ? 'Je hele plan wissen, ook uit je intervals.icu-account? Dit kan niet ongedaan worden gemaakt.' : 'Alles in deze app wissen? Dit kan niet ongedaan worden gemaakt.')) return;
+        b.disabled = true; b.textContent = 'Bezig met wissen…';
+        try { await wipeAll(); } catch (err) {
+          b.disabled = false; b.textContent = 'Alles wissen'; api = makeApi();
+          toast(`Wissen lukte niet helemaal. ${errorText(err.message)} Probeer het opnieuw.`, true);
+        }
+      } }, 'Alles wissen')));
+  }
   out.push(h('p', { class: 'muted small center' }, data.loadedAt ? `Bijgewerkt ${data.loadedAt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}` : ''));
   return out;
 }
@@ -2676,6 +2752,7 @@ function closeWizard() {
   state.wizardDone = true; save();
   const d = document.getElementById('wizard');
   if (d) { d.close(); d.remove(); }
+  if (reloadDue) setTimeout(reloadIfQuiet, 4000); // de nieuwe versie wachtte op de wizard
   // Zonder doel en zonder koppeling is er niets te zien: terug naar het begin.
   if (!hasLink() && !hasGoal()) toLanding();
 }
@@ -2732,16 +2809,17 @@ document.addEventListener('visibilitychange', () => {
 // is. Staat er een venster open (zoals de wizard), dan wacht het herladen tot de volgende keer.
 const returning = /[?&](code|error)=/.test(location.search);
 let loggingIn = returning;
+let reloadDue = false;
+function reloadIfQuiet() {
+  // Ook niet tijdens het inloggen: de code van intervals.icu werkt maar één keer.
+  if (loggingIn || document.querySelector('dialog[open]')) { reloadDue = true; return; }
+  leaving = true;
+  location.reload();
+}
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloadDue = false;
-  const reloadIfQuiet = () => {
-    // Ook niet tijdens het inloggen: de code van intervals.icu werkt maar één keer.
-    if (loggingIn || document.querySelector('dialog[open]')) { reloadDue = true; return; }
-    leaving = true;
-    location.reload();
-  };
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadIfQuiet(); });
+  // De eerste keer is de eigen eerste installatie; elke keer daarna is een nieuwe versie.
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadIfQuiet(); hadController = true; });
   navigator.serviceWorker.register('sw.js').then((reg) => {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
@@ -2757,7 +2835,13 @@ window.kbm = { get state() { return state; }, get data() { return data; }, weeks
 if (state.demo && !hasGoal()) { state.demo = false; save(); } // een demo zonder doel heeft niets te laten zien
 if (hasLink() && state.settings.example) dropExample(); // gekoppeld en toch nog een voorbeelddoel
 // Terug van "Inloggen met intervals.icu": eerst de code omruilen, dan pas laden.
-if (returning) loginReturn().then((ok) => { loggingIn = false; if (!ok) loadData(); });
+if (returning) {
+  loginReturn().then((ok) => {
+    loggingIn = false;
+    if (!ok) loadData();
+    else if (reloadDue) setTimeout(reloadIfQuiet, 4000); // de nieuwe versie wachtte op het inloggen
+  });
+}
 else loadData();
 // De landingspagina komt terug tot je echt begonnen bent: gekoppeld, of een eigen doel met de
 // wizard doorlopen. Rondkijken in de demo telt niet. Binnen één sessie zie je hem één keer.

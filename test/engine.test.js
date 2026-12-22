@@ -27,6 +27,53 @@ async function afterFailedLogin() {
 }
 const loginError = await afterFailedLogin();
 
+// Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
+async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, act }) {
+  const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
+  localStorage.clear(); sessionStorage.clear();
+  const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
+  localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal }));
+  localStorage.setItem('bergop.splashAt', String(Date.now())); sessionStorage.setItem('bergop.splash', '1');
+  const f = document.createElement('iframe'); f.src = '../index.html';
+  const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
+  let p = loaded(); document.body.append(f); await p;
+  const w = f.contentWindow; const calls = [];
+  const events = [{ id: 1, category: 'WORKOUT', external_id: 'kbm-x-ride', description: '#kbm', start_date_local: '2090-01-01T00:00:00' }, { id: 2, category: 'WORKOUT', name: 'Van mij', description: 'zelf', start_date_local: '2090-01-01T00:00:00' }];
+  w.fetch = async (u, o = {}) => {
+    const url = String(u); const m = o.method || 'GET';
+    if (!url.includes('intervals.icu')) return new Response('kbm-0');
+    if (m !== 'GET') calls.push([m, url.split('/').pop(), o.body ? JSON.parse(o.body) : null]);
+    if (fail && m !== 'GET') return new Response('stuk', { status: 500 });
+    const json = m !== 'GET' ? {} : /oldest=2000-01-01/.test(url) ? notes : /\/events/.test(url) ? events : /activities|wellness/.test(url) ? [] : { id: 'i1', name: 'T' };
+    return new Response(JSON.stringify(json), { headers: { 'content-type': 'application/json' } });
+  };
+  w.confirm = () => true;
+  sessionStorage.setItem('kbm.cloudtest', '1');
+  w.kbm.state.apiToken = 'nep';
+  await w.kbm.loadData();
+  const click = async (label, away) => {
+    f.contentDocument.querySelector('[data-tab=instellingen]').click();
+    p = away ? loaded() : new Promise((r) => { setTimeout(r, 400); });
+    [...f.contentDocument.querySelectorAll('button')].find((b) => b.textContent === label).click(); await p;
+  };
+  const res = await act({ click, w, doc: () => f.contentDocument, calls });
+  f.remove();
+  [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
+  return res;
+}
+const note = (st, id = 9) => ({ id, category: 'NOTE', external_id: 'kbm-state', description: `x\n\n${JSON.stringify(st)}` });
+const plan = { updatedAt: 1000, settings: { eventDate: '2091-09-05', eventShort: 'Test' } };
+const after = ({ doc, calls }) => ({ calls, landing: !!doc().querySelector('.landing'), left: localStorage.getItem('kbm.v1') });
+const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
+const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
+const appWipeFail = await inApp({ notes: [note(plan)], fail: true, act: async (x) => { await x.click('Alles wissen'); return { ...after(x), toast: x.doc().querySelector('.toast.bad')?.textContent }; } });
+const goalNow = ({ w }) => [w.kbm.state.settings.eventDate, !!w.kbm.state.apiToken].join();
+const appOther = await inApp({ notes: [note({ wipedAt: 2000 })], act: goalNow });
+const appNewer = await inApp({ notes: [note({ wipedAt: 500 })], act: goalNow });
+const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
+const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
+const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
+
 // De widget in een nagebootste Scriptable: inloggen, terugkomen, gegevens ophalen.
 const widgetText = await (await fetch('../widget/bergop-widget.js', { cache: 'no-store' })).text();
 async function runWidget({ store = {}, query = {}, inWidget = false, family = 'medium', reply = () => ({ json: [] }), choose = 0, opts } = {}) {
@@ -727,6 +774,25 @@ t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonde
   eq(wNone.calls.length, 0);
   ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
 });
+
+t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {
+  // Hooguit de laatste wijziging wordt nog bewaard: het hele plan, zonder inlog.
+  ok(appLogout.calls.every((c) => c[0] === 'PUT' && c[1] === '9' && c[2].description.includes('2091-09-05') && !c[2].description.includes('nep')), JSON.stringify(appLogout.calls));
+  ok(appLogout.landing, 'landing'); ok(!/nep|2091/.test(appLogout.left || ''), 'niets bewaard');
+});
+
+t('wissen: alleen eigen trainingen weg, notitie wordt markering, uitgelogd', () => {
+  eq(appWipe.calls.map((c) => `${c[0]} ${c[1]}`).join(), 'DELETE 1,PUT 9,DELETE 10');
+  ok(/"wipedAt":\d+/.test(appWipe.calls[1][2].description) && !appWipe.calls[1][2].description.includes('2091'), 'markering');
+  ok(appWipe.landing && !/nep|2091/.test(appWipe.left || ''), 'leeg');
+  ok(!appWipeFail.landing && /nep/.test(appWipeFail.left) && /lukte niet/.test(appWipeFail.toast), 'bij een storing blijft alles staan');
+});
+
+t('wissen: ander apparaat zet het oude plan niet terug, maar houdt een nieuwer plan', () => {
+  eq(appOther, ',true'); eq(appNewer, '2091-09-05,true');
+});
+
+t('blessure: oude standaard "rug" gaat uit, een echt ingevulde blijft', () => { eq(oldRug, false); eq(keptRug, true); });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

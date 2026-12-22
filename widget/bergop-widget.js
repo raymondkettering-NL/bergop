@@ -164,7 +164,7 @@ async function loadGoal(key) {
       const s = notes[0].settings;
       g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht' };
       Keychain.set(GOAL, JSON.stringify(g));
-    }
+    } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
   } catch (e) { /* dan de vorige keer */ }
   if (!g && Keychain.contains(GOAL)) g = JSON.parse(Keychain.get(GOAL));
   if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; }

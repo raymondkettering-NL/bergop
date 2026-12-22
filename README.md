@@ -80,6 +80,8 @@ Bij elke rit kun je "Ga hardlopen" kiezen: 30, 45 of 60 minuten rustig, in plaat
 
 Is je doel een hardloopwedstrijd, zoals de Enschede Marathon, dan maakt de app een loopschema: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen, met rustig fietsen op de dagen die overblijven. Alles staat in hartslag. De regels staan in `generateRunWeek` in `js/engine.js`, de trainingen in `RUN` in `js/workouts.js`.
 
+Uitloggen (Instellen, Koppeling met intervals.icu) wist alleen dit apparaat; je plan blijft in je account. Alles wissen haalt ook het plan en de geplande Bergop-trainingen vanaf vandaag uit intervals.icu. In de notitie blijft dan alleen een markering staan, zodat je andere apparaten het oude plan niet terugzetten.
+
 ## Widget op je iPhone
 
 Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscherm. Je ziet je training van vandaag: naam, duur, het profiel in zonekleuren, of je hem al gereden hebt en hoeveel dagen het nog is tot je tocht. Heeft de coach de training aangepast, dan zie je een gekleurde lijn met de reden. Op een rustdag zie je de eerstvolgende training. Onderaan staan je vorm, rusthartslag en HRV, als intervals.icu die heeft. Tik erop en Bergop opent.
