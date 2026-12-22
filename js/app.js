@@ -129,14 +129,16 @@ function cloudPayload() {
 
 // Een apparaat schrijft pas nadat het één keer heeft opgehaald: zo overschrijft een nieuw
 // apparaat (met de wizard nog op standaardwaarden) nooit je echte instellingen.
+// Een voorbeelddoel uit de demo, of een app zonder doel, wordt nooit bewaard of overgenomen.
+const realPlan = (s) => !!s?.eventDate && !s.example;
 function schedulePush() {
-  if (cloudOff() || state.demo || !hasLink() || !state.cloudSeen) return;
+  if (cloudOff() || state.demo || !hasLink() || !state.cloudSeen || !realPlan(state.settings)) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(pushState, 2500);
 }
 
 async function pushState() {
-  if (cloudOff() || state.demo || !api || !state.cloudSeen) return;
+  if (cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings)) return;
   const body = {
     category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
     name: 'Bergop: instellingen (niet weghalen)',
@@ -154,16 +156,20 @@ async function pushState() {
 // Haalt de bewaarde stand op. Geeft true als die nieuwer was en is overgenomen.
 async function pullState() {
   if (cloudOff() || state.demo || !api) return false;
-  let ev = null;
+  // Met een sleutel of via inloggen gemaakt: ook aan de inhoud te herkennen, voor het geval
+  // het external_id ontbreekt. Staan er meer, dan telt de nieuwste met een echt plan.
+  let found = [];
   try {
-    ev = ((await api.events(CLOUD_DATE, CLOUD_DATE)) || []).find((e) => e.external_id === CLOUD_EXT);
+    found = ((await api.events(CLOUD_DATE, CLOUD_DATE)) || [])
+      .filter((e) => e.external_id === CLOUD_EXT || (e.category === 'NOTE' && /"settings":\{/.test(e.description || '')))
+      .map((e) => {
+        const desc = e.description || '';
+        try { return { id: e.id, st: JSON.parse(desc.slice(desc.indexOf('{'))) }; } catch { return { id: e.id, st: null }; }
+      });
   } catch { return false; }
-  let remote = null;
-  if (ev) {
-    state.cloudId = ev.id;
-    const desc = ev.description || '';
-    try { remote = JSON.parse(desc.slice(desc.indexOf('{'))); } catch { remote = null; }
-  }
+  const best = found.filter((x) => realPlan(x.st?.settings)).sort((a, b) => (b.st.updatedAt || 0) - (a.st.updatedAt || 0))[0];
+  state.cloudId = (best || found[0])?.id || null;
+  const remote = best?.st || null;
   const first = !state.cloudSeen;
   state.cloudSeen = true;
   if (!remote || (!first && (remote.updatedAt || 0) <= (state.updatedAt || 0))) {
@@ -380,7 +386,7 @@ const analysisOf = (date) => Object.values(anaStore().analysis).filter((x) => x.
 // Alleen wat veranderd is wordt verstuurd. intervals.icu zet het door naar je trainerapp.
 let lastAutoSync = 0;
 async function autoSync() {
-  if (state.demo || !api || state.settings.autoSync === false) return;
+  if (state.demo || !api || state.settings.autoSync === false || !realPlan(state.settings)) return;
   if (Date.now() - lastAutoSync < 5 * 60e3) return;
   lastAutoSync = Date.now();
   try {
@@ -506,7 +512,8 @@ async function syncRange(from, days) {
     const ex = byExt.get(ext);
     if (ex) {
       byExt.delete(ext);
-      if (state.sync[ext]?.fp === fp) continue;
+      // Ook naar de kalender zelf kijken: een ander apparaat kan er iets anders in gezet hebben.
+      if (state.sync[ext]?.fp === fp && ex.name === body.name && ex.type === body.type) continue;
       await api.updateEvent(ex.id, body);
       state.sync[ext] = { id: ex.id, fp };
       changed++;
@@ -643,12 +650,22 @@ function errorText(msg = '') {
 
 // Uit de demo. Kwam je via het voorbeeld (de landingspagina): alles terug naar af en
 // opnieuw naar het begin, waar je je eigen berg kiest. Had je al een eigen doel: alleen de demo uit.
+// Alles van het voorbeeld weg (doel, aanpassingen, logboek); de koppeling blijft. Daarna haalt
+// pullState je eigen plan op uit intervals.icu, als dat er is.
+function dropExample() {
+  const { apiKey, apiToken, athleteName, athleteIcu } = state;
+  const athleteId = state.settings.athleteId;
+  state = { ...freshState(), apiKey, apiToken, athleteName, athleteIcu };
+  state.settings.athleteId = athleteId;
+  store(); cache.key = '';
+}
+
 function stopDemo() {
   if (state.settings.example || !hasGoal()) {
-    const key = state.apiKey; const tok = state.apiToken; state = freshState(); state.apiKey = key; state.apiToken = tok; save(); cache.key = '';
+    dropExample();
     try { sessionStorage.removeItem('bergop.landed'); sessionStorage.setItem('bergop.splash', '1'); } catch { /* privémodus */ }
     if (!hasLink()) { location.href = location.pathname; return; }
-    openWizard(); return;
+    tab = 'vandaag'; openWizard(); loadData(); return; // je eigen plan gevonden: de wizard gaat vanzelf dicht
   }
   state.demo = false; save(); cache.key = ''; tab = 'vandaag'; render(); loadData();
 }
@@ -672,7 +689,7 @@ function noGoal() {
     h('p', {}, 'Je schema rekent terug vanaf je tocht. Kies welke tocht je gaat rijden, dan staat je plan klaar.'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn primary', onclick: () => { wiz = { step: WIZ.findIndex((x) => x.body === partGoal) }; renderWizard(); } }, 'Doel kiezen'),
-      h('button', { class: 'btn', onclick: useExample }, 'Bekijk een voorbeeld')));
+      h('button', { class: 'btn', onclick: () => useExample() }, 'Bekijk een voorbeeld')));
 }
 
 function card(title, ...kids) {
@@ -2027,6 +2044,7 @@ async function loginReturn() {
   if (step != null) { wiz = { step: +step }; renderWizard(); } else tab = 'instellingen';
   if (r.error) { linkMsg = { text: LOGIN_FAIL[r.error] || LOGIN_FAIL.failed, bad: true }; render(); renderWizard(); return false; }
   const ok = await linkWith({ token: r.token }, '0');
+  if (ok && !wiz) { tab = 'vandaag'; toast(linkMsg.text); render(); }
   renderWizard();
   return ok;
 }
@@ -2053,6 +2071,8 @@ async function linkWith({ key = '', token = '' }, athleteId) {
     state.apiKey = key; state.apiToken = token; state.settings.athleteId = athleteId || '0';
     state.athleteName = who?.name || ''; state.athleteIcu = who?.id || null;
     if (other || prevId !== state.athleteIcu) { state.cloudSeen = false; state.cloudId = null; }
+    // Ingelogd vanuit de demo: het voorbeeld is niet jouw plan.
+    if (state.settings.example) dropExample();
     state.demo = false; save(); linkForm = false;
     linkMsg = { text: `Gelukt! Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}.` };
     log('systeem', 'Gekoppeld met intervals.icu');
@@ -2089,7 +2109,7 @@ function partLink() {
       msg,
       h('div', { class: 'row wrap' },
         h('button', { class: 'btn', onclick: () => { linkForm = true; linkMsg = null; render(); } }, clientId() ? 'Ander account' : 'Andere sleutel'),
-        h('button', { class: 'btn', onclick: () => { state.demo = true; save(); loadData(); } }, 'Demo aan')),
+        h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); return; } state.demo = true; save(); loadData(); } }, 'Demo aan')),
     ];
   }
 
@@ -2689,13 +2709,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 // Voor de tests en om te debuggen.
 window.kbm = { get state() { return state; }, get data() { return data; }, weeks, weekPlan, dayPlan, materialize, syncRange, loadData };
 
+if (state.demo && !hasGoal()) { state.demo = false; save(); } // een demo zonder doel heeft niets te laten zien
+if (hasLink() && state.settings.example) dropExample(); // gekoppeld en toch nog een voorbeelddoel
 // Terug van "Inloggen met intervals.icu": eerst de code omruilen, dan pas laden.
 const returning = /[?&](code|error)=/.test(location.search);
 if (returning) loginReturn().then((ok) => { if (!ok) loadData(); });
 else loadData();
 // De landingspagina komt terug tot je echt begonnen bent: gekoppeld, of een eigen doel met de
 // wizard doorlopen. Rondkijken in de demo telt niet. Binnen één sessie zie je hem één keer.
-if (state.demo && !hasGoal()) { state.demo = false; save(); } // een demo zonder doel heeft niets te laten zien
+
 const ownPlan = hasLink() || (state.wizardDone && hasGoal() && !state.settings.example);
 let landed = false;
 try { landed = !!sessionStorage.getItem('bergop.landed'); } catch { /* privémodus */ }
