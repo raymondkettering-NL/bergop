@@ -32,7 +32,8 @@ const NO_MOUNTAIN = new Set(['Roubaix']);
 // Alleen tochten waar nog genoeg tijd voor is: minstens acht weken vanaf de start.
 function choices() {
   const start = nextMonday();
-  return EVENTS.filter((e) => e.date >= addDays(start, 56) && !NO_MOUNTAIN.has(e.short));
+  // Van de lopen alleen Enschede: de landingspagina gaat over bergen. De andere kies je in de app.
+  return EVENTS.filter((e) => e.date >= addDays(start, 56) && !NO_MOUNTAIN.has(e.short) && (e.sport !== 'Run' || e.short === 'Enschede'));
 }
 
 function settingsFor(ev, r) {

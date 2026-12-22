@@ -2471,7 +2471,7 @@ function partGoal() {
       if (s.example) { s.mids = []; delete s.example; } // het voorbeeld gaat weg, ook zijn tussendoel
       settingsChanged();
       if (r.hm == null && ev.sport !== 'Run') toast('De organisatie noemt geen hoogtemeters. Vul ze zelf in.');
-    }, (x) => (x.sport || 'Ride') === shown, shown === goalSport ? { name: s.eventName, km: s.eventKm } : null, shown), picked && shown === goalSport && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
+    }, (x) => (x.sport || 'Ride') === shown && x.date > today(), shown === goalSport ? { name: s.eventName, km: s.eventKm } : null, shown), picked && shown === goalSport && !picked.confirmed ? `De datum voor ${picked.date.slice(0, 4)} is nog niet bevestigd door de organisatie. Controleer hem later.` : null),
 
     sField('Naam', sInp('eventName')),
     sField('Korte naam', sInp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),
@@ -2578,7 +2578,7 @@ function partMids() {
       s.mids.push({ name: ev.name, date: ev.date, km: r.km, ...(ev.sport ? { sport: ev.sport } : {}) });
       settingsChanged();
       toast(`${ev.name} toegevoegd`);
-    }, (x) => (x.name === s.eventName || (x.sport || 'Ride') !== shown ? false
+    }, (x) => (x.name === s.eventName || x.date <= today() || (x.sport || 'Ride') !== shown ? false
       : { voor: true, na: 'na je einddoel', niet: 'telt niet mee in het plan' }[midPlace(s, x.date)]), null, shown), `Of voeg met de knop hieronder een eigen ${shown === 'Run' ? 'loop' : 'tocht'} toe.`),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];

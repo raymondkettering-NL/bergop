@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOve
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
+import { EVENTS } from '../js/events.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
@@ -816,6 +817,20 @@ t('Loopdoel met een fietstocht: één rit per week groeit, lopen blijft', () => 
   const ps = runPlans(runGoal(42.2, { mids: [{ name: 'Tocht', date: '2027-03-21', km: 100 }] }));
   const pre = ps.filter((p) => p.week.toCross); eq(pre.length, 6);
   for (const p of pre) { const r = slotRides(p); eq(r.filter((x) => x.fn === 'long').length, 1); ok(r.some((x) => x.fn === 'runlong') && r.filter((x) => /^run/.test(x.fn)).length >= 2, r.map((x) => x.fn).join()); }
+});
+
+t('Lijst met tochten en lopen: op datum, compleet, en elke loop geeft een schema', () => {
+  EVENTS.forEach((e, i) => {
+    ok(!i || EVENTS[i - 1].date <= e.date, `volgorde ${e.name}`);
+    ok(/^2027-\d\d-\d\d$/.test(e.date) && e.short && typeof e.confirmed === 'boolean' && e.routes.length && e.routes.every((r) => r.km > 0 && 'hm' in r), e.name);
+  });
+  eq(new Set(EVENTS.map((e) => e.name)).size, EVENTS.length);
+  const runs = EVENTS.filter((e) => e.sport === 'Run'); ok(runs.length >= 9, 'lopen');
+  for (const e of runs) for (const r of e.routes) {
+    const ps = runPlans(runGoal(r.km, { eventName: e.name, eventShort: e.short, eventDate: e.date }));
+    ok(ps.length && slotRides(ps[ps.length - 1]).some((x) => x.fn === 'event' && x.sport === 'Run'), `${e.name} ${r.km}`);
+    for (const x of ps.flatMap(slotRides)) ok(make(x).minutes > 0, x.fn);
+  }
 });
 
 t('Enschede als einddoel, Amstel zes dagen later: plan loopt door met herstel', () => {

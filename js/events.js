@@ -6,7 +6,21 @@
 // finish: waar de tocht eindigt (voor de vlag op de landingspagina); onbekend = een bekende helling.
 // Eén keer per jaar bijwerken.
 
+const HM = { label: 'Halve marathon', km: 21.1, hm: null };
+
 export const EVENTS = [
+  // montferlandhalvemarathon.nl, opgezocht op 23 december 2026.
+  { name: 'Montferland Halve Marathon', short: 'Montferland', date: '2027-01-17', confirmed: true, sport: 'Run',
+    finish: '\'s-Heerenberg',
+    routes: [HM, { km: 10, hm: null }] },
+  // hanzesport.nl, opgezocht op 23 december 2026.
+  { name: 'Achtkastelenloop Vorden', short: 'Vorden', date: '2027-03-07', confirmed: true, sport: 'Run',
+    finish: 'Vorden',
+    routes: [{ km: 30, hm: null }, HM, { km: 10, hm: null }] },
+  // halvevanhengelo.nl, opgezocht op 23 december 2026. Tweede paasdag.
+  { name: 'Halve van Hengelo', short: 'Hengelo', date: '2027-03-29', confirmed: true, sport: 'Run',
+    finish: 'FBK Stadion',
+    routes: [HM, { km: 15, hm: null }, { km: 10, hm: null }] },
   { name: 'Ronde van Vlaanderen Cyclo', short: 'Ronde', date: '2027-04-03', confirmed: true,
     finish: 'Oudenaarde',
     routes: [{ label: 'vanaf Brugge', km: 240, hm: 2100 }, { km: 160, hm: 1800 }, { km: 130, hm: 1500 }, { km: 80, hm: 1025 }] },
@@ -35,6 +49,14 @@ export const EVENTS = [
     finish: 'Heerlen',
     routes: [{ label: 'Oranje', km: 215, hm: 3100 }, { label: 'Geel', km: 150, hm: 2300 }, { label: 'Rood', km: 150, hm: null },
       { label: 'Blauw', km: 120, hm: 1350 }, { label: 'Geel', km: 110, hm: null }, { label: 'Rood', km: 110, hm: null }, { label: 'Blauw', km: 90, hm: 950 }] },
+  // grolselinieloop.nl, opgezocht op 23 december 2026. De eerste editie heeft alleen de halve.
+  { name: 'Grolse Linieloop', short: 'Groenlo', date: '2027-05-30', confirmed: true, sport: 'Run',
+    finish: 'Lievelde',
+    routes: [HM] },
+  // eiberrun.nl, opgezocht op 23 december 2026. Geen halve marathon.
+  { name: 'Eiberrun', short: 'Eiberrun', date: '2027-06-06', confirmed: true, sport: 'Run',
+    finish: 'Eibergen',
+    routes: [{ km: 10, hm: null }, { km: 5, hm: null }] },
   { name: 'Marmotte Granfondo Alpes', short: 'Marmotte', date: '2027-06-27', confirmed: true,
     finish: "Alpe d'Huez",
     summit: { name: 'Galibier', alt: 2645 },
@@ -64,9 +86,21 @@ export const EVENTS = [
     finish: 'Kitzbüheler Horn',
     summit: { name: 'Horn', alt: 1670 },
     routes: [{ km: 216, hm: 4400 }] },
+  // De organisatie noemt nog geen datum voor 2027; deze komt van running.life (opgezocht op 23 december 2026).
+  { name: 'Halve Marathon Oldenzaal', short: 'Oldenzaal', date: '2027-10-03', confirmed: false, sport: 'Run',
+    finish: 'Oldenzaal',
+    routes: [HM, { km: 10, hm: null }] },
   // WTC Neede, start ijsbaan De Kooweide. Gravel alleen met GPX, MTB met pijlen (fietssport.nl).
   { name: 'Vlearmoestocht', short: 'Vlearmoes', date: '2027-10-10', confirmed: true,
     finish: 'Needse Berg',
     routes: [{ label: 'Gravel', km: 85, hm: null }, { label: 'Gravel', km: 55, hm: null },
       { label: 'MTB', km: 55, hm: null }, { label: 'MTB', km: 40, hm: null }, { label: 'MTB', km: 20, hm: null }] },
+  // herfstloop-twente.nl, opgezocht op 23 december 2026.
+  { name: 'Herfstloop Twente', short: 'Herfstloop', date: '2027-10-17', confirmed: true, sport: 'Run',
+    finish: 'Enschede',
+    routes: [HM, { label: '10 Engelse mijl', km: 16.1, hm: null }, { label: '5 Engelse mijl', km: 8, hm: null }] },
+  // Datum van hardloopkalenders, niet bij de organisatie gevonden (opgezocht op 23 december 2026). Afstanden van 2026.
+  { name: 'Halve Marathon Doetinchem', short: 'Doetinchem', date: '2027-10-24', confirmed: false, sport: 'Run',
+    finish: 'Doetinchem',
+    routes: [HM, { km: 15, hm: null }] },
 ];
