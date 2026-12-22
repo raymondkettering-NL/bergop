@@ -10,7 +10,7 @@ const median = (a) => {
 
 // Verwachte gemiddelde hartslag als deel van je drempelhartslag (LTHR), per soort.
 // Bij intervallen telt de rust mee, dus het gemiddelde ligt lager dan in de blokken.
-const EXPECT = { easy: [0, 0.82], long: [0, 0.85], quality: [0.8, 0.94], test: [0, 1.05] };
+const EXPECT = { easy: [0, 0.82], run: [0, 0.85], long: [0, 0.85], quality: [0.8, 0.94], test: [0, 1.05] };
 
 export const power = (a) => a.icu_weighted_avg_watts || a.icu_average_watts || a.average_watts || null;
 export const efficiency = (a) => (power(a) && a.average_heartrate ? power(a) / a.average_heartrate : null);
@@ -25,14 +25,15 @@ export function analyzeRide(a, planned, history = []) {
   const reasons = [];
   let score = 0; // positief: te licht, negatief: te zwaar
 
-  if (!hr && !np) return { verdict: null, reasons: ['Geen hartslag of vermogen in deze rit.'] };
+  const run = /run/i.test(a.type || '');
+  if (!hr && !np) return { verdict: null, reasons: [`Geen hartslag of vermogen in deze ${run ? 'loop' : 'rit'}.`] };
   if (!planned) {
     // Een vrije rit (niet uit het plan) beoordelen we niet, we laten alleen zien wat er was.
     const load = a.icu_training_load ?? a.hr_load ?? null;
     const parts = [];
     if (hr) parts.push(`hartslag gemiddeld ${Math.round(hr)}${lthr ? ` (${pct(hr / lthr)} van je drempel)` : ''}`);
     if (load) parts.push(`belasting ${Math.round(load)}`);
-    return { verdict: 'vrij', reasons: [`Vrije rit: ${parts.join(', ')}.`] };
+    return { verdict: 'vrij', reasons: [`${run ? 'Vrije loop' : 'Vrije rit'}: ${parts.join(', ')}.`] };
   }
 
   if (hr && lthr && EXPECT[kind]) {
@@ -40,7 +41,9 @@ export function analyzeRide(a, planned, history = []) {
     const [lo, hi] = EXPECT[kind];
     if (r > hi + 0.03) {
       score -= 1;
-      reasons.push(kind === 'easy' || kind === 'long'
+      reasons.push(kind === 'run' || (kind === 'long' && run)
+        ? `Hartslag gemiddeld ${Math.round(hr)}, dat is ${pct(r)} van je drempel. Te hard voor een rustige loop.`
+        : kind === 'easy' || kind === 'long'
         ? `Hartslag gemiddeld ${Math.round(hr)}, dat is ${pct(r)} van je drempel. Te hard voor een rustige rit.`
         : `Hartslag gemiddeld ${Math.round(hr)}, ${pct(r)} van je drempel. Dat was zwaar.`);
     } else if (kind === 'quality' && r < lo - 0.03) {

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin } from '../js/engine.js';
+import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals } from '../js/engine.js';
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -540,7 +540,7 @@ t('Hardlopen: bij oranje kort, bij een zeurende blessure of rood niet', () => {
   const day = { sessions: [{ slot: 'ride', spec: { fn: 'run', min: 45 } }] };
   const v = (level) => ({ level, title: '', reasons: ['x'] });
   eq(adapt(day, v('oranje'), null).ride.min, 30);
-  eq(adapt(day, v('oranje'), 5).ride, null);
+  eq(adapt(day, v('oranje'), 5).ride.fn, 'z2', 'blessure zeurt: op de fiets');
   eq(adapt(day, v('rood'), null).ride, null);
   eq(adapt(day, v('groen'), null), null);
 });
@@ -549,6 +549,74 @@ t('Hardlopen: een gemiste loop hoef je niet in te halen', () => {
   const days = [{ date: '2027-02-01', avail: 60, sessions: [{ slot: 'ride', spec: { fn: 'run', min: 30 } }] }];
   const f = suggestFixes(days, {}, '2027-02-02');
   eq(f[0].type, 'drop'); ok(/loop/.test(f[0].reason), f[0].reason);
+});
+
+const runGoal = (km, extra = {}) => ({ ...structuredClone(DEFAULT_SETTINGS), eventName: 'Enschede Marathon', eventShort: 'Enschede', eventSport: 'Run', eventDate: '2027-04-11', eventKm: km, eventHm: '', planStart: '2026-12-28', mids: [], ...extra });
+const runPlans = (s2) => season(s2).map((w) => generateWeek(w, s2, 1));
+const slotRides = (p) => p.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, ...x.spec })));
+
+t('Marathon: lopen eerst, fietsen tweede', () => {
+  for (const km of [42.2, 21.1, 10]) for (const kidsMode of ['never', 'always']) {
+    for (const p of runPlans(runGoal(km, { kidsMode }))) {
+      const s = slotRides(p); const runs = s.filter((x) => /^run/.test(x.fn)); const bikes = s.filter((x) => ['z2', 'recovery'].includes(x.fn));
+      if (p.week.phase === 'race') { eq(s.filter((x) => x.fn === 'event').length, 1); eq(s.find((x) => x.fn === 'event').sport, 'Run'); continue; }
+      ok(runs.length === 3 && bikes.length === 1, `week ${p.week.number}: ${s.map((x) => x.fn)}`);
+      eq(runs.length + bikes.length, s.length, 'onbekende training');
+      eq(runs.filter((x) => x.fn === 'runlong').length, 1, 'lange duurloop');
+    }
+  }
+});
+
+t('Marathon: lange duurloop groeit rustig en piekt drie weken ervoor', () => {
+  for (const [km, cap] of [[42.2, 165], [21.1, 110], [10, 75]]) for (const planStart of ['2026-08-03', '2026-12-28', '2027-02-08']) {
+    const s2 = runGoal(km, { planStart }); const ps = runPlans(s2).filter((p) => p.week.phase !== 'race');
+    const L = ps.map((p) => slotRides(p).find((x) => x.fn === 'runlong').min);
+    const peak = L.length - 3; // L zonder eventweek: taper, week ervoor, piek
+    ok(Math.max(...L) <= cap, 'te lang'); eq(L[peak], Math.max(...L), `piek ${km} ${planStart} ${L}`);
+    ok(L[peak + 1] < L[peak] && L[peak + 2] < L[peak + 1], `aflopen ${L}`);
+    let best = L[0];
+    for (let i = 1; i <= peak; i++) { ok(L[i] - best <= 25, `sprong ${L}`); best = Math.max(best, L[i]); }
+  }
+  eq(Math.max(...runPlans(runGoal(42.2)).flatMap((p) => slotRides(p)).filter((x) => x.fn === 'runlong').map((x) => x.min)), 165);
+});
+
+t('Marathon: nooit twee zware lopen achter elkaar', () => {
+  for (const free of [[0, 60, 0, 60, 0, 75, 150], [60, 60, 60, 60, 60, 60, 120], [45, 0, 45, 0, 45, 90, 0], [0, 0, 60, 0, 0, 0, 90]]) {
+    const s2 = runGoal(42.2); s2.avail = { ...s2.avail, free };
+    const ds = runPlans(s2).flatMap((p) => p.days);
+    for (let i = 1; i < ds.length; i++) ok(!(isHardDay(ds[i]) && isHardDay(ds[i - 1])), `${ds[i].date}`);
+  }
+});
+
+t('Marathon: elke training is uit te werken, in hartslag en met de juiste duur', () => {
+  for (const km of [42.2, 21.1, 10]) for (const p of runPlans(runGoal(km))) for (const x of slotRides(p)) {
+    const w = make(x);
+    ok(w.minutes > 0 && !/NaN|undefined/.test(w.text + w.name), `${x.fn}: ${w.name}`);
+    if (!/^run/.test(x.fn)) continue;
+    eq(w.sport, 'Run'); ok(/% LTHR/.test(w.text), 'geen hartslag');
+    if (!['runtest', 'runopen'].includes(x.fn)) ok(Math.abs(w.minutes - x.min) <= 1, `${x.fn} ${w.minutes} ipv ${x.min}`);
+    ok(w.blocks.every((b) => b.steps.every((st) => st.m > 0)), 'leeg blok');
+  }
+});
+
+t('Marathon: tussendoelen alleen in dezelfde sport', () => {
+  const mids = [{ name: 'Halve', date: '2027-03-07', km: 21.1, sport: 'Run' }, { name: 'Fietstocht', date: '2027-03-21', km: 100 }];
+  eq(midGoals(runGoal(42.2, { mids })).map((g) => g.name).join(), 'Halve');
+  eq(midGoals({ ...S, mids }).map((g) => g.name).join(), 'Fietstocht');
+  ok(runPlans(runGoal(42.2, { mids })).some((p) => p.week.mid && slotRides(p).some((x) => x.fn === 'event' && x.sport === 'Run')), 'halve staat erin');
+});
+
+t('Marathon: gedaan, advies en overslaan', () => {
+  const at = (spec, acts) => sessionDone({ slot: 'ride', spec }, acts);
+  ok(at({ fn: 'runlong' }, [{ type: 'Run' }]) && !at({ fn: 'runlong' }, [{ type: 'Ride' }]), 'lange duurloop');
+  ok(at({ fn: 'event', sport: 'Run' }, [{ type: 'Run' }]) && !at({ fn: 'event', sport: 'Run' }, [{ type: 'Ride' }]), 'wedstrijd');
+  const v = (level) => ({ level, title: '', reasons: ['x'] });
+  const day = (fn, min) => ({ sessions: [{ slot: 'ride', spec: { fn, min } }] });
+  eq(adapt(day('runlong', 150), v('oranje'), null).ride.fn, 'run'); eq(adapt(day('runint', 50), v('oranje'), 5).ride.fn, 'z2');
+  eq(adapt(day('runtempo', 50), v('rood'), null).ride, null);
+  const p = runPlans(runGoal(42.2))[1]; const q = p.days.find((d) => d.sessions.some((x) => ['runint', 'runtempo', 'runmp'].includes(x.spec.fn)));
+  const plan = planSkip(p.days, q.date, p.days[0].date);
+  ok(plan && plan.changes[q.date].ride === null, 'overslaan');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

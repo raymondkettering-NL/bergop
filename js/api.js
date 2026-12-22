@@ -80,7 +80,7 @@ export class DemoApi {
             const l = Math.round(km * 1.9);
             load += l;
             this.acts.push({
-              id: `demo${this.acts.length}`, start_date_local: `${d}T08:00:00`, type: 'Ride', name: session.name,
+              id: `demo${this.acts.length}`, start_date_local: `${d}T08:00:00`, type: session.sport, name: session.name,
               moving_time: session.minutes * 60, icu_training_load: l, distance: km * 1000, total_elevation_gain: Math.round(km * 13.5), device_name: 'Wahoo ELEMNT BOLT',
             });
             continue;
@@ -101,6 +101,7 @@ export class DemoApi {
               name: session.name, moving_time: session.minutes * 60, icu_training_load: l,
               total_elevation_gain: ride ? Math.round(session.minutes * hmPerMin * (0.7 + rand() * 0.6)) : 0,
               distance: ride ? Math.round(session.minutes * (session.indoor ? 470 : 430)) : run ? session.minutes * 160 : 0,
+              ...(run ? { average_heartrate: Math.round(hr * 1.05), lthr: 168 } : {}),
               ...(ride ? { average_heartrate: hr, lthr: 160, icu_weighted_avg_watts: Math.round(240 * iF * (0.94 + rand() * 0.12)) } : {}),
             });
           }
@@ -125,7 +126,7 @@ export class DemoApi {
     }
   }
 
-  async athlete() { return { id: 'demo', name: 'Demo', sportSettings: [{ types: ['Ride', 'VirtualRide'], ftp: 240, lthr: 160 }] }; }
+  async athlete() { return { id: 'demo', name: 'Demo', sportSettings: [{ types: ['Ride', 'VirtualRide'], ftp: 240, lthr: 160 }, { types: ['Run'], lthr: 168 }] }; }
   async wellness(oldest, newest) { return this.well.filter((w) => w.id >= oldest && w.id <= newest); }
   async activities(oldest, newest) {
     return this.acts.filter((a) => a.start_date_local.slice(0, 10) >= oldest && a.start_date_local.slice(0, 10) <= newest);

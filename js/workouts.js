@@ -331,7 +331,81 @@ const MAT_TEXT = [
   '- Pallof press',
 ].join('\n');
 
+// ---------------------------------------------------------------- hardlopen
+// Alles in hartslag (% van je drempelhartslag bij lopen): bij lopen is er zelden een
+// betrouwbare vermogensmeter, en je tempo kent de app niet. p bepaalt de zone.
+const NOTE_RUN_FEEL = 'Bij korte blokken loopt je hartslag achter: loop die op gevoel.';
+function runSession({ key, name, kind, hard = true, notes = [], blocks, spec }) {
+  return {
+    key, kind, hard, indoor: false, sport: 'Run', onHr: true, spec, blocks, notes, name,
+    minutes: Math.round(blocksMinutes(blocks)), load: Math.round(blocksLoad(blocks)),
+    text: [...notes, '', renderBlocks(blocks, true)].join('\n').trim(),
+  };
+}
+const IN = (m = 10) => ({ title: 'Inlopen', steps: [{ m, p: 55 }] });
+const OUT = (m = 5) => ({ title: 'Uitlopen', steps: [{ m, p: 50 }] });
+const EASY = (m) => (m >= 1 ? [{ title: 'Rustig lopen', steps: [{ m, p: 72 }] }] : []);
+const STRIDES = (n) => ({ title: 'Versnellingen', n, steps: [{ m: 1 / 3, p: 108 }, { m: 5 / 3, p: 60 }] });
+
+// Blokken met rust ertussen; wat overblijft is rustig lopen, meteen na het inlopen.
+function runIntervals(spec, { name, title, work, rest, p, nMax, note, minTotal = 30 }) {
+  const min = clamp(Math.round(spec.min || 45), minTotal, 90);
+  const room = min - 15;
+  const w = Math.min(work, room - rest);
+  const n = clamp(Math.floor(room / (w + rest)), 1, nMax);
+  return runSession({
+    key: spec.fn, kind: 'quality', spec, notes: [note],
+    name: `${name} ${n}x${w}'`,
+    blocks: [IN(10), ...EASY(room - n * (w + rest)), { title, n, steps: [{ m: w, p }, { m: rest, p: 55 }] }, OUT(5)],
+  });
+}
+
+const RUN = {
+  runlong(spec) {
+    const min = clamp(Math.round(spec.min || 60), 40, 180);
+    const mp = spec.mp && min >= 60 ? Math.min(spec.mp, min - 30) : 0;
+    const notes = ['Rustig, op praattempo. Te langzaam bestaat hier niet.'];
+    if (mp) notes.push(`De laatste ${mp} minuten voor het uitlopen op wedstrijdtempo: zo leer je lopen op vermoeide benen.`);
+    if (min >= 75) notes.push('Oefen meteen je eten en drinken: 30 tot 60 g koolhydraten per uur, wat je straks ook neemt.');
+    return runSession({
+      key: 'runlong', kind: 'long', spec, notes, name: `Lange duurloop ${fmtHours(min)}`,
+      blocks: [IN(10), { title: 'Duurloop', steps: [{ m: min - 15 - mp, p: 70 }] },
+        ...(mp ? [{ title: 'Wedstrijdtempo', steps: [{ m: mp, p: spec.rp || 84 }] }] : []), OUT(5)],
+    });
+  },
+  runtempo(spec) {
+    return runIntervals(spec, { name: 'Tempoloop', title: 'Tempo', work: [8, 8, 10, 12][spec.lvl ?? 1] || 8, rest: 2, p: 98, nMax: 4,
+      note: 'Stevig maar beheerst: korte zinnen lukken nog. In de pauzes dribbelen.' });
+  },
+  runint(spec) {
+    return runIntervals(spec, { name: 'Intervallen', title: 'Snel', work: 3, rest: 2, p: 108, nMax: [4, 5, 6, 6][spec.lvl ?? 1] || 5,
+      note: `Hard, maar elk blok even snel. ${NOTE_RUN_FEEL}` });
+  },
+  runmp(spec) {
+    return runIntervals(spec, { name: 'Wedstrijdtempo', title: 'Wedstrijdtempo', work: [10, 12, 15, 20][spec.lvl ?? 1] || 12, rest: 3, p: spec.rp || 84, nMax: 3,
+      note: 'Het tempo waarmee je de wedstrijd wilt lopen. Zoek het ritme en houd het vast.' });
+  },
+  runstrides(spec) {
+    const min = clamp(Math.round(spec.min || 40), 35, 60);
+    return runSession({ key: 'runstrides', kind: 'run', hard: false, spec, name: `Duurloop met versnellingen ${min}'`,
+      notes: [`Rustig, met aan het eind zes keer 20 seconden vlot en ontspannen. Geen sprint. ${NOTE_RUN_FEEL}`],
+      blocks: [IN(10), ...EASY(min - 27), STRIDES(6), OUT(5)] });
+  },
+  // Losmaken voor de wedstrijd.
+  runopen(spec) {
+    return runSession({ key: 'runopen', kind: 'run', hard: false, spec, name: "Losmaken 25'",
+      notes: ['Heel rustig, met vier korte versnellingen om je benen wakker te maken.'],
+      blocks: [IN(12), STRIDES(4), OUT(5)] });
+  },
+  runtest(spec) {
+    return runSession({ key: 'runtest', kind: 'test', spec, name: "Drempeltest 30'",
+      notes: ['Loop 30 minuten zo hard als je gelijkmatig volhoudt. Je gemiddelde hartslag over de laatste 20 minuten is je drempelhartslag. Zet die in intervals.icu bij Settings, onder hardlopen: daar rekent elke loop mee.'],
+      blocks: [IN(10), { title: 'Test', steps: [{ m: 30, p: 100 }] }, OUT(5)] });
+  },
+};
+
 const OTHER = {
+  ...RUN,
   // Rustig hardlopen, 20 tot 60 minuten. Altijd in hartslag: procenten van je drempelhartslag bij lopen.
   run(spec) {
     const min = clamp(Math.round(spec.min || 30), 20, 60);
@@ -354,6 +428,12 @@ const OTHER = {
     return { key: 'mat', kind: 'mat', hard: false, sport: 'WeightTraining', minutes: 15, load: 5, name: 'Mat: core en bilspieren', text: MAT_TEXT, spec };
   },
   event(spec) {
+    if (spec.sport === 'Run') {
+      const km = spec.km || 42.2; const kmT = km.toLocaleString('nl-NL');
+      return { key: 'event', kind: 'event', hard: true, sport: 'Run', minutes: Math.round((km * 6.25) / 5) * 5, load: 0, name: spec.name || 'De wedstrijd', spec,
+        text: spec.mid ? `Je tussendoel, ${kmT} km. Een mooie test voor ${spec.main || 'de wedstrijd'}: begin rustig, en kijk wat er in de tweede helft nog in zit.`
+          : `De dag waar je voor traint: ${kmT} km. Begin langzamer dan je wilt${km > 15 ? ', eet en drink vanaf het eerste half uur' : ''}, en houd over voor het laatste stuk.` };
+    }
     const km = spec.km || 216;
     const minutes = Math.round(((km / 25) * 60) / 15) * 15;
     const text = spec.mid

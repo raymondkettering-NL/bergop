@@ -160,7 +160,8 @@ async function load() {
     const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
     // Zoals in de app: een loop telt voor een geplande loop of een rustige rit.
     const runOk = !!ride && (ride.run || /^(Z2 duur|Herstelrit)/.test(ride.name));
-    const done = (acts || []).some((a) => /Ride/.test(a.type || '') || (runOk && /Run/.test(a.type || '')));
+    const rideOk = !ride || !ride.run || /^Hardlopen/.test(ride.name); // een lange of pittige loop moet je lopen
+    const done = (acts || []).some((a) => (rideOk && /Ride/.test(a.type || '')) || (runOk && /Run/.test(a.type || '')));
     const form = well && well.ctl != null && well.atl != null ? Math.round(well.ctl - well.atl) : null;
     return {
       ride, others: todays.filter((s) => s !== ride), next, done,

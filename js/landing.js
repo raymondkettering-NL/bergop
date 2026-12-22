@@ -37,7 +37,7 @@ function settingsFor(ev, r) {
   const start = nextMonday();
   return {
     ...structuredClone(DEFAULT_SETTINGS),
-    eventName: ev.name, eventShort: ev.short, eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
+    eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
     summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
     mids: [], planStart: start, kidsAnchor: start, injury: { on: false, kind: 'rug', name: '' },
   };
@@ -78,7 +78,7 @@ function climb(weeks, ev, host) {
   const Y = (c) => base - (c / total) * (base - top);
 
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'climb', role: 'img',
-    'aria-label': `Je schema als klim: ${n} weken, samen ${hoursText(total)} fietsen, naar ${ev.name} op ${longDate(ev.date)}.` });
+    'aria-label': `Je schema als klim: ${n} weken, samen ${hoursText(total)} ${ev.sport === 'Run' ? 'trainen' : 'fietsen'}, naar ${ev.name} op ${longDate(ev.date)}.` });
   const g = svg('g', { class: 'climb-draw' });
   root.append(g);
 
@@ -130,7 +130,7 @@ function climb(weeks, ev, host) {
   return { root, mark, n, X, Y, cum, segW, base };
 }
 
-function scrubber(c, weeks, out) {
+function scrubber(c, weeks, out, run) {
   const show = (i) => {
     if (i == null) { c.mark.setAttribute('visibility', 'hidden'); out.textContent = ''; return; }
     const w = weeks[i];
@@ -139,9 +139,9 @@ function scrubber(c, weeks, out) {
     c.mark.querySelector('.mk-l').setAttribute('x1', x); c.mark.querySelector('.mk-l').setAttribute('x2', x);
     c.mark.querySelector('.mk-l').setAttribute('y1', y);
     c.mark.querySelector('.mk-d').setAttribute('cx', x); c.mark.querySelector('.mk-d').setAttribute('cy', y);
-    const what = w.phase === 'race' ? 'de week van je tocht'
-      : `${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.ftpTest ? ', met FTP-test' : ''}`;
-    out.textContent = `Week ${w.number}, ${dayShort(w.start)} ${dateNice(w.start)}: ${what}. ${w.min ? `${fmtHours(w.min)} op de fiets.` : ''}`;
+    const what = w.phase === 'race' ? (run ? 'de week van je wedstrijd' : 'de week van je tocht')
+      : `${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.ftpTest ? (run ? ', met drempeltest' : ', met FTP-test') : ''}`;
+    out.textContent = `Week ${w.number}, ${dayShort(w.start)} ${dateNice(w.start)}: ${what}. ${w.min ? `${fmtHours(w.min)} ${run ? 'lopen en fietsen' : 'op de fiets'}.` : ''}`;
   };
   const at = (e) => {
     const r = c.root.getBoundingClientRect();
@@ -313,14 +313,14 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     routes.replaceChildren(...(ev.routes.length > 1 ? ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
       onclick: () => { if (x === r) return; r = x; update(true); },
-    }, x.label ? `${x.label} ${x.km} km` : `${x.km} km`)) : []));
+    }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)) : []));
     routes.hidden = ev.routes.length < 2;
   };
 
   const draw = (animate) => {
     const c = climb(plan, ev, stage);
     stage.replaceChildren(c.root);
-    scrubber(c, plan, scrub);
+    scrubber(c, plan, scrub, ev.sport === 'Run');
     if (animate && !still()) {
       stage.classList.remove('go'); void stage.offsetWidth; stage.classList.add('go');
     }
@@ -330,14 +330,14 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     plan = planFor(ev, r);
     drawChips();
     title.textContent = ev.name;
-    meta.textContent = [longDate(ev.date), `${r.km} km`, r.hm ? `${nl(r.hm)} hm` : null,
+    meta.textContent = [longDate(ev.date), `${nl(r.km)} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
     const hard = Math.max(...plan.map((w) => w.min));
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
     const nTrain = plan.filter((w) => w.phase !== 'race').length || 1;
     const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.min, 0) / nTrain;
     const startLong = `${dayLong(plan[0].start)} ${dateNice(plan[0].start).replace(/ (\w+)$/, (m, mo) => ` ${MONTH_LONG[mo] || mo}`)}`;
-    sum.textContent = `${plan.length} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week op de fiets, in de zwaarste week ${halfHours(hard)}.`;
+    sum.textContent = `${plan.length} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week ${ev.sport === 'Run' ? 'lopen en rustig fietsen' : 'op de fiets'}, in de zwaarste week ${halfHours(hard)}.`;
     for (const b of goBtns) b.textContent = 'Maak mijn schema';
     scrub.textContent = '';
     draw(animate);

@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   eventName: 'Kitzbüheler Radmarathon',
   eventDate: '2027-09-05',
   eventShort: 'Kitzbühel', // korte naam voor labels
+  eventSport: 'Ride', // 'Ride' = fietstocht, 'Run' = hardloopwedstrijd: dan lopen eerst, fietsen als tweede
   eventKm: 216,
   eventHm: 4400,
   summitName: 'Horn', // de top waar je naartoe rijdt; leeg = de korte naam
@@ -54,6 +55,19 @@ export const PHASES = {
   race: { name: 'Eventweek', goal: 'Openers, rust en de tocht.' },
 };
 
+// Dezelfde fases, met hardlopen als doel.
+const RUN_PHASE_GOAL = {
+  basis: 'Rustige kilometers en een sterke romp. De lange duurloop groeit langzaam; fietsen geeft conditie zonder klappen.',
+  opbouw: 'Eén tempo- of intervaltraining per week. De lange duurloop groeit elke week een stukje.',
+  specifiek: 'Lopen op wedstrijdtempo, ook aan het eind van de lange duurloop. De langste loop is drie weken voor de wedstrijd.',
+  taper: 'Minder lopen, scherp blijven. Je komt fris aan de start.',
+  race: 'Kort losmaken, rust en de wedstrijd.',
+};
+export const isRunGoal = (s) => s?.eventSport === 'Run';
+export const phaseGoal = (p, settings) => (isRunGoal(settings) ? RUN_PHASE_GOAL[p] : PHASES[p].goal);
+export const isRunFn = (fn) => /^run/.test(fn || '');
+const isLongFn = (fn) => fn === 'long' || fn === 'runlong';
+
 const r5 = (m) => Math.max(5, Math.round(m / 5) * 5);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mod = (a, n) => ((a % n) + n) % n;
@@ -61,7 +75,7 @@ const round2 = (x) => Math.round(x * 100) / 100;
 
 export const HARD_KINDS = new Set(['quality', 'long', 'test', 'event']);
 const hardFn = (fn, phase) => {
-  if (['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'event'].includes(fn)) return true;
+  if (['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'event', 'runtempo', 'runint', 'runmp', 'runtest', 'runlong'].includes(fn)) return true;
   if (fn === 'long') return phase !== 'basis';
   return false;
 };
@@ -83,7 +97,7 @@ export function season(settings) {
     const kids = ov != null ? ov : settings.kidsMode === 'always' ? true
       : settings.kidsMode === 'never' ? false
       : mod(weeksBetween(settings.kidsAnchor, ws), 2) === 0;
-    weeks.push({ idx: i, number: i + 1, start: ws, end: addDays(ws, 6), phase, kids });
+    weeks.push({ idx: i, total: n, number: i + 1, start: ws, end: addDays(ws, 6), phase, kids });
   }
   // Week binnen de fase, herstelweken (elke 4e week) en het niveau binnen de fase.
   const byPhase = {};
@@ -163,7 +177,10 @@ function pickHornWeeks(weeks) {
 export function midGoals(settings) {
   const list = Array.isArray(settings.mids) ? settings.mids
     : settings.midDate ? [{ name: settings.midName, date: settings.midDate, km: settings.midKm }] : [];
-  return list.filter((g) => g && g.date).map((g) => ({ name: g.name || 'Tussendoel', date: g.date, km: Number(g.km) || 150 }))
+  // Alleen tussendoelen in de sport van je einddoel: een fietstocht past niet in een loopschema, en andersom.
+  const sport = isRunGoal(settings) ? 'Run' : 'Ride';
+  return list.filter((g) => g && g.date && (g.sport || 'Ride') === sport)
+    .map((g) => ({ name: g.name || 'Tussendoel', date: g.date, km: Number(g.km) || (sport === 'Run' ? 21.1 : 150) }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
@@ -224,6 +241,7 @@ function qualityFns(week) {
 }
 
 export function generateWeek(week, settings, level = 1) {
+  if (isRunGoal(settings)) return generateRunWeek(week, settings, level);
   const type = week.kids ? 'kids' : 'free';
   const f = week.factor * level * goalScale(settings);
   const days = [...Array(7)].map((_, d) => {
@@ -315,7 +333,11 @@ export function generateWeek(week, settings, level = 1) {
   }
 
   placeRuns(week, days, settings, new Set([longDay, ...qDays]), hard, add);
+  placeGym(week, days, settings, hard, add);
+  return { week, days };
+}
 
+function placeGym(week, days, settings, hard, add) {
   // Gym: nooit op de dag vóór een zware training of lange rit (spierpijn).
   // Liefst op een rustige dag; lukt dat niet, dan na de rit op een zware dag.
   // gymMode: 'gym' = sportschool (kracht en core), 'mat' = thuis alleen core, 'mix' = per dag
@@ -347,6 +369,107 @@ export function generateWeek(week, settings, level = 1) {
   } else {
     place(settings.gymDays || [], mode === 'mat' || easyWeek ? 'mat' : 'gym');
   }
+}
+
+// ---------------------------------------------------------------- hardlopen als doel
+
+// Lange duurloop in minuten: groeit van een uur (marathon) naar de piek drie weken voor de
+// wedstrijd, met hooguit 12 minuten per week. Hooguit 2 uur 45: langer kost meer dan het oplevert.
+const RUN_DIST = (km) => (km > 30 ? { start: 60, cap: 165, rp: 84, scale: 1 }
+  : km > 15 ? { start: 50, cap: 110, rp: 92, scale: 0.85 }
+    : { start: 40, cap: 75, rp: 100, scale: 0.7 });
+export function longRunMin(week, settings, level = 1) {
+  const { start, cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
+  const peak = Math.max(1, week.total - 4);
+  const step = Math.min(12, (cap - start) / peak);
+  let m = (start + step * Math.min(week.idx, peak)) * clamp(level, 0.8, 1.1);
+  if (week.phase === 'taper') m *= 0.5;
+  else if (week.recovery) m *= 0.7;
+  else if (week.idx > peak) m *= 0.75;
+  return clamp(r5(m), 40, cap);
+}
+
+function runQuality(week) {
+  if (week.recovery) return null;
+  if (week.ftpTest) return 'runtest';
+  const odd = week.hardIdx % 2 === 1;
+  switch (week.phase) {
+    case 'basis': return odd ? 'runtempo' : 'runstrides';
+    case 'opbouw': return odd ? 'runint' : 'runtempo';
+    case 'specifiek': return odd ? 'runtempo' : 'runmp';
+    case 'taper': return 'runmp';
+    default: return null;
+  }
+}
+
+// Een week met lopen als hoofdsport: lange duurloop, één pittige loop en één of twee rustige
+// lopen, met een dag ertussen als dat kan. De dagen die overblijven zijn rustig fietsen:
+// conditie zonder klappen. Bij drie dagen of minder is alles lopen.
+function generateRunWeek(week, settings, level) {
+  const type = week.kids ? 'kids' : 'free';
+  const f = week.factor * level;
+  const days = [...Array(7)].map((_, d) => {
+    const date = addDays(week.start, d);
+    const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
+    return { date, d, avail: settings.avail[type][d] || 0, indoor: week.kids || (d < 5 && winter), sessions: [] };
+  });
+  const { rp } = RUN_DIST(Number(settings.eventKm) || 42.2);
+  const add = (day, slot, spec) => day.sessions.push({ slot, spec: { lvl: week.lvl, phase: week.phase, indoor: isRunFn(spec.fn) ? false : day.indoor, ...spec } });
+  const event = (day, g) => add(day, 'ride', { fn: 'event', sport: 'Run', indoor: false, ...g });
+
+  if (week.phase === 'race' || week.mid) {
+    const ev = dow(week.mid ? week.midGoal.date : settings.eventDate);
+    const before = days.filter((x) => x.d < ev && x.avail >= 30);
+    // Losmaken: liefst twee dagen van tevoren, zodat de dag ervoor rust is.
+    const last = before.filter((x) => x.d <= ev - 2).pop() || before[before.length - 1];
+    if (last) add(last, 'ride', { fn: 'runopen', min: 25 });
+    const early = before.filter((x) => last && x.d <= last.d - 2)[0];
+    if (early) add(early, 'ride', { fn: 'run', min: 30 });
+    if (week.mid) {
+      event(days[ev], { name: week.midGoal.name, km: week.midGoal.km, mid: true, main: settings.eventShort || 'de wedstrijd' });
+      const after = days.find((x) => x.d > ev && x.avail >= 30);
+      if (after) add(after, 'ride', { fn: 'recovery', min: 40 });
+      if (ev >= 3 && settings.gymMode !== 'none') add(days[0], 'gym', { fn: 'mat' });
+    } else event(days[ev], { name: settings.eventName, km: Number(settings.eventKm) || 42.2, hm: Number(settings.eventHm) || 0 });
+    return { week, days };
+  }
+
+  const usable = days.filter((x) => x.avail >= 30);
+  if (!usable.length) return { week, days };
+  const weekend = usable.filter((x) => x.d >= 5);
+  const longDay = (weekend.length ? weekend : usable).reduce((a, b) => (b.avail >= a.avail ? b : a));
+  let longMin = longRunMin(week, settings, level);
+  if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail));
+  const { cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
+  // Om de week in de specifieke fase: het laatste deel van de lange duurloop op wedstrijdtempo.
+  const mp = week.phase === 'specifiek' && !week.recovery && week.hardIdx % 2 === 1 && longMin >= 75 ? r5(Math.min(40, longMin * 0.25)) : 0;
+  add(longDay, 'ride', { fn: 'runlong', min: longMin, rp, ...(mp ? { mp } : {}), ...(cap > 100 ? { fuel: true } : {}) });
+
+  const hard = new Set([longDay.d]);
+  const runDays = new Set([longDay.d]);
+  const near = (d) => runDays.has(mod(d - 1, 7)) || runDays.has(mod(d + 1, 7));
+  const rest = () => usable.filter((x) => !runDays.has(x.d));
+
+  const q = runQuality(week);
+  if (q) {
+    const day = rest().filter((x) => x.avail >= 40 && !near(x.d)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
+    if (day) {
+      const min = clamp(r5(day.avail * f), 40, week.phase === 'taper' ? 40 : 60);
+      add(day, 'ride', { fn: q, min: Math.min(min, day.avail), rp });
+      runDays.add(day.d);
+      if (hardFn(q, week.phase)) hard.add(day.d);
+    }
+  }
+  const want = usable.length >= 5 && week.phase !== 'basis' && week.phase !== 'taper' && !week.recovery ? 4 : 3;
+  while (runDays.size < want && rest().length) {
+    const day = rest().sort((a, b) => Number(near(a.d)) - Number(near(b.d)) || a.d - b.d)[0];
+    add(day, 'ride', { fn: 'run', min: Math.min(day.avail, week.recovery ? 40 : 60, Math.max(30, r5(day.avail * f * 0.8))) });
+    runDays.add(day.d);
+  }
+  for (const day of rest()) {
+    add(day, 'ride', { fn: week.recovery || week.phase === 'taper' ? 'recovery' : 'z2', min: Math.min(day.avail, 90, Math.max(30, r5(day.avail * f))) });
+  }
+  placeGym(week, days, settings, hard, add);
   return { week, days };
 }
 
@@ -437,6 +560,7 @@ export function injuryWord(settings) {
 // Hoe zwaar is je doel? Kitzbühel (216 km, 4.400 hm) telt als 1. Een kleiner doel
 // vraagt minder uren per week, met een ondergrens: fit worden blijft het doel.
 export function goalScale(settings) {
+  if (isRunGoal(settings)) return RUN_DIST(Number(settings.eventKm) || 42.2).scale;
   const km = Number(settings.eventKm) || MAIN_KM;
   const hm = Number(settings.eventHm) || 0;
   const demand = km / 25 + hm / 1000; // uren rijden plus een uur per 1000 hoogtemeters
@@ -481,10 +605,14 @@ export function adapt(day, verdict, rug) {
     if (gym) out.gym = null;
     return Object.keys(out).length ? { ...out, reason: `${verdict.title}: ${why}` } : null;
   }
-  if (ride && ride.spec.fn === 'run') {
-    // Lopen geeft meer klappen dan fietsen: bij een zeurende blessure of rood niet lopen, anders kort.
-    if (verdict.level !== 'oranje' || (rug != null && rug >= 4)) out.ride = null;
-    else if (ride.spec.min > 30) out.ride = { ...ride.spec, min: 30 };
+  if (ride && isRunFn(ride.spec.fn)) {
+    // Lopen geeft meer klappen dan fietsen: bij een zeurende blessure rustig op de fiets, bij rood
+    // rust, en anders een korte rustige loop.
+    const { min = 30, lvl, phase } = ride.spec;
+    if (verdict.level !== 'oranje') out.ride = null;
+    else if (rug != null && rug >= 4) out.ride = { fn: 'z2', min: clamp(min, 30, 45), lvl, phase, indoor: !!day.indoor };
+    else if (ride.spec.fn === 'runlong') out.ride = { fn: 'run', min: clamp(r5(min * 0.6), 30, 60), lvl, phase, indoor: false };
+    else if (ride.spec.fn !== 'run' || min > 30) out.ride = { fn: 'run', min: 30, lvl, phase, indoor: false };
   } else if (ride && ride.spec.fn !== 'event') {
     const isHard = hardFn(ride.spec.fn, ride.spec.phase);
     if (verdict.level === 'oranje') {
@@ -507,9 +635,11 @@ export const isRunAct = (a) => /run/i.test(a.type || '');
 export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
 
 export function sessionDone(session, acts) {
-  if (session.spec.fn === 'event') return acts.some(isRideAct);
+  if (session.spec.fn === 'event') return acts.some(session.spec.sport === 'Run' ? isRunAct : isRideAct);
   if (session.slot === 'gym') return acts.some(isGymAct);
   // Een loop telt voor een geplande loop of een rustige rit, niet voor een zware of lange rit.
+  // Een lange of pittige loop is pas gedaan als je gelopen hebt.
+  if (isRunFn(session.spec.fn) && session.spec.fn !== 'run') return acts.some(isRunAct);
   return acts.some(isRideAct) || (['run', 'z2', 'recovery'].includes(session.spec.fn) && acts.some(isRunAct));
 }
 
@@ -521,7 +651,7 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
     const day = days.find((x) => x.date === date);
     if (!day) return false;
     const acts = actsBy[date] || [];
-    if (date < today) return acts.some((a) => isRideAct(a) && (a.icu_training_load || 0) >= 70);
+    if (date < today) return acts.some((a) => (isRideAct(a) || isRunAct(a)) && (a.icu_training_load || 0) >= 70);
     return day.sessions.some((s) => s.slot === 'ride' && hardFn(s.spec.fn, s.spec.phase));
   };
   for (const day of days) {
@@ -533,13 +663,13 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
       if (handled[id]) continue;
       const isHard = hardFn(s.spec.fn, s.spec.phase);
       if (!isHard) {
-        out.push({ id, type: 'drop', from: day.date, session: s, reason: s.spec.fn === 'run' ? 'Een rustige loop hoef je niet in te halen.' : 'Een rustige rit hoef je niet in te halen.' });
+        out.push({ id, type: 'drop', from: day.date, session: s, reason: isRunFn(s.spec.fn) ? 'Een rustige loop hoef je niet in te halen.' : 'Een rustige rit hoef je niet in te halen.' });
         continue;
       }
       const target = days.find((x) => {
         if (x.date < today || x.avail < 45) return false;
         const acts = actsBy[x.date] || [];
-        if (x.date === today && acts.some(isRideAct)) return false;
+        if (x.date === today && acts.some((a) => isRideAct(a) || isRunAct(a))) return false;
         const cur = x.sessions.find((y) => y.slot === 'ride');
         if (cur && hardFn(cur.spec.fn, cur.spec.phase)) return false;
         return !hardOn(addDays(x.date, -1)) && !hardOn(addDays(x.date, 1));
@@ -547,7 +677,7 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
       if (target) {
         out.push({
           id, type: 'move', from: day.date, to: target.date, session: s,
-          spec: { ...s.spec, min: Math.min(s.spec.min || 60, target.avail), indoor: target.indoor },
+          spec: { ...s.spec, min: Math.min(s.spec.min || 60, target.avail), indoor: isRunFn(s.spec.fn) ? false : target.indoor },
           reason: 'Er is ruimte zonder twee zware dagen achter elkaar.',
         });
       } else {
@@ -569,7 +699,7 @@ export function planSkip(days, date, today) {
   const rideOf = (x) => x?.sessions.find((y) => y.slot === 'ride');
   const s = rideOf(day);
   if (!s || s.spec.fn === 'event' || date < today) return null;
-  const isKey = (spec) => hardFn(spec.fn, spec.phase) || spec.fn === 'hiit' || spec.fn === 'long';
+  const isKey = (spec) => hardFn(spec.fn, spec.phase) || spec.fn === 'hiit' || isLongFn(spec.fn);
   const keyOn = (d) => { if (d === date) return false; const r = rideOf(days.find((x) => x.date === d)); return !!r && isKey(r.spec); };
   const min = s.spec.min || 60;
   const changes = { [date]: { ride: null } };
@@ -578,17 +708,17 @@ export function planSkip(days, date, today) {
   const future = days.filter((x) => x.date >= today && x.date !== date && x.date <= addDays(date, 6));
 
   if (isKey(s.spec)) {
-    const need = s.spec.fn === 'long' ? Math.min(min, 120) : 45;
+    const need = isLongFn(s.spec.fn) ? Math.min(min, 120) : 45;
     const room = future.filter((x) => {
       const cur = rideOf(x);
       if (cur && (isKey(cur.spec) || cur.spec.fn === 'event')) return false;
       return x.avail >= need && !keyOn(addDays(x.date, -1)) && !keyOn(addDays(x.date, 1));
     });
     // De lange rit naar de dag met de meeste tijd, kwaliteit naar de eerste vrije plek.
-    const t = s.spec.fn === 'long' ? room.reduce((a, b) => (!a || b.avail > a.avail ? b : a), null) : room[0];
+    const t = isLongFn(s.spec.fn) ? room.reduce((a, b) => (!a || b.avail > a.avail ? b : a), null) : room[0];
     if (t) {
       const nm = Math.min(min, t.avail);
-      changes[t.date] = { ride: { ...s.spec, min: nm, indoor: t.indoor } };
+      changes[t.date] = { ride: { ...s.spec, min: nm, indoor: isRunFn(s.spec.fn) ? false : t.indoor } };
       steps.push({ date: t.date, type: 'move', spec: changes[t.date].ride, replaced: rideOf(t)?.spec || null, shorter: nm < min });
       return { changes, steps };
     }
@@ -597,12 +727,14 @@ export function planSkip(days, date, today) {
   let budget = Math.floor((min * 0.5) / 5) * 5;
   const easy = future
     .map((x) => ({ x, r: rideOf(x) }))
-    .filter(({ r }) => r && ['z2', 'long'].includes(r.spec.fn) && !hardFn(r.spec.fn, r.spec.phase))
+    .filter(({ r }) => r && ['z2', 'long', 'run'].includes(r.spec.fn) && !hardFn(r.spec.fn, r.spec.phase))
     .sort((a, b) => (b.r.spec.min || 0) - (a.r.spec.min || 0));
   for (const { x, r } of easy) {
     if (budget < 10) break;
     const cur = r.spec.min || 60;
-    const add = Math.floor(Math.min(30, budget, x.avail - cur) / 5) * 5;
+    // Een loop wordt hooguit 10 minuten langer, tot een uur.
+    const room = r.spec.fn === 'run' ? Math.min(10, 60 - cur) : 30;
+    const add = Math.floor(Math.min(room, budget, x.avail - cur) / 5) * 5;
     if (add < 10) continue;
     changes[x.date] = { ride: { ...r.spec, min: cur + add } };
     steps.push({ date: x.date, type: 'longer', spec: changes[x.date].ride, add });
@@ -622,9 +754,9 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
   if (rugAvg != null && rugAvg >= 5) { f = 0.85; reasons.push(`Je ${label} was die week vaak matig of slecht`); }
   if (compliance != null) {
     const pct = Math.round(compliance * 100);
-    if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je reed ${pct}% van het plan`); }
-    else if (compliance < 0.85) { f = Math.min(f, 0.95); reasons.push(`Je reed ${pct}% van het plan`); }
-    else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je reed ${pct}% van het plan${rugAvg == null ? '' : ` en je ${label} was rustig`}`); }
+    if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je deed ${pct}% van het plan`); }
+    else if (compliance < 0.85) { f = Math.min(f, 0.95); reasons.push(`Je deed ${pct}% van het plan`); }
+    else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je deed ${pct}% van het plan${rugAvg == null ? '' : ` en je ${label} was rustig`}`); }
   }
   if (rampRate != null && rampRate > 7) { f = Math.min(f, 0.9); reasons.push(`Je fitheid steeg te snel (+${Math.round(rampRate)} per week)`); }
   if (!reasons.length) reasons.push('Volgens plan');
