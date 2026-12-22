@@ -138,7 +138,8 @@ function session(e) {
     steps: parseSteps(desc),
     status: STATUS[st] || null,
     why: ((desc.match(/^Coach: (.+)$/m) || [])[1] || '').trim(),
-    ride: /Ride/.test(e.type || ''),
+    ride: /Ride|Run/.test(e.type || ''), // een loop staat op de plek van de rit
+    run: /Run/.test(e.type || ''),
   };
 }
 
@@ -157,7 +158,9 @@ async function load() {
     const todays = work.filter((s) => s.date === from);
     const ride = todays.find((s) => s.ride) || todays[0] || null;
     const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
-    const done = (acts || []).some((a) => /Ride/.test(a.type || ''));
+    // Zoals in de app: een loop telt voor een geplande loop of een rustige rit.
+    const runOk = !!ride && (ride.run || /^(Z2 duur|Herstelrit)/.test(ride.name));
+    const done = (acts || []).some((a) => /Ride/.test(a.type || '') || (runOk && /Run/.test(a.type || '')));
     const form = well && well.ctl != null && well.atl != null ? Math.round(well.ctl - well.atl) : null;
     return {
       ride, others: todays.filter((s) => s !== ride), next, done,

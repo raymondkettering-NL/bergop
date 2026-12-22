@@ -20,6 +20,7 @@
   --z5: #e07b24;
   --z6: #d2412f;
   --z7: #7b4bb4;
+  --run: #1f9a9a;
 
   --num: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif;
   --text: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -278,6 +279,9 @@ nav button.on svg { stroke-width: 2.1; }
 /* soort training in de weeklijst: een streepje in de kleur van de zwaarste zone */
 .day-item .dn::before { content: ""; display: inline-block; width: 3px; height: 14px; border-radius: 2px; margin-right: 9px; vertical-align: -2px; background: var(--z1); }
 .day-item.k-easy .dn::before { background: var(--z2); }
+.day-item.k-run .dn::before { background: var(--run); }
+.run-swap { margin: 14px 18px; }
+dialog.sheet .seg3 { margin-bottom: 14px; }
 .day-item.k-long .dn::before { background: var(--z3); }
 .day-item.k-quality .dn::before, .day-item.k-test .dn::before { background: var(--z5); }
 .day-item.k-gym .dn::before, .day-item.k-mat .dn::before { background: var(--z7); }

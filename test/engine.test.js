@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn } from '../js/engine.js';
+import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin } from '../js/engine.js';
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -492,6 +492,63 @@ t('Kracht en core: beide = sportschool en thuis door elkaar', () => {
   const w = season(s2).find((x) => x.phase === 'opbouw' && !x.recovery && !x.mid);
   const fns = generateWeek(w, s2, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'gym').map((x) => x.spec.fn).sort();
   eq(fns.join(','), 'gym,mat', 'een gym en een mat');
+});
+
+t('Hardlopen: standaard uit, en dan verandert er niets', () => {
+  ok(!DEFAULT_SETTINGS.runOn, 'moet uit staan');
+  ok(!allDays.some((d) => d.sessions.some((x) => x.spec.fn === 'run')), 'geen loop zonder instelling');
+});
+
+t('Hardlopen: vervangt alleen rustige ritten, nooit in taper, eventweek of week van een tussendoel', () => {
+  for (const runDays of [[0], [3], [6], [1, 3, 5], [0, 1, 2, 3, 4, 5, 6]]) {
+    const s2 = { ...structuredClone(S), runOn: true, runDays, runMin: 45 };
+    let n = 0;
+    season(s2).forEach((w, i) => {
+      const p = generateWeek(w, s2, 1);
+      const rides = (pl) => pl.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, fn: x.spec.fn, min: x.spec.min })));
+      const now = rides(p); const old = rides(plans[i]);
+      const runs = now.filter((x) => x.fn === 'run');
+      n += runs.length;
+      ok(runs.length <= runDays.length, `week ${w.number}: te veel loops`);
+      if (w.mid || ['taper', 'race'].includes(w.phase)) eq(runs.length, 0, `week ${w.number}`);
+      for (const o of old) if (!['z2', 'recovery'].includes(o.fn)) ok(now.some((x) => x.d === o.d && x.fn === o.fn && x.min === o.min), `week ${w.number}: ${o.fn} weg`);
+      for (const r of runs) ok(r.min <= (w.recovery ? 30 : 45), 'te lang');
+      for (const d of p.days) ok(d.sessions.filter((x) => x.slot === 'ride').length <= 1, 'twee op een dag');
+    });
+    ok(n > 0, `geen loops bij ${runDays}`);
+  }
+});
+
+t('Hardlopen: 30 tot 60 minuten, in hartslag, als Run in de kalender', () => {
+  for (const min of [30, 45, 60, 90]) {
+    const w = make({ fn: 'run', min });
+    eq(w.minutes, Math.min(60, min)); eq(w.sport, 'Run');
+    ok(/% LTHR/.test(w.text) && !/ramp/.test(w.text), 'niet in hartslag');
+    eq(w.blocks.reduce((a, b) => a + b.steps[0].m, 0), w.minutes);
+  }
+  eq(suggestRunMin(35), 30); eq(suggestRunMin(60), 45); eq(suggestRunMin(240), 45);
+});
+
+t('Hardlopen: wanneer is het gedaan', () => {
+  const run = [{ type: 'Run' }]; const ride = [{ type: 'VirtualRide' }];
+  const at = (fn, acts) => sessionDone({ slot: 'ride', spec: { fn } }, acts);
+  ok(at('run', run) && at('run', ride) && at('z2', run), 'loop of rustige rit');
+  ok(!at('sweetspot', run) && !at('long', run) && !at('hiit', run) && !at('event', run), 'zware rit telt niet');
+});
+
+t('Hardlopen: bij oranje kort, bij een zeurende blessure of rood niet', () => {
+  const day = { sessions: [{ slot: 'ride', spec: { fn: 'run', min: 45 } }] };
+  const v = (level) => ({ level, title: '', reasons: ['x'] });
+  eq(adapt(day, v('oranje'), null).ride.min, 30);
+  eq(adapt(day, v('oranje'), 5).ride, null);
+  eq(adapt(day, v('rood'), null).ride, null);
+  eq(adapt(day, v('groen'), null), null);
+});
+
+t('Hardlopen: een gemiste loop hoef je niet in te halen', () => {
+  const days = [{ date: '2027-02-01', avail: 60, sessions: [{ slot: 'ride', spec: { fn: 'run', min: 30 } }] }];
+  const f = suggestFixes(days, {}, '2027-02-02');
+  eq(f[0].type, 'drop'); ok(/loop/.test(f[0].reason), f[0].reason);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

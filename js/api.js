@@ -88,7 +88,8 @@ export class DemoApi {
           if (rand() < (slot === 'gym' ? 0.8 : 0.87)) {
             const l = Math.round(session.load * (0.85 + rand() * 0.25));
             load += l;
-            const ride = slot !== 'gym';
+            const run = session.sport === 'Run';
+            const ride = slot !== 'gym' && !run;
             const hmPerMin = session.indoor ? 5 : session.kind === 'long' ? 9 : 7;
             // Hartslag en vermogen, met wat spreiding zodat de analyse iets te zeggen heeft.
             const iF = Math.sqrt(session.load / Math.max(1, session.minutes / 60) / 100);
@@ -96,10 +97,10 @@ export class DemoApi {
             const hr = Math.round(160 * (hrBase + (rand() - 0.5) * 0.12));
             this.acts.push({
               id: `demo${this.acts.length}`, start_date_local: `${d}T18:00:00`,
-              type: slot === 'gym' ? 'WeightTraining' : session.indoor ? 'VirtualRide' : 'Ride',
+              type: slot === 'gym' ? 'WeightTraining' : run ? 'Run' : session.indoor ? 'VirtualRide' : 'Ride',
               name: session.name, moving_time: session.minutes * 60, icu_training_load: l,
               total_elevation_gain: ride ? Math.round(session.minutes * hmPerMin * (0.7 + rand() * 0.6)) : 0,
-              distance: ride ? Math.round(session.minutes * (session.indoor ? 470 : 430)) : 0,
+              distance: ride ? Math.round(session.minutes * (session.indoor ? 470 : 430)) : run ? session.minutes * 160 : 0,
               ...(ride ? { average_heartrate: hr, lthr: 160, icu_weighted_avg_watts: Math.round(240 * iF * (0.94 + rand() * 0.12)) } : {}),
             });
           }
@@ -140,6 +141,11 @@ export class DemoApi {
     return this.evs[i];
   }
   async deleteEvent(id) { this.evs = this.evs.filter((e) => e.id !== id); return null; }
+}
+
+// Drempelhartslag bij hardlopen: ligt meestal hoger dan op de fiets, dus geen terugval daarop.
+export function runLthrFromAthlete(a) {
+  return (a?.sportSettings || []).find((s) => (s.types || []).some((t) => /run/i.test(t)))?.lthr || null;
 }
 
 // Drempelhartslag (LTHR) van het fietsprofiel, voor hartslagdoelen.

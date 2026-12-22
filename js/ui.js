@@ -117,7 +117,7 @@ function flat(blocks) {
 
 // Vermogensprofiel van een workout: elke stap een blok in de kleur van zijn zone.
 // mini = klein, zonder assen (voor in een lijst).
-export function profileChart(blocks, { mini = false, ftp = null } = {}) {
+export function profileChart(blocks, { mini = false, ftp = null, run = false } = {}) {
   const steps = flat(blocks);
   const total = steps.reduce((t, x) => t + x.m, 0);
   if (!total) return null;
@@ -129,12 +129,12 @@ export function profileChart(blocks, { mini = false, ftp = null } = {}) {
   const y = (p) => pt + ((maxP - p) * (H - pt - pb)) / maxP;
   const base = H - pb;
   const gap = mini ? 0.4 : 0.8;
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: `profile${mini ? ' mini' : ''}`, role: 'img', 'aria-label': 'Vermogensprofiel', preserveAspectRatio: 'none' });
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: `profile${mini ? ' mini' : ''}`, role: 'img', 'aria-label': run ? 'Hartslagprofiel' : 'Vermogensprofiel', preserveAspectRatio: 'none' });
   if (!mini) {
     for (const p of [50, 100]) {
       svg.append(s('line', { x1: pl, x2: W - pr, y1: y(p), y2: y(p), class: p === 100 ? 'ftp' : 'guide' }));
     }
-    svg.append(s('text', { x: W - pr, y: y(100) - 3, class: 'ftp-l', 'text-anchor': 'end' }, ftp ? `FTP ${ftp} W` : 'FTP'));
+    svg.append(s('text', { x: W - pr, y: y(100) - 3, class: 'ftp-l', 'text-anchor': 'end' }, run ? 'Drempel' : ftp ? `FTP ${ftp} W` : 'FTP'));
   }
   let t = 0;
   for (const st of steps) {
