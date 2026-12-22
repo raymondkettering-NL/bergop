@@ -24,8 +24,9 @@ const later = () => { try { return !!localStorage.getItem(LATER); } catch { retu
 
 function howTo() {
   const li = phone() === 'ios'
-    ? ['Tik op het deelteken: een vierkantje met een pijl omhoog. Zie je het niet, kijk dan achter de drie puntjes.',
-      'Kies "Zet op beginscherm" en tik op "Voeg toe".',
+    ? ['Open bergop.cc in Safari. Vanuit Chrome of een andere browser krijg je soms alleen een bladwijzer.',
+      'Tik op het deelteken: een vierkantje met een pijl omhoog. Zie je het niet, kijk dan achter de drie puntjes.',
+      'Kies "Zet op beginscherm". Zie je "Open als webapp", zet dat dan aan. Tik op "Voeg toe".',
       'Open Bergop voortaan met dat icoon. De app begint daar leeg: heb je al een plan, log dan één keer in en alles komt terug.']
     : ['Open het menu van je browser, de drie puntjes.', 'Kies "Toevoegen aan startscherm" of "App installeren".', 'Open Bergop voortaan met dat icoon.'];
   return h('ol', { class: 'install-steps' }, li.map((x) => h('li', {}, x)));
