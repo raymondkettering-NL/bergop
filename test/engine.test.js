@@ -117,7 +117,7 @@ const wNone = await runWidget({ inWidget: true, store: { 'bergop.intervals.key':
 const wRevoked = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: () => ({ status: 401, json: { error: 'x' } }) });
 const wDown = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => { throw new Error('offline'); } });
 const wIn = { inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: wReply };
-const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'Bergop' })].map((w) => w.url);
+const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'app' }), await runWidget({ ...wIn, param: 'App ' })].map((w) => w.url);
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
 const versions = [
   await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
@@ -778,8 +778,8 @@ t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonde
   ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
 });
 
-t('widget: tikken opent de browser, of met een Parameter de opdracht die de app opent', () => {
-  eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop');
+t('widget: tikken opent de browser, of met een Parameter de app of een opdracht', () => {
+  eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop webapp://bergop.cc/');
 });
 
 t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {

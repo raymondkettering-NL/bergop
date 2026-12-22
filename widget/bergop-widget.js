@@ -451,10 +451,12 @@ function lock(d, fam) {
 }
 
 // iOS opent een gewone link uit een widget altijd in de browser, nooit in de app op je beginscherm.
-// Vul je bij de widget een Parameter in, dan start tikken de opdracht met die naam in de app
-// Opdrachten. Die opdracht opent de beginscherm-app. Zonder Parameter blijft het de browser.
+// Met "app" als Parameter bij de widget opent tikken de beginscherm-app via webapp:// (niet door
+// Apple beschreven; zonder die app geeft het een fout, daarom is het een keuze). Een andere
+// Parameter is de naam van een opdracht in Opdrachten. Zonder Parameter blijft het de browser.
 function tapUrl() {
   const name = String(args.widgetParameter || '').trim();
+  if (name.toLowerCase() === 'app') return CONFIG.appUrl.replace('https:', 'webapp:');
   return name ? `shortcuts://run-shortcut?name=${encodeURIComponent(name)}` : CONFIG.appUrl;
 }
 
