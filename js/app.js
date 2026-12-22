@@ -530,7 +530,7 @@ const isMine = (e) => {
 
 // De coachregel en het statuslabel zijn voor de widget: zo ziet hij dat de coach iets aanpaste, en waarom.
 function eventBody(date, sess) {
-  const why = sess.changed ? state.overrides[date]?.why : sess.adj ? `Op basis van je laatste ritten iets ${sess.adj}.` : '';
+  const why = sess.changed ? state.overrides[date]?.why : sess.adj ? `Op basis van je laatste activiteiten iets ${sess.adj}.` : '';
   const st = sess.changed ? ' #kbm-st:aangepast' : sess.adj ? ` #kbm-st:${sess.adj}` : '';
   return {
     category: 'WORKOUT',
@@ -794,8 +794,8 @@ function askFoundPlan(remote) {
     } }, 'Nieuw plan maken');
     const keep = h('button', { class: 'btn primary', onclick: () => close(true) }, 'Verder met dit plan');
     d.append(h('h2', { id: 'found-t' }, 'Je hebt al een plan'),
-      h('p', {}, `In je intervals.icu-account staat een plan voor ${s.eventName || s.eventShort || 'je tocht'} op ${dateFull(s.eventDate)} ${s.eventDate.slice(0, 4)}.`),
-      h('p', { class: 'muted small' }, 'Maak je een nieuw plan, dan wist de app het oude: je instellingen, check-ins en de geplande trainingen van Bergop vanaf vandaag. Je ritten blijven staan. Dit kan niet ongedaan worden gemaakt.'),
+      h('p', {}, `In je intervals.icu-account staat een plan voor ${s.eventName || s.eventShort || 'je doel'} op ${dateFull(s.eventDate)} ${s.eventDate.slice(0, 4)}.`),
+      h('p', { class: 'muted small' }, 'Maak je een nieuw plan, dan wist de app het oude: je instellingen, check-ins en de geplande trainingen van Bergop vanaf vandaag. Je activiteiten blijven staan. Dit kan niet ongedaan worden gemaakt.'),
       msg, h('div', { class: 'stack' }, keep, fresh));
     d.addEventListener('cancel', (e) => e.preventDefault()); // eerst kiezen
     document.body.append(d); d.showModal();
@@ -885,7 +885,7 @@ function banner() {
 // Nog geen doel: dan is er geen plan. Kies je tocht, of kijk eerst rond met een voorbeeld.
 function noGoal() {
   return card('Kies eerst je doel',
-    h('p', {}, 'Je schema rekent terug vanaf je tocht. Kies welke tocht je gaat rijden, dan staat je plan klaar.'),
+    h('p', {}, 'Je schema rekent terug vanaf je tocht of loop. Kies je doel, dan staat je plan klaar.'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn primary', onclick: () => { wiz = { step: WIZ.findIndex((x) => x.body === partGoal) }; renderWizard(); } }, 'Doel kiezen'),
       h('button', { class: 'btn', onclick: () => useExample() }, 'Bekijk een voorbeeld')));
@@ -1995,7 +1995,7 @@ function importData(e) {
 
 const INFO = {
   link: ['Koppeling met intervals.icu', [
-    'intervals.icu is de gratis dienst waar je ritten, hartslag, slaap en fitheid binnenkomen, bijvoorbeeld vanuit Garmin. De app leest daar je gegevens en zet je trainingen in je kalender.',
+    'intervals.icu is de gratis dienst waar je activiteiten (ritten en lopen), hartslag, slaap en fitheid binnenkomen, bijvoorbeeld vanuit Garmin. De app leest daar je gegevens en zet je trainingen in je kalender.',
     'De API-sleutel vind je in intervals.icu onder Settings, Developer Settings. Hij blijft alleen op dit apparaat en gaat nergens anders heen.',
     'Athlete-id mag op 0 blijven: dan gebruikt de app het account van de sleutel.',
     'Zonder sleutel draait de app als demo met verzonnen gegevens, zodat je kunt rondkijken.',
@@ -2006,7 +2006,7 @@ const INFO = {
     'Zet je het veld uit, dan let de coach alleen op je herstel: vorm, HRV of rusthartslag, en slaap.',
   ]],
   goal: ['Je doel', [
-    'De tocht waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de eventweek, de week ervoor de taper, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
+    'De tocht of loop waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de eventweek, de week ervoor de taper, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
     'Afstand en hoogtemeters bepalen hoe zwaar het doel is. Kitzbühel (216 km, 4.400 hm) telt als 100%. Een kleiner doel geeft minder uren per week en kortere lange ritten.',
     'De top en zijn hoogte gebruikt het voorblad voor de berg en het aftellen.',
   ]],
@@ -2295,7 +2295,7 @@ function partLink() {
           svgEl('circle', { cx: 12, cy: 12, r: 11, fill: 'currentColor' }),
           svgEl('path', { d: 'M7 12.5l3.2 3.2L17 9', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
-          h('p', { class: 'muted small' }, `Je ritten komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: ${state.apiToken ? 'daar log je ook in met intervals.icu' : 'daar koppel je alleen dezelfde sleutel'}.`))),
+          h('p', { class: 'muted small' }, `Je activiteiten (ritten en lopen) komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: ${state.apiToken ? 'daar log je ook in met intervals.icu' : 'daar koppel je alleen dezelfde sleutel'}.`))),
       msg,
       state.apiToken ? h('p', { class: 'muted small' }, 'Een ander account gebruiken? Log hier uit en ook op intervals.icu, en log daarna opnieuw in.') : null,
       h('div', { class: 'row wrap' },
@@ -2324,7 +2324,7 @@ function partLink() {
     : h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); toast('Demo staat aan, met een voorbeelddoel'); return; } state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo');
   const stepAccount = h('li', {},
     h('p', { class: 'strong' }, 'Maak een gratis account op intervals.icu'),
-    h('p', { class: 'muted small' }, 'Koppel daar je Garmin, Wahoo of Strava, zodat je ritten binnenkomen. Heb je al een account? Dan sla je dit over.'),
+    h('p', { class: 'muted small' }, 'Koppel daar je Garmin, Wahoo of Strava, zodat je activiteiten (ritten en lopen) binnenkomen. Heb je al een account? Dan sla je dit over.'),
     ext('https://intervals.icu/', 'intervals.icu openen'));
   const keySteps = [
     h('li', {},
@@ -2344,8 +2344,8 @@ function partLink() {
     return [
       h('div', { class: 'login-one' },
         h('button', { class: 'btn primary big', onclick: login }, 'Inloggen met intervals.icu'),
-        h('p', { class: 'muted small' }, 'Nog geen account? Op de inlogpagina maak je er gratis een. Koppel daar daarna je Garmin, Wahoo of Strava, zodat je ritten binnenkomen.'),
-        h('p', { class: 'muted small' }, 'Je geeft de app toegang tot je ritten, herstel en kalender. Intrekken kan altijd, op intervals.icu bij Settings.')),
+        h('p', { class: 'muted small' }, 'Nog geen account? Op de inlogpagina maak je er gratis een. Koppel daar daarna je Garmin, Wahoo of Strava, zodat je activiteiten (ritten en lopen) binnenkomen.'),
+        h('p', { class: 'muted small' }, 'Je geeft de app toegang tot je activiteiten, herstel en kalender. Intrekken kan altijd, op intervals.icu bij Settings.')),
       msgEl,
       h('div', { class: 'row wrap' }, second),
       h('details', { class: 'more' }, h('summary', {}, 'Liever met een sleutel'),
@@ -2475,7 +2475,7 @@ function partGoal() {
 
     sField('Naam', sInp('eventName')),
     sField('Korte naam', sInp('eventShort'), 'Voor op het voorblad, zoals "Kitzbühel" of "Marmotte".'),
-    sField('Datum van de tocht', sInp('eventDate', 'date'), 'Weet je de datum nog niet precies? Zet hem goed zodra hij bekend is.'),
+    sField(run ? 'Datum van de loop' : 'Datum van de tocht', sInp('eventDate', 'date'), 'Weet je de datum nog niet precies? Zet hem goed zodra hij bekend is.'),
     run ? sField('Afstand in km', sInp('eventKm', 'number', { inputmode: 'decimal', step: 'any' })) : h('div', { class: 'two' },
       sField('Afstand in km', sInp('eventKm', 'number', { inputmode: 'numeric' })),
       sField('Hoogtemeters', sInp('eventHm', 'number', { inputmode: 'numeric' }))),
@@ -2500,13 +2500,13 @@ function planSummary() {
   const later = !state.demo && s.planStart < thisWeek && nm < s.eventDate
     ? h('button', { class: 'btn', onclick: () => { s.planStart = nm; settingsChanged(); } }, `Begin opnieuw op ${dateFull(nm)}`) : null;
   if (s.eventDate <= s.planStart) {
-    return h('div', { class: 'plan-sum bad' }, h('p', {}, 'Je tocht valt vóór de start van je plan. Zet de start eerder, of kies een latere tocht.'), later);
+    return h('div', { class: 'plan-sum bad' }, h('p', {}, 'Je doel valt vóór de start van je plan. Zet de start eerder, of kies een later doel.'), later);
   }
   const ws = season(s);
   const count = {};
   for (const w of ws) count[w.phase] = (count[w.phase] || 0) + 1;
   const parts = ['basis', 'opbouw', 'specifiek', 'taper', 'race', 'na'].filter((p) => count[p]).map((p) => `${count[p]} ${PHASE_NAME[p]}`);
-  const note = !count.specifiek ? ' Erg kort: alleen nog de taper en de tocht zelf.'
+  const note = !count.specifiek ? ' Erg kort: alleen nog de taper en de dag zelf.'
     : !count.opbouw ? ' Kort: je begint meteen met de specifieke weken, zonder basis en opbouw.'
       : !count.basis ? ' Minder dan 20 weken: geen basisfase, je begint met de opbouw.'
         : '';
@@ -2847,7 +2847,7 @@ function viewSettings() {
   if (!state.demo) {
     out.push(card('Alles wissen',
       h('p', { class: 'small muted' }, hasLink()
-        ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je ritten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
+        ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je activiteiten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
         : 'Wist je plan, instellingen, check-ins en logboek op dit apparaat. Daarna begin je opnieuw.'),
       h('button', { class: 'btn danger', onclick: async (e) => {
         const b = e.currentTarget;
@@ -2868,7 +2868,7 @@ function viewSettings() {
 
 const WIZ = [
   { title: 'Welkom', lead: 'In zeven korte stappen staat je trainingsplan. Alles kun je later bij Instellen aanpassen.', body: () => [
-    h('p', {}, 'De app maakt een schema van nu tot je tocht, zet de trainingen in je kalender en past ze aan op hoe het met je gaat.')] },
+    h('p', {}, 'De app maakt een schema van nu tot je tocht of loop, zet de trainingen in je kalender en past ze aan op hoe het met je gaat.')] },
   { title: 'Koppelen',
     // Met de inlogknop is koppelen één tik; met een sleutel zijn het een paar stappen.
     get lead() {

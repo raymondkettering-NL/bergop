@@ -479,7 +479,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     h('section', { class: 'l-band l-steps-b' },
       h('ol', { class: 'l-steps' },
         h('li', {}, h('b', {}, 'Kies je tocht'), h('span', {}, 'Uit de lijst, of vul je eigen tocht in.')),
-        h('li', {}, h('b', {}, 'Koppel intervals.icu'), h('span', {}, 'Een gratis account. Daar leest de coach je ritten en je vorm, zodat je plan past bij waar je nu staat.')),
+        h('li', {}, h('b', {}, 'Koppel intervals.icu'), h('span', {}, 'Een gratis account. Daar leest de coach je ritten, je lopen en je vorm, zodat je plan past bij waar je nu staat.')),
         h('li', {}, h('b', {}, 'Fiets'), h('span', {}, 'Elke week kijkt de coach terug en stuurt bij.'))),
       h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je gegevens staan alleen in je browser en in je eigen intervals.icu.')),
 
