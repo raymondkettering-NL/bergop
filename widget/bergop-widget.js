@@ -1,22 +1,29 @@
 // Bergop-widget voor Scriptable (iPhone).
 // Laat je training van vandaag zien, met het profiel in zonekleuren, je vorm en het aftellen tot je tocht.
 // Op een rustdag zie je de eerstvolgende training. Heeft de coach iets aangepast, dan zie je dat aan de kleur.
-// Leest je intervals.icu-kalender; je API-sleutel blijft in de sleutelhanger van Scriptable.
+// Leest je intervals.icu-kalender. Je logt één keer in met intervals.icu (OAuth met PKCE, net als de app);
+// de toegang blijft in de sleutelhanger van Scriptable. Een API-sleutel is niet nodig.
+// Je tocht en de datum komen uit je Bergop-plan.
 //
 // Installeren: plak widget/bergop-loader.js in Scriptable. Dat laadscript haalt dit bestand op en draait het,
 // zodat verbeteringen vanzelf binnenkomen. Zie README.md, "Widget op je iPhone".
 
-// ---- Pas dit aan als je wilt --------------------------------------------------
 const CONFIG = {
   appName: 'Bergop',
-  eventDate: '2027-09-05',
-  countdownTo: 'de Horn', // "dagen tot de Horn"
-  athleteId: '0', // 0 = het account van de sleutel
+  eventDate: '', // komt uit je plan
+  countdownTo: 'de tocht',
   appUrl: 'https://bergop.cc/',
 };
-// --------------------------------------------------------------------------------
 
-const KEY = 'bergop.intervals.key';
+// Dezelfde aanmelding en dezelfde rechten als de app (js/oauth.js). intervals.icu laat de laatst
+// gevraagde rechten gelden voor app én widget: vraagt de widget minder, dan kan de app minder.
+const CLIENT_ID = '2693';
+const SCOPE = 'ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
+const REDIRECT = 'https://bergop.cc/widget/';
+const TOKEN = 'bergop.intervals.token';
+const PENDING = 'bergop.intervals.login'; // { state, verifier } tijdens het inloggen
+const GOAL = 'bergop.goal'; // { date, name }, voor als er geen internet is
+const OLD_KEY = 'bergop.intervals.key'; // API-sleutel van oudere versies
 const C = {
   bgTop: new Color('#0e1b22'), bgBottom: new Color('#15303a'),
   text: new Color('#ffffff'), soft: new Color('#a9bfbc'), dim: new Color('#7f9895'),
@@ -39,6 +46,7 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const parseYmd = (iso) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 const daysTo = (iso) => {
+  if (!iso) return -1;
   const a = new Date(); a.setHours(0, 0, 0, 0);
   return Math.round((parseYmd(iso) - a) / 864e5);
 };
@@ -50,26 +58,116 @@ const whenNice = (iso) => {
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, '0')}`);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
-// ---- sleutel -----------------------------------------------------------------
-async function apiKey() {
-  if (Keychain.contains(KEY)) return Keychain.get(KEY);
-  if (!config.runsInApp) return null;
+// ---- inloggen -----------------------------------------------------------------
+// SHA-256, want Scriptable heeft geen crypto. Alleen voor gewone tekens (de code hieronder is hex).
+function sha256(str) {
+  const K = []; const H = [];
+  const frac = (x) => ((x - Math.floor(x)) * 4294967296) | 0;
+  for (let n = 2; K.length < 64; n++) {
+    let prime = true;
+    for (let i = 2; i * i <= n; i++) if (n % i === 0) { prime = false; break; }
+    if (!prime) continue;
+    if (H.length < 8) H.push(frac(Math.sqrt(n)));
+    K.push(frac(Math.cbrt(n)));
+  }
+  const bytes = [...str].map((c) => c.charCodeAt(0));
+  const bits = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(Math.floor(bits / 2 ** (8 * i)) & 255);
+  const rot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < bytes.length; o += 64) {
+    const w = [];
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+      else {
+        const s0 = rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((x, i) => { H[i] = (H[i] + x) | 0; });
+  }
+  return H.flatMap((x) => [x >>> 24, (x >>> 16) & 255, (x >>> 8) & 255, x & 255]);
+}
+const url64 = (b64) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () => `${UUID.string()}${UUID.string()}`.replace(/-/g, '').toLowerCase();
+const form = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+
+// Vraagt om in te loggen en opent intervals.icu in Safari. Daarna start widget/index.html dit script weer.
+async function askLogin(problem) {
   const a = new Alert();
-  a.title = 'Je intervals.icu-sleutel';
-  a.message = 'intervals.icu, Settings, Developer Settings, API key. Hij blijft op deze telefoon.';
-  a.addSecureTextField('API-sleutel', '');
-  a.addAction('Bewaren');
-  a.addCancelAction('Annuleren');
-  if ((await a.present()) !== 0) return null;
-  const k = a.textFieldValue(0).trim().replace(/^API_KEY:/i, '');
-  if (k) Keychain.set(KEY, k);
-  return k || null;
+  a.title = problem ? 'Inloggen lukte niet' : 'Koppel de widget';
+  a.message = `${problem ? `${problem}\n\n` : ''}Log één keer in met intervals.icu. Daarna ziet de widget je trainingen.`;
+  a.addAction('Inloggen met intervals.icu');
+  a.addCancelAction('Niet nu');
+  if ((await a.present()) !== 0) return;
+  const verifier = random();
+  // De naam van dit script gaat mee, zodat de terugkeerpagina het juiste script kan starten.
+  const state = `${random()}.${url64(Data.fromString(Script.name()).toBase64String())}`;
+  Keychain.set(PENDING, JSON.stringify({ state, verifier }));
+  Safari.open(`https://intervals.icu/oauth/authorize?${form({
+    client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: 'code', scope: SCOPE, state,
+    code_challenge: url64(Data.fromBytes(sha256(verifier)).toBase64String()), code_challenge_method: 'S256',
+  })}`);
+}
+
+// Terug van intervals.icu: ruilt de code om voor toegang. Geeft een melding terug als dat niet lukt.
+async function finishLogin() {
+  const q = args.queryParameters || {};
+  if (!q.code && !q.error) return null;
+  const saved = Keychain.contains(PENDING) ? JSON.parse(Keychain.get(PENDING)) : null;
+  if (Keychain.contains(PENDING)) Keychain.remove(PENDING);
+  if (!saved && Keychain.contains(TOKEN)) return null; // dezelfde link nog een keer geopend
+  if (q.error) return q.error === 'access_denied' ? 'Je hebt geen toestemming gegeven.' : 'intervals.icu gaf een fout.';
+  if (!saved || saved.state !== q.state) return 'Het inloggen is verlopen.';
+  try {
+    const r = new Request('https://intervals.icu/api/oauth/token');
+    r.method = 'POST';
+    r.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+    r.body = form({ grant_type: 'authorization_code', client_id: CLIENT_ID, code: q.code, redirect_uri: REDIRECT, code_verifier: saved.verifier });
+    const j = await r.loadJSON();
+    if (!j || !j.access_token) return 'intervals.icu gaf geen toegang.';
+    Keychain.set(TOKEN, j.access_token);
+    if (Keychain.contains(OLD_KEY)) Keychain.remove(OLD_KEY); // de oude sleutel is niet meer nodig
+    return null;
+  } catch (e) {
+    return 'intervals.icu is niet bereikbaar.';
+  }
 }
 
 async function get(path, key) {
-  const r = new Request(`https://intervals.icu/api/v1/athlete/${CONFIG.athleteId}/${path}`);
-  r.headers = { Authorization: `Basic ${Data.fromString(`API_KEY:${key}`).toBase64String()}` };
-  return r.loadJSON();
+  const r = new Request(`https://intervals.icu/api/v1/athlete/0/${path}`);
+  r.headers = { Authorization: `Bearer ${key}` };
+  const j = await r.loadJSON();
+  const code = r.response ? r.response.statusCode : 200;
+  if (code === 401 || code === 403) { const e = new Error('inloggen'); e.login = true; throw e; }
+  if (code >= 400) throw new Error(`intervals.icu gaf ${code}`);
+  return j;
+}
+
+// Je tocht uit je Bergop-plan: de app bewaart dat als notitie op 1 januari 2000 (zie js/app.js).
+async function loadGoal(key) {
+  let g = null;
+  try {
+    const notes = (await get('events?oldest=2000-01-01&newest=2000-01-01', key)).map((e) => {
+      try { return JSON.parse(e.description.slice(e.description.indexOf('{'))); } catch (x) { return null; }
+    }).filter((s) => s && s.settings && s.settings.eventDate && !s.settings.example)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    if (notes.length) {
+      const s = notes[0].settings;
+      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht' };
+      Keychain.set(GOAL, JSON.stringify(g));
+    }
+  } catch (e) { /* dan de vorige keer */ }
+  if (!g && Keychain.contains(GOAL)) g = JSON.parse(Keychain.get(GOAL));
+  if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; }
 }
 
 // ---- workouttekst naar blokken -------------------------------------------------
@@ -143,9 +241,12 @@ function session(e) {
   };
 }
 
+const NEED_LOGIN = { error: 'Tik hier om in te loggen met intervals.icu.', login: true };
+
 async function load() {
-  const key = await apiKey();
-  if (!key) return { error: 'Open Bergop in Scriptable en vul je sleutel in.' };
+  const key = Keychain.contains(TOKEN) ? Keychain.get(TOKEN) : null;
+  if (!key) return NEED_LOGIN;
+  await loadGoal(key);
   const now = new Date();
   const from = ymd(now);
   try {
@@ -168,7 +269,7 @@ async function load() {
       form, rhr: (well && well.restingHR) || null, hrv: well && well.hrv ? Math.round(well.hrv) : null,
     };
   } catch (e) {
-    return { error: 'intervals.icu is niet bereikbaar.' };
+    return e.login ? NEED_LOGIN : { error: 'intervals.icu is niet bereikbaar.' };
   }
 }
 
@@ -316,7 +417,7 @@ function lock(d, fam) {
   const r = d.ride;
 
   if (fam === 'accessoryInline') {
-    if (d.error) text(w, `${CONFIG.appName}: open Scriptable`, 12, white);
+    if (d.error) text(w, d.login ? `${CONFIG.appName}: log in` : `${CONFIG.appName}: geen verbinding`, 12, white);
     else if (r) text(w, `${r.name}, ${fmtMin(r.min)}${d.done ? ', gedaan' : ''}`, 12, white);
     else text(w, d.next ? `Rust. ${whenNice(d.next.date)}: ${d.next.name}` : 'Rustdag', 12, white);
     return w;
@@ -333,7 +434,7 @@ function lock(d, fam) {
   }
 
   // accessoryRectangular
-  if (d.error) { text(w, CONFIG.appName, 13, white, 'bold'); text(w, 'Open het script in Scriptable', 12, white, 'regular', 2); return w; }
+  if (d.error) { text(w, CONFIG.appName, 13, white, 'bold'); text(w, d.error, 12, white, 'regular', 2); return w; }
   if (r) {
     text(w, r.name, 14, white, 'bold');
     text(w, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}${d.done ? ', gedaan' : ''}`, 12, white, 'semibold');
@@ -353,10 +454,16 @@ function lock(d, fam) {
 // Het laadscript (bergop-loader.js) haalt dit bestand op en roept main() aan,
 // eventueel met eigen instellingen: main({ eventDate: '2027-07-03', countdownTo: 'de Ventoux' }).
 async function main(opts = {}) {
-  Object.assign(CONFIG, opts);
+  Object.assign(CONFIG, opts); // oudere laadscripts geven datum en doel mee; je plan gaat voor
   const fam = config.widgetFamily || 'medium';
-  const data = await load();
+  let data = null;
+  if (!config.runsInWidget) {
+    const problem = await finishLogin();
+    if (!problem) data = await load();
+    if (problem || data.login) { await askLogin(problem); Script.complete(); return; }
+  } else data = await load();
   const widget = fam.startsWith('accessory') ? lock(data, fam) : home(data, fam);
+  if (data.login) widget.url = URLScheme.forRunningScript(); // tikken opent het script, dat om inloggen vraagt
   if (config.runsInWidget) Script.setWidget(widget);
   else await widget.presentMedium();
   Script.complete();

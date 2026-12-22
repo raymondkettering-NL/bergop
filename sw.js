@@ -28,6 +28,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   if (url.pathname.endsWith('/sw.js')) return; // de versiecontrole moet de echte site zien, nooit de kopie
+  if (url.pathname.includes('/widget/')) return; // inlogcodes van de widget niet bewaren
   const plain = url.origin + url.pathname; // zonder ?code=... na het inloggen
   const own = SHELL_URLS.has(plain);
   if (own || /\/(img|assets)\//.test(url.pathname)) {

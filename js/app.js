@@ -1887,6 +1887,7 @@ const INFO = {
   widget: ['Widget op je telefoon', [
     'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
     'Je plakt één keer een kort laadscript. Dat haalt zelf steeds de nieuwste widget op, dus verbeteringen komen vanzelf binnen.',
+    'De widget logt zelf in met intervals.icu, los van de app: Scriptable kan niet bij de inlog van Bergop. Een sleutel is niet nodig.',
     'Tik je op de widget, dan opent iOS eerst Scriptable en daarna Bergop in Safari. Dat bepaalt iOS; wil je de app schermvullend, tik dan op het Bergop-icoon.',
     'Op Android gaat het via Google Agenda: die volgt je intervals.icu-agenda, en de gewone agendawidget laat je trainingen zien. Google ververst zo\'n gevolgde agenda zelf, soms pas na een paar uur. Een aanpassing van vandaag kan dus even op zich laten wachten.',
   ]],
@@ -1950,16 +1951,11 @@ function partWidget() {
     loaderText = '';
     fetch('widget/bergop-loader.js').then((r) => (r.ok ? r.text() : '')).then((t) => { loaderText = t; }).catch(() => { loaderText = null; });
   }
-  const g = state.settings;
-  // Je eigen tocht en datum staan meteen goed in het script.
-  const personal = () => loaderText
-    .replace(/eventDate: '[^']*'/, `eventDate: '${g.eventDate}'`)
-    .replace(/countdownTo: '[^']*'/, `countdownTo: '${(g.summitName ? `de ${g.summitName}` : g.eventShort || 'de tocht').replace(/'/g, '')}'`);
   const msg = h('p', { class: 'link-msg ok', role: 'status', hidden: true });
   const copy = async () => {
     if (!loaderText) { msg.textContent = 'Het script is nog niet geladen. Probeer het zo nog eens.'; msg.className = 'link-msg bad'; msg.hidden = false; return; }
     try {
-      await navigator.clipboard.writeText(personal());
+      await navigator.clipboard.writeText(loaderText);
       msg.textContent = 'Gekopieerd. Plak het nu in Scriptable.'; msg.className = 'link-msg ok';
     } catch {
       msg.textContent = 'Kopiëren lukte niet. Open het script via de link hieronder.'; msg.className = 'link-msg bad';
@@ -1975,7 +1971,9 @@ function partWidget() {
       h('li', {}, h('p', { class: 'strong' }, 'Kopieer het laadscript'),
         h('button', { type: 'button', class: 'btn primary', onclick: copy }, 'Kopieer het laadscript'), msg),
       h('li', {}, h('p', { class: 'strong' }, 'Plak het in Scriptable'),
-        h('p', { class: 'muted small' }, 'Tik op + voor een nieuw script, of open je bestaande script en haal de oude tekst weg. Houd het lege scherm ingedrukt, kies Plakken, noem het script Bergop en tik op afspelen. De eerste keer vraagt hij je intervals.icu-sleutel.')),
+        h('p', { class: 'muted small' }, 'Tik op + voor een nieuw script, of open je bestaande script en haal de oude tekst weg. Houd het lege scherm ingedrukt, kies Plakken, noem het script Bergop en tik op afspelen.')),
+      h('li', {}, h('p', { class: 'strong' }, 'Log in met intervals.icu'),
+        h('p', { class: 'muted small' }, 'Scriptable vraagt er zelf om en opent Safari. Geef toestemming en ga terug naar Scriptable. Dit hoeft maar één keer. Je tocht en de datum haalt de widget uit je plan.')),
       h('li', {}, h('p', { class: 'strong' }, 'Zet de widget neer'),
         h('p', { class: 'muted small' }, 'Houd je beginscherm ingedrukt, tik op +, kies Scriptable en een formaat. Tik op de widget en kies bij Script "Bergop". Op het toegangsscherm gaat het net zo, via Pas aan.'))),
     h('p', { class: 'small muted' }, 'Lukt kopiëren niet? ', h('a', { href: 'widget/bergop-loader.js', target: '_blank', rel: 'noopener' }, 'Open het script'), '.'),

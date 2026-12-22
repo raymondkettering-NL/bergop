@@ -26,6 +26,48 @@ async function afterFailedLogin() {
   return { first, reload };
 }
 const loginError = await afterFailedLogin();
+
+// De widget in een nagebootste Scriptable: inloggen, terugkomen, gegevens ophalen.
+const widgetText = await (await fetch('../widget/bergop-widget.js', { cache: 'no-store' })).text();
+async function runWidget({ store = {}, query = {}, inWidget = false, family = 'medium', reply = () => ({ json: [] }), choose = 0, opts } = {}) {
+  const seen = { texts: [], alerts: [], opened: [], calls: [], url: null };
+  const bag = () => new Proxy(function f() {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 1 : k in t ? t[k] : bag()), set: (t, k, v) => { t[k] = v; return true; }, apply: () => bag(), construct: () => bag() });
+  const stack = () => ({ addStack: stack, addText: (s) => { seen.texts.push(s); return bag(); }, addSpacer() {}, addImage: bag, layoutVertically() {}, centerAlignContent() {}, bottomAlignContent() {}, setPadding() {}, presentMedium: async () => {} });
+  const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+  const g = {
+    Keychain: { contains: (k) => k in store, get: (k) => store[k], set: (k, v) => { store[k] = v; }, remove: (k) => { delete store[k]; } },
+    config: { runsInWidget: inWidget, runsInApp: !inWidget, widgetFamily: inWidget ? family : undefined },
+    args: { queryParameters: query },
+    UUID: { string: () => crypto.randomUUID().toUpperCase() },
+    Data: { fromString: (s) => ({ toBase64String: () => b64(new TextEncoder().encode(s)) }), fromBytes: (a) => ({ toBase64String: () => b64(a) }) },
+    Alert: class { addAction() {} addCancelAction() {} async present() { seen.alerts.push(`${this.title}: ${this.message}`); return choose; } },
+    Safari: { open: (u) => { seen.opened.push(u); } },
+    Request: class { constructor(u) { this.url = u; } async loadJSON() { seen.calls.push(this); const r = reply(this.url, this); this.response = { statusCode: r.status || 200 }; return r.json; } },
+    ListWidget: class { constructor() { Object.assign(this, stack()); } },
+    Script: { name: () => 'Bergop é', setWidget: (w) => { seen.url = w.url; }, complete() {} },
+    URLScheme: { forRunningScript: () => 'scriptable:///run/Bergop' },
+    Device: { screenSize: () => ({ width: 390, height: 844 }) },
+    Color: Object.assign(function Color() {}, { white: () => ({}) }), LinearGradient: function LG() {}, Size: function Size() {}, Rect: function Rect() {}, Point: function Point() {}, Path: bag(), Font: bag(), DrawContext: bag(),
+  };
+  const mod = {};
+  new Function('module', ...Object.keys(g), widgetText)(mod, ...Object.values(g));
+  await mod.exports(opts);
+  return { ...seen, store };
+}
+const wLogin = await runWidget({ store: { 'bergop.intervals.key': 'oud' } });
+const wUrl = new URL(wLogin.opened[0] || 'https://x/');
+const wPending = JSON.parse(wLogin.store['bergop.intervals.login'] || '{}');
+const wChallenge = await challengeFor(wPending.verifier || '');
+const wState = wUrl.searchParams.get('state') || '';
+const { backUrl } = await import('../widget/login.js');
+const wBack = backUrl(`?code=c%2B1&state=${encodeURIComponent(wState)}`);
+const wPlan = [{ updatedAt: 1, settings: { eventDate: '2090-01-01', summitName: 'Oud' } }, { updatedAt: 2, settings: { eventDate: '2091-01-01', summitName: 'Horn' } }];
+const wReply = (u) => (/oauth\/token/.test(u) ? { json: { access_token: 'tok' } } : /oldest=2000-01-01/.test(u) ? { json: wPlan.map((x) => ({ description: `Tekst\n\n${JSON.stringify(x)}` })) } : { json: [] });
+const wDone = await runWidget({ store: { ...wLogin.store }, query: { code: 'c+1', state: wState }, reply: wReply });
+const wOther = await runWidget({ store: { ...wLogin.store }, query: { code: 'c', state: 'anders' }, reply: wReply });
+const wNone = await runWidget({ inWidget: true, store: { 'bergop.intervals.key': 'oud' } });
+const wRevoked = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: () => ({ status: 401, json: { error: 'x' } }) });
+const wDown = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => { throw new Error('offline'); } });
 const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
 const versions = [
   await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
@@ -659,6 +701,31 @@ t('laden: elk script staat vooraf klaar en in de bewaarde versie', () => {
 
 t('openingsscherm: na een mislukte login komt het niet alsnog over de melding heen', () => {
   eq(loginError.first, 'melding zonder openingsscherm'); eq(loginError.reload, 'geen openingsscherm');
+});
+
+t('widget: inloggen met PKCE en dezelfde rechten als de app', () => {
+  eq(wUrl.origin + wUrl.pathname, 'https://intervals.icu/oauth/authorize');
+  eq(wUrl.searchParams.get('redirect_uri'), 'https://bergop.cc/widget/'); eq(wUrl.searchParams.get('scope'), SCOPE);
+  eq(wUrl.searchParams.get('code_challenge'), wChallenge); eq(wState, wPending.state);
+  ok(wPending.verifier.length >= 43 && !wLogin.opened[0].includes(wPending.verifier), 'het geheime deel blijft in Scriptable');
+});
+
+t('widget: terugkeerpagina start het juiste script', () => {
+  eq(wBack, `scriptable:///run/${encodeURIComponent('Bergop é')}?code=c%2B1&state=${encodeURIComponent(wState)}`);
+  eq(backUrl('?code=x&state=los'), null); eq(backUrl(''), null);
+});
+
+t('widget: na inloggen toegang bewaard, sleutel weg, tocht uit het nieuwste plan', () => {
+  eq(wDone.store['bergop.intervals.token'], 'tok'); ok(!('bergop.intervals.key' in wDone.store), 'oude sleutel weg');
+  ok(wDone.calls[0].body.includes(`code_verifier=${wPending.verifier}`) && wDone.calls[0].body.includes('code=c%2B1'), 'omruilen');
+  eq(wDone.calls[1].headers.Authorization, 'Bearer tok'); ok(wDone.texts.some((x) => /dagen tot de Horn/.test(x)), wDone.texts.join('|'));
+  ok(!('bergop.intervals.token' in wOther.store) && /verlopen/.test(wOther.alerts[0]), 'verkeerde state geweigerd');
+});
+
+t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonder internet niet', () => {
+  for (const w of [wNone, wRevoked]) { ok(w.texts.some((x) => /in te loggen/.test(x)), w.texts.join('|')); eq(w.url, 'scriptable:///run/Bergop'); }
+  eq(wNone.calls.length, 0);
+  ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

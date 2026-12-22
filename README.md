@@ -86,8 +86,8 @@ Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscher
 
 1. Installeer Scriptable uit de App Store.
 2. Maak een nieuw script, plak de inhoud van `widget/bergop-loader.js` erin en noem het Bergop. Dat is een kort laadscript: het haalt de widget zelf op van deze site, dus verbeteringen komen vanzelf binnen.
-3. Heb je een andere tocht? Pas bovenin `MIJN` de datum en het doel aan.
-4. Tik op afspelen en vul je intervals.icu-sleutel in. Die blijft in de sleutelhanger van Scriptable.
+3. Tik op afspelen en log in met intervals.icu. Dat gaat via Safari; `widget/index.html` brengt je terug naar Scriptable. De toegang blijft in de sleutelhanger van Scriptable.
+4. Je tocht en de datum haalt de widget uit je Bergop-plan. Je hoeft niets in te vullen.
 5. Beginscherm: zet een Scriptable-widget neer (klein, middel of groot), tik erop en kies het script Bergop.
 6. Toegangsscherm: houd het toegangsscherm ingedrukt, tik op Pas aan en op het vak met widgets, kies Scriptable en daarna het script Bergop.
 
