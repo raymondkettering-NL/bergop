@@ -728,6 +728,29 @@ t('Hardlopen: een gemiste loop hoef je niet in te halen', () => {
 });
 
 const runGoal = (km, extra = {}) => ({ ...structuredClone(DEFAULT_SETTINGS), eventName: 'Enschede Marathon', eventShort: 'Enschede', eventSport: 'Run', eventDate: '2027-04-11', eventKm: km, eventHm: '', planStart: '2026-12-28', mids: [], ...extra });
+
+t('fietsen bij een loopdoel: niet, op vaste dagen, of de app kiest', () => {
+  const plans = (s2) => season(s2).map((w) => generateWeek(w, s2));
+  const ridesOf = (p) => p.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, ...x.spec })));
+  const isRun = (x) => /^run/.test(x.fn) || x.sport === 'Run';
+  for (const km of [10, 21.1, 42.2]) for (const kidsMode of ['never', 'always']) {
+    const base = runGoal(km, { kidsMode });
+    eq(JSON.stringify(plans({ ...base, bikeMode: undefined })), JSON.stringify(plans(base)), 'zonder keuze blijft het plan gelijk');
+    for (const p of plans({ ...base, bikeMode: 'none' })) ok(ridesOf(p).every(isRun), `week ${p.week.number}: toch een rit`);
+    for (const bikeDays of [[2], [1, 3], [5, 6], [0, 1, 2, 3, 4, 5, 6]]) {
+      for (const p of plans({ ...base, bikeMode: 'days', bikeDays })) {
+        if (p.week.phase === 'race') continue;
+        const r = ridesOf(p); const usable = p.days.filter((x) => x.avail >= 30).length;
+        ok(r.filter((x) => !isRun(x)).every((x) => bikeDays.includes(x.d)), `week ${p.week.number}: rit op een andere dag`);
+        ok(r.filter(isRun).length >= Math.min(2, usable), `week ${p.week.number}: te weinig lopen`);
+        ok(r.some((x) => x.fn === 'runlong'), `week ${p.week.number}: geen lange duurloop`);
+        eq(new Set(r.map((x) => x.d)).size, r.length, 'twee trainingen op een dag');
+      }
+    }
+  }
+  const ride = { ...runGoal(42.2), bikeMode: 'none', mids: [{ name: 'Tocht', date: '2027-03-21', km: 100 }] };
+  ok(plans(ride).some((p) => p.week.toCross && ridesOf(p).some((x) => x.fn === 'long')), 'fietstocht als tussendoel houdt zijn rit');
+});
 const runPlans = (s2) => season(s2).map((w) => generateWeek(w, s2, 1));
 const slotRides = (p) => p.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, ...x.spec })));
 

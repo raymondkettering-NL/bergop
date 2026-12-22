@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS = {
   runOn: false, // hardlopen: op runDays vervangt een rustige loop de rustige rit
   runDays: [3],
   runMin: 30, // 30, 45 of 60
+  // Fietsen naast een loopdoel: 'auto' (op de dagen die overblijven), 'days' (op bikeDays) of 'none'.
+  bikeMode: 'auto',
+  bikeDays: [],
   athleteId: '0',
   // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
   // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
@@ -411,6 +414,13 @@ export function generateWeek(week, settings, level = 1) {
   return { week, days };
 }
 
+// Je gekozen fietsdagen bij een loopdoel. Lopen gaat voor: de dag van de lange duurloop valt af,
+// en er blijven minstens twee loopdagen over.
+export function bikeDaysFor(settings, usable, longD) {
+  if (settings.bikeMode !== 'days') return new Set();
+  const wish = usable.filter((x) => x.d !== longD && (settings.bikeDays || []).includes(x.d)).map((x) => x.d);
+  return new Set(wish.slice(0, Math.max(0, usable.length - 2)));
+}
 function placeGym(week, days, settings, hard, add) {
   // Gym: nooit op de dag vóór een zware training of lange rit (spierpijn).
   // Liefst op een rustige dag; lukt dat niet, dan na de rit op een zware dag.
@@ -492,7 +502,9 @@ function generateRunWeek(week, settings, level) {
   const add = (day, slot, spec) => day.sessions.push({ slot, spec: { lvl: week.lvl, phase: week.phase, indoor: isRunFn(spec.fn) ? false : day.indoor, ...spec } });
   const event = (day, g) => add(day, 'ride', { fn: 'event', sport: 'Run', indoor: false, ...g });
 
-  if (week.after === 1) return afterWeek(week, days, settings, add);
+  // Zonder fietsen: alleen nog op de fiets als er een fietstocht aankomt.
+  const noBike = settings.bikeMode === 'none' && !week.toCross && !(week.mid && week.midGoal.sport === 'Ride');
+  if (week.after === 1) return noBike && !week.mid ? { week, days } : afterWeek(week, days, settings, add);
   if (week.phase === 'race' || week.mid) {
     const ev = dow(week.mid ? week.midGoal.date : settings.eventDate);
     const before = days.filter((x) => x.d < ev && x.avail >= 30);
@@ -505,7 +517,7 @@ function generateRunWeek(week, settings, level) {
     if (week.mid) {
       event(days[ev], { name: week.midGoal.name, km: week.midGoal.km, mid: true, main: settings.eventShort || 'de wedstrijd', ...(bike ? { sport: 'Ride', cross: true } : {}) });
       const after = days.find((x) => x.d > ev && x.avail >= 30);
-      if (after) add(after, 'ride', { fn: 'recovery', min: 40 });
+      if (after && !noBike) add(after, 'ride', { fn: 'recovery', min: 40 });
       if (ev >= 3 && settings.gymMode !== 'none') add(days[0], 'gym', { fn: 'mat' });
     } else event(days[ev], { name: settings.eventName, km: Number(settings.eventKm) || 42.2, hm: Number(settings.eventHm) || 0 });
     return { week, days };
@@ -514,7 +526,11 @@ function generateRunWeek(week, settings, level) {
   const usable = days.filter((x) => x.avail >= 30);
   if (!usable.length) return { week, days };
   const weekend = usable.filter((x) => x.d >= 5);
-  const longDay = (weekend.length ? weekend : usable).reduce((a, b) => (b.avail >= a.avail ? b : a));
+  // De lange duurloop houdt een weekenddag, liefst een die je niet als fietsdag koos.
+  const pool = weekend.length ? weekend : usable;
+  const own = settings.bikeMode === 'days' ? pool.filter((x) => !(settings.bikeDays || []).includes(x.d)) : pool;
+  const longDay = (own.length ? own : pool).reduce((a, b) => (b.avail >= a.avail ? b : a));
+  const bikes = bikeDaysFor(settings, usable, longDay.d);
   let longMin = longRunMin(week, settings, level);
   if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail));
   const { cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
@@ -528,9 +544,9 @@ function generateRunWeek(week, settings, level) {
   // Op weg naar een fietstocht: de dag met de meeste tijd naast de lange duurloop is voor een
   // langere rustige rit. Dan blijven er minstens twee loopdagen over.
   const bikeDay = week.toCross && week.phase !== 'taper' && usable.length >= 3
-    ? usable.filter((x) => x !== longDay).sort((a, b) => b.avail - a.avail || b.d - a.d)[0] : null;
+    ? usable.filter((x) => (bikes.size ? bikes.has(x.d) : x !== longDay)).sort((a, b) => b.avail - a.avail || b.d - a.d)[0] : null;
   if (bikeDay) add(bikeDay, 'ride', { fn: 'long', phase: 'basis', min: crossRideMin(week, bikeDay) });
-  const rest = () => usable.filter((x) => !runDays.has(x.d) && x !== bikeDay);
+  const rest = () => usable.filter((x) => !runDays.has(x.d) && x !== bikeDay && !bikes.has(x.d));
 
   const q = runQuality(week);
   if (q) {
@@ -548,7 +564,8 @@ function generateRunWeek(week, settings, level) {
     add(day, 'ride', { fn: 'run', min: Math.min(day.avail, week.recovery ? 40 : 60, Math.max(30, r5(day.avail * f * 0.8))) });
     runDays.add(day.d);
   }
-  for (const day of rest()) {
+  const rides = settings.bikeMode === 'none' ? [] : settings.bikeMode === 'days' ? usable.filter((x) => bikes.has(x.d) && x !== bikeDay) : rest();
+  for (const day of rides) {
     add(day, 'ride', { fn: week.recovery || week.phase === 'taper' ? 'recovery' : 'z2', min: Math.min(day.avail, 90, Math.max(30, r5(day.avail * f))) });
   }
   placeGym(week, days, settings, hard, add);

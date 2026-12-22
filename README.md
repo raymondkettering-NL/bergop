@@ -76,9 +76,9 @@ Bergop bewaart je instellingen en voortgang in je eigen intervals.icu-account, a
 
 ## Hardlopen
 
-Bij elke rit kun je "Ga hardlopen" kiezen: 30, 45 of 60 minuten rustig, in plaats van de rit. Bij intervallen en lange ritten zegt de app erbij dat je een belangrijke training mist. Bij Instellingen kun je ook vaste loopdagen aanzetten: daar vervangt een loop de rustige rit, nooit een zware training of de lange rit. De loop staat als hardlooptraining (Run) in je intervals.icu-kalender, in procenten van je drempelhartslag bij lopen.
+Bij elke rit kun je "Ik wil hardlopen" kiezen: 30, 45 of 60 minuten rustig, in plaats van de rit. Bij intervallen en lange ritten zegt de app erbij dat je een belangrijke training mist. Bij Instellingen kun je ook vaste loopdagen aanzetten: daar vervangt een loop de rustige rit, nooit een zware training of de lange rit. De loop staat als hardlooptraining (Run) in je intervals.icu-kalender, in procenten van je drempelhartslag bij lopen.
 
-Is je doel een hardloopwedstrijd, zoals de Enschede Marathon, dan maakt de app een loopschema: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen, met rustig fietsen op de dagen die overblijven. Alles staat in hartslag. De regels staan in `generateRunWeek` in `js/engine.js`, de trainingen in `RUN` in `js/workouts.js`.
+Is je doel een hardloopwedstrijd, zoals de Enschede Marathon, dan maakt de app een loopschema: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen, met rustig fietsen op de dagen die overblijven. Bij "Wil je ook fietsen?" kies je zelf de fietsdagen, of alleen lopen. Bij een loop ruil je met "Ik wil fietsen". Alles staat in hartslag. De regels staan in `generateRunWeek` in `js/engine.js`, de trainingen in `RUN` in `js/workouts.js`.
 
 Uitloggen (Instellen, Koppeling met intervals.icu) wist alleen dit apparaat; je plan blijft in je account. Alles wissen haalt ook het plan en de geplande Bergop-trainingen vanaf vandaag uit intervals.icu. In de notitie blijft dan alleen een markering staan, zodat je andere apparaten het oude plan niet terugzetten.
 

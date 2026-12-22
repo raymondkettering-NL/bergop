@@ -1717,7 +1717,7 @@ function canRun(day) {
 }
 function runBtn(day) {
   const ride = day.sessions.find((x) => x.slot === 'ride');
-  return h('button', { class: 'btn', onclick: () => runSheet(day.date, ride.spec) }, ride.spec.fn === 'run' ? 'Andere duur' : 'Ga hardlopen');
+  return h('button', { class: 'btn', onclick: () => runSheet(day.date, ride.spec) }, ride.spec.fn === 'run' ? 'Andere duur' : 'Ik wil hardlopen');
 }
 // Wisselen van sport: een rit wordt een loop, een loop een rustige rit.
 function swapBtns(day) {
@@ -1726,7 +1726,7 @@ function swapBtns(day) {
   const swapped = !runGoal() && state.overrides[day.date]?.ride; // dan staat er "Terug naar het plan"
   return [
     !run || spec.fn === 'run' ? runBtn(day) : null,
-    run && !swapped ? h('button', { class: 'btn', onclick: () => bikeInstead(day, spec) }, runGoal() ? 'Ga fietsen' : 'Toch fietsen') : null,
+    run && !swapped ? h('button', { class: 'btn', onclick: () => bikeInstead(day, spec) }, 'Ik wil fietsen') : null,
   ].filter(Boolean);
 }
 function runSheet(date, spec) {
@@ -1768,11 +1768,43 @@ function runSheet(date, spec) {
 function bikeInstead(day, spec) {
   const w = weekFor(weeks(), day.date);
   // Bij een loopdoel: iets langer fietsen dan je zou lopen, want fietsen belast minder.
-  const was = runGoal() ? null : generateWeek(w, { ...state.settings, runOn: false, noCross: true }, levelFor(w)).days.find((x) => x.date === day.date)?.sessions.find((x) => x.slot === 'ride');
-  const min = runGoal() ? Math.min(180, Math.round((make(spec).minutes * 1.25) / 5) * 5) : 45;
-  const neu = was && !hardFn(was.spec.fn, was.spec.phase) ? was.spec : { lvl: spec.lvl, phase: spec.phase, fn: 'z2', min, indoor: day.indoor };
+  if (runGoal()) { bikeSheet(day, spec); return; }
+  const was = generateWeek(w, { ...state.settings, runOn: false, noCross: true }, levelFor(w)).days.find((x) => x.date === day.date)?.sessions.find((x) => x.slot === 'ride');
+  const neu = was && !hardFn(was.spec.fn, was.spec.phase) ? was.spec : { lvl: spec.lvl, phase: spec.phase, fn: 'z2', min: 45, indoor: day.indoor };
   if (hardFn(spec.fn, spec.phase) && !confirm(`${make(spec).name} is een belangrijke training voor ${trainsFor('Run', day.date)}. Fietsen houdt je conditie op peil, maar je benen wennen er niet mee aan lopen. Toch ruilen?`)) return;
   change(day.date, { ride: neu }, `${make(spec).name} wordt ${make(neu).name}, op eigen verzoek`);
+}
+// Fietsen in plaats van lopen: de tegenhanger van runSheet, met een duur die bij de loop past.
+function bikeSheet(day, spec) {
+  const old = make(spec);
+  const goal = old.minutes * 1.25;
+  const mins = goal <= 50 ? [30, 45, 60] : goal <= 100 ? [60, 75, 90] : [90, 120, 150];
+  const best = mins.reduce((a, b) => (Math.abs(b - goal) < Math.abs(a - goal) ? b : a));
+  let min = best;
+  const seg = h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Hoe lang' });
+  const draw = () => seg.replaceChildren(...mins.map((m) => h('button', {
+    class: `segb${min === m ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': min === m ? 'true' : 'false',
+    onclick: () => { min = m; draw(); seg.querySelector('.on').focus(); },
+  }, h('span', { class: 'segl' }, `${m} min`))));
+  draw();
+  const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'bike-t' },
+    h('h2', { id: 'bike-t', tabindex: '-1' }, 'Fietsen in plaats van hardlopen?'),
+    h('p', { class: 'muted' }, `In plaats van ${old.name}. Rustig, op praattempo. Advies: ${best} minuten, iets langer dan je loop, want fietsen belast minder.`),
+    seg,
+    hardFn(spec.fn, spec.phase) ? h('p', { class: 'small' }, `Dit is een belangrijke training voor ${trainsFor('Run', day.date)}. Fietsen houdt je conditie op peil, maar je benen wennen er niet mee aan lopen. Kan het op een rustige dag, dan is dat beter.`) : null,
+    h('form', { method: 'dialog', class: 'row' },
+      h('button', { class: 'btn', value: 'nee' }, 'Laat staan'),
+      h('button', { class: 'btn primary', value: 'ja' }, 'Ruil')));
+  d.addEventListener('close', () => {
+    d.remove();
+    if (d.returnValue !== 'ja') return;
+    const neu = { lvl: spec.lvl, phase: spec.phase, fn: 'z2', min, indoor: day.indoor };
+    change(day.date, { ride: neu }, `${old.name} wordt ${make(neu).name}, op eigen verzoek`, { noteTitle: 'Coach: fietsen in plaats van hardlopen' });
+  });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
+  document.body.append(d);
+  d.showModal();
+  d.querySelector('h2').focus();
 }
 
 // Weinig tijd: de app kiest wat in een half uur het meeste oplevert voor deze dag.
@@ -2034,7 +2066,7 @@ const INFO = {
     'Drukke weken zijn weken met weinig tijd, waarin je binnen traint: korter, met HIIT in plaats van lange blokken. Vrije weken hebben ruimte voor een lange rit buiten.',
     'Heb je een vast ritme, zoals co-ouderschap, kies dan om de week. Anders zet je ze uit en wijs je in Week zelf een drukke week aan wanneer dat nodig is.',
     'Gymdagen zijn de dagen voor kracht of de mat. De coach legt nooit gym op de dag voor een zware training.',
-    'Met vaste loopdagen vervangt een rustige loop van 30, 45 of 60 minuten de rustige rit van die dag. In de taper en in de week van een tocht plant de app geen loop. Los ruilen kan altijd: open een training en kies "Ga hardlopen".',
+    'Met vaste loopdagen vervangt een rustige loop van 30, 45 of 60 minuten de rustige rit van die dag. In de taper en in de week van een tocht plant de app geen loop. Los ruilen kan altijd: open een training en kies "Ik wil hardlopen".',
   ]],
   widget: ['Widget op je telefoon', [
     'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
@@ -2063,7 +2095,7 @@ const infoIcon = () => svgEl('svg', { viewBox: '0 0 20 20', width: 18, height: 1
 const INFO_RUN = {
   goal: ['Je doel', [
     'De wedstrijd waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de wedstrijdweek, de week ervoor de taper, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
-    'Lopen komt eerst: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen. Op de dagen die overblijven fiets je rustig. Heb je drie dagen of minder, dan is alles lopen.',
+    'Lopen komt eerst: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen. Of je ook fietst, en op welke dagen, kies je bij Je week. Laat je de app kiezen, dan fiets je rustig op de dagen die overblijven.',
     'Alles staat in hartslag, als procent van je drempelhartslag bij lopen. De drempeltest aan het begin van een fase zorgt dat dat getal klopt.',
   ]],
   mids: ['Tussendoelen', [
@@ -2439,7 +2471,7 @@ const sportSeg = (label, cur, onPick) => h('div', { class: 'field' }, h('span', 
 // Korte uitleg bij de keuze voor je einddoel.
 const SPORT_WHY = {
   Ride: 'Fietsen gaat voor: lange ritten en intervallen naar je tocht toe. Lopen kan erbij. Een loop kies je straks als tussendoel, ook tot 8 weken na je einddoel.',
-  Run: 'Lopen gaat voor: een lange duurloop, een pittige loop en rustige lopen. Op de andere dagen fiets je rustig. Een fietstocht kies je straks als tussendoel, ook tot 8 weken na je einddoel.',
+  Run: 'Lopen gaat voor: een lange duurloop, een pittige loop en rustige lopen. Of je ook fietst, kies je bij Je week. Een fietstocht kies je straks als tussendoel, ook tot 8 weken na je einddoel.',
 };
 const listSport = { goal: null, mid: null }; // gekozen filter; null = de sport van je einddoel
 
@@ -2482,7 +2514,7 @@ function partGoal() {
     run ? null : h('div', { class: 'two' },
       sField('De top', sInp('summitName'), 'Waar je naartoe rijdt. Leeg mag.'),
       sField('Hoogte van de top in m', sInp('summitAlt', 'number', { inputmode: 'numeric' }))),
-    run ? h('p', { class: 'hint' }, `Lopen komt eerst, rustig fietsen is je tweede sport. Het schema begint met een lange duurloop van ${fmtHours(longRunMin({ idx: 0, total: 20, phase: 'opbouw' }, s))}. Lukt dat nu nog niet achter elkaar, wissel dan lopen en wandelen af.`)
+    run ? h('p', { class: 'hint' }, `Lopen komt eerst. Het schema begint met een lange duurloop van ${fmtHours(longRunMin({ idx: 0, total: 20, phase: 'opbouw' }, s))}. Lukt dat nu nog niet achter elkaar, wissel dan lopen en wandelen af.`)
     : h('p', { class: 'goal-scale' }, h('b', {}, `${Math.round(goalScale(s) * 100)}%`),
       ` Zo zwaar telt dit doel. Je traint ${Math.round(goalScale(s) * 100)}% van de uren die je beschikbaar hebt; Kitzbühel telt als 100%.`),
     sField('Start van het plan', sInp('planStart', 'date'), null, 'planStart'),
@@ -2639,7 +2671,7 @@ function partWeek() {
     s.kidsMode !== 'always' ? grid('free', 'Vrije week: minuten per dag') : null,
     grid('kids', 'Drukke week: minuten per dag (binnen)'),
     gymField(),
-    runGoal() ? null : runField(),
+    runGoal() ? bikeField() : runField(),
     hoursOverview(),
   ];
 }
@@ -2718,6 +2750,36 @@ function gymField() {
   ];
 }
 
+// Fietsen naast een loopdoel: niet, op de dagen die overblijven, of op dagen die je zelf kiest.
+function bikeField() {
+  const s = state.settings;
+  const mode = s.bikeMode || 'auto';
+  const picked = s.bikeDays || [];
+  const usable = s.avail[s.kidsMode === 'always' ? 'kids' : 'free'].flatMap((m, i) => (Number(m) >= 30 ? [i] : []));
+  const fewRuns = usable.length > 2 && usable.some((i) => picked.includes(i)) && usable.filter((i) => !picked.includes(i)).length < 3;
+  const weekendGone = [5, 6].every((i) => picked.includes(i) || !(Number(s.avail.free[i]) >= 30)) && [5, 6].some((i) => picked.includes(i));
+  return [
+    h('div', { class: 'field' }, h('span', {}, 'Wil je ook fietsen?'),
+      h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': 'Wil je ook fietsen?' }, [['none', 'Nee'], ['auto', 'App kiest'], ['days', 'Ik kies']].map(([v, l]) => h('button', {
+        class: `segb${mode === v ? ' on' : ''}`, role: 'radio', 'aria-checked': mode === v ? 'true' : 'false',
+        onclick: () => { if (mode !== v) { s.bikeMode = v; settingsChanged(); } },
+      }, h('span', { class: 'segl' }, l)))),
+      h('small', { class: 'muted' }, {
+        none: 'Alleen lopen; de andere dagen zijn rust. Heb je een fietstocht als tussendoel, dan komt er in de weken ervoor wel één rit per week bij. Los ruilen kan altijd: kies bij een loop "Ik wil fietsen".',
+        auto: 'Op de dagen dat je niet loopt, fiets je rustig. Zo bouw je conditie op zonder extra klappen.',
+        days: 'Je fietst rustig op de dagen die je kiest. Lopen gaat voor: er blijven altijd minstens twee loopdagen over.',
+      }[mode])),
+    mode === 'days' ? h('div', { class: 'field' }, h('span', {}, 'Op welke dagen fiets je?'),
+      h('div', { class: 'row wrap' }, dayNames.map((dn, i) => h('label', { class: 'check' }, h('input', {
+        type: 'checkbox', checked: picked.includes(i),
+        onchange: (e) => { s.bikeDays = e.target.checked ? [...picked, i].sort() : picked.filter((x) => x !== i); settingsChanged(); },
+      }), dn))),
+      !picked.length ? h('small', { class: 'muted' }, 'Kies minstens één dag, anders staat er alleen lopen in je plan.')
+        : weekendGone ? h('small', { class: 'muted' }, 'Je lange duurloop heeft een weekenddag nodig. Op die dag loop je, ook al koos je hem als fietsdag.')
+          : fewRuns ? h('small', { class: 'muted' }, 'Zo houd je twee loopdagen over en valt je tempoloop vaak weg. Kies een fietsdag minder, of vul hierboven bij een extra dag minuten in.') : null) : null,
+  ];
+}
+
 // Hardlopen: vaste loopdagen, waarop een rustige loop de rustige rit vervangt.
 function runField() {
   const s = state.settings;
@@ -2731,7 +2793,7 @@ function runField() {
       seg('Vaste loopdagen', [[false, 'Nee'], [true, 'Ja']], on, (v) => { s.runOn = v; }),
       h('small', { class: 'muted' }, on
         ? 'Op je loopdag vervangt een rustige loop de rustige rit; op een dag zonder rit komt hij erbij. Valt er een zware training of je lange rit, dan schuift hij naar een rustige dag of vervalt hij die week.'
-        : 'Af en toe lopen kan ook zonder vaste dag: kies bij een training "Ga hardlopen".')),
+        : 'Af en toe lopen kan ook zonder vaste dag: kies bij een training "Ik wil hardlopen".')),
     on ? h('div', { class: 'field' }, h('span', {}, 'Op welke dagen'),
       h('div', { class: 'row wrap' }, dayNames.map((dn, i) => h('label', { class: 'check' }, h('input', {
         type: 'checkbox', checked: s.runDays.includes(i),
