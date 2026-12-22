@@ -20,10 +20,10 @@ const SHELL = {
   'js/analysis.js': 'e82275f9f7b2',
   'js/oauth.js': 'cebb57946856',
   'js/events.js': 'e882f9732987',
-  'js/landing.js': '4130d18f55eb',
+  'js/landing.js': 'ad968aec8b8d',
   'js/version.js': '2c68aeb86b91',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '8422c093de7f',
+  'css/landing.css': '5df31e168b5d',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/afzien-m.webp': '2b2298f6b531',
 };

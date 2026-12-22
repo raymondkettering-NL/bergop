@@ -297,9 +297,29 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   // ---- kop met de tochtkiezer
   // Twee rijen: fietstochten, en daaronder de lopen. Samen één keuze.
   const rows = [['Fietsen', list.filter((e) => e.sport !== 'Run')], ['Hardlopen', list.filter((e) => e.sport === 'Run')]]
-    .filter(([, evs]) => evs.length).map(([label, evs]) => ({ label, evs, el: h('div', { class: 'l-chips' }) }));
-  const chips = h('div', { class: 'l-picks', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' },
-    rows.flatMap((x) => [h('p', { class: 'l-chips-t', 'aria-hidden': 'true' }, x.label), x.el]));
+    .filter(([, evs]) => evs.length).map(([label, evs]) => {
+      const el = h('div', { class: 'l-chips', role: 'radiogroup', 'aria-label': label }, evs.map((e) => h('button', {
+        class: 'l-chip', role: 'radio', 'aria-checked': 'false',
+        onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
+      }, h('span', { class: 'l-chip-n' }, chipName(e)), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
+      // Pijlen schuiven bijna een hele rij op; aan het begin of eind gaat die pijl uit.
+      const arrow = (dir, name, d) => h('button', { type: 'button', class: 'l-arrow', 'aria-label': `${label}: ${name}`,
+        onclick: () => el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.75), behavior: still() ? 'auto' : 'smooth' }) },
+      svg('svg', { viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true' },
+        svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+      const prev = arrow(-1, 'vorige doelen', 'M15 5l-7 7 7 7'); const next = arrow(1, 'volgende doelen', 'M9 5l7 7-7 7');
+      const nav = h('span', { class: 'l-arrows' }, prev, next);
+      const ends = () => {
+        const max = el.scrollWidth - el.clientWidth;
+        nav.hidden = max < 4; prev.disabled = el.scrollLeft < 4; next.disabled = el.scrollLeft > max - 4;
+      };
+      el.addEventListener('scroll', ends, { passive: true });
+      // Elke rij heeft een eigen keuze: de Amstel en Enschede staan klaar.
+      const pick = evs.includes(ev) ? ev : evs.find((e) => e.short === 'Enschede') || evs[0];
+      return { label, evs, el, nav, ends, pick };
+    });
+  const chips = h('div', { class: 'l-picks', role: 'group', 'aria-label': 'Kies je tocht of loop' },
+    rows.flatMap((x) => [h('div', { class: 'l-chips-t' }, h('span', {}, x.label), x.nav), x.el]));
   const routes = h('div', { class: 'l-routes', role: 'radiogroup', 'aria-label': 'Afstand' });
   const title = h('h2', { class: 'l-ride' });
   const meta = h('p', { class: 'l-meta' });
@@ -314,21 +334,30 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   const demoBtn = (cls = '') => h('button', { class: `l-btn ghost ${cls}`, onclick: close(onDemo) }, 'Bekijk eerst de demo');
 
   const drawChips = () => {
-    for (const { evs, el } of rows) el.replaceChildren(...evs.map((e) => h('button', {
-      class: `l-chip${e === ev ? ' on' : ''}`, role: 'radio', 'aria-checked': e === ev ? 'true' : 'false',
-      onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
-    }, h('span', { class: 'l-chip-n' }, chipName(e)), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
-    const on = chips.querySelector('.on');
-    if (on && on.isConnected) {
-      const row = on.parentElement;
-      const left = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
-      row.scrollTo({ left, behavior: still() || !shown ? 'auto' : 'smooth' });
+    // Donker = het schema hieronder; een rand = de keuze in de andere rij.
+    for (const x of rows) {
+      if (x.evs.includes(ev)) x.pick = ev;
+      x.evs.forEach((e, i) => {
+        const c = x.el.children[i];
+        c.classList.toggle('on', e === ev); c.classList.toggle('picked', e === x.pick && e !== ev);
+        c.setAttribute('aria-checked', String(e === x.pick));
+      });
+      const row = x.el; const on = row.children[x.evs.indexOf(x.pick)];
+      if (!on?.isConnected) continue;
+      // De rij blijft staan waar hij staat; alleen een doel dat half buiten beeld valt schuift erin.
+      const a = on.getBoundingClientRect(); const b = row.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(row).paddingLeft) || 20;
+      const by = a.left < b.left + pad ? a.left - b.left - pad : a.right > b.right - pad ? a.right - b.right + pad : 0;
+      if (Math.abs(by) > 1) row.scrollBy({ left: by, behavior: still() || !shown ? 'auto' : 'smooth' });
     }
+    for (const x of rows) x.ends();
     routes.replaceChildren(...(ev.routes.length > 1 ? ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
       onclick: () => { if (x === r) return; r = x; update(true); },
     }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)) : []));
     routes.hidden = ev.routes.length < 2;
+    // De afstanden horen bij je keuze: direct onder die rij.
+    const mine = rows.find((x) => x.evs.includes(ev))?.el;
+    if (mine && mine.nextElementSibling !== routes) mine.after(routes);
   };
 
   const draw = (animate) => {
@@ -358,7 +387,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   };
 
   let rz = 0;
-  const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => draw(false)); };
+  const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { draw(false); for (const x of rows) x.ends(); }); };
   addEventListener('resize', onResize);
 
   // ---- voorbeeldtraining
@@ -402,7 +431,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
             svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
           'Gemaakt door Ketje, samen met Claude'),
         h('p', { class: 'l-lead' }, 'Bergop maakt je trainingsschema, teruggerekend vanaf de dag van je tocht. Gratis, en via intervals.icu staat elke training op je Garmin of Wahoo.')),
-      chips, routes,
+      chips,
       h('div', { class: 'l-sheet' },
         h('div', { class: 'l-sheet-h' }, title, meta),
         stage, scrub, sum,
