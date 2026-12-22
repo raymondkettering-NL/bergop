@@ -59,6 +59,8 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
   mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent);
 }
 .l-chips::-webkit-scrollbar { display: none; }
+.l-chips-t { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--slate); }
+.l-chips + .l-chips-t { margin-top: 10px; }
 .l-chip {
   flex: none; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
   border: 1px solid var(--rule); background: var(--paper); color: var(--granite); border-radius: 10px;

@@ -32,8 +32,7 @@ const NO_MOUNTAIN = new Set(['Roubaix']);
 // Alleen tochten waar nog genoeg tijd voor is: minstens acht weken vanaf de start.
 function choices() {
   const start = nextMonday();
-  // Van de lopen alleen Enschede: de landingspagina gaat over bergen. De andere kies je in de app.
-  return EVENTS.filter((e) => e.date >= addDays(start, 56) && !NO_MOUNTAIN.has(e.short) && (e.sport !== 'Run' || e.short === 'Enschede'));
+  return EVENTS.filter((e) => e.date >= addDays(start, 56) && !NO_MOUNTAIN.has(e.short));
 }
 
 function settingsFor(ev, r) {
@@ -296,7 +295,11 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   };
 
   // ---- kop met de tochtkiezer
-  const chips = h('div', { class: 'l-chips', role: 'radiogroup', 'aria-label': 'Kies je tocht' });
+  // Twee rijen: fietstochten, en daaronder de lopen. Samen één keuze.
+  const rows = [['Fietsen', list.filter((e) => e.sport !== 'Run')], ['Hardlopen', list.filter((e) => e.sport === 'Run')]]
+    .filter(([, evs]) => evs.length).map(([label, evs]) => ({ label, evs, el: h('div', { class: 'l-chips' }) }));
+  const chips = h('div', { class: 'l-picks', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' },
+    rows.flatMap((x) => [h('p', { class: 'l-chips-t', 'aria-hidden': 'true' }, x.label), x.el]));
   const routes = h('div', { class: 'l-routes', role: 'radiogroup', 'aria-label': 'Afstand' });
   const title = h('h2', { class: 'l-ride' });
   const meta = h('p', { class: 'l-meta' });
@@ -311,14 +314,15 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   const demoBtn = (cls = '') => h('button', { class: `l-btn ghost ${cls}`, onclick: close(onDemo) }, 'Bekijk eerst de demo');
 
   const drawChips = () => {
-    chips.replaceChildren(...list.map((e) => h('button', {
+    for (const { evs, el } of rows) el.replaceChildren(...evs.map((e) => h('button', {
       class: `l-chip${e === ev ? ' on' : ''}`, role: 'radio', 'aria-checked': e === ev ? 'true' : 'false',
       onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
     }, h('span', { class: 'l-chip-n' }, chipName(e)), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
     const on = chips.querySelector('.on');
     if (on && on.isConnected) {
-      const left = on.offsetLeft - (chips.clientWidth - on.offsetWidth) / 2;
-      chips.scrollTo({ left, behavior: still() || !shown ? 'auto' : 'smooth' });
+      const row = on.parentElement;
+      const left = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+      row.scrollTo({ left, behavior: still() || !shown ? 'auto' : 'smooth' });
     }
     routes.replaceChildren(...(ev.routes.length > 1 ? ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
