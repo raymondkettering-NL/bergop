@@ -431,12 +431,18 @@ const OTHER = {
     if (spec.sport === 'Run') {
       const km = spec.km || 42.2; const kmT = km.toLocaleString('nl-NL');
       return { key: 'event', kind: 'event', hard: true, sport: 'Run', minutes: Math.round((km * 6.25) / 5) * 5, load: 0, name: spec.name || 'De wedstrijd', spec,
-        text: spec.mid ? `Je tussendoel, ${kmT} km. Een mooie test voor ${spec.main || 'de wedstrijd'}: begin rustig, en kijk wat er in de tweede helft nog in zit.`
+        text: spec.after ? `${kmT} km hardlopen, kort na ${spec.main}. Je bent nog aan het herstellen: loop hem alleen voor je plezier, en sla hem over als je benen nog zwaar of pijnlijk zijn.`
+          : spec.cross ? `Je tussendoel, ${kmT} km hardlopen. Fietsen is je hoofdsport: je conditie is er, je benen zijn het lopen minder gewend. Begin dus rustig en loop hem voor je plezier.`
+          : spec.mid ? `Je tussendoel, ${kmT} km. Een mooie test voor ${spec.main || 'de wedstrijd'}: begin rustig, en kijk wat er in de tweede helft nog in zit.`
           : `De dag waar je voor traint: ${kmT} km. Begin langzamer dan je wilt${km > 15 ? ', eet en drink vanaf het eerste half uur' : ''}, en houd over voor het laatste stuk.` };
     }
     const km = spec.km || 216;
     const minutes = Math.round(((km / 25) * 60) / 15) * 15;
-    const text = spec.mid
+    const text = spec.after
+      ? `${km} km op de fiets, kort na ${spec.main}. Je bent nog aan het herstellen: rij hem rustig uit, eet en drink elk uur, en kies een kortere afstand of sla hem over als je benen nog zwaar zijn.`
+      : spec.cross
+      ? `Je tussendoel, ${km} km op de fiets. Lopen is je hoofdsport: rij hem rustig, eet en drink elk uur, en geniet. De week erna is herstel.`
+      : spec.mid
       ? `Je tussendoel, ${km} km. Generale repetitie voor ${spec.main || 'de grote tocht'}: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo.${ctx.back ? ' Kijk na afloop hoe je rug het vond.' : ''}`
       : `De dag waar je voor traint: ${km} km${spec.hm ? `, ${spec.hm.toLocaleString('nl-NL')} hoogtemeters` : ''}. Rustig starten, eten vanaf het eerste uur, en ${spec.top ? `de ${spec.top}` : 'de laatste klim'} op je eigen tempo.`;
     return { key: 'event', kind: 'event', hard: true, sport: 'Ride', minutes, load: 0, name: spec.name || 'De tocht', text, spec };

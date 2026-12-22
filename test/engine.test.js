@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals } from '../js/engine.js';
+import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
@@ -774,11 +774,70 @@ t('Marathon: elke training is uit te werken, in hartslag en met de juiste duur',
   }
 });
 
-t('Marathon: tussendoelen alleen in dezelfde sport', () => {
-  const mids = [{ name: 'Halve', date: '2027-03-07', km: 21.1, sport: 'Run' }, { name: 'Fietstocht', date: '2027-03-21', km: 100 }];
-  eq(midGoals(runGoal(42.2, { mids })).map((g) => g.name).join(), 'Halve');
-  eq(midGoals({ ...S, mids }).map((g) => g.name).join(), 'Fietstocht');
-  ok(runPlans(runGoal(42.2, { mids })).some((p) => p.week.mid && slotRides(p).some((x) => x.fn === 'event' && x.sport === 'Run')), 'halve staat erin');
+t('Tussendoelen: fietsen en hardlopen tellen allebei mee', () => {
+  const mids = [{ name: 'Halve', date: '2027-02-21', km: 21.1, sport: 'Run' }, { name: 'Fietstocht', date: '2027-03-21', km: 100 }];
+  for (const s2 of [runGoal(42.2, { mids }), { ...S, mids }]) {
+    const main = s2.eventSport === 'Run' ? 'Run' : 'Ride';
+    eq(midGoals(s2).map((g) => `${g.name} ${g.cross}`).join(), `Halve ${main !== 'Run'},Fietstocht ${main !== 'Ride'}`);
+    const ev = runPlans(s2).filter((p) => p.week.mid).map((p) => make(slotRides(p).find((x) => x.fn === 'event')).sport);
+    eq(ev.join(), 'Run,Ride');
+  }
+});
+
+t('Fietsdoel met een halve marathon: lopen groeit, nooit twee zware dagen achter elkaar', () => {
+  for (const kidsMode of ['never', 'always']) for (const km of [10, 21.1, 42.2]) for (const runOn of [false, true]) {
+    const s2 = { ...S, kidsMode, runOn, runDays: [1], mids: [{ name: 'Loop', date: '2027-05-23', km, sport: 'Run' }] };
+    const ps = runPlans(s2); const pre = ps.filter((p) => p.week.toCross);
+    eq(pre.length, 8);
+    const longest = pre.map((p) => Math.max(0, ...slotRides(p).filter((x) => /^run/.test(x.fn)).map((x) => x.min)));
+    ok(longest.every((m) => m >= 30 && m <= 120), `${km} ${kidsMode} ${longest}`);
+    if (km === 21.1 && kidsMode === 'never') ok(Math.max(...longest) >= 75 && longest[7] < Math.max(...longest), `groei ${longest}`);
+    ok(pre.every((p) => slotRides(p).some((x) => x.fn === 'long')), 'lange rit blijft');
+    for (const p of pre) for (const d of p.days) ok(d.sessions.filter((x) => x.slot === 'ride').length <= 1, `dubbel ${d.date}`);
+    const ds = ps.flatMap((p) => p.days);
+    for (let i = 1; i < ds.length; i++) ok(!(isHardDay(ds[i]) && isHardDay(ds[i - 1])) || ps.some((p) => p.week.mid && p.days.includes(ds[i])), `${ds[i].date}`);
+    for (const p of ps) for (const x of slotRides(p)) ok(make(x).minutes > 0, x.fn);
+  }
+});
+
+t('Fietsdoel met een loop erna: alleen rustige loopjes vooraf, zware fietstrainingen blijven', () => {
+  const base = { ...S, mids: [] };
+  for (const kidsMode of ['never', 'always']) for (const date of ['2027-09-18', '2027-10-10']) {
+    const a = runPlans({ ...base, kidsMode }); const s2 = { ...base, kidsMode, mids: [{ name: 'Halve', date, km: 21.1, sport: 'Run' }] };
+    const b = runPlans(s2); const heavy = (p) => slotRides(p).filter((x) => !/^(run|z2|recovery)/.test(x.fn)).map((x) => `${x.d}${x.fn}${x.min}`).join();
+    a.forEach((p, i) => eq(heavy(b[i]), heavy(p), `week ${p.week.number}`));
+    const pre = b.filter((p) => p.week.crossEasy); ok(pre.length >= 2, 'aanloop');
+    for (const p of pre) { const r = slotRides(p).filter((x) => /^run/.test(x.fn)); ok(r.length && r.every((x) => x.fn === 'run' && x.min <= 60), `${p.week.number} ${r.map((x) => x.fn + x.min)}`); }
+    ok(slotRides(b[b.length - 1]).some((x) => x.fn === 'event' && x.sport === 'Run'), 'halve staat erin');
+  }
+});
+
+t('Loopdoel met een fietstocht: één rit per week groeit, lopen blijft', () => {
+  const ps = runPlans(runGoal(42.2, { mids: [{ name: 'Tocht', date: '2027-03-21', km: 100 }] }));
+  const pre = ps.filter((p) => p.week.toCross); eq(pre.length, 6);
+  for (const p of pre) { const r = slotRides(p); eq(r.filter((x) => x.fn === 'long').length, 1); ok(r.some((x) => x.fn === 'runlong') && r.filter((x) => /^run/.test(x.fn)).length >= 2, r.map((x) => x.fn).join()); }
+});
+
+t('Enschede als einddoel, Amstel zes dagen later: plan loopt door met herstel', () => {
+  const amstel = { name: 'Amstel Gold Race toerversie', date: '2027-04-17', km: 100 };
+  const s2 = runGoal(42.2, { mids: [amstel] }); const ps = runPlans(s2); const plain = runPlans(runGoal(42.2));
+  eq(ps.length, plain.length + 1); eq(midPlace(s2, amstel.date), 'na');
+  const wk = ps[ps.length - 1]; eq(wk.week.phase, 'na');
+  eq(slotRides(wk).filter((x) => x.fn !== 'event').every((x) => x.fn === 'recovery' && x.min <= 40), true);
+  const ev = wk.days.find((d) => d.date === amstel.date).sessions[0].spec;
+  ok(ev.fn === 'event' && make(ev).sport === 'Ride' && /herstellen/.test(make(ev).text), 'Amstel');
+  eq(ps[ps.length - 2].week.phase, 'race');
+  // De marathon zelf blijft hetzelfde opgebouwd: de lange duurloop verandert niet.
+  const L = (x) => x.map((p) => slotRides(p).find((y) => y.fn === 'runlong')?.min || 0).join();
+  eq(L(ps.slice(0, -1)), L(plain));
+  // Andersom: Amstel als einddoel, Enschede zes dagen ervoor.
+  const rev = { ...S, eventName: amstel.name, eventShort: 'Amstel', eventDate: amstel.date, eventKm: 100, mids: [{ name: 'Enschede Marathon', date: '2027-04-11', km: 21.1, sport: 'Run' }] };
+  ok(runPlans(rev).some((p) => p.days.some((d) => d.date === '2027-04-11' && d.sessions.some((x) => x.spec.fn === 'event'))), 'Enschede staat erin');
+  // Verder weg: weer rustig opbouwen; meer dan 8 weken telt niet mee.
+  const far = runPlans(runGoal(42.2, { mids: [{ name: 'Tocht', date: '2027-05-22', km: 150 }] }));
+  eq(far.length, plain.length + 6); ok(far.flatMap(slotRides).every((x) => make(x).minutes > 0), 'trainingen');
+  ok(!far.filter((p) => p.week.after === 1).flatMap(slotRides).some((x) => /^run/.test(x.fn)), 'niet lopen na de marathon');
+  eq(season(runGoal(42.2, { mids: [{ name: 'Laat', date: '2027-09-05', km: 216 }] })).length, plain.length);
 });
 
 t('Marathon: gedaan, advies en overslaan', () => {
