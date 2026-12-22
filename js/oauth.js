@@ -3,10 +3,10 @@
 // De sleutel blijft alleen op dit apparaat, net als een API-sleutel.
 
 // Client-id van de app bij intervals.icu (intervals.icu/settings/apps).
-// Live toont de app de inlogknop pas als APPROVED true is; anders alleen de sleutelroute.
+// Live toont de app de inlogknop alleen als APPROVED true is; anders alleen de sleutelroute.
 export const CLIENT_ID = '2693'; // Bergop, aangevraagd 2026-12-21
-// Zet op true zodra intervals.icu de app heeft goedgekeurd. Tot dan alleen op localhost.
-export const APPROVED = false;
+// Goedgekeurd door intervals.icu op 2026-12-22. Op false verdwijnt de inlogknop en blijft de sleutelroute.
+export const APPROVED = true;
 
 export const SCOPE = 'ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
 const AUTHORIZE = 'https://intervals.icu/oauth/authorize';

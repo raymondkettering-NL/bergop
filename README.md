@@ -54,8 +54,8 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 
 1. Maak een account op intervals.icu en koppel Garmin Connect en je trainerapp, zoals MyWhoosh, Zwift of Rouvy (Settings → Connections). Zet het uploaden van geplande workouts aan.
 2. Zet in MyWhoosh je Quarq als vermogensbron, zodat binnen en buiten dezelfde watts zijn.
-3. Maak in intervals.icu een API-sleutel: Settings → Developer Settings.
-4. Open de app, ga naar Instellen, vul de sleutel in en tik op Opslaan en koppelen.
+3. Open de app, ga naar Instellen en tik op Inloggen met intervals.icu.
+4. Liever met een sleutel? Maak hem in intervals.icu bij Settings → Developer Settings en plak hem in de app bij "Liever met een sleutel".
 5. Controleer de datum van de tocht, de startdatum, de drukke weken en je tijd per dag.
 6. Week → Zet 14 dagen in de kalender. Doe dat daarna elke week (of na een wijziging).
 
