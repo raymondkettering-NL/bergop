@@ -2689,11 +2689,14 @@ document.addEventListener('visibilitychange', () => {
 // Nieuwe versie: een app op het beginscherm komt na het wegleggen terug zonder te herladen.
 // Daarom zoekt hij bij terugkomen naar een nieuwe versie en herlaadt hij zichzelf zodra die er
 // is. Staat er een venster open (zoals de wizard), dan wacht het herladen tot de volgende keer.
+const returning = /[?&](code|error)=/.test(location.search);
+let loggingIn = returning;
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadController = !!navigator.serviceWorker.controller;
   let reloadDue = false;
   const reloadIfQuiet = () => {
-    if (document.querySelector('dialog[open]')) { reloadDue = true; return; }
+    // Ook niet tijdens het inloggen: de code van intervals.icu werkt maar één keer.
+    if (loggingIn || document.querySelector('dialog[open]')) { reloadDue = true; return; }
     location.reload();
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadIfQuiet(); });
@@ -2712,8 +2715,7 @@ window.kbm = { get state() { return state; }, get data() { return data; }, weeks
 if (state.demo && !hasGoal()) { state.demo = false; save(); } // een demo zonder doel heeft niets te laten zien
 if (hasLink() && state.settings.example) dropExample(); // gekoppeld en toch nog een voorbeelddoel
 // Terug van "Inloggen met intervals.icu": eerst de code omruilen, dan pas laden.
-const returning = /[?&](code|error)=/.test(location.search);
-if (returning) loginReturn().then((ok) => { if (!ok) loadData(); });
+if (returning) loginReturn().then((ok) => { loggingIn = false; if (!ok) loadData(); });
 else loadData();
 // De landingspagina komt terug tot je echt begonnen bent: gekoppeld, of een eigen doel met de
 // wizard doorlopen. Rondkijken in de demo telt niet. Binnen één sessie zie je hem één keer.
