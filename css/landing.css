@@ -40,6 +40,8 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
   display: flex; justify-content: space-between; align-items: center;
   max-width: 1160px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 20px 0;
 }
+.l-version { box-sizing: border-box; max-width: 1160px; margin: 12px auto 0; padding: 0 20px; font-size: 14px; line-height: 1.45; color: var(--slate); }
+.l-version[hidden] { display: none; }
 .l-logo { display: inline-flex; align-items: center; gap: 8px; font: 800 25px/1 var(--disp); letter-spacing: .01em; }
 .l-mark { width: 24px; height: 24px; fill: var(--larch); }
 .l-skip { border: 0; background: none; font: 600 15px var(--text); color: var(--larch); padding: 10px 0 10px 12px; cursor: pointer;
@@ -188,7 +190,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-foot a { color: #e3e9e6; text-underline-offset: 3px; }
 
 @media (min-width: 900px) {
-  .l-bar, .l-hero, .l-photo-t, .l-close { padding-left: 48px; padding-right: 48px; }
+  .l-bar, .l-version, .l-hero, .l-photo-t, .l-close { padding-left: 48px; padding-right: 48px; }
   .l-chips { margin: 0 -48px; padding-inline: 48px; scroll-padding-inline: 48px; }
   .l-hero { padding-top: 34px; }
   .l-lead { font-size: 19px; }

@@ -4,6 +4,14 @@ import { addDays } from '../js/dates.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
+import { VERSION, checkVersion } from '../js/version.js';
+
+const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
+const answer = (body, okay = true) => async () => ({ ok: okay, text: async () => body });
+const versions = [
+  await checkVersion(answer(`const VERSION = 'kbm-${VERSION}';`)), await checkVersion(answer("'kbm-999'")),
+  await checkVersion(answer('', false)), await checkVersion(async () => { throw new TypeError('Failed to fetch'); }),
+].join();
 const out = document.getElementById('out');
 let pass = 0; let fail = 0;
 const results = [];
@@ -617,6 +625,10 @@ t('Marathon: gedaan, advies en overslaan', () => {
   const p = runPlans(runGoal(42.2))[1]; const q = p.days.find((d) => d.sessions.some((x) => ['runint', 'runtempo', 'runmp'].includes(x.spec.fn)));
   const plan = planSkip(p.days, q.date, p.days[0].date);
   ok(plan && plan.changes[q.date].ride === null, 'overslaan');
+});
+
+t('versie: gelijk in app en sw.js, en een oude kopie wordt herkend', () => {
+  eq(swText.match(/kbm-(\d+)/)?.[1], VERSION); eq(versions, 'ok,nieuw,kopie,kopie');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

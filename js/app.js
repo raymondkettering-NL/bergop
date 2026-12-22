@@ -10,6 +10,7 @@ import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash } from './landing.js';
+import { VERSION, VERSION_NOTE, checkVersion } from './version.js';
 
 // ================================================================ opslag
 
@@ -678,8 +679,24 @@ function stopDemo() {
   state.demo = false; save(); cache.key = ''; tab = 'vandaag'; render(); loadData();
 }
 
+// Zie je een bewaarde kopie in plaats van de nieuwste versie, dan staat dat bovenaan.
+let versionState = 'ok';
+async function lookVersion() {
+  const v = await checkVersion();
+  if (v === versionState) return;
+  versionState = v;
+  showVersionNote(); render();
+}
+function showVersionNote() {
+  const el = document.getElementById('l-version');
+  if (!el) return;
+  el.textContent = VERSION_NOTE[versionState] || '';
+  el.hidden = !el.textContent;
+}
+
 function banner() {
   const items = [];
+  if (VERSION_NOTE[versionState]) items.push(h('p', { class: 'banner', role: 'status' }, VERSION_NOTE[versionState]));
   if (state.demo) {
     items.push(h('div', { class: 'banner demo demo-bar' },
       h('p', {}, `Demo met verzonnen ritten. Vandaag is ${dateFull(state.demoToday)}. Probeer een drukke week of "weinig tijd"; je instellingen staan vast.`),
@@ -895,7 +912,8 @@ function signature() {
   return h('footer', { class: 'sig' },
     svgEl('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
       svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
-    h('p', {}, 'Gemaakt door Ketje, samen met Claude'));
+    h('p', {}, 'Gemaakt door Ketje, samen met Claude'),
+    h('p', { class: 'sig-v' }, `Versie ${VERSION}`));
 }
 
 // Wie de app kreeg toen "rug" nog de standaard was en zijn rug nooit invulde, krijgt één keer
@@ -2693,7 +2711,9 @@ $nav.addEventListener('click', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && data.loadedAt && Date.now() - data.loadedAt > 10 * 60e3) loadData();
+  if (document.visibilityState !== 'visible') return;
+  lookVersion();
+  if (data.loadedAt && Date.now() - data.loadedAt > 10 * 60e3) loadData();
 });
 
 // Nieuwe versie: een app op het beginscherm komt na het wegleggen terug zonder te herladen.
@@ -2760,3 +2780,4 @@ if (firstVisit) {
     onSkip: leaveLanding(() => { if (!state.demo) openWizard(); }),
   });
 } else if (!returning) splash(); // wie al bezig is: één keer per sessie kort
+lookVersion();
