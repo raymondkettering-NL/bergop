@@ -856,6 +856,50 @@ export function lengthRange(spec, { km = 42.2, calm = false } = {}) {
   }[spec.fn]?.();
   return r && r[1] > r[0] ? { min: r[0], max: r[1], len } : null;
 }
+// Past je tijd bij je doel? Er is geen vaste norm; dit is een richtlijn voor een gesprek met de coach.
+// Een tocht vraagt in een gewone week ongeveer 60% van de tijd die je er die dag over doet (25 km/u, plus
+// een uur per 1000 hoogtemeters), met een ondergrens van 2,5 en een bovengrens van 8 uur. Ben je ervaren
+// of reed je al ver, dan 10% minder. Voor lopen: 4 uur voor een marathon, 2u45 voor een halve, 1u45 korter.
+export function minutesWanted(settings) {
+  const km = Number(settings.eventKm) || (isRunGoal(settings) ? 42.2 : MAIN_KM);
+  if (isRunGoal(settings)) return km > 30 ? 240 : km > 15 ? 165 : 105;
+  const hours = Math.max(km / 25 + (Number(settings.eventHm) || 0) / 1000, ...midGoals(settings).filter((m) => m.sport !== 'Run' && m.date < settings.eventDate).map((m) => (Number(m.km) || 0) / 25));
+  const base = rideTier(settings, {}) === 'strong' || rodeShare(settings, {}, km) >= 0.66 ? 0.9 : 1;
+  return r5(clamp(hours * 0.6 * 60, 150, 480) * base);
+}
+// Hoeveel je in een gewone week traint volgens je schema: { avg, lo, hi } in minuten. Zonder herstelweken,
+// weken met een tocht en de taper. Bij een loopdoel tellen alleen de lopen.
+export function minutesPlanned(settings) {
+  const all = season(settings).filter((w) => !w.recovery && !w.mid && !w.after && ['basis', 'opbouw', 'specifiek'].includes(w.phase));
+  const build = all.filter((w) => w.phase !== 'basis'); const run = isRunGoal(settings);
+  const list = (build.length ? build : all).map((w) => generateWeek(w, settings, 1).days.flatMap((d) => d.sessions)
+    .reduce((n, x) => n + (x.slot === 'ride' && x.spec.fn !== 'event' && (!run || isRunFn(x.spec.fn)) ? x.spec.min || 0 : 0), 0)).sort((a, b) => a - b);
+  if (!list.length) return null;
+  return { avg: Math.round(list.reduce((a, b) => a + b, 0) / list.length), lo: list[Math.floor((list.length - 1) * 0.2)], hi: list[Math.ceil((list.length - 1) * 0.8)] };
+}
+// Wat de coach over je tijd kan zeggen. target: hoeveel je per week zou willen (leeg: wat je doel vraagt).
+// 'enough' vanaf 80% daarvan. Anders 'short', met zo mogelijk één dag waar tijd bij kan (add), hooguit
+// anderhalf uur en alleen als je schema daar echt langer van wordt.
+export function timeAdvice(settings, target = null) {
+  const now = minutesPlanned(settings); if (!now) return null;
+  const want = target || minutesWanted(settings);
+  if (now.avg >= want * 0.8) return { status: 'enough', want, ...now };
+  const type = settings.kidsMode === 'always' ? 'kids' : 'free'; const grid = settings.avail[type]; const run = isRunGoal(settings);
+  const max = run ? 180 : 300;
+  const days = grid.map((m, d) => ({ d, m })).filter((x) => x.m >= 30 && x.m < max);
+  // Fietsen: de weekenddag met de meeste tijd, want de lange rit telt het meest. Lopen: de dag die het meest oplevert.
+  const long = days.filter((x) => x.d >= 5).sort((a, b) => b.m - a.m || b.d - a.d)[0];
+  let best = null;
+  for (const { d, m } of !run && long ? [long] : days) {
+    for (const more of [30, 60, 90]) {
+      if (m + more > max) break;
+      const s = { ...settings, avail: { ...settings.avail, [type]: grid.map((x, i) => (i === d ? x + more : x)) } };
+      const after = minutesPlanned(s); const gain = after.avg - now.avg;
+      if (gain >= 10 && (!best || (best.after < want * 0.95 && after.avg > best.after + 5))) best = { type, day: d, more, after: after.avg };
+    }
+  }
+  return { status: 'short', want, ...now, add: best };
+}
 // Is je week nog genoeg voor je doel? Vanaf vier vijfde van wat er gepland stond.
 export const weekEnough = (planned, now) => (now > planned * 1.1 ? 'meer' : now >= planned * 0.8 ? 'genoeg' : 'kort');
 

@@ -97,7 +97,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
     if (known && hrs && x1 - x0 >= (hrs > 9 ? 11 : 6.2)) {
-      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, String(hrs)));
+      // Met "u" erachter als het past, bij een korter plan.
+      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${x1 - x0 >= (hrs > 9 ? 17 : 12.5) ? 'u' : ''}`));
     }
   }
   // De meetlat: om en om zwart en wit, een stuk per maand.
@@ -137,7 +138,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     const c = m.past ? ' past' : '';
     if (m.y != null) {
       svg.append(tap(svgEl('g', { class: `mtn-sign${c}` },
-        svgEl('line', { x1: m.px, y1: m.y > m.py ? m.py : m.y + m.h, x2: m.px, y2: m.y > m.py ? m.y : base }),
+        svgEl('line', { x1: m.px, y1: m.y > m.py ? m.py : m.y + m.h, x2: m.px, y2: m.y > m.py ? m.y : base - 16 }), // stopt boven het aantal uren
         svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, rx: 3 }),
         svgEl('text', { x: m.x + m.w / 2, y: m.y + 13, 'text-anchor': 'middle' }, m.name),
         m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 26.5, 'text-anchor': 'middle' }, m.km) : null), m.map));

@@ -1,12 +1,12 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
 import { dayPlan as eventPlan, profile as courseProfile, altAt, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus } from './coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus, timeTalk } from './coach.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -1312,6 +1312,7 @@ function viewToday() {
   }
 
   out.push(hero(t, { day, verdict, hrv, base, sleepH, proposal, pain: inj() && rug?.value >= 4 ? inj() : null }));
+  if (verdict.level === 'groen') out.push(timeCard(t)); // op een mindere dag begint de coach hier niet over
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
@@ -2201,7 +2202,7 @@ function weekLine(day, min) {
   const sum = (days, of) => days.reduce((n, d) => { const x = rideOf(d); return n + (x && x.spec.fn !== 'event' ? of(d, x) : 0); }, 0);
   const planned = sum(generateWeek(w, state.settings, levelFor(w)).days, (d, x) => make(x.spec).minutes);
   const now = sum(weekPlan(w).days, (d, x) => (d.date === day.date ? min : d.date < today() && !rideDone(d.date, x.spec) ? 0 : make(x.spec).minutes));
-  return { meer: 'Je doet deze week meer dan gepland. Prima, als het goed voelt.', genoeg: `Je week is nog genoeg voor ${mainGoal().short}.`,
+  return { meer: 'Je doet deze week meer dan gepland. Prima, als het goed voelt.', genoeg: 'Je week blijft goed op schema.',
     kort: 'Je week wordt wat kort. Eén kortere week kan geen kwaad, volgende week pak je het weer op.' }[weekEnough(planned, now)];
 }
 function lengthSheet(day, r) {
@@ -2392,6 +2393,84 @@ function shorten(date, spec) {
   const neu = shortSpec(date, spec);
   if (!neu) { toast('Deze training is al kort.'); return; }
   change(date, { ride: neu }, `Weinig tijd: ${make(spec).name} wordt ${make(neu).name}`);
+}
+
+// ---------------------------------------------------------------- de coach over je tijd
+// De coach begint er zelf over: past je tijd bij je doel, doe je al meer dan je schema, of lukt het juist niet?
+// Eén voorstel tegelijk. Bij nee is het klaar tot de volgende fase, of tot je doel of tijd verandert.
+let timeMemo = { key: '', val: null };
+function timeSays(target = null) {
+  const s = state.settings;
+  const key = JSON.stringify([target, s.avail, s.kidsMode, s.kidsAnchor, s.busyWeeks, s.eventDate, s.eventKm, s.eventHm, s.eventSport, s.mids, s.planStart, s.fit, s.rode, s.ran, s.rideBase, s.rideOwn, s.rideKm, s.runBase, s.runOwn, s.runKm, s.bikeMode, s.bikeDays, s.runOn, s.runDays, s.runMin]);
+  if (timeMemo.key !== key) timeMemo = { key, val: timeAdvice(s, target) };
+  return timeMemo.val;
+}
+const timeSig = (kind, phase) => `${kind}|${hash(JSON.stringify([state.settings.eventDate, state.settings.eventKm, state.settings.eventHm, state.settings.eventSport, state.settings.avail]))}|${phase}`;
+const said = (kind, sig) => { state.timeTalk = { ...state.timeTalk, [kind]: sig }; };
+const hoursSpan = (a, b) => { const lo = Math.round(a / 30) / 2; const hi = Math.round(b / 30) / 2; return lo === hi ? `zo'n ${num(lo, lo % 1 ? 1 : 0)} uur` : `zo'n ${num(lo, lo % 1 ? 1 : 0)} tot ${num(hi, hi % 1 ? 1 : 0)} uur`; };
+const extraWords = (m) => ({ 30: 'een half uur', 60: 'een uur', 90: 'anderhalf uur' }[m]);
+const dayName = (d) => dayLong(addDays(weekStart(today()), d));
+const phaseNow = (t) => weekFor(weeks(), t)?.phase || (t < state.settings.planStart ? 'basis' : '');
+const freeWords = (add) => (add?.type === 'free' && weeks().some((w) => w.kids) ? ' in je vrije weken' : '');
+
+function timeTopic(t) {
+  const s = state.settings;
+  if (state.demo || state.setup || otherPlan() || !hasGoal() || s.example || hurtNow()) return null;
+  const w = weekFor(weeks(), t); const phase = phaseNow(t);
+  if (!['basis', 'opbouw', 'specifiek'].includes(phase) || w?.recovery || w?.mid || w?.after) return null;
+  const talk = state.timeTalk || {}; const run = runGoal(); const f = fitAt(s, {}) || {};
+  const words = (kind, a, does) => timeTalk({ kind, goal: mainGoal().short, run, phase, does, span: a && hoursSpan(a.lo, a.hi), extra: a?.add && extraWords(a.add.more), day: a?.add && dayName(a.add.day), free: freeWords(a?.add) });
+  // Twee weken op rij minder dan 60% gelukt: korter maken. Hooguit eens per vier weken.
+  const past = [1, 2].map((n) => state.reviewed[addDays(weekStart(t), -7 * n)]);
+  // Zonder koppeling weten we niet wat je deed, dan zeggen we hier niets over.
+  if (api && past.every((r) => r && !r.skipped && r.compliance != null && r.compliance < 0.6)) {
+    if (talk.less && daysBetween(talk.less, t) < 28) return null; // en dan ook niet om meer tijd vragen
+    const smaller = Object.fromEntries(Object.entries(s.avail).map(([k, list]) => [k, list.map((m) => (m ? Math.max(Math.min(m, 30), Math.round(m * 0.8 / 15) * 15) : 0))]));
+    if (JSON.stringify(smaller) === JSON.stringify(s.avail)) return null;
+    return { kind: 'less', sig: t, words: words('less'), yes: 'Maak het korter', no: 'Laat zo', avail: smaller, done: 'Je trainingen zijn wat korter. Zo houd je het beter vol.' };
+  }
+  const real = run ? f.runWeek : f.rideWeek; const steady = run ? f.steady : f.rideSteady;
+  let kind = 'more'; let a = real && steady >= 6 ? timeSays(real) : null;
+  if (a?.status !== 'short' || !a.add || talk.more === timeSig('more', phase)) { kind = 'short'; a = timeSays(); }
+  if (a?.status !== 'short' || talk[kind] === timeSig(kind, phase)) return null;
+  return { kind, sig: timeSig(kind, phase), words: words(kind, a, kind === 'more' ? hoursSpan(real, real) : ''), ...moreTime(a), phase };
+}
+// Wat "ja" doet: die ene dag krijgt meer tijd.
+function moreTime(a) {
+  if (!a.add) return { no: 'Goed om te weten' };
+  const { type, day, more } = a.add; const s = state.settings; const min = s.avail[type][day] + more;
+  return { yes: 'Ja, voeg toe', no: 'Dit is wat lukt', avail: { ...s.avail, [type]: s.avail[type].map((m, i) => (i === day ? min : m)) },
+    done: `${cap(dayName(day))} staat nu op ${fmtHours(min)}${freeWords(a.add)}. Je schema groeit mee.` };
+}
+const answered = (x) => {
+  for (const kind of ['short', 'more']) said(kind, timeSig(kind, phaseNow(today())));
+  if (x.kind === 'less') said('less', x.sig);
+};
+function takeTime(x) {
+  state.settings.avail = structuredClone(x.avail);
+  answered(x); // niet meteen om nog meer vragen
+  settingsChanged(); toast(x.done);
+}
+function timeCard(t) {
+  const x = timeTopic(t); if (!x) return null;
+  return h('section', { class: 'talk', 'aria-labelledby': 'talk-t' },
+    h('h2', { id: 'talk-t' }, x.words.head), h('p', {}, x.words.text),
+    h('div', { class: 'row wrap' },
+      x.avail ? h('button', { class: 'btn primary', onclick: () => takeTime(x) }, x.yes) : null,
+      h('button', { class: 'btn', onclick: () => {
+        answered(x); save(); render();
+        toast(x.kind === 'less' ? 'Goed, we laten het zo.' : 'Prima. We halen alles uit de tijd die je hebt.');
+      } }, x.no)));
+}
+// Hetzelfde bij het kiezen van je tijd: genoeg, of een voorstel met één knop.
+function timeNote() {
+  if (otherPlan() || !hasGoal()) return null;
+  const a = timeSays(); if (!a) return null; const goal = mainGoal().short;
+  if (a.status === 'enough') return h('p', { class: 'hint time-note' }, `Met deze tijd kun je goed naar ${goal} toewerken.`);
+  // Al besproken: niet nog eens vragen.
+  if (state.timeTalk?.short === timeSig('short', phaseNow(today()))) return h('p', { class: 'hint time-note' }, `Hier gaan we het mee doen, elke training telt. Heb je een keer meer tijd, maak dan je lange ${runGoal() ? 'loop' : 'rit'} langer.`);
+  const x = moreTime(a); const w = timeTalk({ kind: 'short', goal, run: runGoal(), phase: 'basis', span: hoursSpan(a.lo, a.hi), extra: a.add && extraWords(a.add.more), day: a.add && dayName(a.add.day), free: freeWords(a.add) });
+  return h('div', { class: 'time-note' }, h('p', {}, w.text), x.avail ? h('button', { type: 'button', class: 'btn', onclick: () => takeTime({ ...x, kind: 'short' }) }, 'Ja, voeg toe') : null);
 }
 
 // Druk: alleen vandaag korter, of de hele week als drukke week.
@@ -3687,7 +3766,7 @@ function partWeek() {
   // In de wizard eerst de grote lijn; de rest staat onder één regel, voor wie dat wil.
   if (wiz) {
     return [
-      runGoal() ? runBaseField() : rideBaseField(), hoursField(), gymField(), runGoal() ? bikeField() : null,
+      runGoal() ? runBaseField() : rideBaseField(), hoursField(), timeNote(), gymField(), runGoal() ? bikeField() : null,
       h('details', { class: 'more' }, h('summary', {}, runGoal() ? 'Per dag en drukke weken' : 'Per dag, drukke weken en hardlopen'),
         h('div', { class: 'fine' },
           s.kidsMode !== 'always' ? grid('free', 'Vrije week: minuten per dag') : null,
@@ -3704,6 +3783,7 @@ function partWeek() {
     s.kidsMode === 'alternate' ? sField('Een maandag waarop een drukke week begint', sInp('kidsAnchor', 'date')) : null,
     s.kidsMode !== 'always' ? grid('free', 'Vrije week: minuten per dag') : null,
     grid('kids', 'Drukke week: minuten per dag (binnen)'),
+    timeNote(),
     gymField(),
     runGoal() ? bikeField() : runField(),
     hoursOverview(),

@@ -1,4 +1,4 @@
-import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -160,6 +160,16 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   r.hurt = !!box(); return r;
 } });
 // Een rustige rit langer, weer terug, naar HIIT en weer rustig, vanuit de week.
+// De coach over je tijd: ja zeggen, nee zeggen, en twee magere weken.
+const talkRun = (settings, extra, act) => inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 223), eventKm: 216, eventHm: 4400, kidsMode: 'never', mids: [], avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] }, ...settings }, extra, notes: [], act: async ({ doc, w }) => {
+  const card = () => doc().querySelector('.talk')?.textContent || '';
+  const press = async (re) => { [...doc().querySelectorAll('.talk button')].find((b) => re.test(b.textContent))?.click(); await new Promise((r) => { setTimeout(r, 60); }); };
+  return act({ card, press, st: w.kbm.state });
+} });
+const yesRes = await talkRun({}, {}, async ({ card, press, st }) => { const first = card(); await press(/Ja/); return { first, sun: st.settings.avail.free[6], after: card() }; });
+const noRes = await talkRun({}, {}, async ({ card, press, st }) => { const first = card(); await press(/Dit is wat lukt/); return { first, sun: st.settings.avail.free[6], after: card() }; });
+const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 0.4, reasons: [], newLevel: 0.85 }]);
+const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
 const lenRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 139), kidsMode: 'never', mids: [] }, notes: [], act: async ({ doc, w }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const wk = w.kbm.weeks().find((x) => x.number > 1 && !x.recovery && w.kbm.weekPlan(x).days.some((d) => d.sessions.some((y) => y.spec.fn === 'z2')));
@@ -1212,8 +1222,21 @@ t('Korter en langer: binnen de grenzen van je doel', () => {
   eq([weekEnough(300, 340), weekEnough(300, 240), weekEnough(300, 200)].join(), 'meer,genoeg,kort');
 });
 
+t('Past je tijd bij je doel', () => {
+  const a = (free, o = {}) => timeAdvice({ ...DEFAULT_SETTINGS, planStart: '2026-12-28', eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, kidsMode: 'never', mids: [], avail: { free, kids: free }, ...o });
+  const three = [0, 45, 0, 45, 0, 0, 90]; const eight = [0, 75, 0, 75, 0, 120, 210];
+  const x = a(three); eq(x.status, 'short'); eq(`${x.add.type} ${x.add.day} ${x.add.more}`, 'free 6 90'); ok(x.add.after > x.avg + 60, 'het schema wordt er echt langer van');
+  eq(a(eight).status, 'enough'); eq(a(three, { eventKm: 75, eventHm: 500 }).status, 'enough', 'voor een korte tocht is 3 uur genoeg');
+  eq(a(three, { eventSport: 'Run', eventKm: 42.2, eventHm: '' }).status, 'short'); eq(a(three, { eventSport: 'Run', eventKm: 10, eventHm: '' }).status, 'enough');
+  eq(a(three, { eventKm: 75, eventHm: 500 }).add, undefined); eq(timeAdvice({ ...DEFAULT_SETTINGS, eventDate: '' }), null);
+});
+t('De coach begint zelf over je tijd', () => {
+  ok(/anderhalf uur extra op zondag/.test(yesRes.first), yesRes.first); eq(yesRes.sun, 180); eq(yesRes.after, '', 'na ja stil');
+  ok(noRes.first); eq(noRes.sun, 90, 'nee verandert niets'); eq(noRes.after, '', 'na nee stil');
+  ok(/passender/.test(lessRes.first), lessRes.first); eq(lessRes.free, '0,45,0,45,0,0,90'); eq(lessRes.after, '', 'niet meteen om meer tijd vragen');
+});
 t('Korter, langer en HIIT in de app', () => {
-  eq(lenRes.start, lenRes.back, 'terug naar het plan'); eq(lenRes.after, lenRes.start + 10); ok(/genoeg|meer dan gepland/.test(lenRes.say), lenRes.say); eq(lenRes.cleared, true, 'geen aanpassing over');
+  eq(lenRes.start, lenRes.back, 'terug naar het plan'); eq(lenRes.after, lenRes.start + 10); ok(/op schema|meer dan gepland/.test(lenRes.say), lenRes.say); eq(lenRes.cleared, true, 'geen aanpassing over');
   eq(lenRes.hiit, 'hiit'); eq(lenRes.calm, `z2 ${lenRes.start}`, 'weer even lang'); eq(lenRes.hurt, 'Korter', 'met een blessure niet langer en geen HIIT');
 });
 
