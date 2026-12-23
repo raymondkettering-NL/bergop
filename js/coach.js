@@ -15,15 +15,15 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   if (verdict === 'goed') {
     const why = said(/fitter/) ? 'Je wordt fitter.'
       : kind === 'quality' ? pick(['Hier groei je van.', 'Zo hoort een zware training.'])
-      : kind === 'long' ? pick(['Zo bouw je duurvermogen.', 'Die uren neem je mee naar je doel.'])
-      : said(/netjes rustig/) ? pick(['Rustig gebleven, precies de bedoeling.', 'Rustig is ook goed getraind.']) : 'Weer een stap verder.';
+      : kind === 'long' ? pick(['Zo bouw je duurvermogen op.', 'Die uren neem je mee naar je doel.'])
+      : said(/netjes rustig/) ? pick(['Rustig gebleven, precies de bedoeling.', 'Mooi rustig gehouden.']) : 'Weer een training erbij.';
     return { head: pick([`Lekker bezig geweest ${when}!`, `Goed gedaan ${when}!`, `Mooi gewerkt ${when}!`]), text: why, small };
   }
   if (verdict === 'licht') return { head: `Dat ging je makkelijk af ${when}!`, text: next ? `Je kunt meer aan: de volgende ${next} wordt zwaarder.` : 'Je kunt meer aan.', small };
   if (verdict === 'zwaar') {
     const hard = said(/Te hard|Dat was zwaar|Belasting/);
     return { head: hard ? pick([`Stevig gewerkt ${when}.`, `Flink doorgetrokken ${when}.`]) : `Je hebt doorgezet ${when}.`,
-      text: next ? `Knap volgehouden. De volgende ${next} maken we lichter, zodat je weer kunt groeien.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Nu lekker herstellen, dan word je er sterker van.' : 'Het ging niet vanzelf, en juist zulke dagen maken je sterk.', small };
+      text: next ? `Knap volgehouden. De volgende ${next} maken we wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Nu lekker herstellen.' : 'Het ging niet vanzelf, zulke dagen horen erbij.', small };
   }
   return null;
 }
@@ -65,9 +65,9 @@ export function plainWeek({ compliance: c, reasons = [] }) {
   if (reasons.some((r) => /matig of slecht/.test(r))) return 'Je lichaam vroeg om rust. We bouwen rustig weer op.';
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
   if (c == null) return 'Een week zonder plan.';
-  if (c < 0.6) return 'Er kwam iets tussen, dat hoort erbij. We maken het iets lichter en bouwen weer op.';
+  if (c < 0.6) return 'Er kwam iets tussen, dat kan. We maken het iets lichter en bouwen weer op.';
   if (c < 0.85) return 'Het meeste is gelukt. We maken het iets lichter, zodat het weer past.';
-  return c > 1.1 ? 'Meer gedaan dan gepland. Sterk! Gun jezelf ook je rust.' : 'Sterke week, precies zoals bedoeld.';
+  return c > 1.1 ? 'Je deed meer dan gepland, knap. Neem ook je rustdagen.' : 'Sterke week, je deed wat er stond.';
 }
 
 // Hoe de coach je begroet. hour: 0-23.
@@ -99,8 +99,8 @@ export const missedLine = (rest, pick) => ({
 
 // Geen rit of loop vandaag, wel kracht of matoefeningen: dat is geen rustdag.
 export const restLine = ({ gym, run, pick }) => (gym
-  ? pick([`Vandaag geen ${run ? 'loop' : 'rit'}, wel kracht. Sterke benen en een sterke romp helpen je straks.`, `Krachtdag. Hier bouw je de kracht waarmee je straks sterk ${run ? 'finisht' : 'boven komt'}.`])
-  : pick([`Vandaag geen ${run ? 'loop' : 'rit'}, alleen even de mat op voor buik, rug en billen.`, 'Een kwartier op de mat, meer hoeft er vandaag niet.']));
+  ? pick([`Vandaag geen ${run ? 'loop' : 'rit'}, wel kracht. Daar heb je straks ${run ? 'in de laatste kilometers' : 'bergop'} plezier van.`, `Krachtdag. Je benen en je romp zijn aan de beurt.`])
+  : pick([`Vandaag geen ${run ? 'loop' : 'rit'}, alleen even de mat op voor buik, rug en billen.`, 'Vandaag even op de mat, meer hoeft er niet.']));
 
 export const flowLine = (pick) => pick(['Keep the flow, je ligt op schema.', 'Je ligt op schema. Zo doorgaan.', 'Alles gedaan, je zit er lekker in.', 'Mooi ritme, je ligt op schema.']);
 
@@ -112,10 +112,10 @@ export const onSchedule = (days) => {
 
 // Minder doen hoort bij het plan. pain: het woord voor je blessure als die nu pijn doet.
 export function easeLine(level, pain, pick) {
-  if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Eerst je ${pain}. Rust nu scheelt weken later.`;
+  if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
   return level === 'oranje'
-    ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen, en daar word je sterker van.', 'Vandaag mag het rustiger. Goed herstellen is ook trainen.', 'Doe het vandaag maar wat rustiger. Morgen heb je daar plezier van.'])
-    : pick(['Vandaag is herstel je training. Zo kom je sterker terug.', 'Neem vandaag je rust. Die heb je verdiend.']);
+    ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen.', 'Vandaag mag het rustiger. Herstellen hoort bij trainen.', 'Doe het vandaag maar wat rustiger. Morgen heb je daar plezier van.'])
+    : pick(['Vandaag staat er alleen herstel op het programma. Dat helpt je nu het meest.', 'Neem vandaag je rust. Die heb je verdiend.']);
 }
 
 // Goed hersteld? Zeg het in woorden, de cijfers staan eronder.
@@ -125,8 +125,8 @@ export const freshLine = (hrvOk, sleepOk) => (hrvOk && sleepOk ? 'Goed geslapen 
 // eased: de coach vraagt al om rust, dan hoeft het hier niet nog een keer.
 export function afterHeavy({ kind, eased = false }) {
   if (eased) return '';
-  if (!kind) return 'Vandaag hoef je niet op pad, precies op tijd.';
-  if (kind === 'quality' || kind === 'test') return 'Vandaag staat er weer iets zwaars: begin beheerst, dan komt de kracht vanzelf.';
+  if (!kind) return 'Vandaag hoef je niet op pad, dat komt goed uit.';
+  if (kind === 'quality' || kind === 'test') return 'Vandaag staat er weer iets zwaars: begin beheerst en kijk hoe het voelt.';
   if (kind === 'long' || kind === 'event') return 'Begin vandaag extra rustig.';
   return 'Vandaag blijft rustig, dat past.';
 }

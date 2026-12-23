@@ -1473,7 +1473,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict }) {
       if (!(slot in proposal)) continue;
       const old = before.find((x) => x.slot === slot);
       const neu = proposal[slot] ? make(proposal[slot]) : null;
-      if (slot === 'ride' && !neu) effects.push('Van een dag rust word je niet minder fit. Je komt er juist sterker uit.');
+      if (slot === 'ride' && !neu) effects.push('Van een dag rust word je niet minder fit.');
       else if (slot === 'ride' && old && neu) effects.push(`Je blijft ${neu.sport === 'Run' ? 'lopen' : 'fietsen'}, alleen rustiger. Zo houd je je ritme en herstel je toch.`);
       else if (slot === 'gym' && !neu) effects.push(inj() ? `Geen gym vandaag, zodat je ${inj()} rust krijgt.` : 'Geen gym vandaag.');
       else if (slot === 'gym' && neu) effects.push(`Rustig bewegen in plaats van belasten: dat helpt je ${inj() || 'lijf'} nu meer.`);
@@ -1579,7 +1579,7 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal, pain }) {
       ? (/amstel/i.test(ride.name) ? `Vandaag de ${showName(ride.name)}. ${ride.spec.km} km door Limburg: rustig starten, elk uur eten, en geniet van de Cauberg.` : `Vandaag de ${showName(ride.name)}. ${ride.spec.km} km: rustig starten, elk uur eten en drinken, en genieten.`)
       : `Vandaag is de dag. Alles wat je gedaan hebt, zit in je benen. ${cap(mainGoal().toWhat)} wacht.`;
   } else if (doneToday) {
-    line = pick([tm ? 'Lekker gedaan. Dat is weer een stap omhoog.' : 'Lekker gedaan. Morgen rust, en die heb je verdiend.', 'Goed gewerkt. Eten, drinken, slapen: daar word je sterker van.', `Mooi, die is binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
+    line = pick([tm ? 'Lekker gedaan. Dat is weer een stap omhoog.' : 'Lekker gedaan. Morgen rust, en die heb je verdiend.', 'Goed gewerkt. Eet wat, drink genoeg en ga op tijd naar bed.', `Mooi, die is binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
   } else if (verdict.level !== 'groen') {
     line = easeLine(verdict.level, pain, pick); // wat er niet goed is, staat met de cijfers in het advies eronder
   } else if (otherPlan()) {
@@ -1589,7 +1589,7 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal, pain }) {
     const from = f?.date || s.planStart;
     line = `${daysBetween(t, from) < 7 ? cap(dayLong(from)) : cap(dateFull(from))} begint je klim. Tot die tijd: lekker bewegen en goed slapen.`;
   } else if (ride && clockHour() >= 21) {
-    line = pick(['Er vandaag niet aan toegekomen? Geeft niks. Slaap lekker, morgen weer een kans.', 'Is het er vandaag niet van gekomen? Geen zorgen, één training maakt je seizoen niet.']);
+    line = pick(['Als het er vandaag niet meer van komt, geeft dat niks. Slaap lekker, morgen is er weer een dag.', 'Vandaag overslaan kan best, één training maakt je seizoen niet.']);
   } else if (!ride && tmHard) {
     line = pick(['Vandaag opladen, want morgen mag je knallen.', 'Morgen gaat het gas erop. Vandaag dus lekker rustig aan.']);
   } else if (!ride && tm?.kind === 'long') {
@@ -1597,24 +1597,24 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal, pain }) {
   } else if (!ride && sess.some((x) => x.kind === 'gym' || x.kind === 'mat')) {
     line = restLine({ gym: sess.some((x) => x.kind === 'gym'), run: runGoal(), pick });
   } else if (!ride) {
-    line = pick(['Rustdag. Je lichaam bouwt nu op wat je deze week gedaan hebt.', 'Rustdag. Wandelen, wat matoefeningen, en vroeg naar bed.']);
+    line = pick(['Rustdag. Je lichaam verwerkt nu wat je deze week gedaan hebt.', 'Rustdag. Wandelen, wat matoefeningen, en vroeg naar bed.']);
   } else if (ride.sport === 'Run' && ride.kind === 'test') {
-    line = goodTxt + 'Vandaag de drempeltest: een halfuur zo hard als je gelijkmatig volhoudt. Mooi moment om te zien waar je staat.';
+    line = goodTxt + 'Vandaag de drempeltest: een halfuur zo hard als je gelijkmatig volhoudt. Daarna weet je waar je staat.';
   } else if (ride.sport === 'Run' && ride.kind === 'quality') {
-    line = goodTxt + pick(['Vandaag mag het harder. Laat zien wat je in je hebt.', 'Tempo vandaag. Beheerst beginnen, sterk eindigen.']);
+    line = goodTxt + pick(['Vandaag mag het harder. Laat zien wat je in je hebt.', 'Tempo vandaag. Begin beheerst, dan heb je aan het eind nog over.']);
   } else if (ride.sport === 'Run' && ride.kind === 'long') {
-    line = goodTxt + pick([`Lange duurloop, ${roughly(ride.minutes)}. Langzaam is goed, zo werk je naar ${trainsFor('Run', t)}.`, `${cap(roughly(ride.minutes))} lopen vandaag. Rustig beginnen en genieten.`]);
+    line = goodTxt + pick([`Lange duurloop, ${roughly(ride.minutes)}. Loop hem langzaam, zo werk je naar ${trainsFor('Run', t)}.`, `${cap(roughly(ride.minutes))} lopen vandaag. Rustig beginnen en genieten.`]);
   } else if (runGoal() && ride.kind !== 'run' && ride.kind !== 'long') {
-    line = goodTxt + pick(['Vandaag op de fiets: conditie zonder klappen op je benen.', `${cap(roughly(ride.minutes))} rustig fietsen. Je benen herstellen, je conditie groeit door.`]);
+    line = goodTxt + pick(['Vandaag op de fiets: conditie zonder klappen op je benen.', `${cap(roughly(ride.minutes))} rustig fietsen. Je benen herstellen en je blijft toch bezig.`]);
   } else if (ride.kind === 'quality' || ride.kind === 'test') {
-    line = goodTxt + pick(['Vandaag mag je knallen. Hier word je sterker van.', 'Klaar om te knallen? Beheerst beginnen, sterk eindigen.', `Vandaag mag je diep gaan. ${cap(mainGoal().toWhat)} komt weer een stukje dichterbij.`]);
+    line = goodTxt + pick(['Vandaag mag je knallen. Veel plezier.', 'Vandaag mag het hard. Begin beheerst, dan houd je het tot het eind vol.', `Vandaag mag je diep gaan. ${cap(mainGoal().toWhat)} komt weer een stukje dichterbij.`]);
   } else if (ride.kind === 'long') {
-    line = goodTxt + pick([`Lange rit, ${roughly(ride.minutes)} in het zadel. Vergeet niet te eten, zo werk je naar ${trainsFor('Ride', t)}.`, `${cap(roughly(ride.minutes))} op de fiets vandaag. Rustig beginnen, sterk eindigen.`]);
+    line = goodTxt + pick([`Lange rit, ${roughly(ride.minutes)} in het zadel. Vergeet niet te eten, zo werk je naar ${trainsFor('Ride', t)}.`, `${cap(roughly(ride.minutes))} op de fiets vandaag. Begin rustig en neem genoeg te eten mee.`]);
   } else if (ride.kind === 'run') {
     line = goodTxt + pick([`Loopschoenen aan: ${roughly(ride.minutes)} op praattempo.`, `${cap(roughly(ride.minutes))} hardlopen. Rustig houden, dan zijn je benen morgen weer fris.`]);
   } else {
-    line = goodTxt + pick(recovery ? ['Herstelweek: rustig rijden, zodat je straks sterker verdergaat.', 'Lekker losrijden. In deze rustige week word je sterker van al je werk.']
-      : [`Rustige rit, op praattempo. Dit is het fundament onder ${mainGoal().toWhat}.`, 'Rustig aan vandaag. Geniet ervan, je conditie groeit door.', `Lekker rustig rijden vandaag. Zo bouw je de motor voor ${mainGoal().toWhat}.`]);
+    line = goodTxt + pick(recovery ? ['Herstelweek: rustig rijden, volgende week gaan we weer verder.', 'Lekker losrijden. Deze week is er om bij te komen.']
+      : [`Rustige rit, op praattempo. Van deze kilometers heb je plezier op weg naar ${mainGoal().toWhat}.`, 'Rustig aan vandaag. Geniet ervan.', `Lekker rustig rijden vandaag. Ook dit brengt je dichter bij ${mainGoal().toWhat}.`]);
   }
   if (proposal && verdict.level !== 'groen') line += ' Hieronder staat wat ik voorstel.';
   if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
@@ -2488,7 +2488,7 @@ function dayDialog(g) {
       h('h3', {}, 'Eten en drinken'),
       h('p', {}, `Op de dag zelf: ${eat.goal[0]} tot ${eat.goal[1]} gram koolhydraten per uur, vanaf het eerste halfuur. Dat is ongeveer ${eat.total} gram in totaal.`),
       eat.now < eat.goal[1] && daysBetween(t, g.date) > 14 ? h('p', {}, `Oefen dit nu op je lange ritten met ongeveer ${eat.now} gram per uur, dan went je maag eraan.`) : null,
-      h('p', {}, 'Drink ongeveer een halve liter per uur, meer als het warm is. Je dorst is een goede gids.'),
+      h('p', {}, 'Drink ongeveer een halve liter per uur, meer als het warm is. Let ook op je dorst.'),
       c.buses ? [h('h3', {}, 'Als het niet gaat'), h('p', {}, 'Bij elke post kun je in een bus stappen. Vaste bussen terug naar Kitzbühel:'), h('ul', {}, c.buses.map((x) => h('li', {}, x)))] : null,
       h('p', { class: 'hint' }, `${c.src} Het is een berekening zonder wind, ${cal.n >= 3 ? `bijgesteld op ${cal.n} van je eigen lange ritten` : 'nog niet bijgesteld op jouw lange ritten: dat gebeurt vanzelf vanaf drie buitenritten van twee uur'}.`),
       h('form', { method: 'dialog', class: 'row day-btns' },
@@ -2702,7 +2702,7 @@ const INFO = {
   ]],
   hrv: ['HRV', [
     'HRV is de variatie in de tijd tussen je hartslagen. Je horloge meet die terwijl je slaapt.',
-    'Ligt je HRV een stuk onder je eigen gemiddelde, dan ben je vaak nog niet hersteld. De coach maakt je training dan rustiger. Het gaat om jouw gemiddelde, niet om dat van een ander.',
+    'Ligt je HRV een stuk onder je eigen gemiddelde, dan ben je vaak nog niet hersteld. De coach maakt je training dan rustiger. Vergelijk hem alleen met je eigen gemiddelde.',
   ]],
   form: ['Vorm', [
     'Vorm is je fitheid min je vermoeidheid. Boven 5 ben je fris, tussen -20 en 5 ben je in balans, onder -20 ben je vermoeid.',
