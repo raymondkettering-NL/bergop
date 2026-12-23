@@ -837,6 +837,8 @@ async function lookVersion() {
   let v = await checkVersion();
   // Een nieuwe versie haalt de app meestal zelf op en dan herlaadt hij: pas melden als dat uitblijft.
   if (v === 'nieuw') { await new Promise((r) => setTimeout(r, 12000)); v = await checkVersion(); }
+  // Al bijgewerkt en herladen, en toch nog de oude: dan helpt alleen sluiten en opnieuw openen.
+  try { if (v === 'nieuw' && sessionStorage.getItem('bergop.updated') === VERSION && !(await caches.keys()).includes(`kbm-${VERSION}`)) v = 'klaar'; } catch { /* privémodus */ }
   if (v === versionState) return;
   versionState = v;
   showVersionNote(); render();
@@ -858,8 +860,9 @@ async function updateNow(ev) {
       });
     }
     // Gelukt als er een andere bewaarde versie staat, of als er niets bewaard was.
+    // Is hij na twintig seconden nog bezig, dan zou herladen de oude versie geven.
     const now = (await caches.keys()).filter((k) => k.startsWith('kbm-'));
-    ready ||= !now.length || now.some((k) => !before.includes(k)) || !now.includes(`kbm-${VERSION}`);
+    if (!sw || ['activated', 'redundant'].includes(sw.state)) ready ||= !now.length || now.some((k) => !before.includes(k)) || !now.includes(`kbm-${VERSION}`);
   } catch { /* geen verbinding of nog niet alles binnen */ }
   if (!ready) {
     // Vlak na een publicatie staan nog niet alle bestanden klaar; herladen geeft dan de oude versie.
@@ -867,6 +870,7 @@ async function updateNow(ev) {
     toast('De nieuwe versie staat nog niet helemaal klaar. Probeer het over tien minuten opnieuw.', true);
     return;
   }
+  try { sessionStorage.setItem('bergop.updated', VERSION); } catch { /* privémodus */ }
   leaving = true;
   location.reload();
 }

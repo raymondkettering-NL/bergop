@@ -1,7 +1,7 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-73';
+const VERSION = 'kbm-74';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
   './': 'd633e9ee17f7',
@@ -11,7 +11,7 @@ const SHELL = {
   'icon.svg': '56f454b99b79',
   'icon-180.png': '305430ca6265',
   'icon-512.png': 'd38c0b38153a',
-  'js/app.js': 'ca7e356d40d3',
+  'js/app.js': '8eae8eb7eb83',
   'js/engine.js': '10cc0d0c3949',
   'js/workouts.js': 'd97f392a8231',
   'js/exercises.js': '98d0de5973b0',
@@ -22,7 +22,7 @@ const SHELL = {
   'js/oauth.js': 'cebb57946856',
   'js/events.js': 'd8a497a1bb06',
   'js/landing.js': 'c021ce922e91',
-  'js/version.js': '2e788a1932d8',
+  'js/version.js': 'aeadab6ae332',
   'js/install.js': 'a35d75daac39',
   'css/landing.css': 'c6b358dc588d',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
@@ -39,14 +39,30 @@ async function fetchExact(path) {
   const sum = await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer());
   const hex = [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
   if (!res.ok || hex !== SHELL[path]) throw new Error(`nog niet de nieuwe versie: ${path}`);
-  return [req, res];
+  return [path, res];
+}
+
+// Een iPhone kan na het herladen oude scripts uit zijn geheugen blijven gebruiken, tot je de app
+// sluit. Daarom krijgt elk script en elke stijl in de bewaarde versie een eigen adres (?v=...):
+// wat nog in het geheugen zit, past dan nooit meer. De bestanden op de site zelf blijven gewoon.
+const TAG = `?v=${VERSION.slice(4)}`;
+const tagHtml = (t) => t.replace(/((?:href|src)=")((?:js|css)\/[\w-]+\.(?:js|css))"/g, `$1$2${TAG}"`);
+const tagJs = (t) => t.replace(/(\bfrom\s*|\bimport\s*\(?\s*)'(\.\/[\w-]+\.js)'/g, `$1'$2${TAG}'`);
+async function store(c, [path, res]) {
+  const type = res.headers.get('content-type') || '';
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-store' }; // en ook niet tien minuten onthouden
+  const isHtml = path === './' || path.endsWith('.html');
+  if (!isHtml && !/\.(js|css)$/.test(path)) return c.put(path, new Response(await res.blob(), { headers }));
+  const text = await res.text();
+  await c.put(path, new Response(isHtml ? tagHtml(text) : text, { headers }));
+  if (!isHtml) await c.put(path + TAG, new Response(path.endsWith('.js') ? tagJs(text) : text, { headers }));
 }
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const all = await Promise.all(Object.keys(SHELL).map(fetchExact)); // eerst alles goed, dan pas bewaren
     const c = await caches.open(VERSION);
-    await Promise.all(all.map(([req, res]) => c.put(req, res)));
+    await Promise.all(all.map((one) => store(c, one)));
     await self.skipWaiting();
   })());
 });
@@ -71,7 +87,9 @@ self.addEventListener('fetch', (e) => {
   if (own || /\/(img|assets)\//.test(url.pathname)) {
     // De app opent meteen uit de bewaarde versie. De browser kijkt zelf of er een nieuwe sw.js
     // is; die haalt alles in één keer op, en daarna herlaadt de app (zie js/app.js).
-    e.respondWith(caches.open(VERSION).then((c) => c.match(own ? plain : e.request)).then((hit) => hit || fromNetwork(e.request)));
+    e.respondWith(caches.open(VERSION)
+      .then(async (c) => (url.search === TAG && await c.match(e.request.url)) || c.match(own ? plain : e.request))
+      .then((hit) => hit || fromNetwork(e.request)));
     return;
   }
   // De rest (kudo's, privacy): eerst het netwerk, anders de bewaarde kopie.

@@ -17,6 +17,7 @@ const wrongSums = (await Promise.all([...swText.matchAll(/^ {2}'([^']+)': '([0-9
   return hex === sum ? null : f;
 }))).filter(Boolean);
 const imported = [...(await (await fetch('../js/app.js', { cache: 'no-store' })).text()).matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => `js/${m[1]}`);
+const moduleTexts = await Promise.all([...swText.matchAll(/^ {2}'(js\/[\w-]+\.js)'/gm)].map(async ([, f]) => [f, await (await fetch(`../${f}`, { cache: 'no-store' })).text()]));
 const indexText = await (await fetch('../index.html', { cache: 'no-store' })).text();
 // De echte app in een frame: terug van een mislukte login, en daarna herladen. De opslag gaat daarna terug.
 async function afterFailedLogin() {
@@ -671,6 +672,15 @@ t('Horn-test: schuift om tussendoelen heen en verdwijnt bij een ander doel', () 
   eq(season(s3).filter((w) => w.hornTest).length, 0, 'geen Horn-test bij de Marmotte');
 });
 
+t('elke import krijgt in de bewaarde versie een eigen adres', () => {
+  // sw.js herkent alleen from './naam.js'. Een import in een andere vorm zou de app dubbel laden.
+  for (const [f, text] of moduleTexts) {
+    const all = [...text.matchAll(/^\s*(?:import\b|\} from\b).*?['"]([^'"]+)['"];?/gm)].map((m) => m[1]);
+    ok(all.every((x) => /^\.\/[\w-]+\.js$/.test(x)) && !/\bfrom\s*"|\bimport\s*\(/.test(text), f);
+  }
+  const links = [...indexText.matchAll(/(?:href|src)="([^":]+\.(?:js|css))"/g)].map((m) => m[1]);
+  ok(links.length > 10 && links.every((x) => /^(js|css)\/[\w-]+\.(js|css)$/.test(x)), links.join());
+});
 t('elke oefening heeft een tekening, en elke matoefening een video', () => {
   const el = exerciseSheet(true); const all = make({ fn: 'gym' }).text;
   eq(el.querySelectorAll('svg.fig').length, MAT.length + GYM.length); eq(el.querySelectorAll('a.vid').length, MAT.length);

@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '73';
+export const VERSION = '74';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.
@@ -20,5 +20,6 @@ export const versionLabel = (state = 'ok') => `Versie ${VERSION}${state === 'ok'
 
 export const VERSION_NOTE = {
   nieuw: 'Er is een nieuwere versie van Bergop. ',
+  klaar: 'De nieuwe versie is binnen, maar je telefoon toont de oude nog. Sluit Bergop helemaal en open hem opnieuw.',
   kopie: `Je ziet een bewaarde kopie van Bergop (versie ${VERSION}), want de site is nu niet bereikbaar. Er kan een nieuwere versie zijn. Ververs als je weer verbinding hebt.`,
 };
