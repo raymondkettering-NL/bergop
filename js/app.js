@@ -1278,14 +1278,49 @@ function ridge(f) {
   return Math.min(1, climb + wiggle + summit);
 }
 
+// Zet bordjes neer zonder dat ze elkaar, een paaltje of de berg raken. Elk bordje krijgt
+// { x, y, w, h }; past het nergens, dan is y null en blijft alleen het punt op de lijn over.
+function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
+  const boxes = [...taken]; const poles = [];
+  const hit = (a, b, pad = 3) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
+  const free = (box, pole) => !boxes.some((b) => hit(box, b) || hit(pole, b, 1)) && !poles.some((p) => hit(box, p, 2));
+  return signs.map((s, n) => {
+    let best = null;
+    const offer = (x, y, cost) => {
+      const box = { x, y, w: s.w, h: s.h }; const below = y > s.py;
+      const pole = below ? { x: s.px - 1, y: s.py, w: 2, h: y - s.py } : { x: s.px - 1, y: y + s.h, w: 2, h: s.py - y - s.h };
+      if (!free(box, pole)) return false;
+      // Hang niet boven de punten die nog komen: daar moeten hun paaltjes omhoog.
+      const later = signs.slice(n + 1).filter((o) => o.px > x - 4 && o.px < x + s.w + 4).length;
+      const c = cost + later * 40;
+      if (!best || c < best.c) best = { box, pole, c };
+      return true;
+    };
+    for (const k of [0.5, 0.25, 0.75, 0.06, 0.94]) {
+      const x = Math.min(width - s.w - 4, Math.max(4, s.px - s.w * k));
+      const edge = Array.from({ length: 9 }, (_, i) => groundY(x + (s.w * i) / 8));
+      const off = Math.abs(k - 0.5) * 8;
+      const start = Math.min(...edge, s.py) - 10 - s.h;
+      for (let y = start; y >= minY; y -= 4) if (offer(x, y, start - y + off)) break;
+      // Liever boven de lijn; onder de lijn, in de berg, als het boven te vol is.
+      const under = Math.max(...edge, s.py) + 8;
+      for (let y = under; y + s.h <= height; y += 4) if (offer(x, y, 60 + y - under + off)) break;
+    }
+    if (!best) return { ...s, x: 0, y: null };
+    boxes.push(best.box); poles.push(best.pole);
+    return { ...s, x: best.box.x, y: best.box.y };
+  });
+}
+
 function mountain(t, plan) {
   const s = state.settings;
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
-  const W = 360; const H = 160; const top = 36; const bottom = 142;
+  const W = 360; const H = 206; const top = 58; const bottom = 180;
   const first = all[0].start; const last = s.eventDate;
   const span = Math.max(1, daysBetween(first, last));
   const fx = (d) => Math.min(1, Math.max(0, daysBetween(first, d) / span));
-  const X = (f) => 8 + f * (W - 16);
+  const L = 20; const R = 34; // ruimte voor jou links, en voor de afdaling achter de top rechts
+  const X = (f) => L + f * (W - L - R);
   const Y = (f) => bottom - ridge(f) * (bottom - top);
   const pts = []; const N = 140;
   for (let i = 0; i <= N; i++) pts.push([X(i / N), Y(i / N)]);
@@ -1293,17 +1328,29 @@ function mountain(t, plan) {
   const fNow = fx(t);
   const done = pts.filter((p) => p[0] <= X(fNow));
   done.push([X(fNow), Y(fNow)]);
+  const g = mainGoal();
+  const sx = X(1); const sy = Y(1);
+  // De berg loopt door tot beide randen: links het dal in, rechts achter de top weer omlaag.
+  const body = `${line([[0, Y(0) + 3], ...pts, [sx + 7, sy + 9], [sx + 13, sy + 13], [sx + 22, sy + 27], [W, sy + 38]])}L${W} ${H}L0 ${H}Z`;
+  const grad = (id, a, b) => svgEl('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
+    svgEl('stop', { offset: '0', 'stop-color': a }), svgEl('stop', { offset: '1', 'stop-color': b }));
 
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als klim naar ${mainGoal().toWhat}. Je bent op ${Math.round(fNow * 100)} procent.` });
+  const names = midGoals(s).filter((m) => m.date > first && m.date < last).map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als klim naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
   svg.append(
     svgEl('defs', {},
-      svgEl('linearGradient', { id: 'mtnFill', x1: 0, y1: 0, x2: 0, y2: 1 },
-        svgEl('stop', { offset: '0', 'stop-color': '#2b4652' }), svgEl('stop', { offset: '1', 'stop-color': '#13232b' })),
-      svgEl('linearGradient', { id: 'mtnFar', x1: 0, y1: 0, x2: 0, y2: 1 },
-        svgEl('stop', { offset: '0', 'stop-color': '#1d3540' }), svgEl('stop', { offset: '1', 'stop-color': '#13232b' }))),
-    // Verre bergen voor diepte.
-    svgEl('path', { class: 'mtn-far', d: `${line(pts.map((p, i) => [p[0], Math.min(bottom, p[1] + 26 - 18 * Math.sin(i / 9))]))}L${W} ${H}L0 ${H}Z`, fill: 'url(#mtnFar)' }),
-    svgEl('path', { d: `${line(pts)}L${X(1)} ${H}L${X(0)} ${H}Z`, fill: 'url(#mtnFill)' }),
+      grad('mtnFill', '#3b6170', '#14262e'), grad('mtnFar', '#2a4753', '#16282f'), grad('mtnFar2', '#1f3843', '#14252d'),
+      svgEl('radialGradient', { id: 'mtnSun' }, svgEl('stop', { offset: '0', 'stop-color': '#f5b942', 'stop-opacity': 0.42 }), svgEl('stop', { offset: '1', 'stop-color': '#f5b942', 'stop-opacity': 0 })),
+      svgEl('clipPath', { id: 'mtnClip' }, svgEl('path', { d: body }))),
+    svgEl('circle', { cx: sx - 6, cy: sy + 14, r: 120, fill: 'url(#mtnSun)' }),
+    // Twee bergketens erachter, voor diepte.
+    svgEl('path', { d: `M0 128L26 104L44 118L78 84L102 108L128 92L160 122L196 98L226 118L262 88L296 110L332 82L${W} 104V${H}H0Z`, fill: 'url(#mtnFar2)' }),
+    svgEl('path', { d: `M0 152L34 132L58 146L96 118L124 140L150 126L188 148L230 116L258 132L300 106L${W} 128V${H}H0Z`, fill: 'url(#mtnFar)' }),
+    svgEl('path', { d: body, fill: 'url(#mtnFill)' }),
+    // Sneeuw op de top en schaduw op de achterkant.
+    svgEl('g', { 'clip-path': 'url(#mtnClip)' },
+      svgEl('path', { class: 'mtn-shade', d: `M${sx} ${sy}l-6 24l7 16l-20 30l5 20l-26 60H${W}V${sy}Z` }),
+      svgEl('path', { class: 'mtn-snow', d: `M${sx - 46} ${sy - 6}V${sy + 27}l9 4l8 -8l9 9l8 -11l8 12l7 -9l8 8l7 -7l12 5V${sy - 6}Z` })),
     svgEl('path', { class: 'mtn-ahead', d: line(pts) }),
   );
   // Fasen als band onderaan.
@@ -1315,44 +1362,40 @@ function mountain(t, plan) {
     svg.append(svgEl('rect', { class: `mtn-ph ph-${p}`, x: X(a), y: H - 6, width: Math.max(0, X(b) - X(a) - 1.5), height: 4, rx: 1 }));
   }
   svg.append(svgEl('path', { class: 'mtn-done', d: line(done) }));
-  // Tussendoelen als in een etappeprofiel: een rondje op de lijn, een kort streepje
-  // en de naam rechtop. Liefst boven de lijn; is daar geen plek (te dicht bij de rand
-  // of bij het label van de top), dan onder de lijn, in de berg. Staan twee doelen vlak
-  // naast elkaar, dan schuift het tweede label een stukje op. De km staan op de kaartjes.
-  const g = mainGoal();
-  const CH = 4.7; // gemeten: ~4,65 px per teken bij 10 px in de smalle letter
-  const sx = X(1); const sy = Y(1);
-  const sumName = g.top || g.short; const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
-  const sumLo = sx - 12 - (sumName.length + sumAlt.length) * 5.9;
-  const fit = (txt, room) => (txt.length * CH <= room ? txt : `${txt.slice(0, Math.max(1, Math.floor(room / CH) - 1))}…`);
-  const mids = midGoals(s).filter((m) => m.date > first && m.date < last)
-    .map((m) => ({ f: fx(m.date), name: midShort(m.name), past: m.date < t }))
-    .sort((a, b) => a.f - b.f);
-  const marks = []; const labels = []; let prevTx = -99;
-  for (const m of mids) {
-    const x = X(m.f); const y = Y(m.f);
-    const tx = Math.max(x + 3.5, prevTx + 12); prevTx = tx;
-    const need = m.name.length * CH;
-    // Boven: van y-12 omhoog tot de rand, en niet door het label van de top.
-    const ceiling = tx + 2 > sumLo ? sy - 6 : 4;
-    const roomUp = y - 12 - ceiling;
-    const roomDown = H - 10 - (y + 10);
-    const up = need <= roomUp || roomUp >= roomDown;
-    const txt = fit(m.name, up ? roomUp : roomDown);
-    const ty = up ? y - 12 : y + 10 + txt.length * CH;
-    marks.push(svgEl('g', { class: `mtn-mark${m.past ? ' past' : ''}` },
-      svgEl('line', up ? { x1: x, y1: y - 4, x2: tx - 3.5, y2: y - 10 } : { x1: x, y1: y + 4, x2: tx - 3.5, y2: y + 8 }),
-      svgEl('circle', { cx: x, cy: y, r: 2.6 })));
-    labels.push(svgEl('text', { class: `mtn-label${m.past ? ' past' : ''}`, x: tx, y: ty, transform: `rotate(-90 ${tx} ${ty})` }, txt));
+
+  // De top: vlag met naam, hoogte en kilometers.
+  const cut = (txt, n) => (txt.length > n ? `${txt.slice(0, n - 1).trimEnd()}…` : txt);
+  const CH = 5.7; // ruim genomen breedte per teken bij 11 px in de smalle letter
+  const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
+  const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
+  const sumBox = { x: sx - 14 - sumW, y: sy - 34, w: sumW + 18, h: 32 };
+
+  // Tussendoelen als bordjes langs de route, met naam en kilometers.
+  const signs = placeSigns(midGoals(s).filter((m) => m.date > first && m.date < last)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .map((m) => {
+      const name = cut(midShort(m.name), 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
+      return { name, km, past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 14, h: km ? 30 : 18 };
+    }), { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox], width: W, height: H - 10 });
+  for (const m of signs) {
+    const c = m.past ? ' past' : '';
+    if (m.y != null) {
+      svg.append(svgEl('g', { class: `mtn-sign${c}` },
+        svgEl('line', { x1: m.px, y1: m.py, x2: m.px, y2: m.y > m.py ? m.y : m.y + m.h }),
+        svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, rx: 5 }),
+        svgEl('text', { x: m.x + m.w / 2, y: m.y + 12.5, 'text-anchor': 'middle' }, m.name),
+        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 25, 'text-anchor': 'middle' }, m.km) : null));
+    }
+    svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.6 }));
   }
-  marks.push(svgEl('g', { class: 'mtn-flag summit' },
-    svgEl('line', { x1: sx, y1: sy, x2: sx, y2: sy - 18 }),
-    svgEl('path', { d: `M${sx} ${sy - 18}l-9 3.5l9 3.5z` })));
-  labels.push(svgEl('text', { class: 'mtn-label summit', x: sx - 12, y: sy - 11, 'text-anchor': 'end' },
-    sumName, sumAlt ? svgEl('tspan', { class: 'mtn-km' }, sumAlt) : null));
-  svg.append(...marks, ...labels);
-  // Jij.
-  svg.append(svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
+  svg.append(
+    svgEl('g', { class: 'mtn-flag' },
+      svgEl('line', { x1: sx, y1: sy, x2: sx, y2: sy - 30 }),
+      svgEl('path', { d: `M${sx} ${sy - 30}l17 5.5l-17 5.5z` })),
+    svgEl('text', { class: 'mtn-label', x: sx - 8, y: sy - 21, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
+    svgEl('text', { class: 'mtn-label km', x: sx - 8, y: sy - 8, 'text-anchor': 'end' }, `${kmText(g.km)} km`),
+    // Jij.
+    svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
   const topM = g.alt || g.hm;
   const valley = Math.min(VALLEY_M, Math.round(topM * 0.38));
   const alt = Math.round(valley + ridge(fNow) * (topM - valley));
@@ -1382,6 +1425,8 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   if (hrv && base && hrv >= base) good.push('HRV boven je gemiddelde');
   if (sleepH && sleepH >= 7) good.push(`${num(sleepH, 1)} uur geslapen`);
   const goodTxt = good.length ? `${cap(good.join(', '))}. ` : '';
+  const why = verdict.reasons?.length ? `${verdict.reasons.join(', ')}. ` : ''; // zeg erbij wát er niet goed is
+  const early = !day && t < s.planStart;
   let line;
   if (ride?.kind === 'event' && ride.sport === 'Run') {
     line = ride.spec.after ? `Vandaag ${ride.name}. Je herstelt nog van ${mainGoal().short}: loop hem rustig uit, voor je plezier.`
@@ -1395,9 +1440,11 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   } else if (doneToday) {
     line = pick(['Gedaan. Dat is weer een stap omhoog.', 'Staat erop. Eten, drinken, slapen: daar word je sterker van.', `Binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
   } else if (verdict.level === 'stop' || verdict.level === 'rood') {
-    line = pick([`${inj() ? `Je ${inj()}` : 'Herstel'} gaat voor. Vandaag win je door rust te nemen.`, 'Herstel is ook trainen. Een dag rust nu scheelt weken later.']);
+    line = why + pick(['Vandaag win je door rust te nemen.', 'Een dag rust nu scheelt weken later.']);
   } else if (verdict.level === 'oranje') {
-    line = pick(['Rustig aan vandaag. Liever één stap terug dan drie weken eruit.', 'Niet alles staat op groen. Rustig bewegen telt ook.']);
+    line = why + pick(['Liever één stap terug dan drie weken eruit.', 'Doe rustig aan: rustig bewegen telt ook.']);
+  } else if (early) {
+    line = `Je plan begint ${dateFull(s.planStart)}. Tot die tijd: rustig bewegen en goed slapen.`;
   } else if (!ride) {
     line = pick(['Rustdag. Je lichaam bouwt nu op wat je deze week gedaan hebt.', 'Rustdag. Wandelen, wat matoefeningen, en vroeg naar bed.']);
   } else if (ride.sport === 'Run' && ride.kind === 'test') {
@@ -1441,10 +1488,10 @@ function hero(t, ctx) {
   const all = weeks();
   const w = weekFor(all, t);
   const toEvent = daysBetween(t, s.eventDate);
-  // Op het voorblad: het eerstvolgende tussendoel, of anders het laatst gereden.
+  // Op het voorblad: het eerstvolgende tussendoel, of anders het laatst gereden, en je einddoel.
+  // De andere tussendoelen staan met hun kilometers op de berg.
   const ms = midGoals(s);
-  const mg = ms.find((g) => g.date >= t) || ms[ms.length - 1];
-  const toMid = mg ? daysBetween(t, mg.date) : null;
+  const next = ms.find((x) => x.date >= t) || ms[ms.length - 1];
   const where = w
     ? `Week ${w.number} van ${all.length}, ${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.mid ? ', tussendoel' : ''}`
     : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : '';
@@ -1457,11 +1504,17 @@ function hero(t, ctx) {
   const g = mainGoal();
   const pct = g.hm ? Math.round((hm / g.hm) * 100) : 0;
 
-  // Doelkaartje: naam op één regel, de datum eronder, onderaan afstand en wat er nog komt.
-  const goal = (name, date, left, right, past, ran = run) => h('div', { class: `goal${past ? ' past' : ''}` },
-    h('span', { class: 'goal-n', title: name }, name),
-    h('span', { class: 'goal-d' }, past && date < today() ? `${ran ? 'Gelopen' : 'Gereden'} op ${dateNice(date)}` : cap(`${dayShort(date)} ${dateNice(date)}`)),
-    past ? null : h('span', { class: 'goal-f' }, h('span', {}, left), right ? h('b', {}, right) : null));
+  // Eén smalle regel per doel over de volle breedte: datum, naam, wat er nog komt, kilometers.
+  const goal = ({ name, short, date, km, sport, main, hm: up }) => {
+    const n = daysBetween(t, date); const past = n < 0;
+    const note = past ? (sport === 'Run' ? 'gelopen' : 'gereden') : main ? (up ? `${up.toLocaleString('nl-NL')} hm` : '') : n === 0 ? 'vandaag' : n === 1 ? 'morgen' : `nog ${n} dagen`;
+    return h('li', { class: `goal${past ? ' past' : ''}${main ? ' main' : ''}`, title: name },
+      h('span', { class: 'goal-d' }, dateNice(date)), h('b', { class: 'goal-n' }, short),
+      note ? h('span', { class: 'goal-w' }, note) : null,
+      km ? h('span', { class: 'goal-k' }, h('b', {}, kmText(km)), ' km') : null);
+  };
+  const goals = [next && { ...next, short: midShort(next.name) }, { name: s.eventName || g.short, short: g.short, date: s.eventDate, km: g.km, hm: g.hm, sport: s.eventSport, main: true }]
+    .filter(Boolean).sort((x, y) => (x.date < y.date ? -1 : 1));
 
   return h('header', { class: 'hero' },
     h('p', { class: 'hero-brand' }, 'Bergop'),
@@ -1473,12 +1526,12 @@ function hero(t, ctx) {
         ? [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
         : [h('b', {}, '✓'), h('span', {}, `${g.short} ${run ? 'gelopen' : 'gereden'}`)]),
     m ? h('div', { class: 'hero-mtn' }, m.svg) : null,
-    m && m.alt ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), g.alt ? ` op weg naar ${g.alt.toLocaleString('nl-NL')} m` : ` op weg naar ${g.short}`) : null,
+    // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
+    m && t < s.planStart ? (g.alt ? h('p', { class: 'hero-alt' }, `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m`) : null)
+    : m && m.alt ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), g.alt ? ` op weg naar ${g.alt.toLocaleString('nl-NL')} m` : ` op weg naar ${g.short}`) : null,
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     lastRideNote(t),
-    h('div', { class: 'goals' },
-      mg ? goal(mg.name, mg.date, `${kmText(mg.km)} km`, toMid > 1 ? `nog ${toMid} dagen` : toMid === 1 ? 'morgen' : toMid === 0 ? 'vandaag' : '', toMid < 0, mg.sport === 'Run') : null,
-      goal(g.short, s.eventDate, `${kmText(g.km)} km`, g.hm ? `${g.hm.toLocaleString('nl-NL')} hm` : '', toEvent < 0)),
+    h('ul', { class: 'goals' }, goals.map(goal)),
     run ? h('div', { class: 'climb' },
       h('div', { class: 'climb-t' }, h('span', {}, 'Gelopen deze maand'), h('b', {}, `${kmText(ranKm)} km`)))
     : h('div', { class: 'climb' },
