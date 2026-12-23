@@ -130,3 +130,13 @@ export function afterHeavy({ kind, eased = false }) {
   if (kind === 'long' || kind === 'event') return 'Begin vandaag extra rustig.';
   return 'Vandaag blijft rustig, dat past.';
 }
+
+// Het verschil met gisteren in woorden. minutes: slaap, in minuten. Een van de twee onbekend: niets zeggen.
+export function versus(now, prev, { minutes = false } = {}) {
+  if (now == null || prev == null) return '';
+  const d = Math.round(now) - Math.round(prev); const n = Math.abs(d);
+  if (!d) return 'gelijk aan gisteren';
+  if (!minutes) return `${n} ${d > 0 ? 'hoger' : 'lager'} dan gisteren`;
+  const len = n < 60 ? `${n} min` : `${Math.floor(n / 60)}u${String(n % 60).padStart(2, '0')}`;
+  return `${len} ${d > 0 ? 'langer' : 'korter'} dan gisteren`;
+}

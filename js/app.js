@@ -6,7 +6,7 @@ import {
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
 import { dayPlan as eventPlan, profile as courseProfile, altAt, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek } from './coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus } from './coach.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -1243,14 +1243,19 @@ function viewToday() {
 
   // Cijfers, zoals de velden op je fietscomputer. Nog niets te meten: dan geen streepjes, maar hoe je ze krijgt.
   const nothing = tsb == null && hrv == null && !rhr && sleepH == null;
+  const wy = wellBy[addDays(t, -1)] || {};
   const fields = !hasLink() && !state.demo ? linkCard() : nothing && !data.loading && !data.error ? card('Je herstel',
     h('p', {}, 'Nog geen cijfers. Zodra je horloge gekoppeld is, zie je hier je vorm, je herstel en je slaap, en let de coach daarop.'),
     h('button', { type: 'button', class: 'btn', onclick: openLink }, 'Horloge koppelen')) : h('section', { class: 'fields', 'aria-label': 'Herstel' },
-    field3('Vorm', tsb == null ? '–' : num(tsb), tsb == null ? 'geen data' : tsb < -20 ? 'vermoeid' : tsb > 5 ? 'fris' : 'in balans', tsb != null && tsb < -20, 'form'),
+    meter({ label: 'Vorm', key: 'form', value: tsb == null ? '–' : num(tsb), sub: tsb == null ? 'geen data' : tsb < -20 ? 'vermoeid' : tsb > 5 ? 'fris' : 'in balans',
+      now: tsb, prev: ctl?.date === t && wy.ctl != null && wy.atl != null ? wy.ctl - wy.atl : null, lo: -40, hi: 20, low: -20 }),
     hrv || !rhr
-      ? field3('HRV', hrv ?? '–', hrv == null ? 'niet gemeten' : base ? `gemiddeld ${Math.round(base)}` : 'nog geen gemiddelde', hrv && base && hrv < base * 0.85, 'hrv')
-      : field3('Rust-HR', rhr, rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis', rhrBase && rhr - rhrBase >= 5),
-    field3('Slaap', sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sleepH == null ? 'nog niet binnen' : 'vannacht', sleepH != null && sleepH < 6, 'sleep'));
+      ? meter({ label: 'HRV', key: 'hrv', value: hrv ?? '–', sub: hrv == null ? 'niet gemeten' : base ? `gemiddeld ${Math.round(base)}` : 'nog geen gemiddelde',
+        now: hrv, prev: wy.hrv ?? null, lo: base * 0.6, hi: base * 1.4, low: base * 0.85, mid: base })
+      : meter({ label: 'Rust-HR', key: 'rhr', value: rhr, sub: !wl.restingHR ? 'van gisteren' : rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis',
+        now: rhr, prev: wl.restingHR ? wy.restingHR ?? null : null, ...(rhrBase ? { lo: rhrBase - 12, hi: rhrBase + 12, high: rhrBase + 5, mid: rhrBase } : {}) }),
+    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepH == null ? 'nog niet binnen' : 'vannacht',
+      now: sleepH == null ? null : sleepH * 60, prev: wy.sleepSecs ? wy.sleepSecs / 60 : null, lo: 240, hi: 600, low: 360, minutes: true }));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
   const recent = data.wellness.filter((x) => x.id <= t && x.id > addDays(t, -14));
   if (api && !state.demo && recent.length && !recent.some((x) => x.restingHR || x.sleepSecs || x.hrv)) {
@@ -1512,6 +1517,25 @@ function adviceSection(t, day, verdict, proposal, { declined, strict }) {
 
 function field3(label, value, sub, warn, key) {
   return h('div', { class: `f3${warn ? ' warn' : ''}` }, h('span', { class: 'f3-l' }, label, key ? infoBtn(key) : null), h('b', { class: 'f3-v' }, String(value)), h('span', { class: 'f3-s' }, sub));
+}
+
+// Een herstelcijfer met een balkje: de dichte stip is vandaag, de open stip gisteren, het streepje je gemiddelde.
+// Het oranje deel is waar de coach het rustiger aan wil doen: onder low, of vanaf high. Tik voor uitleg.
+function meter({ label, key, value, sub, now, prev, lo, hi, low = null, high = null, mid = null, minutes = false }) {
+  const known = now != null && Number.isFinite(lo) && hi > lo;
+  const warn = now != null && ((low && now < low) || (high && now >= high));
+  const W = 80; const x = (v) => 5 + Math.min(1, Math.max(0, (v - lo) / (hi - lo))) * (W - 10);
+  const bar = known ? svgEl('svg', { viewBox: `0 0 ${W} 14`, class: 'meter', 'aria-hidden': 'true' },
+    svgEl('rect', { class: 'm-ok', x: 0, y: 5, width: W, height: 4, rx: 2 }),
+    low ? svgEl('rect', { class: 'm-warn', x: 0, y: 5, width: x(low), height: 4, rx: 2 }) : null,
+    high ? svgEl('rect', { class: 'm-warn', x: x(high), y: 5, width: W - x(high), height: 4, rx: 2 }) : null,
+    mid ? svgEl('line', { class: 'm-mid', x1: x(mid), y1: 1, x2: x(mid), y2: 13 }) : null,
+    prev != null ? svgEl('circle', { class: 'm-prev', cx: x(prev), cy: 7, r: 3.2 }) : null,
+    svgEl('circle', { class: `m-now${warn ? ' warn' : ''}`, cx: x(now), cy: 7, r: 4.6 })) : null;
+  const diff = versus(now, prev, { minutes });
+  return h('button', { type: 'button', class: `f3 f3-b${warn ? ' warn' : ''}`, title: `Uitleg: ${INFO[key][0]}`, onclick: () => infoDialog(key) },
+    h('span', { class: 'f3-l' }, label), h('b', { class: 'f3-v' }, String(value)), bar, h('span', { class: 'f3-s' }, sub),
+    diff ? h('span', { class: 'f3-s' }, diff) : null);
 }
 
 // ---------------------------------------------------------------- de berg
@@ -2645,6 +2669,7 @@ function importData(e) {
 // Elk onderdeel is een bouwsteen. Het instellingenscherm zet ze in kaarten, de wizard
 // laat ze één voor één zien. Een uitlegknop (i) opent een korte uitleg.
 
+const METER_HELP = 'Op het balkje is de dichte stip vandaag en de open stip gisteren. Een streepje is je eigen gemiddelde. In het oranje deel doet de coach het rustiger aan.';
 const INFO = {
   link: ['Koppeling met intervals.icu', [
     'intervals.icu is de gratis dienst waar je activiteiten (ritten en lopen), hartslag, slaap en fitheid binnenkomen, bijvoorbeeld vanuit Garmin. De app leest daar je gegevens en zet je trainingen in je kalender.',
@@ -2699,15 +2724,22 @@ const INFO = {
     'Dit is je slaap van afgelopen nacht, geen gemiddelde. Je horloge meet hem en Bergop leest hem via intervals.icu.',
     'Staat er "nog niet binnen", dan heeft intervals.icu je nacht nog niet. Synchroniseer je horloge en kom even terug, dan kijkt Bergop opnieuw.',
     'Klopt het getal niet met je horloge? Kijk dan op intervals.icu bij vandaag. Bergop laat precies zien wat daar staat.',
+    'Sliep je korter dan 6 uur, dan doet de coach het rustiger aan.', METER_HELP,
   ]],
   hrv: ['HRV', [
     'HRV is de variatie in de tijd tussen je hartslagen. Je horloge meet die terwijl je slaapt.',
-    'Ligt je HRV een stuk onder je eigen gemiddelde, dan ben je vaak nog niet hersteld. De coach maakt je training dan rustiger. Vergelijk hem alleen met je eigen gemiddelde.',
+    'Ligt je HRV een stuk onder je eigen gemiddelde, dan ben je vaak nog niet hersteld. De coach maakt je training dan rustiger. Vergelijk hem alleen met je eigen gemiddelde.', METER_HELP,
+  ]],
+  rhr: ['Rusthartslag', [
+    'Zo vaak klopt je hart per minuut als je helemaal in rust bent. Je horloge meet het, vaak terwijl je slaapt.',
+    'Bergop vergelijkt hem met je eigen gemiddelde van de laatste zeven metingen. Eronder is meestal een teken dat je goed hersteld bent.',
+    'Ligt hij 5 slagen of meer boven je gemiddelde, dan doet de coach het rustiger aan. Dat kan komen door zware training, weinig slaap, stress of een verkoudheid.',
+    METER_HELP,
   ]],
   form: ['Vorm', [
     'Vorm is je fitheid min je vermoeidheid. Boven 5 ben je fris, tussen -20 en 5 ben je in balans, onder -20 ben je vermoeid.',
     'Een beetje onder nul hoort bij een goede trainingsweek. In de laatste weken voor je doel train je minder, dan loopt hij vanzelf op.',
-    'Het getal komt uit intervals.icu.',
+    'Het getal komt uit intervals.icu.', METER_HELP,
   ]],
   load: ['Belasting', [
     'Belasting telt duur en zwaarte bij elkaar op. Een uur voluit op je FTP is 100, een uur rustig fietsen ongeveer 40.',

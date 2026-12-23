@@ -5,7 +5,7 @@ import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek } from '../js/coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival } from '../js/landing.js';
@@ -1461,6 +1461,11 @@ t("elke coachzin die app.js gebruikt, is ook geïmporteerd", () => {
   const src = moduleTexts.find(([f]) => f === "js/app.js")[1]; const used = coachModule;
   const imp = src.match(/import \{([^}]*)\} from '\.\/coach\.js'/)[1].split(',').map((x) => x.trim());
   for (const name of Object.keys(used)) if (new RegExp(`[^.\\w]${name}\\(`).test(src)) ok(imp.includes(name), `${name} wordt gebruikt maar niet geïmporteerd`);
+});
+t('herstel: verschil met gisteren in woorden, alleen als beide dagen bekend zijn', () => {
+  eq(versus(57, 59), '2 lager dan gisteren'); eq(versus(3.2, 0.9), '2 hoger dan gisteren'); eq(versus(57, 57), 'gelijk aan gisteren');
+  eq(versus(372, 337, { minutes: true }), '35 min langer dan gisteren'); eq(versus(372, 440, { minutes: true }), '1u08 korter dan gisteren');
+  eq(versus(57, null), ''); eq(versus(null, 57), '');
 });
 t('coach: na een zware training een gevolg voor vandaag, dat klopt met wat er staat', () => {
   ok(/niet op pad/.test(afterHeavy({}))); ok(/blijft rustig/.test(afterHeavy({ kind: 'easy' }))); ok(/zwaars/.test(afterHeavy({ kind: 'quality' })));
