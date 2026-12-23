@@ -208,12 +208,12 @@ async function loadGoal(key) {
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (notes.length) {
       const s = notes[0].settings;
-      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht' };
+      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', app: !!notes[0].homeApp };
       Keychain.set(GOAL, JSON.stringify(g));
     } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
   } catch (e) { /* dan de vorige keer */ }
   if (!g && Keychain.contains(GOAL)) g = JSON.parse(Keychain.get(GOAL));
-  if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; }
+  if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; CONFIG.homeApp = !!g.app; }
 }
 
 // ---- workouttekst naar blokken -------------------------------------------------
@@ -500,12 +500,14 @@ function lock(d, fam) {
 }
 
 // iOS opent een gewone link uit een widget altijd in de browser, nooit in de app op je beginscherm.
-// Met "app" als Parameter bij de widget opent tikken de beginscherm-app via webapp:// (niet door
-// Apple beschreven; zonder die app geeft het een fout, daarom is het een keuze). Een andere
-// Parameter is de naam van een opdracht in Opdrachten. Zonder Parameter blijft het de browser.
+// Via webapp:// kan het wel (niet door Apple beschreven). Zonder die app op je beginscherm geeft dat een
+// fout, dus het gebeurt vanzelf zodra de app zelf heeft gemeld dat je hem vanaf je beginscherm gebruikt
+// (homeApp in je bewaarde plan). Parameter "app" dwingt het af, "web" kiest de browser en iets anders is
+// de naam van een opdracht in Opdrachten.
 function tapUrl() {
   const name = String(args.widgetParameter || '').trim();
-  if (name.toLowerCase() === 'app') return CONFIG.appUrl.replace('https:', 'webapp:');
+  if (name.toLowerCase() === 'web') return CONFIG.appUrl;
+  if (name.toLowerCase() === 'app' || (!name && CONFIG.homeApp)) return CONFIG.appUrl.replace('https:', 'webapp:');
   return name ? `shortcuts://run-shortcut?name=${encodeURIComponent(name)}` : CONFIG.appUrl;
 }
 

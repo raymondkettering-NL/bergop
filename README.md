@@ -93,7 +93,7 @@ Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscher
 5. Beginscherm: zet een Scriptable-widget neer (klein, middel of groot), tik erop en kies het script Bergop.
 6. Toegangsscherm: houd het toegangsscherm ingedrukt, tik op Pas aan en op het vak met widgets, kies Scriptable en daarna het script Bergop.
 
-Tikken op de widget opent de browser: iOS laat een widget geen beginscherm-app openen. Wil je dat wel, zet Bergop dan op je beginscherm en vul bij de widget als Parameter `app` in. De widget opent dan `webapp://bergop.cc/`; Apple beschrijft dat adres niet. Werkt het niet, maak dan in Opdrachten een opdracht met de taak "Open URL's" en dat adres, en vul de naam van die opdracht in als Parameter.
+Tikken op de widget opent de app als je Bergop minstens één keer vanaf je beginscherm hebt geopend, en anders de browser. Parameter `app` dwingt de app af, `web` de browser. De widget opent de app via `webapp://bergop.cc/`; Apple beschrijft dat adres niet. Werkt het niet, maak dan in Opdrachten een opdracht met de taak "Open URL's" en dat adres, en vul de naam van die opdracht in als Parameter.
 
 iOS bepaalt zelf wanneer de widget ververst, meestal een paar keer per uur. Zonder internet laat hij de laatst opgehaalde versie zien.
 

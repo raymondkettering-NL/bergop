@@ -369,6 +369,8 @@ async function loadData() {
     ]);
     data = { athlete, wellness: wellness || [], acts: acts || [], events: events || [], loadedAt: new Date(), error: null, loading: false };
     if (data.athlete?.name && !state.demo && state.athleteName !== data.athlete.name) { state.athleteName = data.athlete.name; save(); }
+    // Op een iPhone vanaf het beginscherm geopend: dan mag de widget voortaan de app openen in plaats van de browser.
+    if (navigator.standalone === true && !state.demo && !state.homeApp) { state.homeApp = true; save(); }
   } catch (e) {
     if (leaving) return;
     data = { ...data, error: e.message || String(e), loading: false };
@@ -2953,7 +2955,7 @@ const INFO = {
     'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
     'Je plakt één keer een kort laadscript. Dat haalt zelf steeds de nieuwste widget op, dus verbeteringen komen vanzelf binnen.',
     'De widget logt zelf in met intervals.icu, los van de app: Scriptable kan niet bij de inlog van Bergop. Een sleutel is niet nodig.',
-    'Tik je op de widget, dan opent iOS eerst Scriptable en daarna Bergop in Safari. Dat bepaalt iOS; wil je de app schermvullend, tik dan op het Bergop-icoon.',
+    'Tik je op de widget, dan opent Bergop. Staat Bergop op je beginscherm en heb je hem daar een keer geopend, dan is dat de app, anders je browser. iOS laat soms eerst even Scriptable zien.',
     'Op Android gaat het via Google Agenda: die volgt je intervals.icu-agenda, en de gewone agendawidget laat je trainingen zien. Google ververst zo\'n gevolgde agenda zelf, soms pas na een paar uur. Een aanpassing van vandaag kan dus even op zich laten wachten.',
   ]],
   sleep: ['Slaap', [
@@ -3085,8 +3087,8 @@ function partWidget() {
       h('li', {}, h('p', { class: 'strong' }, 'Zet de widget neer'),
         h('p', { class: 'muted small' }, 'Houd je beginscherm ingedrukt, tik op +, kies Scriptable en een formaat. Tik op de widget en kies bij Script "Bergop". Op het toegangsscherm gaat het net zo, via Pas aan.')),
       h('li', {}, h('p', { class: 'strong' }, 'Laat de widget de app openen'),
-        h('p', { class: 'muted small' }, 'Mag je overslaan. iOS opent een widget anders in de browser, ook als Bergop op je beginscherm staat.'),
-        h('p', { class: 'muted small' }, 'Zet Bergop eerst op je beginscherm. Houd dan de widget ingedrukt, kies Wijzig widget en vul bij Parameter in: app.'))),
+        h('p', { class: 'muted small' }, 'Zet Bergop op je beginscherm en open hem daar één keer. Daarna opent de widget vanzelf de app, zodra hij is ververst.'),
+        h('p', { class: 'muted small' }, 'Heb je het icoon weer weggehaald of wil je liever de browser? Houd de widget ingedrukt, kies Wijzig widget en vul bij Parameter in: web.'))),
 
     h('h3', { class: 'os-h' }, 'Android'),
     h('ol', { class: 'link-steps' },
