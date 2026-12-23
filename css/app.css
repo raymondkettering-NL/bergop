@@ -397,6 +397,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 /* ------------------------------------------------------------ analyse */
 .last-ride { margin: -6px 0 16px; padding: 8px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; color: #d7e4e1; background: #ffffff0f; border-left: 3px solid #8fa9a6; }
 .last-ride b { color: #fff; }
+.last-ride small { display: block; margin-top: 3px; font-size: 12.5px; color: #a9bdba; }
 .last-ride.v-licht { border-left-color: #6fd39a; }
 .last-ride.v-zwaar { border-left-color: #f08a5d; }
 .ana { margin: 10px 0 0; }
@@ -506,7 +507,11 @@ button.mid-top { cursor: pointer; }
 .mid-add { margin-top: 10px; width: 100%; }
 
 /* de naam van de app, klein bovenaan het voorblad */
-.hero-brand { margin: 0 0 8px; font: 700 15px var(--num); letter-spacing: 0.3px; color: #f5c84c; }
+.hero-brand { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font: 700 25px/1 var(--num); letter-spacing: 0.3px; color: #fff; }
+.logo { width: 38px; height: auto; flex: none; }
+.logo-m { fill: #f0a24a; }
+.logo-s { fill: #f4f6f7; }
+.logo-g { fill: #5fb36b; }
 
 /* ------------------------------------------------------------ uitleg en wizard */
 .sec-h { display: flex; align-items: center; gap: 6px; }
@@ -890,3 +895,13 @@ nav button[hidden] { display: none; }
   .day-lv th, .day-lv td { border: 0; padding: 0; }
   .day-lv tr > :first-child { grid-column: 1 / -1; }
 }
+
+/* Je doel op Vandaag opent je tochtkaart. */
+.goal-b { width: 100%; min-height: 44px; align-items: center; background: none; border: 0; border-bottom: 1px solid #ffffff24; font-family: inherit; text-align: left; cursor: pointer; }
+.goal-b:active { background: #ffffff12; }
+.goal-b:focus-visible { outline: 2px solid #f5c84c; outline-offset: 2px; }
+.goal-b::after { content: ''; display: block; width: 7px; height: 7px; border: solid #f5c84c; border-width: 2px 2px 0 0; flex: none; transform: rotate(45deg); margin-right: 3px; }
+.goal-tip { margin: 8px 0 0; font-size: 13px; color: #a9bfbc; }
+.mtn .tap { cursor: pointer; }
+.mtn-hit { fill: transparent; }
+@media (max-width: 350px) { .goal-b { gap: 7px; } .goal-b .goal-d { width: 68px; font-size: 12px; } .goal-b .goal-k { min-width: 52px; } }

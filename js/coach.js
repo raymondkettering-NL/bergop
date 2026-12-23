@@ -1,0 +1,53 @@
+// De stem van de coach op Vandaag. Regels:
+// - Eerst de mens, dan het getal: de cijfers staan er kleiner onder.
+// - Een compliment moet kloppen. "Op schema" alleen als je geplande ritten echt gedaan zijn.
+// - Hooguit één uitroepteken per scherm: alleen in de terugblik, nooit in de grote zin.
+// - Bij pijn geen peptalk, maar rustig en duidelijk.
+// pick kiest per dag een zin uit een lijst, zodat je niet elke dag hetzelfde leest.
+
+// Terugblik op je laatste training. when: 'gisteren' of 'zaterdag'. kind: quality, long of easy.
+export function lookBack({ when, kind, verdict, reasons = [], next = '', pick }) {
+  const find = (re) => reasons.find((r) => re.test(r));
+  const said = (re) => !!find(re);
+  // Het cijfer eronder hoort bij wat de zin zegt, anders spreken ze elkaar tegen.
+  const small = (verdict === 'goed' ? find(/fitter/) : verdict === 'licht' ? find(/bleef laag|fitter/) : find(/Te hard|Dat was zwaar|minder watt|Belasting|liep/)) || reasons[0] || '';
+  if (verdict === 'goed') {
+    const why = said(/fitter/) ? 'Je wordt fitter.'
+      : kind === 'quality' ? pick(['Hier groei je van.', 'Zo hoort een zware training.'])
+      : kind === 'long' ? pick(['Zo bouw je duurvermogen.', 'Die uren neem je mee naar je doel.'])
+      : said(/netjes rustig/) ? pick(['Rustig gebleven, precies de bedoeling.', 'Rustig is ook goed getraind.']) : 'Weer een stap verder.';
+    return { head: pick([`Lekker bezig geweest ${when}!`, `Goed gedaan ${when}!`, `Mooi gewerkt ${when}!`]), text: why, small };
+  }
+  if (verdict === 'licht') return { head: `Dat ging je makkelijk af ${when}!`, text: next ? `Je kunt meer aan: de volgende ${next} wordt zwaarder.` : 'Je kunt meer aan.', small };
+  if (verdict === 'zwaar') {
+    const hard = said(/Te hard|Dat was zwaar|Belasting/);
+    return { head: hard ? `Stevig gewerkt ${when}.` : `Dat kostte wat meer moeite ${when}.`,
+      text: next ? `Knap volgehouden. De volgende ${next} maken we lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan heb je er meer aan.' : hard ? 'Neem de tijd om te herstellen.' : 'Dat hoort erbij. Goed slapen en eten helpt nu het meest.', small };
+  }
+  return null;
+}
+
+// Gisteren stond er iets, maar het is er niet van gekomen.
+export const missedLine = (rest, pick) => ({
+  head: 'Gisteren niet gelukt?',
+  text: rest ? 'Geeft niks. Rust vandaag lekker uit, dan gaan we daarna weer verder.' : pick(['Geeft niks, vandaag pakken we het weer op.', 'Kan gebeuren. Eén training maakt je seizoen niet.']),
+});
+
+export const flowLine = (pick) => pick(['Keep the flow, je ligt op schema.', 'Je ligt op schema. Zo doorgaan.', 'Alles gedaan, je zit er lekker in.', 'Mooi ritme, je ligt op schema.']);
+
+// days: de laatste zeven dagen met { planned, done, skipped }. Op schema: minstens twee ritten gepland, allemaal gedaan.
+export const onSchedule = (days) => {
+  const p = days.filter((d) => d.planned);
+  return p.length >= 2 && p.every((d) => d.done) && !days.some((d) => d.skipped);
+};
+
+// Minder doen hoort bij het plan. pain: het woord voor je blessure als die nu pijn doet.
+export function easeLine(level, pain, pick) {
+  if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Eerst je ${pain}. Rust nu scheelt weken later.`;
+  return level === 'oranje'
+    ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen, en daar word je sterker van.', 'Vandaag mag het rustiger. Goed herstellen is ook trainen.', 'Doe het vandaag maar wat rustiger. Morgen heb je daar plezier van.'])
+    : pick(['Vandaag is herstel je training. Zo kom je sterker terug.', 'Neem vandaag je rust. Die heb je verdiend.']);
+}
+
+// Goed hersteld? Zeg het in woorden, de cijfers staan eronder.
+export const freshLine = (hrvOk, sleepOk) => (hrvOk && sleepOk ? 'Goed geslapen en goed hersteld. ' : hrvOk ? 'Je bent goed hersteld. ' : sleepOk ? 'Goed geslapen. ' : '');

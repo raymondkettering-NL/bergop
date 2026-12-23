@@ -6,6 +6,7 @@ import {
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
 import { dayPlan as eventPlan, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
+import { lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine } from './coach.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -1185,7 +1186,7 @@ function viewToday() {
     }
   }
 
-  out.push(hero(t, { day, verdict, hrv, base, sleepH, proposal }));
+  out.push(hero(t, { day, verdict, hrv, base, sleepH, proposal, pain: inj() && rug?.value >= 4 ? inj() : null }));
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
@@ -1365,7 +1366,7 @@ function injurySheet() {
 
 function adviceSection(t, day, verdict, proposal, { declined, strict }) {
   const ov = state.overrides[t];
-  const reasons = verdict.reasons.length ? h('p', {}, `${verdict.reasons.join('. ')}.`) : null;
+  const reasons = verdict.reasons.length ? h('p', { class: 'hint' }, `${verdict.reasons.join('. ')}.`) : null;
 
   if (proposal) {
     const before = day ? materialize(day) : [];
@@ -1506,6 +1507,9 @@ function mountain(t, plan) {
   const grad = (id, a, b) => svgEl('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
     svgEl('stop', { offset: '0', 'stop-color': a }), svgEl('stop', { offset: '1', 'stop-color': b }));
 
+  const maps = dayGoals(t);
+  // De bordjes en de vlag openen ook je tochtkaart (voor wie niet tikt, staan je doelen eronder als knop).
+  const tap = (el, map) => { if (map) { el.classList.add('tap'); el.addEventListener('click', () => openCourse(map)); } return el; };
   const names = midGoals(s).filter((m) => m.date > first && m.date < last).map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als klim naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
   svg.append(
@@ -1546,16 +1550,16 @@ function mountain(t, plan) {
     .sort((a, b) => (a.date < b.date ? -1 : 1))
     .map((m) => {
       const name = cut(midShort(m.name), 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
-      return { name, km, past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 14, h: km ? 30 : 18 };
+      return { name, km, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 14, h: km ? 30 : 18 };
     }), { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox], width: W, height: H - 10 });
   for (const m of signs) {
     const c = m.past ? ' past' : '';
     if (m.y != null) {
-      svg.append(svgEl('g', { class: `mtn-sign${c}` },
+      svg.append(tap(svgEl('g', { class: `mtn-sign${c}` },
         svgEl('line', { x1: m.px, y1: m.py, x2: m.px, y2: m.y > m.py ? m.y : m.y + m.h }),
         svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, rx: 5 }),
         svgEl('text', { x: m.x + m.w / 2, y: m.y + 12.5, 'text-anchor': 'middle' }, m.name),
-        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 25, 'text-anchor': 'middle' }, m.km) : null));
+        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 25, 'text-anchor': 'middle' }, m.km) : null), m.map));
     }
     svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.6 }));
   }
@@ -1565,6 +1569,7 @@ function mountain(t, plan) {
       svgEl('path', { d: `M${sx} ${sy - 30}l17 5.5l-17 5.5z` })),
     svgEl('text', { class: 'mtn-label', x: sx - 8, y: sy - 21, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
     svgEl('text', { class: 'mtn-label km', x: sx - 8, y: sy - 8, 'text-anchor': 'end' }, `${kmText(g.km)} km`),
+    tap(svgEl('rect', { class: 'mtn-hit', x: sumBox.x, y: sumBox.y, width: W - sumBox.x, height: 44 }), maps.find((x) => x.date === s.eventDate)),
     // Jij.
     svgEl('circle', { class: 'mtn-ring', cx: X(fNow), cy: Y(fNow), r: 9 }), svgEl('circle', { class: 'mtn-me', cx: X(fNow), cy: Y(fNow), r: 5 }));
   const topM = g.alt || g.hm;
@@ -1584,19 +1589,16 @@ function climbed(from, to) {
 }
 
 // De coach praat: één zin die zegt waar het vandaag om gaat.
-function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
+const pickFor = (t) => (arr) => arr[parseInt(hash(t), 36) % arr.length];
+function coachLine(t, { day, verdict, hrv, base, sleepH, proposal, pain }) {
   const s = state.settings;
   const sess = day ? materialize(day) : [];
   const ride = sess.find((x) => x.slot === 'ride');
-  const pick = (arr) => arr[parseInt(hash(t), 36) % arr.length];
+  const pick = pickFor(t);
   const doneToday = ride ? rideDone(t, ride.spec) : (actsBy[t] || []).some((a) => isRideAct(a) || (otherPlan() && isRunAct(a)));
   const nextMid = midGoals(s).find((g) => g.date > t);
   const toMid = nextMid ? daysBetween(t, nextMid.date) : -1;
-  const good = [];
-  if (hrv && base && hrv >= base) good.push('HRV boven je gemiddelde');
-  if (sleepH && sleepH >= 7) good.push(`${num(sleepH, 1)} uur geslapen`);
-  const goodTxt = good.length ? `${cap(good.join(', '))}. ` : '';
-  const why = verdict.reasons?.length ? `${verdict.reasons.join(', ')}. ` : ''; // zeg erbij wát er niet goed is
+  const goodTxt = freshLine(!!(hrv && base && hrv >= base), !!(sleepH && sleepH >= 7));
   const early = !day && t < s.planStart;
   let line;
   if (ride?.kind === 'event' && ride.sport === 'Run') {
@@ -1609,11 +1611,9 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
       ? (/amstel/i.test(ride.name) ? `Vandaag de ${ride.name}. ${ride.spec.km} km door Limburg: rustig starten, elk uur eten, en geniet van de Cauberg.` : `Vandaag de ${ride.name}. ${ride.spec.km} km: rustig starten, elk uur eten en drinken, en genieten.`)
       : `Vandaag is de dag. Alles wat je gedaan hebt, zit in je benen. ${cap(mainGoal().toWhat)} wacht.`;
   } else if (doneToday) {
-    line = pick(['Gedaan. Dat is weer een stap omhoog.', 'Staat erop. Eten, drinken, slapen: daar word je sterker van.', `Binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
-  } else if (verdict.level === 'stop' || verdict.level === 'rood') {
-    line = why + pick(['Vandaag win je door rust te nemen.', 'Een dag rust nu scheelt weken later.']);
-  } else if (verdict.level === 'oranje') {
-    line = why + pick(['Liever één stap terug dan drie weken eruit.', 'Doe rustig aan: rustig bewegen telt ook.']);
+    line = pick(['Lekker gedaan. Dat is weer een stap omhoog.', 'Goed gewerkt. Eten, drinken, slapen: daar word je sterker van.', `Mooi, die is binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
+  } else if (verdict.level !== 'groen') {
+    line = easeLine(verdict.level, pain, pick); // wat er niet goed is, staat met de cijfers in het advies eronder
   } else if (otherPlan()) {
     line = goodTxt + pick([`Klaar voor je training uit ${planApp()}.`, `${cap(planApp())} heeft je training, Bergop houdt je klim bij.`]);
   } else if (early) {
@@ -1637,7 +1637,7 @@ function coachLine(t, { day, verdict, hrv, base, sleepH, proposal }) {
   } else {
     line = goodTxt + pick([`Rustige rit. Praattempo: dit is het fundament onder ${mainGoal().toWhat}.`, mainGoal().hm ? `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().hm.toLocaleString('nl-NL')} hoogtemeters.` : `Rustig rijden. Saai? Zo bouw je de motor voor ${mainGoal().km} km.`]);
   }
-  if (proposal && verdict.level !== 'groen') line = line.split('. ')[0] + '. Kijk hieronder wat ik voorstel.';
+  if (proposal && verdict.level !== 'groen') line += ' Hieronder staat wat ik voorstel.';
   if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
   return line;
 }
@@ -1655,6 +1655,12 @@ function midShort(name) {
   const kept = words.filter((w, i) => i === 0 || !FILLER.test(w));
   return kept.slice(0, 2).join(' ');
 }
+
+// Het logo: de berg van het app-icoon.
+const logo = () => svgEl('svg', { viewBox: '56 148 400 272', class: 'logo', 'aria-hidden': 'true' },
+  svgEl('path', { class: 'logo-m', d: 'M56 400L196 196L262 290L330 150L456 400Z' }),
+  svgEl('path', { class: 'logo-s', d: 'M330 150L366 224L338 212L316 238L298 214ZM196 196L222 234L204 228L190 244L176 226Z' }),
+  svgEl('rect', { class: 'logo-g', x: 56, y: 400, width: 400, height: 18, rx: 9 }));
 
 function hero(t, ctx) {
   const s = state.settings;
@@ -1677,19 +1683,24 @@ function hero(t, ctx) {
   const pct = g.hm ? Math.round((hm / g.hm) * 100) : 0;
 
   // Eén smalle regel per doel over de volle breedte: welk doel, naam, wanneer, kilometers.
+  // Kent Bergop het parcours, dan opent de regel je tochtkaart.
+  const maps = dayGoals(t);
   const goal = ({ name, short, date, km, sport, main }) => {
+    const map = maps.find((x) => x.date === date && Number(x.km) === Number(km));
     const n = daysBetween(t, date); const past = n < 0;
     const note = past ? (sport === 'Run' ? 'gelopen' : 'gereden') : n === 0 ? 'vandaag' : n === 1 ? 'morgen' : dateNice(date);
-    return h('li', { class: `goal${past ? ' past' : ''}${main ? ' main' : ''}`, title: name },
-      h('span', { class: 'goal-d' }, main ? 'Einddoel' : 'Volgend doel'), h('b', { class: 'goal-n' }, short),
+    const parts = [h('span', { class: 'goal-d' }, main ? 'Einddoel' : 'Volgend doel'), h('b', { class: 'goal-n' }, short),
       h('span', { class: 'goal-w' }, note),
-      km ? h('span', { class: 'goal-k' }, h('b', {}, kmText(km)), ' km') : null);
+      km ? h('span', { class: 'goal-k' }, h('b', {}, kmText(km)), ' km') : null];
+    const cls = `goal${past ? ' past' : ''}${main ? ' main' : ''}`;
+    return map ? h('li', {}, h('button', { type: 'button', class: `${cls} goal-b`, title: `Open je tochtkaart: ${name}`, onclick: () => openCourse(map) }, parts))
+      : h('li', { class: cls, title: name }, parts);
   };
   const goals = [next && { ...next, short: midShort(next.name) }, { name: s.eventName || g.short, short: g.short, date: s.eventDate, km: g.km, sport: s.eventSport, main: true }]
     .filter(Boolean).sort((x, y) => (x.date < y.date ? -1 : 1));
 
   return h('header', { class: 'hero' },
-    h('p', { class: 'hero-brand' }, 'Bergop'),
+    h('p', { class: 'hero-brand' }, logo(), 'Bergop'),
     h('div', { class: 'hero-top' },
       h('p', { class: 'hero-date' }, cap(`${dayLong(t)} ${dateNice(t)}`)),
       h('p', { class: 'hero-where' }, where)),
@@ -1702,8 +1713,9 @@ function hero(t, ctx) {
     m && t < s.planStart ? (g.alt ? h('p', { class: 'hero-alt' }, `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m`) : null)
     : m && m.alt ? h('p', { class: 'hero-alt' }, h('b', {}, `${m.alt.toLocaleString('nl-NL')} m`), g.alt ? ` op weg naar ${g.alt.toLocaleString('nl-NL')} m` : ` op weg naar ${g.short}`) : null,
     h('p', { class: 'coach' }, coachLine(t, ctx)),
-    lastRideNote(t),
+    lastRideNote(t, ctx),
     h('ul', { class: 'goals' }, goals.map(goal)),
+    maps.length ? h('p', { class: 'goal-tip' }, 'Tik op je doel voor je tochtkaart: tijden, klimmen en eten.') : null,
     run ? h('div', { class: 'climb' },
       h('div', { class: 'climb-t' }, h('span', {}, 'Gelopen deze maand'), h('b', {}, `${kmText(ranKm)} km`)))
     : h('div', { class: 'climb' },
@@ -1971,15 +1983,33 @@ function analysisBlock(a) {
     h('ul', {}, a.reasons.map((r) => h('li', {}, r))));
 }
 
-// Op Vandaag: wat de coach van je laatste rit vond, als die recent is.
-function lastRideNote(t) {
-  if (otherPlan()) return null; // Bergop kent dat plan niet, dus ook geen oordeel
+// Op Vandaag: de coach over je laatste training, en of je op schema ligt. De cijfers staan er klein onder.
+function lastRideNote(t, { day, verdict, pain }) {
+  const pick = pickFor(t);
+  const yest = addDays(t, -1);
+  const note = (x, { cls = 'goed', small, flow } = {}) => h('p', { class: `last-ride v-${cls}` }, x ? h('b', {}, `${x.head} `) : null, x?.text || null,
+    flow ? (x ? ` ${flow}` : h('b', {}, flow)) : null, small ? h('small', {}, small) : null);
+  if (otherPlan()) { // Bergop kent dat plan niet, dus wel een compliment maar geen oordeel
+    return !pain && (actsBy[yest] || []).some((a) => isRideAct(a) || isRunAct(a)) ? note({ head: pick(['Lekker bezig geweest gisteren!', 'Goed gedaan gisteren!']) }) : null;
+  }
+  // De laatste zeven dagen: wat stond er, en is het gedaan?
+  const week = [...Array(7)].map((_, i) => addDays(t, -1 - i)).map((date) => {
+    const d = dayPlan(date); const ride = d ? materialize(d).find((x) => x.slot === 'ride') : null;
+    return { date, ride, planned: !!ride, done: !!ride && rideDone(date, ride.spec), skipped: !!d?.skipped?.some((x) => x.slot === 'ride') };
+  });
+  const flow = !pain && onSchedule(week) ? flowLine(pick) : '';
+  const y = week[0];
+  if (y.done && y.ride.kind === 'event') return note({ head: 'Wat een dag gisteren!', text: `${y.ride.name}: die zit erop. Geniet ervan en herstel rustig.` });
   const list = Object.values(anaStore().analysis).filter((x) => x.date < t && x.date >= addDays(t, -3) && x.verdict && x.verdict !== 'vrij').sort((a, b) => b.date.localeCompare(a.date));
   const a = list[0];
-  if (!a) return null;
-  const when = a.date === addDays(t, -1) ? 'Gisteren' : cap(dayLong(a.date));
-  const adj = QUALITY_FNS.has(a.fam) && a.verdict !== 'goed' ? ` De volgende ${FAM_NAME[a.fam]} wordt ${a.verdict === 'licht' ? 'zwaarder' : 'lichter'}.` : '';
-  return h('p', { class: `last-ride v-${a.verdict}` }, h('b', {}, `${when}: ${VERDICT_TEXT[a.verdict].toLowerCase()}. `), (a.reasons[0] || '') + adj);
+  // Alleen vragen naar een gemiste rit als je verder wel traint, anders is het zeuren.
+  if (a?.date !== yest && y.planned && !y.done && !pain && !data.error && week.some((x) => x.done)) {
+    return note(missedLine(verdict.level !== 'groen' || !materialize(day || { sessions: [] }).some((x) => x.slot === 'ride'), pick), { cls: 'gemist' });
+  }
+  if (!a) return flow ? note(null, { flow }) : null;
+  const kind = QUALITY_FNS.has(a.fam) ? 'quality' : /long/.test(a.fam) ? 'long' : 'easy';
+  const x = lookBack({ when: a.date === yest ? 'gisteren' : dayLong(a.date), kind, verdict: a.verdict, reasons: a.reasons, next: QUALITY_FNS.has(a.fam) ? FAM_NAME[a.fam] : '', pick });
+  return note(x, { cls: a.verdict, small: x.small, flow });
 }
 
 function analysisCard() {
@@ -2278,7 +2308,11 @@ function viewPlan() {
 // tijdslimieten haalt, je tempo en wat je eet. Eigen keuzes (start en stops) staan in settings.day.
 
 const dayWeight = () => weightNow()?.value || null;
-const toBody = () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0); };
+const toBody = () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0);
+  // De pagina is lang: spring naar wat er nog mist, anders naar gewicht.
+  const want = ftp() ? 'Gewicht in kg' : 'FTP in watt';
+  [...document.querySelectorAll('main .field')].find((x) => x.textContent.includes(want))?.scrollIntoView({ block: 'center' });
+};
 // Lang geen meting uit intervals.icu: houden of een nieuw gewicht invullen. Allebei tellen ze als vandaag
 // ingevuld, dus de melding is dan weg tot er weer een nieuwe meting komt.
 const keepWeight = (w) => { state.settings.weight = w.value; state.settings.weightAt = today(); settingsChanged(); toast(`Je gewicht blijft ${num(w.value, 1)} kg`); };
@@ -2337,6 +2371,12 @@ function dayCard(g, t) {
     h('p', { class: v ? 'hint' : '' }, `Verwachte tijd: ${hoursSpan(plan.total)}, met je stops erbij. ${n > 21 ? 'Dit beweegt mee met je FTP en je gewicht.' : ''}`),
     oldWeightNote(),
     h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
+}
+
+// Vanaf je doel op Vandaag. Zonder FTP of gewicht valt er niets te rekenen: dan eerst invullen.
+function openCourse(g) {
+  if (ftp() && dayWeight()) { dayDialog(g); return; }
+  toBody(); toast('Vul eerst je FTP en gewicht in, dan rekent Bergop je tochtkaart uit');
 }
 
 function dayDialog(g) {

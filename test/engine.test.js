@@ -4,6 +4,7 @@ import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
+import { lookBack, missedLine, flowLine, onSchedule, easeLine } from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -1394,6 +1395,29 @@ t('gewicht: recente meting gaat voor, daarna het nieuwste, en een oude meting kr
   eq(p({ known: old, own: 75, ownAt: '2026-09-01' }).value, 79); eq(p({ known: old, own: 75 }).value, 79, 'zonder datum gaat de meting voor');
   eq(p({ own: 75 }).value, 75);
   ok(p({ known: { value: 78, date: '2026-11-23' } }).old, 'precies 30 dagen is oud'); ok(!p({ known: { value: 78, date: '2026-11-24' } }).old);
+});
+
+// ---------------------------------------------------------------- stem van de coach
+t('coach: een compliment klopt altijd met het oordeel, en er staat hooguit één uitroepteken', () => {
+  for (let i = 0; i < 6; i++) {
+    const pick = (a) => a[i % a.length]; const all = [];
+    for (const kind of ['quality', 'long', 'easy']) for (const verdict of ['goed', 'licht', 'zwaar']) for (const next of ['', 'drempeltraining']) {
+      const x = lookBack({ when: 'gisteren', kind, verdict, next, pick }); all.push(`${x.head} ${x.text}`);
+      if (verdict === 'zwaar') ok(!/!/.test(x.head) && !/Lekker/.test(x.head), x.head);
+    }
+    ok(!/Rustig gebleven/.test(lookBack({ when: 'gisteren', kind: 'easy', verdict: 'goed', pick }).text), 'zonder hartslag niets over rustig');
+    all.push(missedLine(true, pick).text, missedLine(false, pick).text, flowLine(pick));
+    for (const s of all) ok((s.match(/!/g) || []).length <= 1 && !/undefined|\bnull\b/.test(s), s);
+    for (const lv of ['oranje', 'rood']) for (const pain of [null, 'knie']) { const s = easeLine(lv, pain, pick); ok(!/!/.test(s), s); if (pain) ok(/knie/.test(s) && !/verdiend|sterker/.test(s), s); }
+  }
+  const tired = lookBack({ when: 'gisteren', kind: 'easy', verdict: 'zwaar', reasons: ['Hartslag gemiddeld 121, netjes rustig.', '7% minder watt per hartslag dan de vorige keren. Moe.'], pick: (a) => a[0] });
+  ok(/minder watt/.test(tired.small) && /moeite/.test(tired.head), 'het cijfer past bij de zin');
+  eq(lookBack({ when: 'gisteren', verdict: 'vrij', pick: (a) => a[0] }), null);
+});
+t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
+  const d = (planned, done, skipped = false) => ({ planned, done, skipped });
+  ok(onSchedule([d(true, true), d(false, false), d(true, true)])); ok(!onSchedule([d(true, true), d(true, false), d(true, true)]));
+  ok(!onSchedule([d(true, true)]), 'één rit is te weinig'); ok(!onSchedule([d(true, true), d(true, true), d(false, false, true)]), 'zelf overgeslagen'); ok(!onSchedule([]));
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
