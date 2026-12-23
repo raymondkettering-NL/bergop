@@ -1384,12 +1384,13 @@ t('dagplan: bijstellen pas vanaf drie eigen buitenritten, en begrensd', () => {
   ok(food(660, 200).now < food(660, 20).now, 'eten bouwt op'); eq(hornShare(null, goodDay), null);
 });
 
-t('gewicht: recente meting gaat voor, daarna het nieuwste, en een oude meting krijgt een melding', () => {
+t('gewicht: het nieuwste telt, op dezelfde dag de meting, en een oude meting krijgt een melding', () => {
   const today = '2026-12-23'; const p = (x) => pickWeight({ today, ...x });
   eq(lastWeight([{ id: '2026-10-01', weight: 80 }, { id: '2026-11-01', weight: 79 }, { id: '2026-12-01' }, { id: '2027-01-01', weight: 70 }], today).value, 79);
   eq(lastWeight([], today), null); eq(p({}), null);
   const recent = { value: 77, date: '2026-12-01' }; const old = { value: 79, date: '2026-10-01' };
-  ok(!p({ known: recent, own: 90, ownAt: today }).old); eq(p({ known: recent, own: 90, ownAt: today }).value, 77);
+  eq(p({ known: recent, own: 90, ownAt: today }).value, 90, 'later zelf ingevuld'); eq(p({ known: recent, own: 90, ownAt: '2026-11-30' }).value, 77, 'later gemeten');
+  const same = p({ known: { value: 77, date: today }, own: 90, ownAt: today }); eq(same.value, 77, 'zelfde dag: de meting'); ok(!same.own && !same.old);
   eq(p({ known: old }).value, 79); ok(p({ known: old }).old, 'met melding');
   eq(p({ known: old, own: 75, ownAt: '2026-12-20' }).value, 75); ok(p({ known: old, own: 75, ownAt: '2026-12-20' }).own);
   eq(p({ known: old, own: 75, ownAt: '2026-09-01' }).value, 79); eq(p({ known: old, own: 75 }).value, 79, 'zonder datum gaat de meting voor');

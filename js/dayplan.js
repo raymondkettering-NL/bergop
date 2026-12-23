@@ -187,11 +187,11 @@ export function food(totalMin, daysTo) {
 export const lastWeight = (list, upto) => (list || []).filter((w) => w.weight && w.id <= upto)
   .reduce((a, w) => (!a || w.id > a.date ? { value: w.weight, date: w.id } : a), null);
 
-// Welk gewicht telt? Een meting van de laatste 30 dagen gaat voor. Daarna wint het nieuwste: wat je zelf
-// invulde (ownAt) of je laatste meting. Een oude meting krijgt old, zodat de app het erbij kan zeggen.
+// Welk gewicht telt? Het nieuwste: een meting uit intervals.icu die later is dan wat je zelf invulde
+// (ownAt) gaat voor, en andersom. Op dezelfde dag wint de meting. Is de meting die telt 30 dagen oud of
+// ouder, dan krijgt hij old, zodat de app het erbij kan zeggen. Wat je zelf invulde, geldt als recent.
 export function pickWeight({ known, own, ownAt, today }) {
-  const days = known ? Math.round((Date.parse(today) - Date.parse(known.date)) / 864e5) : null;
-  if (known && days < 30) return known;
-  if (own && (!known || (ownAt && ownAt >= known.date))) return { value: own, date: ownAt || null, own: true };
-  return known ? { ...known, old: true } : null;
+  if (own && (!known || (ownAt && ownAt > known.date))) return { value: own, date: ownAt || null, own: true };
+  if (!known) return null;
+  return Date.parse(today) - Date.parse(known.date) < 30 * 864e5 ? known : { ...known, old: true };
 }

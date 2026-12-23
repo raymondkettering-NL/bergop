@@ -384,10 +384,43 @@ const lthr = () => lthrFromAthlete(data.athlete);
 const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug' });
 
 // Het gewicht waarmee de app rekent (zie pickWeight in dayplan.js).
-const weightNow = () => pickWeight({
+const pickedWeight = () => pickWeight({
   known: lastWeight(data.wellness, today()),
   own: Number(state.settings.weight) || null, ownAt: state.settings.weightAt, today: today(),
 });
+// Elke keer dat je gewicht in beeld komt of meerekent, kijkt de app of intervals.icu een latere meting heeft.
+const weightNow = () => { checkWeight(); return pickedWeight(); };
+const wtCheck = { at: 0, busy: false, bad: false };
+let refreshDay = null; // de open tochtkaart, die rekent dan meteen opnieuw
+const wtCheckText = () => {
+  const at = Math.max(wtCheck.at, Number(data.loadedAt) || 0);
+  if (state.demo || !at) return '';
+  const time = new Date(at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  return wtCheck.bad ? `Controleren bij intervals.icu lukte niet (${time}).` : `Gecontroleerd bij intervals.icu om ${time}.`;
+};
+async function checkWeight() {
+  if (state.demo || !api || !data.loadedAt || data.loading || wtCheck.busy || leaving || signedOut) return;
+  // Net gekeken? Dan is het antwoord nog vers. Dit voorkomt ook dat opnieuw tekenen steeds weer een vraag stuurt.
+  if (Date.now() - Math.max(wtCheck.at, Number(data.loadedAt)) < 20e3) return;
+  wtCheck.busy = true;
+  const from = api; const t = today(); const oldest = addDays(t, -30);
+  const before = JSON.stringify(pickedWeight());
+  try {
+    const rows = await from.wellness(oldest, t);
+    if (from !== api || leaving || signedOut) return;
+    const got = Object.fromEntries((rows || []).map((x) => [x.id, x]));
+    for (const w of data.wellness) if (w.id >= oldest && w.id <= t) w.weight = got[w.id]?.weight ?? null;
+    for (const x of rows || []) if (!wellBy[x.id]) { data.wellness.push(x); wellBy[x.id] = x; }
+    wtCheck.bad = false;
+  } catch { wtCheck.bad = true; } finally { wtCheck.busy = false; wtCheck.at = Date.now(); }
+  const line = document.querySelectorAll('.wt-check'); for (const el of line) el.textContent = wtCheckText();
+  const now = pickedWeight();
+  if (JSON.stringify(now) === before) return;
+  if (now && !now.own) toast(`Nieuw gewicht uit intervals.icu: ${num(now.value, 1)} kg`);
+  refreshDay?.();
+  // Niet opnieuw tekenen terwijl je iets intypt: dan raak je kwijt wat er staat.
+  if (!document.activeElement?.matches('input, textarea, select')) render();
+}
 
 function latestWell(field, upto = today()) {
   for (let d = upto, i = 0; i < 30; i++, d = addDays(d, -1)) {
@@ -2440,8 +2473,8 @@ function dayDialog(g) {
         h('button', { class: 'btn primary' }, 'Sluiten'))));
     if (focus) d.querySelector(`#${CSS.escape(focus)}`)?.focus();
   };
-  fill();
-  d.addEventListener('close', () => { d.remove(); render(); });
+  fill(); refreshDay = fill;
+  d.addEventListener('close', () => { refreshDay = null; d.remove(); render(); });
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.body.append(d);
   d.showModal();
@@ -2602,7 +2635,7 @@ const INFO = {
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
     'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, zodat het getal klopt.',
-    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het komt uit intervals.icu; staat het daar niet, dan vul je het zelf in. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt. Wat je zelf invult, blijft gelden tot er een nieuwe meting komt.',
+    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het nieuwste telt: elke keer dat je gewicht in beeld komt of meerekent, kijkt de app of intervals.icu een meting heeft van dezelfde dag of later dan wat je zelf invulde. Zo ja, dan geldt die. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt.',
   ]],
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
@@ -3189,6 +3222,7 @@ function planSummary() {
 }
 
 function partBody() {
+  const wtLine = () => h('span', { class: 'wt-check' }, wtCheckText());
   // Komt de waarde uit intervals.icu, dan staat hij hier grijs: aanpassen doe je daar.
   const icuFtp = ftpFromAthlete(data.athlete);
   const wt = weightNow();
@@ -3198,9 +3232,9 @@ function partBody() {
     h('div', { class: 'two' },
       icuFtp ? sField('FTP in watt', fromIcu(icuFtp, 'W'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Pas hem daar aan.', 'ftp')
         : sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric', placeholder: 'Bijvoorbeeld 220' }), 'Als intervals.icu er geen heeft', 'ftp'),
-      icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), state.demo ? 'Uit de demo.' : `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
+      icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), state.demo ? 'Uit de demo.' : ['Uit intervals.icu, ', dateNice(icuWt.date), '. ', wtLine()])
         : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: wt?.old ? num(wt.value, 1) : 'Bijvoorbeeld 80', ...(wt?.old ? { value: '' } : {}) }),
-          wt?.old ? `De app gebruikt nu ${num(wt.value, 1)} kg van ${dateNice(wt.date)}, uit intervals.icu. Weeg je opnieuw of vul hier je gewicht van nu in.` : 'Ongeveer is goed genoeg. Een nieuwe meting in intervals.icu gaat voor.')),
+          wt?.old ? `De app gebruikt nu ${num(wt.value, 1)} kg van ${dateNice(wt.date)}, uit intervals.icu. Weeg je opnieuw of vul hier je gewicht van nu in.` : [wt?.own && wt.date ? `Zelf ingevuld op ${dateNice(wt.date)}. ` : 'Ongeveer is goed genoeg. ', 'Een latere meting in intervals.icu gaat voor. ', wtLine()])),
     // Drempelhartslag: alleen uit intervals.icu. Daarmee rekent de app de hartslag van buitenritten en de back-up.
     lthr() ? h('div', { class: 'two' }, sField('Drempelhartslag', fromIcu(lthr(), 'slagen'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Hiermee rekent de app je hartslag.'))
       : data.athlete && !state.demo ? h('p', { class: 'hint' }, 'Je drempelhartslag staat niet in intervals.icu. Zet hem daar bij Settings, onder fietsen, dan kloppen de hartslagen in je trainingen.') : null,
@@ -3749,7 +3783,7 @@ $nav.addEventListener('click', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   lookVersion();
-  if (data.loadedAt && Date.now() - data.loadedAt > 10 * 60e3) loadData();
+  if (data.loadedAt && Date.now() - data.loadedAt > 10 * 60e3) loadData(); else checkWeight();
 });
 
 // Nieuwe versie: een app op het beginscherm komt na het wegleggen terug zonder te herladen.
