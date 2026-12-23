@@ -2953,7 +2953,7 @@ const INFO = {
     'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
     'Je plakt één keer een kort laadscript. Dat haalt zelf steeds de nieuwste widget op, dus verbeteringen komen vanzelf binnen.',
     'De widget logt zelf in met intervals.icu, los van de app: Scriptable kan niet bij de inlog van Bergop. Een sleutel is niet nodig.',
-    'Tik je op de widget, dan opent Bergop in je browser. Wil je de app op je beginscherm, kies dat dan bij de laatste stap. iOS laat altijd eerst even Scriptable zien.',
+    'Tik je op de widget, dan zie je hetzelfde in Scriptable. Bergop zelf open je met het icoon op je beginscherm: iOS laat een widget van Scriptable die app niet openen.',
     'Op Android gaat het via Google Agenda: die volgt je intervals.icu-agenda, en de gewone agendawidget laat je trainingen zien. Google ververst zo\'n gevolgde agenda zelf, soms pas na een paar uur. Een aanpassing van vandaag kan dus even op zich laten wachten.',
   ]],
   sleep: ['Slaap', [
@@ -3058,33 +3058,6 @@ const infoBtn = (key) => h('button', {
 // Widget: de regel voor Scriptable met één tik op je klembord.
 // Eén regel; widget/start.js zet daarna zelf het laadscript neer.
 const WIDGET_LINE = "await eval(await new Request('https://bergop.cc/widget/start.js').loadString())";
-// Wat opent er als je op de widget tikt? De widget leest dit uit je bewaarde plan, dus daar hoef je niets in te
-// vullen. De app openen kan alleen via een opdracht in Opdrachten (zie tapUrl in widget/bergop-widget.js).
-const APP_LINK = 'webapp://bergop.cc/';
-function widgetOpenField() {
-  const s = state.settings; const app = s.widgetOpen === 'app';
-  const msg = h('span', { class: 'copied', role: 'status' });
-  const set = (v) => { if ((s.widgetOpen || 'web') === v) return; s.widgetOpen = v; save(); render(); };
-  return h('div', { class: 'w-open' },
-    h('p', { class: 'muted small' }, 'Wat opent er als je op de widget tikt?'),
-    h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-label': 'Tikken op de widget opent' },
-      [['web', 'Browser'], ['app', 'De app']].map(([k, l]) => h('button', { type: 'button', class: `segb${(app ? 'app' : 'web') === k ? ' on' : ''}`, role: 'radio', 'aria-checked': (app ? 'app' : 'web') === k ? 'true' : 'false', onclick: () => set(k) }, h('span', { class: 'segl' }, l)))),
-    app ? [
-      h('p', { class: 'muted small' }, 'Dat gaat via Opdrachten, een app van Apple. Eén keer instellen:'),
-      h('ol', { class: 'w-steps muted small' },
-        h('li', {}, 'Zet Bergop op je beginscherm, als dat nog niet zo is.'),
-        h('li', {}, 'Kopieer dit adres: ', h('b', {}, APP_LINK)),
-        h('li', {}, 'Open Opdrachten en tik op +.'),
-        h('li', {}, 'Kies de taak ', h('b', {}, 'Open URL\'s'), ' en plak het adres.'),
-        h('li', {}, 'Noem de opdracht ', h('b', {}, 'Bergop'), '.'),
-        h('li', {}, 'Tik hieronder op Probeer de opdracht.')),
-      h('div', { class: 'row wrap' },
-        h('button', { type: 'button', class: 'btn', onclick: async () => {
-          try { await navigator.clipboard.writeText(APP_LINK); msg.textContent = 'Gekopieerd'; } catch { msg.textContent = APP_LINK; }
-        } }, 'Kopieer het adres'),
-        h('a', { class: 'btn', href: 'shortcuts://run-shortcut?name=Bergop' }, 'Probeer de opdracht'), msg),
-      h('p', { class: 'muted small' }, 'Opent Bergop? Dan is het klaar. In de widget zelf hoef je niets in te vullen.')] : null);
-}
 function partWidget() {
   const msg = h('p', { class: 'link-msg ok', role: 'status', hidden: true });
   const copy = async () => {
@@ -3111,8 +3084,8 @@ function partWidget() {
         h('p', { class: 'muted small' }, 'Scriptable vraagt er zelf om en opent Safari. Geef toestemming en ga terug naar Scriptable. Dit hoeft maar één keer. Je tocht en de datum haalt de widget uit je plan.')),
       h('li', {}, h('p', { class: 'strong' }, 'Zet de widget neer'),
         h('p', { class: 'muted small' }, 'Houd je beginscherm ingedrukt, tik op +, kies Scriptable en een formaat. Tik op de widget en kies bij Script "Bergop". Op het toegangsscherm gaat het net zo, via Pas aan.')),
-      h('li', {}, h('p', { class: 'strong' }, 'Laat de widget de app openen'),
-        widgetOpenField())),
+      h('li', {}, h('p', { class: 'strong' }, 'Kijk op de widget, open Bergop met het icoon'),
+        h('p', { class: 'muted small' }, 'De widget laat zien wat er vandaag op je plan staat. Tik je erop, dan zie je het in Scriptable. Wil je verder in Bergop, tik dan op het icoon op je beginscherm.'))),
 
     h('h3', { class: 'os-h' }, 'Android'),
     h('ol', { class: 'link-steps' },

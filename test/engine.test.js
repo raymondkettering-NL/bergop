@@ -341,13 +341,7 @@ const wNone = await runWidget({ inWidget: true, store: { 'bergop.intervals.key':
 const wRevoked = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: () => ({ status: 401, json: { error: 'x' } }) });
 const wDown = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => { throw new Error('offline'); } });
 const wIn = { inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: wReply };
-const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'app' }), await runWidget({ ...wIn, param: 'App ' })].map((w) => w.url);
-// In Bergop gekozen voor "De app": dan start de widget de opdracht Bergop, hoe de widget ook staat ingesteld.
-const wHomePlan = (u) => (/oldest=2000-01-01/.test(u) ? { json: [{ description: JSON.stringify({ updatedAt: 3, settings: { widgetOpen: 'app', eventDate: '2091-01-01', summitName: 'Horn' } }) }] } : { json: [] });
-const wHome = await runWidget({ ...wIn, store: { 'bergop.intervals.token': 't' }, reply: wHomePlan });
-const wHomeUrls = [wHome, await runWidget({ inWidget: true, store: wHome.store, reply: () => { throw new Error('offline'); } }), await runWidget({ ...wIn, store: { 'bergop.intervals.token': 't' }, reply: wHomePlan, param: 'web' }), await runWidget({ ...wIn, store: { 'bergop.intervals.token': 't' }, reply: wHomePlan, param: 'app' })].map((w) => w.url);
-const wHomeRun = (await runWidget({ store: { 'bergop.intervals.token': 't' }, reply: wHomePlan })).opened;
-const wWebRun = (await runWidget({ store: { 'bergop.intervals.token': 't' }, reply: wReply })).opened;
+const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'app' }), await runWidget({ ...wIn, param: 'Web ' })].map((w) => w.url);
 const wOld = { eventDate: '2091-05-05', countdownTo: 'de Vaste' };
 const wFixed = [
   await runWidget({ inWidget: true, opts: wOld }), await runWidget({ ...wIn, opts: wOld, reply: () => ({ json: [] }) }),
@@ -1255,10 +1249,6 @@ t('De coach begint zelf over je tijd', () => {
 t('Bordjes op het profiel lezen niet als een adres', () => {
   for (const x of ['5 km', '10 km', '42,2 km']) { ok(!/(^|[^\u2060])\d/.test(noAddress(x)), x); eq(noAddress(x).replace(/\u2060/g, ''), x); }
 });
-t('Widget opent de app via Opdrachten als je dat in Bergop kiest', () => {
-  const via = 'shortcuts://run-shortcut?name=Bergop';
-  eq(wHomeUrls.join(' '), `${via} ${via} https://bergop.cc/ ${via}`); eq(wHomeRun.join(), via, 'ook als tikken het script start'); eq(wWebRun.length, 0);
-});
 t('Kracht zelf afvinken als achtervang', () => {
   eq(tickRes.gym, true, 'er staat vandaag kracht'); ok(/horloge.*Gedaan$/.test(tickRes.start), tickRes.start);
   eq(tickRes.done, 'gedaan'); eq(tickRes.saved, `{"${localToday()}":true}`); ok(/Zelf afgevinkt/.test(tickRes.own), tickRes.own);
@@ -1429,7 +1419,7 @@ t('widget: na inloggen toegang bewaard, sleutel weg, tocht uit het nieuwste plan
 t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonder internet niet', () => {
   for (const w of [wNone, wRevoked]) { ok(w.texts.some((x) => /in te loggen/.test(x)), w.texts.join('|')); eq(w.url, 'scriptable:///run/Bergop'); }
   eq(wNone.calls.length, 0);
-  ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
+  ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'scriptable:///run/Bergop');
 });
 
 t('widget: één regel plakken zet het laadscript neer, een ander script blijft staan', () => { eq(line, 'true,1 false,1'); });
@@ -1442,8 +1432,8 @@ t('tocht kiezen: daarna gaan de lijsten dicht, en Wijzig opent ze weer', () => {
   eq(appPick.join(), '1,1,0,1,1');
 });
 
-t('widget: tikken opent de browser, of met een Parameter de app of een opdracht', () => {
-  eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop webapp://bergop.cc/');
+t('widget: tikken laat je training zien, of opent met een Parameter de browser of een opdracht', () => {
+  eq(wTap.join(' '), 'scriptable:///run/Bergop shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop https://bergop.cc/');
 });
 
 t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {

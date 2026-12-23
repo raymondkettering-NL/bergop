@@ -984,11 +984,3 @@ dialog.sheet .day-head h2 { margin: 0; }
 .course-k { fill: var(--larch); }
 .course .axis { fill: var(--slate); font: 12px var(--text); }
 .day-h:has(.chip) .day-prof:empty { display: none; }
-
-/* Widget: browser of app. */
-.w-open .seg3 { margin: 6px 0 12px; }
-.w-open .row { margin: 10px 0 12px; }
-/* Eigen telling vanaf 1, zonder de bollen van de stappen eromheen. */
-.link-steps .w-steps { margin: 6px 0 12px; padding-left: 20px; }
-.link-steps .w-steps li { counter-increment: none; position: static; margin: 0 0 6px; padding: 0; border: 0; }
-.link-steps .w-steps li::before { content: none; }
