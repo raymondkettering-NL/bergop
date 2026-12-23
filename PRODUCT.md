@@ -33,7 +33,7 @@ Adaptieve trainingsapps sturen op vermogen en vermoeidheid. Deze app stuurt eers
 ## Capabilities and Constraints
 
 - Statische webapp op GitHub Pages: HTML, CSS en JavaScript zonder framework of build-stap. Strikte CSP: alleen eigen bestanden, en verbinding met `https://intervals.icu`. Geen externe fonts, CDN's of trackers.
-- Gegevens komen uit intervals.icu via inloggen met intervals.icu (OAuth). Die toegang en alle app-gegevens blijven in de browser van het eigen toestel. Geen server, geen accounts.
+- Gegevens komen uit intervals.icu via inloggen met intervals.icu (OAuth). Die toegang en alle app-gegevens blijven in de browser van het eigen toestel. Eén kleine Cloudflare Worker (de inlogpoort) houdt bij wie de app gebruikt en kan accounts uitsluiten; trainingsgegevens komen daar niet.
 - De rug kent drie standen: goed, matig, slecht. De stand blijft staan tot de gebruiker hem verandert.
 - Vaste coachregels: nooit twee zware dagen achter elkaar; gym nooit op de dag vóór een zware training; matige rug betekent alleen rustig fietsen; slechte rug betekent geen rit.
 - Demo-modus met verzonnen data als er geen koppeling is.

@@ -4,7 +4,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 - Draait als webpagina, gratis op GitHub Pages. Op telefoon en tablet wijst de app hoe je hem op je beginscherm zet; vanaf daar opent hij schermvullend, zonder adresbalk.
 - Haalt je data rechtstreeks uit intervals.icu en zet workouts in je intervals.icu-kalender. Van daaruit gaan ze naar je trainerapp (MyWhoosh, Zwift of Rouvy) en je Garmin.
-- Je inlog van intervals.icu staat alleen in de browser van je telefoon. Hij staat niet in deze code en gaat alleen naar intervals.icu.
+- Je inlog van intervals.icu staat alleen in de browser van je telefoon. Hij staat niet in deze code. Bij het inloggen gaat hij één keer door de inlogpoort (zie onder), die hem niet bewaart.
 - Er staan geen medische gegevens in deze code, alleen algemene trainingsregels.
 
 ## Wat de coach doet
@@ -96,6 +96,21 @@ Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscher
 Tikken op de widget opent de browser: iOS laat een widget geen beginscherm-app openen. Wil je dat wel, zet Bergop dan op je beginscherm en vul bij de widget als Parameter `app` in. De widget opent dan `webapp://bergop.cc/`; Apple beschrijft dat adres niet. Werkt het niet, maak dan in Opdrachten een opdracht met de taak "Open URL's" en dat adres, en vul de naam van die opdracht in als Parameter.
 
 iOS bepaalt zelf wanneer de widget ververst, meestal een paar keer per uur. Zonder internet laat hij de laatst opgehaalde versie zien.
+
+## De inlogpoort
+
+`worker/poort-worker.js` is een kleine Cloudflare Worker. Inloggen loopt erlangs, en wie al is ingelogd meldt zich bij het openen van de app (de widget eens per zes uur). De Worker houdt een lijst bij van naam, accountnummer en eerste en laatste dag, en weigert geblokkeerde accounts. Ligt de Worker eruit, dan werkt de app gewoon door voor wie al is ingelogd; alleen nieuw inloggen lukt dan even niet.
+
+Eenmalig instellen in Cloudflare:
+
+1. Maak bij Storage & Databases, KV een namespace, bijvoorbeeld `bergop-gebruikers`.
+2. Maak bij Workers een Worker, bijvoorbeeld `bergop-poort`, en plak de code uit `worker/poort-worker.js` erin.
+3. Voeg bij de Worker een KV-binding toe met de naam `LIJST`, naar die namespace.
+4. Voeg een Secret toe met de naam `CLIENT_SECRET`: het geheim van de Bergop-app bij intervals.icu. Zet het nergens anders neer.
+5. Zet het adres van de Worker in `GATE_URL` (`js/gate.js`), `GATE` (`widget/bergop-widget.js`) en `connect-src` (`index.html`). Een test controleert of ze gelijk zijn.
+6. Werkt inloggen via de poort, zet dan bij intervals.icu "Openbare Client" uit. Vanaf dan kan niemand meer buiten de poort om inloggen.
+
+Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe, met een willekeurige waarde. Het kan een minuut duren voor het werkt. Haal de sleutel weg om iemand weer toe te laten.
 
 ## Een nieuwe versie publiceren
 

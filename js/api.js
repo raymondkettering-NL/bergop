@@ -1,5 +1,5 @@
 // Koppeling met intervals.icu, en een demo die hetzelfde doet met verzonnen data.
-// De toegang (na inloggen) staat alleen in de browser (localStorage) en gaat alleen naar intervals.icu.
+// De toegang (na inloggen) staat alleen in de browser (localStorage) en gaat alleen naar intervals.icu (inloggen: zie js/oauth.js).
 
 import { addDays } from './dates.js';
 
@@ -31,6 +31,8 @@ export class IntervalsApi {
     return type.includes('json') ? res.json() : res.text();
   }
 
+  // Trekt de toegang van Bergop tot dit account in.
+  disconnect() { return fetch('https://intervals.icu/api/v1/disconnect-app', { method: 'DELETE', headers: { Authorization: this.auth } }); }
   athlete() { return this.req('GET', ''); }
   wellness(oldest, newest) { return this.req('GET', '/wellness', { params: { oldest, newest } }); }
   activities(oldest, newest) { return this.req('GET', '/activities', { params: { oldest, newest } }); }

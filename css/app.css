@@ -844,3 +844,8 @@ nav button[hidden] { display: none; }
 .conn h3 { margin: 0 0 6px; font: 600 18px/1.25 var(--num); }
 .conn-steps { margin: 12px 0 14px; padding-left: 22px; display: grid; gap: 7px; }
 .linked svg { flex: none; }
+
+/* Geblokkeerd bij de inlogpoort. */
+.no-access { display: grid; gap: 14px; justify-items: start; padding-top: 18vh; }
+.no-access p { margin: 0; }
+.banner a:not(.btn), .login-one a:not(.btn) { color: inherit; }

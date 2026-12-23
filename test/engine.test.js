@@ -8,6 +8,8 @@ import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
+import { GATE_URL, isBlocked } from '../js/gate.js';
+import poort from '../worker/poort-worker.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
 // Klopt een controlegetal niet, dan komt geen enkele telefoon meer bij: draai tools/stamp.sh.
@@ -238,7 +240,7 @@ const setupRes = await inApp({ notes: [], extra: { setup: { step: 3 } }, act: as
 
 // De widget in een nagebootste Scriptable: inloggen, terugkomen, gegevens ophalen.
 const widgetText = await (await fetch('../widget/bergop-widget.js', { cache: 'no-store' })).text();
-async function runWidget({ store = {}, query = {}, inWidget = false, family = 'medium', reply = () => ({ json: [] }), choose = 0, param = null, opts } = {}) {
+async function runWidget({ store = {}, query = {}, inWidget = false, family = 'medium', reply = () => ({ json: [] }), choose = 0, param = null, opts, gate = '' } = {}) {
   const seen = { texts: [], alerts: [], opened: [], calls: [], url: null };
   const bag = () => new Proxy(function f() {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 1 : k in t ? t[k] : bag()), set: (t, k, v) => { t[k] = v; return true; }, apply: () => bag(), construct: () => bag() });
   const stack = () => ({ addStack: stack, addText: (s) => { seen.texts.push(s); return bag(); }, addSpacer() {}, addImage: bag, layoutVertically() {}, centerAlignContent() {}, bottomAlignContent() {}, setPadding() {}, presentMedium: async () => {} });
@@ -259,7 +261,7 @@ async function runWidget({ store = {}, query = {}, inWidget = false, family = 'm
     Color: Object.assign(function Color() {}, { white: () => ({}) }), LinearGradient: function LG() {}, Size: function Size() {}, Rect: function Rect() {}, Point: function Point() {}, Path: bag(), Font: bag(), DrawContext: bag(),
   };
   const mod = {};
-  new Function('module', ...Object.keys(g), widgetText)(mod, ...Object.values(g));
+  new Function('module', ...Object.keys(g), widgetText.replace(/const GATE = '.*';/, `const GATE = '${gate}';`))(mod, ...Object.values(g));
   await mod.exports(opts);
   return { ...seen, store };
 }
@@ -285,6 +287,60 @@ const wFixed = [
   await runWidget({ inWidget: true, opts: wOld, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => ({ status: 401, json: { error: 'x' } }) }),
   await runWidget({ ...wIn, reply: (u) => (/oldest=2000-01-01/.test(u) ? { json: [{ wipedAt: 5 }, { updatedAt: 9, settings: { eventDate: '2090-01-01' } }].map((x) => ({ description: JSON.stringify(x) })) } : { json: [] }) }),
 ];
+// De inlogpoort, met een nagebootst Cloudflare en intervals.icu.
+const G = 'https://poort.test';
+const wGate = (block) => (u, r) => (!u.startsWith(G) ? (/athlete\/0$/.test(u) ? { json: { id: 'i7', name: 'Merijn' } } : wReply(u)) : block ? { status: 403, json: { blocked: true } } : { json: /token/.test(u) ? { access_token: 'tok' } : { ok: JSON.parse(r.body).id === 'i7' } });
+const wTok = { 'bergop.intervals.token': 't' };
+const wG = {
+  login: await runWidget({ gate: G, store: { ...wLogin.store }, query: { code: 'c', state: wState }, reply: wGate(false) }),
+  loginNo: await runWidget({ gate: G, store: { ...wLogin.store }, query: { code: 'c', state: wState }, reply: wGate(true) }),
+  no: await runWidget({ gate: G, inWidget: true, store: { ...wTok }, reply: wGate(true) }),
+  down: await runWidget({ gate: G, inWidget: true, store: { ...wTok }, reply: (u, r) => { if (u.startsWith(G)) throw new Error('weg'); return wGate(false)(u, r); } }),
+};
+wG.later = await runWidget({ gate: G, inWidget: true, store: { ...wG.no.store }, reply: wGate(true) });
+async function gateApp(answer) {
+  return inApp({ notes: [], act: async ({ doc, w }) => {
+    const seen = []; const real = w.fetch;
+    w.fetch = async (u, o) => { if (String(u).startsWith(G)) { seen.push(JSON.parse(o.body)); return answer(); } if (/disconnect/.test(u)) seen.push(o.method); return real(u, o); };
+    sessionStorage.setItem('bergop.gatetest', G);
+    await w.kbm.loadData(); await new Promise((r) => { setTimeout(r, 300); });
+    const info = /houdt bij wie/.test(doc().body.textContent);
+    [...doc().querySelectorAll('.banner button')].find((b) => b.textContent === 'Oké')?.click();
+    return { seen, info, after: /houdt bij wie/.test(doc().body.textContent), text: doc().body.textContent, stored: localStorage.getItem('kbm.v1') };
+  } });
+}
+const gApp = {
+  ok: await gateApp(() => new Response('{"ok":true}')), no: await gateApp(() => new Response('{"blocked":true}', { status: 403 })),
+  down: await gateApp(() => { throw new TypeError('Failed to fetch'); }), odd: await gateApp(() => new Response('<h1>403</h1>', { status: 403 })),
+};
+// De Worker zelf.
+async function runPoort() {
+  const kv = new Map(); const out = []; const r = {}; let athlete = { id: 'i7', name: 'Merijn' };
+  const env = { CLIENT_SECRET: 'geheim', LIJST: { get: async (k) => kv.get(k) ?? null, put: async (k, v, o) => { kv.set(k, v); r.ttl = o.expirationTtl; } } };
+  const call = async (path, body, { origin = 'https://bergop.cc', e = env, method = 'POST' } = {}) => {
+    const res = await poort.fetch({ method, url: G + path, headers: new Headers(origin ? { 'X-O': origin } : {}), json: async () => JSON.parse(JSON.stringify(body)) }, e);
+    return { status: res.status, body: await res.json().catch(() => null), cors: res.headers.get('Access-Control-Allow-Origin') };
+  };
+  const get = Headers.prototype.get; Headers.prototype.get = function g(k) { return get.call(this, k === 'Origin' ? 'X-O' : k); }; // Origin mag je in een browser niet zelf zetten
+  const real = window.fetch;
+  window.fetch = async (u, o) => { out.push([String(u), o]); return new Response(JSON.stringify({ access_token: 'tok', athlete })); };
+  try {
+    const body = { code: 'c', code_verifier: 'v', redirect_uri: 'https://bergop.cc/' };
+    r.app = await call('/check', { id: 'i7', name: ' Mer\nijn ' }); r.kvApp = JSON.parse(kv.get('gebruiker:i7'));
+    r.login = await call('/token', body); r.sent = new URLSearchParams(out[0][1].body);
+    await call('/check', { id: 'i7', name: 'Iemand anders' }); r.kv = JSON.parse(kv.get('gebruiker:i7'));
+    r.badBack = await call('/token', { ...body, redirect_uri: 'https://elders.nl/' });
+    r.badId = await call('/check', { id: 'blok:i7' }); r.foreign = await call('/check', { id: 'i7' }, { origin: 'https://elders.nl' });
+    r.widget = await call('/check', { id: 'i7' }, { origin: '' }); r.noKv = await call('/check', { id: 'i7' }, { e: {} });
+    r.options = await call('/check', null, { method: 'OPTIONS' });
+    kv.set('blok:i8', ''); athlete = { id: 'i8', name: 'X' }; out.length = 0;
+    r.blockedLogin = await call('/token', body); r.revoked = out.some(([u, o]) => /disconnect-app/.test(u) && o.method === 'DELETE');
+    r.blockedCheck = await call('/check', { id: 'i8', name: 'X' }); r.noted = kv.has('gebruiker:i8');
+    kv.delete('blok:i8'); r.back = await call('/check', { id: 'i8', name: 'X' });
+  } finally { window.fetch = real; Headers.prototype.get = get; }
+  return r;
+}
+const wk = await runPoort();
 // De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
@@ -752,6 +808,40 @@ await at('inloggen: verkeerde state of geweigerd geeft een fout, geen token', as
   eq((await finishLogin({ loc: fakeLoc('?code=c&state=anders'), store, fetchFn: never, clean: false })).error, 'state');
   eq((await finishLogin({ loc: fakeLoc('?error=access_denied'), store, fetchFn: never, clean: false })).error, 'denied');
   eq(await finishLogin({ loc: fakeLoc(''), store, fetchFn: never, clean: false }), null);
+});
+
+await at('poort: inloggen gaat erlangs, geblokkeerd en storing geven elk een eigen melding', async () => {
+  const run = async (answer) => { const store = memStore(); store.setItem('kbm.oauth', JSON.stringify({ state: 's', verifier: 'v' })); return finishLogin({ loc: fakeLoc('?code=c&state=s'), store, fetchFn: answer, clean: false, gate: G }); };
+  let url = null;
+  eq((await run(async (u, o) => { url = u; eq(JSON.parse(o.body).code_verifier, 'v'); return new Response('{"access_token":"tok","athlete":{"id":"i7"}}'); })).token, 'tok'); eq(url, `${G}/token`);
+  eq((await run(async () => new Response('{"blocked":true}', { status: 403 }))).error, 'blocked');
+  eq((await run(async () => { throw new TypeError('weg'); })).error, 'gate'); eq((await run(async () => new Response('x', { status: 500 }))).error, 'gate');
+  eq((await run(async () => new Response('{}', { status: 502 }))).error, 'token');
+  eq(await isBlocked('i7', 'M', { gate: G, fetchFn: async () => new Response('nee', { status: 403 }) }), false, 'alleen een duidelijk nee telt');
+});
+
+t('poort: de app meldt zich, werkt door bij storing en gaat dicht na een blokkade', () => {
+  for (const k of ['ok', 'down', 'odd']) { const a = gApp[k]; eq(JSON.stringify(a.seen), '[{"id":"i1","name":"T"}]', k); ok(a.info && !a.after && /"apiToken":"nep"/.test(a.stored), k); }
+  const n = gApp.no; ok(/Geen toegang/.test(n.text) && n.seen.includes('DELETE') && n.stored === null, JSON.stringify(n.seen));
+});
+
+t('poort: de widget gaat mee en blijft dicht na een blokkade', () => {
+  eq(wG.login.store['bergop.intervals.token'], 'tok'); ok(wG.login.calls.every((c) => !/oauth\/token/.test(c.url)) && wG.login.store['bergop.checked'], 'via de poort');
+  ok(!('bergop.intervals.token' in wG.loginNo.store) && /geen toegang/.test(wG.loginNo.alerts[0]), wG.loginNo.alerts.join());
+  for (const w of [wG.no, wG.later]) ok(w.texts.some((x) => /geen toegang/.test(x)) && !('bergop.intervals.token' in w.store), w.texts.join('|'));
+  eq(wG.later.calls.length, 0); ok(!wG.down.texts.some((x) => /geen toegang/.test(x)) && 'bergop.intervals.token' in wG.down.store, 'storing');
+});
+
+t('poort: de Worker houdt bij wie er is, en houdt geblokkeerde accounts tegen', () => {
+  eq(wk.app.status, 200); eq(wk.kvApp.naam, 'Mer ijn'); eq(wk.kvApp.bron, 'app'); eq(wk.ttl, 31536000);
+  eq(wk.login.body.access_token, 'tok'); eq(wk.sent.get('client_secret'), 'geheim'); eq(wk.sent.get('code_verifier'), 'v'); ok(!JSON.stringify(wk.login.body).includes('geheim'), 'geheim blijft binnen');
+  eq(wk.kv.naam, 'Merijn', 'naam van intervals.icu wint'); eq(wk.kv.bron, 'inlog'); ok(!JSON.stringify(wk.kv).includes('tok'), 'toegang niet bewaard');
+  eq([wk.badBack, wk.badId, wk.foreign, wk.widget, wk.noKv, wk.options].map((x) => x.status).join(), '400,400,403,200,500,204'); eq(wk.foreign.cors, 'https://bergop.cc');
+  ok(wk.blockedLogin.status === 403 && wk.blockedLogin.body.blocked && !wk.blockedLogin.body.access_token && wk.revoked, 'inloggen'); ok(wk.blockedCheck.body.blocked && !wk.noted, 'openen'); eq(wk.back.status, 200);
+});
+
+t('poort: app, widget en beveiligingsregel noemen hetzelfde adres', () => {
+  eq(widgetText.match(/const GATE = '(.*)';/)[1], GATE_URL); ok(!GATE_URL || (/^https:\/\/[^/]+$/.test(GATE_URL) && indexText.includes(`https://intervals.icu ${GATE_URL};`)), GATE_URL);
 });
 
 t('Horn-test: drie keer bij Kitzbühel, in gewone weken, ruim voor de tocht', () => {

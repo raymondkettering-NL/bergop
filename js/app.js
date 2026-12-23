@@ -7,6 +7,7 @@ import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
+import { gateUrl, isBlocked } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
@@ -371,6 +372,7 @@ async function loadData() {
   for (const w of data.wellness) wellBy[w.id] = w;
   if (!data.error) { runAnalysis(); runReviews(); if (updateFit()) save(); autoSync(); }
   render();
+  if (!data.error) checkGate();
 }
 
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
@@ -796,14 +798,32 @@ function toLanding() {
 }
 
 // Dit apparaat vergeet alles: inlog, plan en instellingen. Daarna sta je weer op de landingspagina.
-function forgetDevice() {
+function clearDevice() {
   signedOut = true;
   clearTimeout(pushTimer);
   try {
     localStorage.removeItem(STORE);
     for (const k of ['bergop.landed', 'kbm.wizStep']) sessionStorage.removeItem(k);
   } catch { /* privémodus */ }
-  toLanding();
+}
+function forgetDevice() { clearDevice(); toLanding(); }
+
+// De inlogpoort: hoogstens één keer per uur vragen of dit account nog mag. Is de poort er even niet,
+// dan verandert er niets.
+let gateAt = 0;
+async function checkGate() {
+  if (!gateUrl() || state.demo || !hasLink() || !data.athlete?.id || Date.now() - gateAt < 3600e3) return;
+  gateAt = Date.now();
+  if (!await isBlocked(data.athlete.id, data.athlete.name) || signedOut) return;
+  if (pushTimer) { clearTimeout(pushTimer); await pushState(); } // je plan blijft in je eigen account
+  const real = new IntervalsApi(state.apiToken);
+  clearDevice();
+  await real.disconnect().catch(() => {});
+  document.body.replaceChildren(h('main', { class: 'no-access' },
+    h('h1', {}, 'Geen toegang'),
+    h('p', { role: 'alert' }, LOGIN_FAIL.blocked),
+    h('p', { class: 'muted' }, 'Je bent uitgelogd. Je plan en je trainingen staan nog in je eigen intervals.icu-account.'),
+    h('button', { class: 'btn', onclick: toLanding }, 'Naar het begin')));
 }
 
 // Uitloggen: je plan blijft in je intervals.icu-account en komt terug als je weer inlogt.
@@ -948,6 +968,7 @@ function banner() {
       h('p', {}, `Demo met verzonnen ritten. Vandaag is ${dateFull(state.demoToday)}. ${otherPlan() ? 'Je' : 'Probeer een drukke week of "weinig tijd"; je'} instellingen staan vast.`),
       h('button', { class: 'btn primary', onclick: stopDemo }, 'Start je eigen plan')));
   } else if (state.settings.example && hasGoal()) items.push(h('p', { class: 'banner demo' }, 'Je kijkt naar een voorbeelddoel. Kies je eigen tocht bij Instellen, onder Doel.'));
+  items.push(gateBanner());
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
   if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
   if (!state.demo && state.keyGone) {
@@ -2602,6 +2623,8 @@ const LOGIN_FAIL = {
   state: 'Het inloggen is verlopen. Probeer het nog een keer.',
   token: 'intervals.icu gaf geen toegang. Probeer het nog een keer.',
   network: 'intervals.icu is niet bereikbaar. Controleer je internet en probeer het zo nog eens.',
+  gate: 'Inloggen bij Bergop lukt nu even niet. Controleer je internet en probeer het later nog een keer.',
+  blocked: 'Dit account heeft geen toegang tot Bergop. Denk je dat dit niet klopt? Vraag het de maker.',
   failed: 'Inloggen bij intervals.icu lukte niet. Probeer het nog een keer.',
 };
 
@@ -2613,9 +2636,20 @@ async function loginReturn() {
   if (step != null) { wiz = { step: +step }; renderWizard(); } else { tab = 'instellingen'; setPage = 'link'; }
   if (r.error) { linkMsg = { text: LOGIN_FAIL[r.error] || LOGIN_FAIL.failed, bad: true }; render(); renderWizard(); return false; }
   const ok = await linkWith(r.token);
+  if (ok) gateInfoSeen(); // stond al bij de inlogknop
   if (ok && !wiz) { tab = 'vandaag'; toast(linkMsg.text); render(); }
   renderWizard();
   return ok;
+}
+
+// Wie al was ingelogd toen de poort kwam, leest één keer wat er wordt bijgehouden.
+const GATE_INFO = 'bergop.gateInfo';
+function gateInfoSeen() { try { localStorage.setItem(GATE_INFO, '1'); } catch { /* privémodus */ } }
+function gateBanner() {
+  if (!gateUrl() || state.demo || !hasLink() || localStorage.getItem(GATE_INFO)) return null;
+  return h('div', { class: 'banner demo-bar', role: 'status' },
+    h('p', {}, 'Nieuw: Bergop houdt bij wie de app gebruikt. Alleen je naam en accountnummer van intervals.icu, en wanneer je de app voor het eerst en het laatst gebruikte. ', h('a', { href: 'privacy.html' }, 'Meer over privacy')),
+    h('button', { class: 'btn', onclick: () => { gateInfoSeen(); render(); } }, 'Oké'));
 }
 
 function login() {
@@ -2732,7 +2766,8 @@ function partLink() {
     h('div', { class: 'login-one' },
       h('button', { class: 'btn primary big', onclick: login }, 'Inloggen met intervals.icu'),
       h('p', { class: 'muted small' }, 'Nog geen account? Op de inlogpagina maak je er gratis een. Na het inloggen laat de app zien hoe je je Garmin, Wahoo of trainerapp koppelt.'),
-      h('p', { class: 'muted small' }, 'Je geeft de app toegang tot je activiteiten, herstel en kalender. Intrekken kan altijd, op intervals.icu bij Settings.')),
+      h('p', { class: 'muted small' }, 'Je geeft de app toegang tot je activiteiten, herstel en kalender. Intrekken kan altijd, op intervals.icu bij Settings.'),
+      gateUrl() ? h('p', { class: 'muted small' }, 'De maker van Bergop ziet je naam en accountnummer van intervals.icu, en wanneer je de app voor het eerst en het laatst gebruikte. ', h('a', { href: 'privacy.html' }, 'Meer over privacy')) : null),
     msg,
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn', onclick: () => { if (!hasGoal()) { useExample(); toast('Demo staat aan, met een voorbeelddoel'); return; } state.demo = true; save(); loadData(); toast('Demo staat aan'); } }, 'Eerst de demo')),

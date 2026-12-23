@@ -23,6 +23,12 @@ const REDIRECT = 'https://bergop.cc/widget/';
 const TOKEN = 'bergop.intervals.token';
 const PENDING = 'bergop.intervals.login'; // { state, verifier } tijdens het inloggen
 const GOAL = 'bergop.goal'; // { date, name }, voor als er geen internet is
+// De inlogpoort, gelijk aan GATE_URL in js/gate.js. Leeg = geen poort.
+const GATE = '';
+const ACCOUNT = 'bergop.account'; // { id, name } van intervals.icu, voor de poort
+const CHECKED = 'bergop.checked'; // wanneer de poort voor het laatst "ja" zei
+const BLOCKED = 'bergop.blocked';
+const NO_ACCESS = 'Dit account heeft geen toegang tot Bergop.';
 const OLD_KEY = 'bergop.intervals.key'; // API-sleutel van oudere versies
 const C = {
   bgTop: new Color('#0e1b22'), bgBottom: new Color('#15303a'),
@@ -128,22 +134,58 @@ async function finishLogin() {
   if (q.error) return q.error === 'access_denied' ? 'Je hebt geen toestemming gegeven.' : 'intervals.icu gaf een fout.';
   if (!saved || saved.state !== q.state) return 'Het inloggen is verlopen.';
   try {
-    const r = new Request('https://intervals.icu/api/oauth/token');
-    r.method = 'POST';
-    r.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
-    r.body = form({ grant_type: 'authorization_code', client_id: CLIENT_ID, code: q.code, redirect_uri: REDIRECT, code_verifier: saved.verifier });
-    const j = await r.loadJSON();
-    if (!j || !j.access_token) return 'intervals.icu gaf geen toegang.';
+    let j;
+    if (GATE) {
+      const g = await askGate('/token', { code: q.code, redirect_uri: REDIRECT, code_verifier: saved.verifier });
+      if (g.blocked) return NO_ACCESS;
+      j = g.json;
+    } else {
+      const r = new Request('https://intervals.icu/api/oauth/token');
+      r.method = 'POST';
+      r.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      r.body = form({ grant_type: 'authorization_code', client_id: CLIENT_ID, code: q.code, redirect_uri: REDIRECT, code_verifier: saved.verifier });
+      j = await r.loadJSON();
+    }
+    if (!j || !j.access_token) return GATE ? 'Inloggen lukt nu even niet. Probeer het later nog een keer.' : 'intervals.icu gaf geen toegang.';
     Keychain.set(TOKEN, j.access_token);
+    for (const k of [ACCOUNT, CHECKED, BLOCKED]) if (Keychain.contains(k)) Keychain.remove(k); // misschien een ander account
     if (Keychain.contains(OLD_KEY)) Keychain.remove(OLD_KEY); // de oude sleutel is niet meer nodig
     return null;
   } catch (e) {
-    return 'intervals.icu is niet bereikbaar.';
+    return GATE ? 'Inloggen lukt nu even niet. Controleer je internet.' : 'intervals.icu is niet bereikbaar.';
   }
 }
 
+async function askGate(path, body) {
+  const r = new Request(GATE + path);
+  r.method = 'POST';
+  r.headers = { 'Content-Type': 'application/json' };
+  r.body = JSON.stringify(body);
+  r.timeoutInterval = 10;
+  const json = await r.loadJSON();
+  return { json, blocked: !!r.response && r.response.statusCode === 403 && !!json && json.blocked === true };
+}
+
+// Vraagt de poort hoogstens eens per zes uur of dit account nog mag. Alleen een duidelijk "nee" telt:
+// is de poort er even niet, dan werkt de widget gewoon door.
+async function mayUse(key) {
+  if (!GATE) return true;
+  if (Keychain.contains(CHECKED) && Date.now() - Number(Keychain.get(CHECKED)) < 6 * 36e5) return true;
+  try {
+    if (!Keychain.contains(ACCOUNT)) {
+      const a = await get('', key);
+      Keychain.set(ACCOUNT, JSON.stringify({ id: a.id, name: a.name || '' }));
+    }
+    const g = await askGate('/check', JSON.parse(Keychain.get(ACCOUNT)));
+    if (!g.blocked) { if (g.json && g.json.ok) Keychain.set(CHECKED, String(Date.now())); return true; }
+  } catch (e) { return true; }
+  for (const k of [TOKEN, GOAL, ACCOUNT, CHECKED]) if (Keychain.contains(k)) Keychain.remove(k);
+  Keychain.set(BLOCKED, '1');
+  return false;
+}
+
 async function get(path, key) {
-  const r = new Request(`https://intervals.icu/api/v1/athlete/0/${path}`);
+  const r = new Request(`https://intervals.icu/api/v1/athlete/0${path ? `/${path}` : ''}`);
   r.headers = { Authorization: `Bearer ${key}` };
   const j = await r.loadJSON();
   const code = r.response ? r.response.statusCode : 200;
@@ -247,7 +289,9 @@ const NEED_LOGIN = { error: 'Tik hier om in te loggen met intervals.icu.', login
 
 async function load() {
   const key = Keychain.contains(TOKEN) ? Keychain.get(TOKEN) : null;
-  if (!key) return NEED_LOGIN;
+  const blocked = { error: NO_ACCESS, login: true, blocked: true };
+  if (!key) return Keychain.contains(BLOCKED) ? blocked : NEED_LOGIN;
+  if (!await mayUse(key)) return blocked;
   await loadGoal(key);
   const now = new Date();
   const from = ymd(now);
@@ -477,7 +521,7 @@ async function main(opts = {}) {
   if (!config.runsInWidget) {
     const problem = await finishLogin();
     if (!problem) data = await load();
-    if (problem || data.login) { await askLogin(problem); Script.complete(); return; }
+    if (problem || data.login) { await askLogin(problem || (data.blocked ? NO_ACCESS : null)); Script.complete(); return; }
   } else data = await load();
   const widget = fam.startsWith('accessory') ? lock(data, fam) : home(data, fam);
   widget.url = data.login ? URLScheme.forRunningScript() : tapUrl(); // zonder inlog: tikken opent het script, dat om inloggen vraagt

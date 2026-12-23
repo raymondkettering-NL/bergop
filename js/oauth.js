@@ -1,6 +1,8 @@
-// Inloggen met intervals.icu (OAuth met PKCE). Geen geheim en geen server nodig:
-// de browser maakt een eenmalige code, intervals.icu ruilt die om voor een toegangssleutel.
-// Die blijft alleen op dit apparaat.
+// Inloggen met intervals.icu (OAuth met PKCE). De browser maakt een eenmalige code en ruilt die om
+// voor een toegangssleutel, die alleen op dit apparaat blijft. Dat omruilen gaat via de inlogpoort
+// (js/gate.js), of rechtstreeks bij intervals.icu als er geen poort is ingesteld.
+
+import { gateUrl, gatePost, saysBlocked } from './gate.js';
 
 // Client-id van de app bij intervals.icu (intervals.icu/settings/apps).
 export const CLIENT_ID = '2693'; // Bergop, goedgekeurd door intervals.icu op 2026-12-22
@@ -50,7 +52,7 @@ export async function startLogin() {
 
 // Na terugkomst van intervals.icu: null als er niets te doen is, anders
 // { token, athlete } of { error }. Haalt de code altijd uit de adresbalk.
-export async function finishLogin({ loc = location, store = sessionStorage, fetchFn = fetch, clean = true } = {}) {
+export async function finishLogin({ loc = location, store = sessionStorage, fetchFn = fetch, clean = true, gate = gateUrl() } = {}) {
   const q = new URLSearchParams(loc.search);
   if (!q.has('code') && !q.has('error')) return null;
   if (clean) history.replaceState(null, '', redirectUri(loc) + loc.hash);
@@ -60,7 +62,7 @@ export async function finishLogin({ loc = location, store = sessionStorage, fetc
   if (q.has('error')) return { error: q.get('error') === 'access_denied' ? 'denied' : 'failed' };
   if (!saved || saved.state !== q.get('state')) return { error: 'state' };
   try {
-    const res = await fetchFn(TOKEN, {
+    const res = gate ? await gatePost('/token', { code: q.get('code'), redirect_uri: redirectUri(loc), code_verifier: saved.verifier }, { gate, fetchFn }) : await fetchFn(TOKEN, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -68,11 +70,12 @@ export async function finishLogin({ loc = location, store = sessionStorage, fetc
         redirect_uri: redirectUri(loc), code_verifier: saved.verifier,
       }).toString(),
     });
-    if (!res.ok) return { error: 'token' };
+    if (gate && await saysBlocked(res)) return { error: 'blocked' };
+    if (!res.ok) return { error: gate && res.status !== 502 ? 'gate' : 'token' };
     const j = await res.json();
     if (!j?.access_token) return { error: 'token' };
     return { token: j.access_token, athlete: j.athlete || null };
   } catch {
-    return { error: 'network' };
+    return { error: gate ? 'gate' : 'network' };
   }
 }
