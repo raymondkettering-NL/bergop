@@ -2015,7 +2015,7 @@ function longerBlock(day) {
       h('button', { type: 'button', class: 'btn', onclick: () => shorterAgain(day.date, { ...spec, min: was, more: spec.min }) }, `Terug naar ${fmtHours(was)}`));
   }
   if (!more || (rugOn(today())?.value ?? 0) >= 4) return null;
-  return h('div', { class: 'longer' }, h('p', {}, h('b', {}, 'Als het kan: deze langer.'), ` ${fmtHours(spec.min)} past binnen je weekuren. Heb je een keer meer tijd, dan is ${fmtHours(more)} beter voor ${trainsFor(run ? 'Run' : 'Ride', day.date)}.`),
+  return h('div', { class: 'longer' }, h('p', {}, h('b', {}, 'Als het kan: deze langer.'), ` ${fmtHours(spec.min)} past binnen je weekuren. Heb je een keer meer tijd, dan is ${fmtHours(more)} beter voor je ${midGoals(state.settings).some((m) => m.date >= day.date && midPlace(state.settings, m.date) !== 'niet') ? 'doelen' : 'doel'}.`),
     h('button', { type: 'button', class: 'btn', onclick: () => change(day.date, { ride: { ...spec, min: more, was: spec.min } }, `${run ? 'Lange duurloop' : 'Lange rit'} langer gemaakt: ${fmtHours(more)} in plaats van ${fmtHours(spec.min)}`) }, `Maak er ${fmtHours(more)} van`));
 }
 async function shorterAgain(date, spec) {

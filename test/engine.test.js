@@ -130,6 +130,11 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   const box = () => doc().querySelector('.longer'); const r = { start: spec(), offer: box().textContent };
   box().querySelector('button').click(); await wait(); r.longer = spec(); r.undo = box().textContent;
   box().querySelector('button').click(); await wait(); r.back = spec();
+  // Zonder tussendoel is het één doel.
+  const mids = w.kbm.state.settings.mids; w.kbm.state.settings.mids = [];
+  doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=week]').click();
+  for (let i = 0; i < 7 && !box(); i++) doc().querySelectorAll('.day-h')[i].click();
+  r.one = box()?.textContent || 'geen aanbod'; w.kbm.state.settings.mids = mids;
   w.kbm.state.settings.injury = { on: true, kind: 'knie' }; w.kbm.state.checkins[localToday()] = { rug: 8 };
   doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=week]').click();
   for (const b of [...doc().querySelectorAll('.day-h')].keys()) doc().querySelectorAll('.day-h')[b].click();
@@ -960,7 +965,7 @@ t('Uren: geen enkele week gaat over je opgegeven tijd, met een langere rit voor 
 });
 
 t('Uren: de lange rit langer maken en weer terug', () => {
-  ok(/Als het kan: deze langer/.test(longRes.offer), longRes.offer); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
+  ok(/Als het kan: deze langer.*beter voor je doelen\./.test(longRes.offer), longRes.offer); ok(/beter voor je doel\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
   ok(/Terug naar/.test(longRes.undo), longRes.undo); eq([longRes.back.min, longRes.back.more].join(), [longRes.start.min, longRes.start.more].join()); eq(longRes.hurt, false, 'niet bij een blessure');
 });
 
