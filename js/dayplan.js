@@ -1,4 +1,4 @@
-// Het dagplan: hoe laat je ongeveer waar bent, met welk vermogen, en hoeveel je eet.
+// De tochtkaart: hoe laat je ongeveer waar bent, met welk vermogen, en hoeveel je eet.
 // Een rekenmodel, geen voorspelling: per stukje weg de snelheid die bij je vermogen, gewicht en de
 // helling hoort. Zonder wind, en in een tocht deels in groepjes. Daarom altijd een marge: snel, midden en traag.
 // Getoetst aan de uitslag van Kitzbühel 2026 (events.racetime.pro, 1.164 finishers): de middelste reed er

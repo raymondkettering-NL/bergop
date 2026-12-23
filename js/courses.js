@@ -1,4 +1,4 @@
-// Het parcours van tochten waarvoor Bergop een dagplan maakt.
+// Het parcours van tochten waarvoor Bergop een tochtkaart maakt.
 // prof: het hoogteprofiel als "stap hoogte": stappen van 100 meter vanaf het vorige punt, hoogte in meters.
 // Vereenvoudigd uit de GPX van de organisatie (opgezocht op 23 december 2026):
 // - Kitzbühel: echtsteil.at/strecke.html, de route van 2027.

@@ -118,7 +118,7 @@ Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg d
 2. Draai `sh tools/stamp.sh`. Dat zet in `sw.js` van elk app-bestand een controlegetal. GitHub bewaart bestanden tot tien minuten, dus vlak na het publiceren kan een telefoon oude en nieuwe bestanden door elkaar krijgen. Klopt een getal niet, dan houdt de app de oude versie en probeert hij het later opnieuw.
 3. Open `test/index.html`: een test controleert het nummer en de controlegetallen.
 
-## Het dagplan
+## De tochtkaart
 
 Voor de Kitzbüheler Radmarathon en alle afstanden van de Amstel Gold Race toerversie rekent Bergop uit hoe laat je ongeveer waar bent, of je de tijdslimieten haalt, welk tempo daarbij hoort en wat je eet. De parcoursen staan in `js/courses.js`, het rekenmodel in `js/dayplan.js`.
 

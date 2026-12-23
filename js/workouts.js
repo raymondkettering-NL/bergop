@@ -237,7 +237,7 @@ const LIB = {
     if (!withTempo) {
       return ride({
         key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec,
-        name: `Lange rit ${fmtHours(min)}`, notes,
+        name: `Lange rit ${inName(min)}`, notes,
         blocks: [WU(15, 50, 65), { title: 'Duur Z2', steps: [{ m: min - 25, p: 65 }] }, CD(10, 50)],
       });
     }
@@ -247,7 +247,7 @@ const LIB = {
     const b = Math.max(5, rest - a);
     return ride({
       key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec,
-      name: `Lange rit ${fmtHours(min)} met tempo`, notes: [...notes, NOTE_CLIMB],
+      name: `Lange rit ${inName(min)} met tempo`, notes: [...notes, NOTE_CLIMB],
       blocks: [
         WU(15, 50, 65),
         { title: 'Duur Z2', steps: [{ m: a, p: 65 }] },
@@ -340,7 +340,7 @@ const RUN = {
     if (mp) notes.push(`De laatste ${mp} minuten voor het uitlopen op wedstrijdtempo: zo leer je lopen op vermoeide benen.`);
     if (min >= 75) notes.push('Oefen meteen je eten en drinken: 30 tot 60 g koolhydraten per uur, wat je straks ook neemt.');
     return runSession({
-      key: 'runlong', kind: 'long', spec, notes, name: `Lange duurloop ${fmtHours(min)}`,
+      key: 'runlong', kind: 'long', spec, notes, name: `Lange duurloop ${inName(min)}`,
       blocks: [IN(10), { title: 'Duurloop', steps: [{ m: min - 15 - mp, p: 70 }] },
         ...(mp ? [{ title: 'Wedstrijdtempo', steps: [{ m: mp, p: spec.rp || 84 }] }] : []), OUT(5)],
     });
@@ -427,10 +427,13 @@ export function make(spec) {
   return f(spec);
 }
 
+// In namen blijft 45' staan: daaraan herkent je kalender een training.
+const inName = (min) => (min < 60 ? `${Math.round(min)}'` : fmtHours(min));
+
 export function fmtHours(min) {
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
-  if (!h) return `${m}'`;
+  if (!h) return `${m} min`;
   return m ? `${h}u${String(m).padStart(2, '0')}` : `${h}u`;
 }
 

@@ -51,3 +51,13 @@ export function easeLine(level, pain, pick) {
 
 // Goed hersteld? Zeg het in woorden, de cijfers staan eronder.
 export const freshLine = (hrvOk, sleepOk) => (hrvOk && sleepOk ? 'Goed geslapen en goed hersteld. ' : hrvOk ? 'Je bent goed hersteld. ' : sleepOk ? 'Goed geslapen. ' : '');
+
+// Je laatste training viel zwaar uit: wat betekent dat voor vandaag? kind: de training van vandaag, leeg bij rust.
+// eased: de coach vraagt al om rust, dan hoeft het hier niet nog een keer.
+export function afterHeavy({ kind, eased = false }) {
+  if (eased) return '';
+  if (!kind) return 'Vandaag is een rustdag, dat komt goed uit.';
+  if (kind === 'quality' || kind === 'test') return 'Vandaag staat er weer iets zwaars: begin beheerst en voel hoe het gaat.';
+  if (kind === 'long' || kind === 'event') return 'Begin vandaag extra rustig.';
+  return 'Vandaag blijft rustig, dat past.';
+}

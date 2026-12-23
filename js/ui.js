@@ -36,30 +36,50 @@ function append(el, kids) {
 
 export const num = (x, dec = 0) => (x == null || Number.isNaN(x) ? '–' : x.toFixed(dec).replace('.', ','));
 
-// Lijngrafiek. series: [{ name, color, values: [getal|null] }]
-export function lineChart(series, { labels = [], height = 150, zeroLine = false } = {}) {
+// Ronde streepjes voor een as: stappen van 1, 2 of 5 (keer tien), hooguit vijf stuks.
+export function niceTicks(lo, hi, minStep = 1) {
+  const raw = Math.max((hi - lo) / 4, minStep * 0.999);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((k) => k * mag).find((x) => x >= raw * 0.999);
+  const at = (k) => Math.round(k * step * 1000) / 1000;
+  const from = Math.floor(lo / step + 1e-9); let to = Math.ceil(hi / step - 1e-9);
+  if (to <= from) to = from + 1;
+  return Array.from({ length: to - from + 1 }, (_, i) => at(from + i));
+}
+
+// Lijngrafiek. series: [{ name, color, values: [getal|null] }], labels: een datum per punt.
+// name: waar de grafiek over gaat, voor wie hem laat voorlezen.
+export function lineChart(series, { labels = [], height = 160, zeroLine = false, dec = 0, name = '' } = {}) {
   const W = 340;
   const H = height;
-  const pl = 30; const pr = 6; const pt = 8; const pb = 18;
+  const pl = 34; const pr = 6; const pt = 8; const pb = 22;
   const n = Math.max(...series.map((x) => x.values.length));
   const vals = series.flatMap((x) => x.values).filter((v) => v != null);
   if (!vals.length || n < 2) return h('p', { class: 'muted' }, 'Nog te weinig data.');
   let lo = Math.min(...vals); let hi = Math.max(...vals);
   if (zeroLine) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
-  if (hi - lo < 1) { hi += 1; lo -= 1; }
-  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  if (hi - lo < 1) { const mid = (hi + lo) / 2; lo = mid - 0.5; hi = mid + 0.5; }
+  const ticks = niceTicks(lo, hi, dec ? 0.5 : 1);
+  lo = ticks[0]; hi = ticks[ticks.length - 1];
   const x = (i) => pl + (i * (W - pl - pr)) / (n - 1);
   const y = (v) => pt + ((hi - v) * (H - pt - pb)) / (hi - lo);
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img' });
-  for (let k = 0; k <= 3; k++) {
-    const v = lo + ((hi - lo) * k) / 3;
-    svg.append(s('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), class: 'grid' }));
-    svg.append(s('text', { x: pl - 4, y: y(v) + 3, class: 'axis', 'text-anchor': 'end' }, String(Math.round(v))));
+  // Voorgelezen: de laatste stand van elke lijn, en waar hij vandaan komt.
+  const said = series.map((ser) => {
+    const known = ser.values.map((v, i) => [v, i]).filter(([v]) => v != null);
+    if (!known.length) return null;
+    const [a, ai] = known[0]; const [b] = known[known.length - 1];
+    const way = Number(num(b, dec).replace(',', '.')) - Number(num(a, dec).replace(',', '.'));
+    return `${ser.name} ${num(b, dec)}, ${known.length < 2 || !way ? 'gelijk gebleven' : `${way > 0 ? 'gestegen' : 'gedaald'} van ${num(a, dec)}${labels[ai] ? ` op ${labels[ai]}` : ''}`}`;
+  }).filter(Boolean).join('; ');
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `${name ? `${name}: ` : ''}${said}.` });
+  for (const v of ticks) {
+    svg.append(s('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), class: zeroLine && v === 0 ? 'zero' : 'grid' }));
+    svg.append(s('text', { x: pl - 5, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, num(v, dec)));
   }
-  if (zeroLine) svg.append(s('line', { x1: pl, x2: W - pr, y1: y(0), y2: y(0), class: 'zero' }));
-  const step = Math.ceil(labels.length / 4);
-  labels.forEach((l, i) => {
-    if (l && i % step === 0) svg.append(s('text', { x: x(i), y: H - 4, class: 'axis', 'text-anchor': 'middle' }, l));
+  // Vier vaste datums: begin, twee ertussen, en vandaag.
+  if (labels.length) [0, 1, 2, 3].forEach((k) => {
+    const i = Math.round((k * (n - 1)) / 3);
+    svg.append(s('text', { x: x(i), y: H - 5, class: 'axis', 'text-anchor': k === 0 ? 'start' : k === 3 ? 'end' : 'middle' }, labels[i] || ''));
   });
   for (const ser of series) {
     let d = '';
@@ -74,22 +94,25 @@ export function lineChart(series, { labels = [], height = 150, zeroLine = false 
 }
 
 // Staafgrafiek gepland tegenover gedaan. items: [{ label, plan, done }]
-export function barChart(items, { height = 150, unit = '', planned = true } = {}) {
-  const W = 340; const H = height; const pl = 30; const pr = 6; const pt = 8; const pb = 18;
-  const hi = Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0])) * 1.1;
+export function barChart(items, { height = 160, unit = '', planned = true, name = '' } = {}) {
+  const W = 340; const H = height; const pl = 34; const pr = 6; const pt = 8; const pb = 22;
+  const ticks = niceTicks(0, Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0])));
+  const hi = ticks[ticks.length - 1];
   const bw = (W - pl - pr) / items.length;
   const y = (v) => pt + ((hi - v) * (H - pt - pb)) / hi;
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img' });
-  for (let k = 0; k <= 3; k++) {
-    const v = (hi * k) / 3;
+  const say = (v) => `${num(v || 0, 1)}${unit === 'u' ? ' uur' : unit}`;
+  const last = items[items.length - 1]; const before = items[items.length - 2];
+  const said = `deze week ${say(last.done)}${planned ? ` van ${say(last.plan)} gepland` : ''}${before ? `, de week ervoor ${say(before.done)}${planned ? ` van ${say(before.plan)}` : ''}` : ''}`;
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `${name ? `${name}: ` : ''}${said}.` });
+  for (const v of ticks) {
     svg.append(s('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), class: 'grid' }));
-    svg.append(s('text', { x: pl - 4, y: y(v) + 3, class: 'axis', 'text-anchor': 'end' }, `${Math.round(v)}${unit}`));
+    svg.append(s('text', { x: pl - 5, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, `${v}${unit}`));
   }
   items.forEach((it, i) => {
     const x0 = pl + i * bw;
     if (planned) svg.append(s('rect', { x: x0 + bw * 0.12, y: y(it.plan || 0), width: bw * 0.36, height: Math.max(0, H - pb - y(it.plan || 0)), class: 'bar-plan', rx: 2 }));
     svg.append(s('rect', { x: x0 + bw * (planned ? 0.52 : 0.2), y: y(it.done || 0), width: bw * (planned ? 0.36 : 0.6), height: Math.max(0, H - pb - y(it.done || 0)), class: 'bar-done', rx: 2 }));
-    if (i % Math.ceil(items.length / 6) === 0) svg.append(s('text', { x: x0 + bw / 2, y: H - 4, class: 'axis', 'text-anchor': 'middle' }, it.label));
+    if ((items.length - 1 - i) % Math.ceil(items.length / 6) === 0) svg.append(s('text', { x: x0 + bw / 2, y: H - 5, class: 'axis', 'text-anchor': 'middle' }, it.label));
   });
   const legend = h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan'));
   return h('div', {}, svg, planned ? legend : null);
@@ -158,7 +181,7 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false } =
   if (!mini) {
     const every = total > 180 ? 60 : total > 75 ? 30 : 15;
     for (let m = every; m < total - every / 3; m += every) {
-      svg.append(s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': 'middle' }, m % 60 ? `${m}'` : `${m / 60}u`));
+      svg.append(s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': 'middle' }, m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${m % 60 ? String(m % 60).padStart(2, '0') : ''}`));
     }
   }
   return svg;

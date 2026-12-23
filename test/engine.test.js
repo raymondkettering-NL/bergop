@@ -1,10 +1,11 @@
 import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext } from '../js/workouts.js';
+import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
+import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
-import { lookBack, missedLine, flowLine, onSchedule, easeLine } from '../js/coach.js';
+import { lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy } from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -1419,6 +1420,24 @@ t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
   const d = (planned, done, skipped = false) => ({ planned, done, skipped });
   ok(onSchedule([d(true, true), d(false, false), d(true, true)])); ok(!onSchedule([d(true, true), d(true, false), d(true, true)]));
   ok(!onSchedule([d(true, true)]), 'één rit is te weinig'); ok(!onSchedule([d(true, true), d(true, true), d(false, false, true)]), 'zelf overgeslagen'); ok(!onSchedule([]));
+});
+
+t('coach: na een zware training een gevolg voor vandaag, dat klopt met wat er staat', () => {
+  ok(/rustdag/.test(afterHeavy({}))); ok(/blijft rustig/.test(afterHeavy({ kind: 'easy' }))); ok(/zwaars/.test(afterHeavy({ kind: 'quality' })));
+  ok(!/blijft rustig/.test(afterHeavy({ kind: 'long' }))); eq(afterHeavy({ kind: 'easy', eased: true }), '');
+});
+t('grafieken: ronde stappen, vier datums en een beschrijving om voor te lezen', () => {
+  eq(niceTicks(0, 48).join(), '0,20,40,60'); eq(niceTicks(-22, 48).join(), '-40,-20,0,20,40,60'); eq(niceTicks(76.2, 77.4, 0.5).join(), '76,76.5,77,77.5'); eq(niceTicks(0, 1).join(), '0,1');
+  for (const [a, b] of [[0, 3], [61, 118], [0.4, 9.7], [77, 77.9]]) { const x = niceTicks(a, b); ok(x[0] <= a && x[x.length - 1] >= b && x.length <= 7 && new Set(x).size === x.length, x.join()); }
+  const labels = [...Array(90)].map((_, i) => `d${i}`);
+  const el = lineChart([{ name: 'kg', color: '#000', values: labels.map((_, i) => 80 - i / 45) }], { labels, dec: 1, name: 'Gewicht' });
+  const text = [...el.querySelectorAll('.axis')].map((x) => x.textContent); eq(text.filter((x) => /^d/.test(x)).join(), 'd0,d30,d59,d89');
+  ok(/^Gewicht: kg 78,0, gedaald van 80,0 op d0\.$/.test(el.querySelector('svg').getAttribute('aria-label')), el.querySelector('svg').getAttribute('aria-label'));
+  ok(/3,0 uur van 5,0 uur gepland/.test(barChart([{ label: 'w1', plan: 5, done: 3 }], { unit: 'u', name: 'Uren per week' }).querySelector('svg').getAttribute('aria-label')));
+});
+t('duur in de app: één schrijfwijze, namen voor de kalender blijven gelijk', () => {
+  eq([30, 60, 90, 225].map(fmtHours).join(), '30 min,1u,1u30,3u45');
+  eq(make({ fn: 'z2', min: 45, indoor: true }).name, "Z2 duur 45' (binnen)");
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
