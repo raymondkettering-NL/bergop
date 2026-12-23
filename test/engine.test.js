@@ -41,7 +41,7 @@ async function afterFailedLogin() {
 const loginError = await afterFailedLogin();
 
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
-async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', act }) {
+async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
@@ -54,6 +54,7 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
   const events = [{ id: 1, category: 'WORKOUT', external_id: 'kbm-x-ride', description: '#kbm', start_date_local: '2090-01-01T00:00:00' }, { id: 2, category: 'WORKOUT', name: 'Van mij', description: 'zelf', start_date_local: '2090-01-01T00:00:00' }];
   w.fetch = async (u, o = {}) => {
     const url = String(u); const m = o.method || 'GET';
+    if (gate && (url.startsWith(G) || url.includes('disconnect'))) return gate(url, o);
     if (!url.includes('intervals.icu')) return new Response('kbm-0');
     if (m !== 'GET') calls.push([m, url.split('/').pop(), o.body ? JSON.parse(o.body) : null]);
     if (fail && m !== 'GET') return new Response('stuk', { status: 500 });
@@ -62,6 +63,7 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
   };
   w.confirm = () => true;
   sessionStorage.setItem('kbm.cloudtest', '1');
+  if (gate) sessionStorage.setItem('bergop.gatetest', G);
   w.kbm.state.apiToken = token;
   let busy = true; let asked = false;
   const load = w.kbm.loadData().finally(() => { busy = false; });
@@ -299,11 +301,10 @@ const wG = {
 };
 wG.later = await runWidget({ gate: G, inWidget: true, store: { ...wG.no.store }, reply: wGate(true) });
 async function gateApp(answer) {
-  return inApp({ notes: [], act: async ({ doc, w }) => {
-    const seen = []; const real = w.fetch;
-    w.fetch = async (u, o) => { if (String(u).startsWith(G)) { seen.push(JSON.parse(o.body)); return answer(); } if (/disconnect/.test(u)) seen.push(o.method); return real(u, o); };
-    sessionStorage.setItem('bergop.gatetest', G);
-    await w.kbm.loadData(); await new Promise((r) => { setTimeout(r, 300); });
+  const seen = [];
+  const gate = (u, o) => { if (!u.startsWith(G)) { seen.push(o.method); return new Response('{}'); } seen.push(JSON.parse(o.body)); return answer(); };
+  return inApp({ notes: [], gate, act: async ({ doc }) => {
+    await new Promise((r) => { setTimeout(r, 300); });
     const info = /houdt bij wie/.test(doc().body.textContent);
     [...doc().querySelectorAll('.banner button')].find((b) => b.textContent === 'Oké')?.click();
     return { seen, info, after: /houdt bij wie/.test(doc().body.textContent), text: doc().body.textContent, stored: localStorage.getItem('kbm.v1') };
@@ -792,7 +793,7 @@ await at('inloggen: code omruilen voor token', async () => {
   store.setItem('kbm.oauth', JSON.stringify({ state: 'st1', verifier: 'ver1' }));
   let sent = null;
   const fetchFn = async (url, opt) => { sent = { url, body: new URLSearchParams(opt.body) }; return { ok: true, json: async () => ({ access_token: 'tok', athlete: { id: 'i1', name: 'Test' } }) }; };
-  const r = await finishLogin({ loc: fakeLoc('?code=c1&state=st1'), store, fetchFn, clean: false });
+  const r = await finishLogin({ loc: fakeLoc('?code=c1&state=st1'), store, fetchFn, clean: false, gate: '' });
   eq(r.token, 'tok');
   eq(sent.url, 'https://intervals.icu/api/oauth/token');
   eq(sent.body.get('code'), 'c1');

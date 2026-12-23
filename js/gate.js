@@ -2,7 +2,7 @@
 // geblokkeerde accounts tegenhoudt. Leeg = geen poort, dan gaat inloggen rechtstreeks via intervals.icu.
 // Vul je hier een adres in, zet het dan ook in de connect-src van index.html en in GATE van
 // widget/bergop-widget.js. Een test bewaakt dat die drie gelijk zijn.
-export const GATE_URL = '';
+export const GATE_URL = 'https://bergop-poort.raymondkettering.workers.dev';
 
 export function gateUrl() {
   try { return sessionStorage.getItem('bergop.gatetest') || GATE_URL; } catch { return GATE_URL; }
