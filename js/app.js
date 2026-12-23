@@ -3130,14 +3130,14 @@ function kwgtGuide() {
   };
   return h('details', { class: 'more kwgt' },
     h('summary', {}, 'Mooier: een eigen widget met KWGT (gratis)'),
-    h('p', { class: 'small muted' }, 'Met de gratis app KWGT bouw je een widget in de stijl van Bergop: donker, met de naam en duur van je training en het aftellen. Een kant-en-klaar ontwerp importeren kan alleen met KWGT Pro, daarom zet je hem zelf in elkaar met de formules hieronder. Het profiel met de gekleurde blokken kan KWGT niet tekenen.'),
+    h('p', { class: 'small muted' }, 'Met de gratis app KWGT bouw je een widget in de stijl van Bergop: wit met donkere letters, en de naam en duur van je training en het aftellen. Een kant-en-klaar ontwerp importeren kan alleen met KWGT Pro, daarom zet je hem zelf in elkaar met de formules hieronder. Het profiel met de gekleurde blokken kan KWGT niet tekenen.'),
     h('p', { class: 'small muted' }, 'Let op: deze widget is nog niet getest op een Android-telefoon. Werkt een formule niet, laat het weten.'),
     h('ol', { class: 'kwgt-steps' },
       h('li', {}, 'Installeer KWGT uit de Play Store en zet een lege KWGT-widget (bijvoorbeeld 4x2) op je startscherm. Tik erop om hem te bewerken.'),
       h('li', {}, 'Ga naar het tabblad Globals, tik op + en maak een tekst-global "agenda". Plak daarin je agenda-link van intervals.icu (stap 1 hierboven).'),
       h('li', {}, 'Maak nog twee tekst-globals, "vandaag" en "morgen", en plak daarin de formules hieronder.'),
-      h('li', {}, 'Achtergrond: Background, kies een kleurverloop van #0E1B22 naar #15303A, hoeken 22.'),
-      h('li', {}, 'Voeg drie of vier tekstitems toe, onder elkaar. Bovenaan "Bergop" in #F5C84C, vet, 12. Rechts daarvan het aftellen in #A9BFBC. Dan de training in wit, vet, 22. Daaronder de kleine regel in #A9BFBC, 13.'),
+      h('li', {}, 'Achtergrond: Background, kies als kleur #FBFBFA, hoeken 22.'),
+      h('li', {}, 'Voeg drie of vier tekstitems toe, onder elkaar. Bovenaan "Bergop" in #1C1C1C, vet, 12. Rechts daarvan het aftellen in #5C5C5C. Dan de training in #1C1C1C, vet, 22. Daaronder de kleine regel in #5C5C5C, 13.'),
       h('li', {}, 'Bij Touch van de hele widget: Open link, met de link van Bergop. Sla op met het diskette-icoon.'),
       h('li', {}, 'KWGT ververst zelf, standaard elk half uur tot uur (instelbaar bij KWGT-instellingen, Update interval). intervals.icu ververst de agenda-link elke 15 minuten.')),
     F.map(copyRow));

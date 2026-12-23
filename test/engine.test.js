@@ -318,7 +318,7 @@ async function runWidget({ store = {}, query = {}, inWidget = false, family = 'm
     Script: { name: () => 'Bergop é', setWidget: (w) => { seen.url = w.url; }, complete() {} },
     URLScheme: { forRunningScript: () => 'scriptable:///run/Bergop' },
     Device: { screenSize: () => ({ width: 390, height: 844 }) },
-    Color: Object.assign(function Color() {}, { white: () => ({}) }), LinearGradient: function LG() {}, Size: function Size() {}, Rect: function Rect() {}, Point: function Point() {}, Path: bag(), Font: bag(), DrawContext: bag(),
+    Color: Object.assign(function Color() {}, { white: () => ({}), dynamic: () => ({}) }), Size: function Size() {}, Rect: function Rect() {}, Point: function Point() {}, Path: bag(), Font: bag(), DrawContext: bag(),
   };
   const mod = {};
   new Function('module', ...Object.keys(g), widgetText.replace(/const GATE = '.*';/, `const GATE = '${gate}';`))(mod, ...Object.values(g));

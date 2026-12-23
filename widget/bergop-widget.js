@@ -30,17 +30,19 @@ const CHECKED = 'bergop.checked'; // wanneer de poort voor het laatst "ja" zei
 const BLOCKED = 'bergop.blocked';
 const NO_ACCESS = 'Dit account heeft geen toegang tot Bergop.';
 const OLD_KEY = 'bergop.intervals.key'; // API-sleutel van oudere versies
+// Dezelfde stijl als de app: wit papier met donkere inkt, en neutraal donkergrijs als je iPhone donker staat.
+const duo = (light, dark) => Color.dynamic(new Color(light), new Color(dark));
 const C = {
-  bgTop: new Color('#0e1b22'), bgBottom: new Color('#15303a'),
-  text: new Color('#ffffff'), soft: new Color('#a9bfbc'), dim: new Color('#7f9895'),
-  gold: new Color('#f5c84c'), ok: new Color('#6fd39a'), bad: new Color('#ff8a7a'),
-  grid: new Color('#ffffff', 0.12),
+  paper: duo('#fbfbfa', '#1e1e1e'),
+  text: duo('#1c1c1c', '#ededeb'), soft: duo('#5c5c5c', '#a8a8a5'), dim: duo('#6b6b6b', '#9c9c9c'),
+  accent: duo('#1f5e4e', '#7fbf6b'), ok: duo('#23784a', '#62bb6c'), bad: duo('#b23325', '#ec6a58'),
+  grid: new Color('#808080', 0.4), // in het plaatje zelf, dus één kleur voor licht en donker
 };
 // Wat de coach deed, met een eigen kleur. De app zet dit als "#kbm-st:..." in je kalender.
 const STATUS = {
-  aangepast: { label: 'Aangepast door de coach', short: 'aangepast', color: new Color('#f5a54c') },
-  lichter: { label: 'Iets lichter gemaakt', short: 'lichter', color: new Color('#7fc4ff') },
-  zwaarder: { label: 'Iets zwaarder gemaakt', short: 'zwaarder', color: new Color('#ff8a5c') },
+  aangepast: { label: 'Aangepast door de coach', short: 'aangepast', color: duo('#9a5a00', '#f5a54c') },
+  lichter: { label: 'Iets lichter gemaakt', short: 'lichter', color: duo('#2a6aa8', '#7fc4ff') },
+  zwaarder: { label: 'Iets zwaarder gemaakt', short: 'zwaarder', color: duo('#b0431a', '#ff8a5c') },
 };
 // Dezelfde zones en kleuren als in de app.
 const ZONES = [[55, '#9aa5a8'], [75, '#3d7fc1'], [87, '#3e9a62'], [94, '#e0b321'], [105, '#e07b24'], [120, '#d2412f'], [Infinity, '#7b4bb4']];
@@ -324,7 +326,8 @@ async function load() {
 // ---- bouwstenen -----------------------------------------------------------------
 function text(stack, s, size, color, weight = 'regular', lines = 1) {
   const t = stack.addText(s);
-  t.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size);
+  // De smalle letter van de app voor namen en cijfers.
+  t.font = weight === 'title' ? new Font('AvenirNextCondensed-Bold', size) : weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size);
   t.textColor = color;
   t.lineLimit = lines;
   t.minimumScaleFactor = 0.75;
@@ -351,7 +354,7 @@ const formColor = (f) => (f < -25 ? C.bad : f > 5 ? C.ok : C.text);
 
 function stat(row, value, label, color) {
   const s = row.addStack(); s.layoutVertically();
-  text(s, value, 15, color || C.text, 'bold');
+  text(s, value, 16, color || C.text, 'title');
   text(s, label, 10, C.dim, 'semibold');
 }
 
@@ -385,16 +388,14 @@ function home(d, fam) {
   const small = fam === 'small'; const large = fam === 'large';
   const width = contentWidth(fam);
   const w = new ListWidget();
-  const g = new LinearGradient();
-  g.colors = [C.bgTop, C.bgBottom]; g.locations = [0, 1];
-  w.backgroundGradient = g;
+  w.backgroundColor = C.paper;
   w.setPadding(14, 16, 14, 16);
   w.url = CONFIG.appUrl;
   w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
 
   // Kop: naam van de app en het aftellen.
   const head = w.addStack(); head.centerAlignContent();
-  text(head, CONFIG.appName, 12, C.gold, 'bold');
+  text(head, CONFIG.appName, 14, C.text, 'title');
   head.addSpacer();
   const left = daysTo(CONFIG.eventDate);
   if (left >= 0) text(head, small ? `${left} d` : `${left} dagen tot ${CONFIG.countdownTo}`, 12, C.soft, 'semibold');
@@ -409,25 +410,25 @@ function home(d, fam) {
   const r = d.ride;
   if (!r) {
     // Rustdag: rust voorop, daarna wat er aankomt.
-    text(w, 'Rustdag', small ? 20 : 24, C.text, 'bold');
+    text(w, 'Rustdag', small ? 23 : 24, C.text, 'title');
     if (!small || !d.next) text(w, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft, 'regular', 2);
     // Wat er aankomt onderin: links datum en training, rechts je vorm, daaronder het profiel
     // over de volle breedte, gelijk met de onderrand.
-    w.addSpacer(small ? 4 : 8); w.addSpacer();
+    w.addSpacer(4); w.addSpacer();
     const row = w.addStack(); row.bottomAlignContent();
     if (d.next) {
       const n = d.next;
       const col = row.addStack(); col.layoutVertically();
-      text(col, whenNice(n.date), 11, C.gold, 'semibold');
+      text(col, whenNice(n.date), 11, C.accent, 'semibold');
       text(col, `${n.name}, ${fmtMin(n.min)}`, small ? 12 : 13, C.text, 'semibold', 2);
     }
     if (!small) body(row, d);
-    if (d.next && !small) { w.addSpacer(6); profile(w, d.next, width, large ? 60 : 24); }
+    if (d.next && !small) { w.addSpacer(6); profile(w, d.next, width, large ? 60 : 20); }
     return w;
   }
 
   if (r.status) { statusBar(w, r.status, width); w.addSpacer(6); }
-  text(w, r.name, small ? 17 : 20, C.text, 'bold', 2);
+  text(w, r.name, small ? 20 : 24, C.text, 'title', 2);
   const meta = w.addStack(); meta.bottomAlignContent();
   text(meta, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}`, 13, C.soft, 'semibold');
   if (d.done) { meta.addSpacer(8); text(meta, 'gedaan', 13, C.ok, 'bold'); }
