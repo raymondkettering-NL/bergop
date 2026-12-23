@@ -6,7 +6,7 @@ const VERSION = 'kbm-83';
 const SHELL = {
   './': 'd60291aad75e',
   'index.html': 'd60291aad75e',
-  'css/app.css': 'ff7da1983b5c',
+  'css/app.css': 'a38cc5e23c6d',
   'manifest.webmanifest': '0dc9473a546c',
   'icon.svg': '56f454b99b79',
   'icon-180.png': '305430ca6265',
@@ -29,7 +29,7 @@ const SHELL = {
   'js/landing.js': '9b7bc4d94d9f',
   'js/version.js': 'ac6b67620749',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '18f032b39b00',
+  'css/landing.css': '58e32978adac',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/afzien-m.webp': '2b2298f6b531',
 };

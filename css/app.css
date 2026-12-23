@@ -58,9 +58,8 @@ b { font-weight: 600; }
 body.boot > #nav { visibility: hidden; }
 body.boot > main { animation: boot-late 0s 1.5s both; }
 @keyframes boot-late { from { visibility: hidden; } to { visibility: visible; } }
-.banner { font-size: 14px; color: var(--slate); margin: 0 0 10px; padding-left: 10px; border-left: 3px solid var(--rule); }
-.banner.demo { border-color: var(--z7); }
-.banner.bad { border-color: var(--bad); color: var(--granite); }
+.banner { font-size: 14px; color: var(--slate); margin: 0 0 10px; }
+.banner.bad { color: var(--bad); font-weight: 600; }
 
 /* ------------------------------------------------------------ kop */
 .top { margin: 2px 0 18px; }
@@ -336,7 +335,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 
 /* ------------------------------------------------------------ hero: de klim naar de Horn */
 .hero {
-  margin: -4px -18px 22px; padding: 20px 20px 22px; color: #eef3f1;
+  margin: -4px -18px 22px; padding: 20px 18px 22px; color: #eef3f1;
   background:
     linear-gradient(180deg, #0f171b 0%, #11212a 22%, #15303a 58%, #13232b 100%);
   position: relative; overflow: hidden;
@@ -347,7 +346,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .hero-count { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; }
 .hero-count b { font: 700 76px/0.9 var(--num); letter-spacing: -1px; color: #fff; }
 .hero-count span { font: 600 18px var(--text); color: #f5c84c; }
-.hero-mtn { margin: 4px -20px 0; }
+.hero-mtn { margin: 4px -18px 0; }
 .mtn { display: block; width: 100%; height: auto; overflow: visible; }
 .mtn-ahead { fill: none; stroke: #ffffff55; stroke-width: 1.5; stroke-dasharray: 3 4; }
 .mtn-done { fill: none; stroke: #f5c84c; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px #f5c84c88); }
@@ -425,8 +424,8 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .ana.v-licht .ana-v { background: #2f8a5722; color: #1f6b41; }
 .ana.v-zwaar .ana-v { background: #c23b2c1f; color: #a3301f; }
 .ana.v-goed .ana-v { background: #3d7fc11f; color: #285f96; }
-.ana ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--slate); }
-.ana-row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.ana ul { margin: 4px 0 0; padding-left: 0; list-style: none; font-size: 14px; color: var(--slate); }
+.ana-row { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--rule); }
 .ana-row .ana { margin: 0; }
 .ana-d { font: 600 14px var(--num); color: var(--slate); padding-top: 2px; }
 .adj { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
@@ -876,11 +875,12 @@ nav button[hidden] { display: none; }
 /* Tochtkaart: de kaart bij Voortgang en de tochtkaart. */
 .daycard .btn { margin-top: 12px; }
 .daycard .hint + .day-v { margin-top: 14px; }
-.day-v { padding-left: 12px; border-left: 4px solid var(--rule); }
+/* Het oordeel met een gekleurde stip, zodat de tekst op dezelfde lijn begint als de rest. */
 .day-v b { display: block; font: 600 18px/1.3 var(--num); }
-.day-v.ok { border-color: var(--ok); }
-.day-v.warn { border-color: var(--warn); }
-.day-v.bad { border-color: var(--bad); }
+.day-v b::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: var(--rule); }
+.day-v.ok b::before { background: var(--ok); }
+.day-v.warn b::before { background: var(--warn); }
+.day-v.bad b::before { background: var(--bad); }
 /* De kop blijft staan, zodat je de kaart altijd kunt sluiten. */
 .day-head { position: sticky; top: -22px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -22px -20px 8px; padding: 8px 10px 8px 20px; background: var(--paper); border-bottom: 1px solid var(--rule); }
 dialog.sheet .day-head h2 { margin: 0; }
