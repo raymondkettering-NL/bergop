@@ -161,7 +161,7 @@ select.btn { appearance: auto; }
 .sched thead th:nth-child(4) { width: 104px; }
 .sched .num { font-family: var(--num); font-size: 17px; }
 .sched .w { text-align: right; color: var(--slate); }
-pre.text { white-space: pre-wrap; font: inherit; font-size: 15px; margin: 14px 0 0; color: var(--granite); }
+div.text { font-size: 15px; margin: 14px 0 0; color: var(--granite); }
 .rest { margin: 0 18px; font-size: 17px; }
 
 .mini { margin-top: 8px; }
@@ -719,3 +719,6 @@ dialog.sheet .stack { display: grid; gap: 10px; margin-top: 16px; }
 .busy-opt span { font: 400 14px/1.4 var(--text); color: var(--slate); }
 .field input:disabled { background: var(--rule); color: var(--slate); -webkit-text-fill-color: var(--slate); opacity: 1; cursor: not-allowed; }
 .sess-kind .chip { margin-left: 6px; }
+div.text p { margin: 0; }
+div.text .gap { height: 1em; }
+.vid { display: inline-block; margin-left: 8px; padding: 4px 0; font-weight: 600; color: var(--granite); text-underline-offset: 3px; white-space: nowrap; }

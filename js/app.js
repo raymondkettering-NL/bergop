@@ -3,7 +3,7 @@ import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
-import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
+import { make, fmtHours, HIIT, setRideContext, hrBand, MAT_VIDEOS } from './workouts.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { clientId, startLogin, finishLogin } from './oauth.js';
 import { EVENTS } from './events.js';
@@ -921,13 +921,21 @@ function minutesLabel(m) {
   return m < 1 ? `${Math.round(m * 60)} s` : `${num(m, m % 1 ? 1 : 0)} min`;
 }
 
+// Bij elke matoefening een link naar een uitlegvideo; die opent buiten de app.
+const withVideos = (text) => text.split('\n').map((line) => {
+  const [name, id] = Object.entries(MAT_VIDEOS).find(([n]) => line.startsWith(`- ${n}:`)) || [];
+  return h('p', { class: line ? null : 'gap' }, line, id ? h('a', {
+    class: 'vid', href: `https://www.youtube.com/watch?v=${id}`, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Bekijk video van ${name}, opent YouTube`,
+  }, 'Bekijk video') : null);
+});
+
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 function workoutDetail(sess) {
   const isRun = sess.sport === 'Run';
   const f = isRun ? null : ftp();
   const L = isRun ? runLthrFromAthlete(data.athlete) : lthr();
   const hr = !!sess.onHr;
-  if (!sess.blocks) return h('pre', { class: 'text' }, sess.text);
+  if (!sess.blocks) return h('div', { class: 'text' }, withVideos(sess.text));
   const split = zoneSplit(sess.blocks);
   const tot = Object.values(split).reduce((a, b) => a + b, 0);
   const used = ZONES.filter((z) => split[z.id]);

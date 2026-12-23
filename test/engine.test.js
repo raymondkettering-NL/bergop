@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext } from '../js/workouts.js';
+import { make, HIIT, setRideContext, MAT_VIDEOS } from '../js/workouts.js';
 import { addDays } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -670,6 +670,10 @@ t('Horn-test: schuift om tussendoelen heen en verdwijnt bij een ander doel', () 
   eq(season(s3).filter((w) => w.hornTest).length, 0, 'geen Horn-test bij de Marmotte');
 });
 
+t('elke matoefening heeft een video', () => {
+  const lines = make({ fn: 'mat' }).text.split('\n').filter((x) => x.startsWith('- ')); const names = Object.keys(MAT_VIDEOS);
+  eq(lines.length, names.length); for (const l of lines) ok(names.some((n) => l.startsWith(`- ${n}:`)), l);
+});
 t('Kracht en core: geen = niets, thuis = alleen de mat', () => {
   const slots = (mode) => { const s2 = { ...structuredClone(S), gymMode: mode }; return season(s2).map((w) => generateWeek(w, s2, 1)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.slot === 'gym'); };
   eq(slots('none').length, 0, 'geen');

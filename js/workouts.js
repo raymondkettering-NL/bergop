@@ -310,6 +310,15 @@ const MAT_LIST = [
   '- Pallof press: duw een weerstandsband recht voor je uit zonder mee te draaien. Geen band? Sla deze over',
 ];
 
+// Uitlegvideo's op YouTube, gecontroleerd op 23 december 2026. De sleutel is het begin van de regel hierboven.
+export const MAT_VIDEOS = {
+  'Bird dog': '4aSWD1ZS7Ik', // HealthCoachPlus, Nederlands
+  Zijplank: '9qH9xWKoCs8', // Fysiotherapie de Klerk, Nederlands
+  'Curl-up (McGill)': 'vLpHJ1Cxj6k', // Northern Nevada Chiropractic, Engels
+  'Glute bridge': '3eapUhOiNz0', // Paramedisch Centrum Eindhoven, Nederlands
+  'Pallof press': 'jGQih-Li0B0', // Training for Mamas, Nederlands
+};
+
 const GYM_TEXT = [
   'Een krachtrondje langs de apparaten in de sportschool, bijvoorbeeld een EGYM-circuit. Daarna 10 minuten matoefeningen.',
   '',
