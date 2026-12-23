@@ -5,7 +5,7 @@ import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { COURSES, courseFor } from '../js/courses.js';
-import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare } from '../js/dayplan.js';
+import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
@@ -1365,6 +1365,16 @@ t('dagplan: Kitzbühel past bij de uitslag van 2026, en de limieten kleuren mee'
   eq(run(3.8).state, 'ruim'); eq(run(3).state, 'krap'); eq(run(2.4).state, 'laat');
   eq(run(3).points.filter((x) => x.limit).length, 9); ok(gains(c, { ftp: 187, kg: 78 }).length >= 2, 'wat scheelt het');
   eq(eventPlan(courseFor('Amstel', 100), goodDay).state, null, 'Amstel heeft geen limieten');
+});
+t('dagplan: elke klim heeft lengte, helling, steilste stuk en klimtijd, ook per niveau', () => {
+  for (const c of COURSES) {
+    for (const p of eventPlan(c, goodDay).points.filter((x) => x.kind === 'k')) ok(p.len > 0 && p.max >= Math.round(p.grade) && p.max <= 22 && p.mins > 0.5, `${c.km} ${p.name} ${p.grade} ${p.max} ${p.mins}`);
+    for (const x of climbTable(c, goodDay)) { eq(x.times.length, LEVELS.length + 1); for (let i = 2; i < x.times.length; i++) ok(x.times[i] < x.times[i - 1], `${c.km} ${x.name}: meer W/kg is sneller`); }
+  }
+  const K = courseFor('Kitzbühel', 216); const g = (stop) => eventPlan(K, { ...goodDay, stop }).points.find((p) => p.name === 'Gerlospass').mins;
+  eq(Math.round(g(15) * 10), Math.round(g(0) * 10), 'de stop bij Gerlos telt niet mee in de klimtijd');
+  const horn = climbTable(K, goodDay).find((x) => x.name === 'Voet van de Horn'); ok(horn.times[0] > 45 && horn.times[0] < 75, `${horn.times[0]}`);
+  eq(climbTime(4.35), '4:20'); eq(climbTime(9.99), '10:00'); eq(climbTime(63.4), '63:00');
 });
 t('dagplan: bijstellen pas vanaf drie eigen buitenritten, en begrensd', () => {
   const r = (type, h, km = 90) => ({ type, distance: km * 1000, moving_time: h * 3600, total_elevation_gain: 600, icu_average_watts: 180 });

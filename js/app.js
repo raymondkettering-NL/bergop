@@ -5,7 +5,7 @@ import {
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
-import { dayPlan as eventPlan, gains, calibrate, hornShare, food, mins, clock } from './dayplan.js';
+import { dayPlan as eventPlan, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS } from './dayplan.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -2308,6 +2308,7 @@ function dayCard(g, t) {
   const title = `Dagplan ${g.short}, ${kmText(g.km)} km`;
   if (!ftp() || !dayWeight()) {
     return card(title, h('p', {}, 'Bergop kan uitrekenen hoe laat je waar bent. Daarvoor zijn je FTP en je gewicht nodig.'),
+      dayWeight() ? null : h('p', { class: 'hint' }, 'Staat je gewicht in intervals.icu, bijvoorbeeld via een slimme weegschaal, dan neemt Bergop het vanzelf over.'),
       h('button', { class: 'btn', onclick: () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0); } }, 'FTP en gewicht invullen'));
   }
   const { o } = dayOpts(c);
@@ -2315,7 +2316,7 @@ function dayCard(g, t) {
   const v = dayVerdict(plan);
   return h('section', { class: 'sec daycard' }, h('h2', {}, title),
     v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
-    h('p', { class: v ? 'hint' : '' }, `Verwachte tijd: ${hoursSpan(plan.total)}, met je stops erbij. ${n > 21 ? 'Dit beweegt mee als je FTP verandert.' : ''}`),
+    h('p', { class: v ? 'hint' : '' }, `Verwachte tijd: ${hoursSpan(plan.total)}, met je stops erbij. ${n > 21 ? 'Dit beweegt mee met je FTP en je gewicht.' : ''}`),
     h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
 }
 
@@ -2327,9 +2328,9 @@ function dayDialog(g) {
     save(); fill();
   };
   const row = (p) => {
-    const small = p.kind === 'k' ? `${num(p.len, 1)} km, ${num(p.grade, 1)}%` : p.sub || (p.kind === 'p' ? 'verzorging' : '');
+    const small = p.len ? `${num(p.len, 1)} km, ${num(p.grade, 1)}%, max ${p.max}%` : p.kind === 'p' ? 'verzorging' : '';
     return h('tr', { class: `dk-${p.kind}${p.state ? ` st-${p.state}` : ''}` },
-      h('th', { scope: 'row' }, p.top ? `Top ${p.name}` : p.name, small ? h('small', {}, small) : null),
+      h('th', { scope: 'row' }, p.top ? `Top ${p.name}` : p.name, small ? h('small', {}, small) : null, p.len ? h('small', {}, `klimtijd ${climbTime(p.mins)}`) : null),
       h('td', { class: 'num' }, `${p.about ? '± ' : ''}${Math.round(p.km)}`),
       h('td', { class: 'num day-me' }, span(p)),
       c.buses ? h('td', { class: 'num' }, p.limit ? clock(p.limit) : '') : null);
@@ -2360,7 +2361,12 @@ function dayDialog(g) {
       h('table', { class: 'day-tab' },
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Punt'), h('th', { scope: 'col', class: 'num' }, 'Km'), h('th', { scope: 'col', class: 'num' }, 'Jij'), c.buses ? h('th', { scope: 'col', class: 'num' }, 'Limiet') : null)),
         h('tbody', {}, plan.points.map(row))),
-      h('p', { class: 'hint' }, `Bij een klim zie je hoe laat je onderaan bent, met de lengte en het gemiddelde${plan.points.some((p) => p.about) ? '. Een km met ± is ongeveer' : ''}.`),
+      h('p', { class: 'hint' }, `Bij een klim zie je hoe laat je onderaan bent, de lengte, de gemiddelde helling, de steilste 100 meter en je klimtijd in minuten en seconden${plan.points.some((p) => p.about) ? '. Een km met ± is ongeveer' : ''}.`),
+      h('h3', {}, 'Klimtijden per niveau'),
+      h('table', { class: 'day-tab day-lv' },
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'W/kg'), h('th', { scope: 'col', class: 'num' }, `Jij (${num(o.ftp / o.kg, 1)})`), LEVELS.map((w) => h('th', { scope: 'col', class: 'num' }, String(w).replace('.', ','))))),
+        h('tbody', {}, climbTable(c, o).map((x) => h('tr', {}, h('th', { scope: 'row' }, x.name === 'Voet van de Horn' ? 'De Horn' : x.name), x.times.map((m, i) => h('td', { class: `num${i ? '' : ' day-me'}` }, climbTime(m))))))),
+      h('p', { class: 'hint' }, `Zo snel klim je in het tempo van de hele tocht, bij jouw gewicht. Rijd je één klim voluit, dan ben je sneller. De hellingen komen uit de route; korte stukjes zijn steiler${plan.points.some((p) => p.name === 'Keutenberg') ? ', de Keutenberg gaat bijvoorbeeld tot 22%' : ''}.`),
       h('h3', {}, 'Tempo'),
       h('ul', { class: 'day-pace' }, pace('Vlak', plan.share.flat), pace('Klimmen', plan.share.climb), plan.share.final ? pace('De Horn', plan.share.final) : null),
       h('p', { class: 'hint' }, `Gemiddelden voor de hele dag: begin rustig, bergop mag er in het begin iets bij. ${horn ? 'Het tempo voor de Horn komt uit je laatste Horn-test.' : ''}`),

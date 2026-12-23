@@ -73,7 +73,7 @@ function solve(course, o) {
   const P = profile(course);
   const extra = missing(P, course.hm);
   const horn = course.short === 'Kitzbühel' ? { from: 208, share: o.finalShare || FINAL } : null;
-  const at = [...new Set(course.pts.flatMap((p) => (p[3] ? [p[2], p[3]] : [p[2]])))].sort((a, b) => a - b);
+  const at = [...new Set(course.pts.flatMap((p) => [p[2], p[3], p[4]?.climb].filter((x) => x != null)))].sort((a, b) => a - b);
   let h = course.km / 25; let res; let frac;
   for (let i = 0; i < 4; i++) {
     frac = effort(h);
@@ -84,7 +84,8 @@ function solve(course, o) {
   // Stops op de posten: wat er vóór een punt ligt, telt mee. Aankomst op een post is vóór de stop.
   const posts = course.pts.filter((p) => p[0] === 'p').map((p) => p[2]);
   const time = (km) => res.out[at.indexOf(km)] + posts.filter((x) => x < km).length * o.stop;
-  return { P, frac, horn: horn?.share, time, ride: res.total, total: res.total + posts.length * o.stop };
+  const pure = (km) => res.out[at.indexOf(km)];
+  return { P, frac, horn: horn?.share, time, pure, ride: res.total, total: res.total + posts.length * o.stop };
 }
 
 // o: ftp, kg, stop (minuten per post), start ('7:00'), factor (uit je eigen ritten), finalShare (uit de Horn-test)
@@ -97,12 +98,13 @@ export function dayPlan(course, o) {
   // Een limiet op een pas geldt boven; andere klimmen tonen hoe laat je onderaan bent.
   const points = course.pts.map(([kind, name, km, top, x = {}]) => {
     const k = x.limit && top ? top : km;
-    const p = { kind, name, km: x.at ?? km, about: !!x.about, sub: x.sub, top: k !== km, mid: s0 + mid.time(k), early: s0 + fast.time(k), late: s0 + slow.time(k) };
-    if (kind === 'k') {
-      p.len = Math.round((top - km) * 10) / 10;
-      p.gain = Math.round(altAt(mid.P, top) - altAt(mid.P, km));
-      p.grade = (p.gain / (top - km)) / 10;
-      p.mins = mid.time(top) - mid.time(km);
+    const p = { kind, name, km: x.at ?? km, about: !!x.about, max: x.max, top: k !== km, mid: s0 + mid.time(k), early: s0 + fast.time(k), late: s0 + slow.time(k) };
+    const end = x.climb || (kind === 'k' ? top : null);
+    if (end) {
+      p.len = Math.round((end - km) * 10) / 10;
+      p.gain = Math.round(altAt(mid.P, end) - altAt(mid.P, km));
+      p.grade = (p.gain / (end - km)) / 10;
+      p.mins = mid.pure(end) - mid.pure(km); // zonder een stop onderweg, zoals op de Gerlospass
     }
     if (x.limit) {
       p.limit = mins(x.limit); p.left = p.limit - p.mid; p.leftLate = p.limit - p.late;
@@ -119,6 +121,15 @@ export function dayPlan(course, o) {
     posts: course.pts.filter((p) => p[0] === 'p').length,
   };
 }
+
+// Klimtijden bij een paar niveaus in W/kg, in het tempo van de tocht zelf. Elke klim staat er één keer in.
+export const LEVELS = [2.5, 3, 3.5, 4];
+export function climbTable(course, o) {
+  const all = [o, ...LEVELS.map((w) => ({ ...o, ftp: w * o.kg, finalShare: null }))].map((x) => dayPlan(course, x).points.filter((p) => p.mins));
+  return all[0].map((p, i) => ({ name: p.name, times: all.map((l) => l[i].mins) })).filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i);
+}
+// Klimtijd als minuten:seconden, afgerond: preciezer is het model niet.
+export const climbTime = (m) => { const s = m < 10 ? Math.round(m * 6) * 10 : Math.round(m) * 60; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // Wat scheelt het meest op het krapste punt? In minuten.
 export function gains(course, o) {

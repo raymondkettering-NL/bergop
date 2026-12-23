@@ -879,3 +879,13 @@ nav button[hidden] { display: none; }
   .day-set, .day-btns { display: none !important; }
   .day-tab tr { break-inside: avoid; }
 }
+.day-lv { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.day-lv thead .num { white-space: normal; }
+.day-lv .num { padding-left: 6px; }
+@media (max-width: 385px) {
+  .day-tab .num { padding-left: 5px; }
+  .day-tab { font-size: 14px; }
+  .day-lv tr { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--rule); padding: 6px 0; }
+  .day-lv th, .day-lv td { border: 0; padding: 0; }
+  .day-lv tr > :first-child { grid-column: 1 / -1; }
+}
