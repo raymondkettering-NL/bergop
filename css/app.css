@@ -833,3 +833,8 @@ nav button[hidden] { display: none; }
 .other-top h2 { margin: 0 0 4px; }
 .other-top p { margin: 0; color: var(--slate); }
 .other-top + .act { margin-top: 10px; }
+
+/* De lange training langer maken als het kan. */
+.longer { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var(--larch); background: var(--firn); }
+.roadbook > .longer { margin: 14px 18px; }
+.longer p { margin: 0 0 10px; }

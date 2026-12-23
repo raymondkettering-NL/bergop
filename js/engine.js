@@ -56,7 +56,7 @@ export const MAIN_HM = 4400;
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
   opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Twee kwaliteitstrainingen per week.' },
-  specifiek: { name: 'Specifiek', goal: 'Lange ritten en lange klimblokken, zoals op de dag zelf. In vrije weken groeit de lange rit naar ongeveer 70% van de tocht, hooguit 6 uur.' },
+  specifiek: { name: 'Specifiek', goal: 'Lange ritten en lange klimblokken, zoals op de dag zelf. In vrije weken groeit de lange rit, zo ver als je weekuren toelaten.' },
   taper: { name: 'Taper', goal: 'Minder volume, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Eventweek', goal: 'Openers, rust en de tocht.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
@@ -338,6 +338,34 @@ function afterWeek(week, days, settings, add) {
   return { week, days };
 }
 
+// Je opgegeven uren zijn de grens van de week. De lange training mag langer zijn dan de tijd van
+// zijn dag, maar dan wordt de rest korter: eerst de rustige ritten en lopen, dan de lange training
+// zelf, die van je hoofdsport (main) als laatste. Was die langer bedoeld, dan staat dat in `more`:
+// de app biedt hem aan voor als het kan.
+function withinHours(days, main) {
+  const all = days.flatMap((day) => day.sessions.filter((x) => x.slot === 'ride' && x.spec.fn !== 'event' && x.spec.min).map((x) => ({ day, x })));
+  // Een loop op een dag zonder opgegeven tijd koos je zelf: die minuten tellen als tijd.
+  const room = days.reduce((n, d) => n + (d.avail >= 30 ? d.avail : all.filter((a) => a.day === d).reduce((m, a) => m + a.x.spec.min, 0)), 0);
+  let over = all.reduce((n, a) => n + a.x.spec.min, 0) - room;
+  if (over <= 0) return;
+  const cut = (a, floor) => {
+    const m = Math.min(over, a.x.spec.min - floor);
+    if (m > 0) { a.x.spec = { ...a.x.spec, min: a.x.spec.min - m }; over -= m; }
+  };
+  const bikes = all.filter((a) => ['z2', 'recovery'].includes(a.x.spec.fn));
+  for (const a of [...bikes, ...all.filter((b) => b.x.spec.fn === 'run')]) cut(a, 30);
+  for (const a of bikes) {
+    if (over < 30) break;
+    a.day.sessions = a.day.sessions.filter((x) => x !== a.x); over -= a.x.spec.min;
+  }
+  for (const a of all.filter((b) => isLongFn(b.x.spec.fn)).sort((p, q) => Number(p.x.spec.fn === main) - Number(q.x.spec.fn === main))) {
+    const was = a.x.spec.min;
+    cut(a, Math.min(was, Math.max(40, a.day.avail)));
+    // Hooguit anderhalf uur erbij: een grotere sprong is niet verstandig.
+    if (was - a.x.spec.min >= 15) a.x.spec.more = Math.min(was, a.x.spec.min + 90);
+  }
+}
+
 export function generateWeek(week, settings, level = 1) {
   if (isRunGoal(settings)) return generateRunWeek(week, settings, level);
   const type = week.kids ? 'kids' : 'free';
@@ -448,6 +476,7 @@ export function generateWeek(week, settings, level = 1) {
   const key = new Set([longDay, ...qDays]);
   if (cross) placeCrossRuns(days, week, settings, key, crossDay, add);
   placeRuns(week, days, settings, key, hard, add);
+  withinHours(days, 'long');
   placeGym(week, days, settings, hard, add);
   return { week, days };
 }
@@ -607,6 +636,7 @@ function generateRunWeek(week, settings, level) {
   for (const day of rides) {
     add(day, 'ride', { fn: week.recovery || week.phase === 'taper' ? 'recovery' : 'z2', min: Math.min(day.avail, 90, Math.max(30, r5(day.avail * f))) });
   }
+  withinHours(days, 'runlong');
   placeGym(week, days, settings, hard, add);
   return { week, days };
 }

@@ -1124,6 +1124,7 @@ function viewToday() {
     ? h('section', { class: `roadbook${proposal ? ' pending' : ''}` },
       proposal ? h('p', { class: 'planned-l' }, 'Gepland') : shortOption(t, day),
       (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !proposal })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen mag altijd, matoefeningen ook.'); })(),
+      !proposal && day ? longerBlock(day) : null,
       !proposal && canRun(day) ? h('div', { class: 'run-swap row wrap' }, swapBtns(day)) : null,
       day.skipped?.length ? h('p', { class: 'hint skipped' }, `Overgeslagen: ${day.skipped.map((x) => make(x.spec).name).join(', ')}`) : null)
     : t < state.settings.planStart
@@ -1972,6 +1973,8 @@ function dayPanel(day, sess) {
   for (const x of sess) panel.append(sessionRow(day.date, x, { detail: true }));
   for (const a of analysisOf(day.date)) panel.append(analysisBlock(a));
   if (day.date < t) return panel;
+  const longer = longerBlock(day);
+  if (longer) panel.append(longer);
   const ride = day.sessions.find((x) => x.slot === 'ride');
   const gym = day.sessions.find((x) => x.slot === 'gym');
   const btns = h('div', { class: 'row wrap' });
@@ -1998,6 +2001,25 @@ function dayPanel(day, sess) {
   if (state.overrides[day.date]) btns.append(h('button', { class: 'btn', onclick: () => undoDay(day.date) }, 'Terug naar het plan'));
   panel.append(btns);
   return panel;
+}
+
+// De lange training is ingekort op je weekuren. Komt het een keer uit, dan maak je hem met één
+// tik langer, en net zo makkelijk weer terug. Niet aanbieden als een blessure opspeelt.
+function longerBlock(day) {
+  const ride = day.sessions.find((x) => x.slot === 'ride');
+  if (!ride || day.date < today() || rideDone(day.date, ride.spec)) return null;
+  const { more, was, ...spec } = ride.spec;
+  const run = isRunFn(spec.fn);
+  if (was) {
+    return h('div', { class: 'longer' }, h('p', {}, h('b', {}, `Langer gemaakt: ${fmtHours(spec.min)}.`), ' Deze week kom je daarmee boven je uren.'),
+      h('button', { type: 'button', class: 'btn', onclick: () => shorterAgain(day.date, { ...spec, min: was, more: spec.min }) }, `Terug naar ${fmtHours(was)}`));
+  }
+  if (!more || (rugOn(today())?.value ?? 0) >= 4) return null;
+  return h('div', { class: 'longer' }, h('p', {}, h('b', {}, 'Als het kan: deze langer.'), ` ${fmtHours(spec.min)} past binnen je weekuren. Heb je een keer meer tijd, dan is ${fmtHours(more)} beter voor ${trainsFor(run ? 'Run' : 'Ride', day.date)}.`),
+    h('button', { type: 'button', class: 'btn', onclick: () => change(day.date, { ride: { ...spec, min: more, was: spec.min } }, `${run ? 'Lange duurloop' : 'Lange rit'} langer gemaakt: ${fmtHours(more)} in plaats van ${fmtHours(spec.min)}`) }, `Maak er ${fmtHours(more)} van`));
+}
+async function shorterAgain(date, spec) {
+  await change(date, { ride: spec }, `${isRunFn(spec.fn) ? 'Lange duurloop' : 'Lange rit'} weer ${fmtHours(spec.min)}, binnen je weekuren`);
 }
 
 // Hardlopen in plaats van fietsen: kies 30, 45 of 60 minuten, dan pas verandert er iets.
@@ -2404,7 +2426,8 @@ const INFO = {
     '2. De fase: basis 75 tot 90% daarvan, opbouw 88 tot 100%, specifiek 100%. Elke vierde week is een herstelweek van 60%, de taper 65%.',
     '3. Je doel: hoe zwaarder de tocht, hoe dichter bij 100%. Een kleiner doel gaat tot 65% omlaag.',
     '4. Je niveau: elke week kijkt de coach hoeveel je echt reed, hoe je herstel en blessure waren, en zet de volgende week iets lichter of zwaarder.',
-    'De lange rit mag langer worden dan je beschikbare tijd voor die dag. In de specifieke fase groeit hij tot ongeveer 70% van de tochtduur, hooguit 6 uur. In de 6 weken voor een tussendoel groeit hij naar 75% van die tocht. Daarom zijn die weken het langst.',
+    'Je week blijft altijd binnen je opgegeven uren. De lange rit mag wel langer zijn dan de tijd van die ene dag; de andere ritten worden dan korter.',
+    'Zou een langere rit beter zijn voor je doel, dan staat er bij die rit "Als het kan: deze langer". Met één tik maak je hem langer, en je wisselt net zo makkelijk terug. Hij groeit tot ongeveer 70% van de tochtduur, hooguit 6 uur.',
     'Gym en matoefeningen staan apart: die komen bovenop de fietsuren.',
   ]],
 };
@@ -2444,7 +2467,7 @@ const INFO_RUN = {
   ]],
   hours: ['Hoe wordt je week opgebouwd?', [
     'De lange duurloop is de basis. Hij groeit met hooguit 12 minuten per week, tot drie weken voor de wedstrijd: ongeveer 2 uur 45 voor een marathon, 1 uur 50 voor een halve en 1 uur 15 voor 10 km. Daarna wordt hij korter.',
-    'De lange duurloop mag langer worden dan je beschikbare tijd voor die dag. De andere trainingen blijven daarbinnen, en zijn hooguit een uur.',
+    'Je week blijft binnen je opgegeven uren. De lange duurloop mag wel langer zijn dan de tijd van die ene dag; de andere trainingen worden dan korter. Zou hij voor je doel nog langer moeten, dan staat er "Als het kan: deze langer".',
     'Elke vierde week is een herstelweek. En elke week kijkt de coach hoeveel je echt deed en hoe je herstel was, en maakt de volgende iets lichter of zwaarder.',
     'Fietsen, gym en matoefeningen staan apart.',
   ]],
