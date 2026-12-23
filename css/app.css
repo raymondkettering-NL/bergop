@@ -838,3 +838,9 @@ nav button[hidden] { display: none; }
 .longer { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var(--larch); background: var(--firn); }
 .roadbook > .longer { margin: 14px 18px; }
 .longer p { margin: 0 0 10px; }
+
+/* Horloge en trainerapp koppelen bij intervals.icu. */
+.conn { margin: 20px 0; padding-top: 16px; border-top: 1px solid var(--rule); }
+.conn h3 { margin: 0 0 6px; font: 600 18px/1.25 var(--num); }
+.conn-steps { margin: 12px 0 14px; padding-left: 22px; display: grid; gap: 7px; }
+.linked svg { flex: none; }

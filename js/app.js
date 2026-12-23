@@ -1144,7 +1144,7 @@ function viewToday() {
   if (api && !state.demo && recent.length && !recent.some((x) => x.restingHR || x.sleepSecs || x.hrv)) {
     fields.append(h('p', { class: 'hint well-tip' },
       'Je rusthartslag en slaap komen niet binnen. Je Garmin meet ze wel: zet op intervals.icu bij je Garmin-koppeling het ophalen van wellness-gegevens aan. Daarna stuurt de coach ook op je herstel. ',
-      h('a', { href: 'https://intervals.icu/settings', target: '_blank', rel: 'noopener' }, 'Instellingen openen')));
+      h('a', { href: CONNECT_URL, target: '_blank', rel: 'noopener' }, 'Instellingen openen')));
   }
 
   let tomorrow = null;
@@ -2666,6 +2666,44 @@ async function linkWith(token) {
   }
 }
 
+// Je horloge, fietscomputer en trainerapp koppel je bij intervals.icu, allemaal op één pagina
+// (bekeken op 23 december 2026). Per dienst zijn de vinkjes anders; een eigen link per dienst is er niet.
+const CONNECT_URL = 'https://intervals.icu/settings/connections';
+const T_ACT = 'Download activiteiten'; const T_WELL = 'Download gezondheid-gegevens'; const T_PLAN = 'Geplande workouts uploaden';
+const CONNECT = {
+  garmin: { name: 'Garmin', group: 'dev', ticks: [T_ACT, T_WELL, T_PLAN] },
+  wahoo: { name: 'Wahoo', group: 'dev', ticks: [T_ACT, T_PLAN] },
+  karoo: { name: 'Hammerhead Karoo', group: 'dev', steps: ['Klik bij Hammerhead op Verbinden. Je gaat naar hammerhead.io.', 'Log daar in, zoek Intervals.icu bij je gekoppelde accounts en klik op Connect.'] },
+  polar: { name: 'Polar', group: 'dev', ticks: [T_ACT, T_WELL], note: 'Polar kan geen geplande trainingen ontvangen.' },
+  suunto: { name: 'Suunto', group: 'dev', ticks: [T_ACT, T_WELL, T_PLAN] },
+  coros: { name: 'Coros', group: 'dev', ticks: [T_ACT, T_WELL, T_PLAN] },
+  zwift: { name: 'Zwift', group: 'app', ticks: [T_ACT, T_PLAN] },
+  mywhoosh: { name: 'MyWhoosh', group: 'app', steps: ['Klik op MyWhoosh en log in met je MyWhoosh-account.', 'Geef toestemming voor je activiteiten en je agenda.'] },
+  rouvy: { name: 'Rouvy', group: 'app', steps: ['Klik op Rouvy en log in met je Rouvy-account.', 'Geef toestemming voor je activiteiten en je agenda.'] },
+  strava: { name: 'Strava', group: 'rest', note: 'Liever niet: Strava staat niet toe dat intervals.icu je ritten doorgeeft aan andere apps, dus Bergop ziet ze niet goed. Koppel het horloge of de fietscomputer waarmee je opneemt.' },
+};
+let connPick = null; // gekozen dienst
+function connectHelp() {
+  const pick = connPick ?? detectedHead() ?? '';
+  const c = CONNECT[pick];
+  const opts = (g) => Object.entries(CONNECT).filter(([, x]) => x.group === g).map(([k, x]) => h('option', { value: k, selected: k === pick }, x.name));
+  const ticks = (c?.ticks || []).filter((x) => x !== T_PLAN || !otherPlan());
+  const steps = c?.steps || (ticks.length ? [`Zoek ${c.name} op de pagina.`, ['Zet aan: ', ticks.map((x, i) => [i ? (i === ticks.length - 1 ? ' en ' : ', ') : '', h('b', {}, x)]), '.'], `Log in met je ${c.name}-account en geef toestemming.`] : null);
+  const none = hasLink() && !state.demo && data.loadedAt && !data.error && !data.acts.length;
+  return h('section', { class: 'conn' },
+    h('h3', {}, 'Koppel je horloge en trainerapp'),
+    h('p', { class: none ? 'banner' : 'muted small' }, `${none ? 'Er komen nog geen ritten of lopen binnen. ' : ''}Koppelen doe je bij intervals.icu, één keer per apparaat of app. Daarna ${otherPlan() ? 'komen je ritten en lopen vanzelf binnen.' : 'komen je ritten en lopen vanzelf binnen, en gaan je trainingen naar je apparaat.'}`),
+    h('label', { class: 'field' }, h('span', {}, 'Wat wil je koppelen?'),
+      h('select', { onchange: (e) => { connPick = e.target.value; render(); } },
+        h('option', { value: '' }, 'Kies een apparaat of app'),
+        h('optgroup', { label: 'Horloge of fietscomputer' }, opts('dev')),
+        h('optgroup', { label: 'Trainerapp' }, opts('app')),
+        h('optgroup', { label: 'Overig' }, opts('rest')))),
+    steps ? h('ol', { class: 'conn-steps' }, h('li', {}, 'Open de pagina met koppelingen en log zo nodig in bij intervals.icu.'), steps.map((x) => h('li', {}, x))) : null,
+    c?.note ? h('p', { class: 'small' }, c.note) : null,
+    steps ? h('a', { class: 'btn', href: CONNECT_URL, target: '_blank', rel: 'noopener' }, `${c.name} koppelen bij intervals.icu`) : null);
+}
+
 function partLink() {
   const linked = hasLink() && !state.demo;
   const msg = linkMsg ? h('p', { class: `link-msg${linkMsg.bad ? ' bad' : ' ok'}`, role: 'status' }, linkMsg.text) : null;
@@ -2677,8 +2715,9 @@ function partLink() {
           svgEl('circle', { cx: 12, cy: 12, r: 11, fill: 'currentColor' }),
           svgEl('path', { d: 'M7 12.5l3.2 3.2L17 9', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
-          h('p', { class: 'muted small' }, `Je activiteiten (ritten en lopen) komen binnen en je trainingen staan in je kalender. Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar log je ook in met intervals.icu.`))),
+          h('p', { class: 'muted small' }, `${data.acts.length ? 'Je activiteiten (ritten en lopen) komen binnen. ' : ''}${otherPlan() ? '' : 'Je trainingen staan in je kalender. '}Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar log je ook in met intervals.icu.`))),
       msg,
+      connectHelp(),
       h('p', { class: 'muted small' }, 'Een ander account gebruiken? Log hier uit en ook op intervals.icu, en log daarna opnieuw in.'),
       h('div', { class: 'row wrap' },
         h('button', { class: 'btn', onclick: (e) => { e.currentTarget.disabled = true; logout(); } }, 'Uitloggen'),
@@ -2692,7 +2731,7 @@ function partLink() {
     state.keyGone ? h('p', { class: 'banner' }, KEY_GONE) : null,
     h('div', { class: 'login-one' },
       h('button', { class: 'btn primary big', onclick: login }, 'Inloggen met intervals.icu'),
-      h('p', { class: 'muted small' }, 'Nog geen account? Op de inlogpagina maak je er gratis een. Koppel daar daarna je Garmin, Wahoo of Strava, zodat je activiteiten (ritten en lopen) binnenkomen.'),
+      h('p', { class: 'muted small' }, 'Nog geen account? Op de inlogpagina maak je er gratis een. Na het inloggen laat de app zien hoe je je Garmin, Wahoo of trainerapp koppelt.'),
       h('p', { class: 'muted small' }, 'Je geeft de app toegang tot je activiteiten, herstel en kalender. Intrekken kan altijd, op intervals.icu bij Settings.')),
     msg,
     h('div', { class: 'row wrap' },
@@ -2738,7 +2777,7 @@ function partPlanner() {
         'Zeggen of je training volgens plan ging',
         'Trainingen naar je kalender, trainerapp of widget sturen',
       ])) : null,
-    other ? h('p', { class: 'hint' }, 'Je ritten en lopen komen binnen via intervals.icu. Koppel daar je Garmin, Wahoo of Strava.') : null,
+    other ? h('p', { class: 'hint' }, 'Je ritten en lopen komen binnen via intervals.icu. ', h('a', { href: CONNECT_URL, target: '_blank', rel: 'noopener' }, 'Koppel daar je Garmin, Wahoo of andere apparaat'), '.') : null,
     other ? h('p', { class: 'hint' }, 'Zette Bergop al trainingen in je kalender, dan gaan die er vanaf vandaag uit. Kies je later weer voor Bergop, dan komen ze terug.') : null,
   ];
 }

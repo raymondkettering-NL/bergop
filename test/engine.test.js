@@ -117,6 +117,15 @@ const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', au
   return r;
 } });
 
+// Horloge en trainerapp koppelen: elke keuze in de lijst.
+const connRes = await inApp({ notes: [], act: async ({ doc, w }) => {
+  doc().querySelector('#nav [data-tab=instellingen]').click(); doc().querySelector('[data-set=link]').click();
+  const sel = () => doc().querySelector('.conn select'); const pick = (k) => { sel().value = k; sel().dispatchEvent(new w.Event('change')); return doc().querySelector('.conn'); };
+  const r = { keys: [...sel().options].map((o) => o.value).filter(Boolean) };
+  for (const k of r.keys) { const c = pick(k); r[k] = { steps: c.querySelectorAll('.conn-steps li').length, href: c.querySelector('a')?.href, text: c.textContent }; }
+  w.kbm.state.settings.planBy = 'other'; r.other = pick('garmin').textContent;
+  return r;
+} });
 // De lange rit langer maken en terug, vanuit de week.
 const longRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 83), kidsMode: 'never' }, notes: [], act: async ({ doc, w }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 50); });
@@ -967,6 +976,12 @@ t('Uren: geen enkele week gaat over je opgegeven tijd, met een langere rit voor 
 t('Uren: de lange rit langer maken en weer terug', () => {
   ok(/Als het kan: deze langer.*beter voor je doelen\./.test(longRes.offer), longRes.offer); ok(/beter voor je doel\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
   ok(/Terug naar/.test(longRes.undo), longRes.undo); eq([longRes.back.min, longRes.back.more].join(), [longRes.start.min, longRes.start.more].join()); eq(longRes.hurt, false, 'niet bij een blessure');
+});
+
+t('Koppelen: per dienst de juiste stappen en de pagina bij intervals.icu', () => {
+  eq(connRes.keys.length, 10); ok(connRes.keys.every((k) => k === 'strava' || (connRes[k].steps >= 3 && connRes[k].href === 'https://intervals.icu/settings/connections')), JSON.stringify(connRes));
+  ok(/gezondheid.*Geplande/.test(connRes.garmin.text) && !/gezondheid/.test(connRes.wahoo.text) && !connRes.strava.href && /Liever niet/.test(connRes.strava.text), 'stappen');
+  ok(/nog geen ritten/.test(connRes.garmin.text), 'melding'); ok(!/Geplande/.test(connRes.other), 'andere app: geen trainingen versturen');
 });
 
 t('Conditie: kun je de afstand nog niet, dan blijft het schema gelijk', () => {
