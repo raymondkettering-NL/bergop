@@ -1,17 +1,17 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-85';
+const VERSION = 'kbm-86';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
   './': 'd60291aad75e',
   'index.html': 'd60291aad75e',
-  'css/app.css': 'bf0ab89389c0',
+  'css/app.css': 'ad50abe8d748',
   'manifest.webmanifest': '0dc9473a546c',
   'icon.svg': '56f454b99b79',
   'icon-180.png': '305430ca6265',
   'icon-512.png': 'd38c0b38153a',
-  'js/app.js': '57dc5179ce18',
+  'js/app.js': 'd56a44702b11',
   'js/engine.js': '9b52628e5198',
   'js/workouts.js': '53124c9e08e7',
   'js/exercises.js': '98d0de5973b0',
@@ -25,11 +25,11 @@ const SHELL = {
   'js/courses.js': 'a867c4f8066d',
   'js/dayplan.js': '1ec66d9c68e1',
   'js/coach.js': '79f5cb7fc03a',
-  'js/mountain.js': 'f098d4b99c71',
-  'js/landing.js': '8054e6e4542b',
-  'js/version.js': 'abdc4d00d698',
+  'js/mountain.js': 'ba4ec6c0b908',
+  'js/landing.js': 'e0c3a2f0d9a4',
+  'js/version.js': '4522b322a085',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': 'e1746c862ba0',
+  'css/landing.css': 'fd32f0e7bd8c',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/afzien-m.webp': '2b2298f6b531',
 };

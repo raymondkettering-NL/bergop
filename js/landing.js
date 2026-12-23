@@ -477,11 +477,13 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   peak.addEventListener('pointermove', (e) => { if (down) drag(e); });
   for (const k of ['pointerup', 'pointercancel']) peak.addEventListener(k, () => { down = false; });
 
+  const hint = h('p', { class: 'l-hint' });
   // De berg bovenaan, met hoe lang het nog duurt en waar je die dag staat.
   const drawPeak = () => {
     cancelAnimationFrame(ride);
-    mt = drawMountain({ t: localToday(), plan, s: settingsFor(ev, r), phases: false, id: 'land' });
+    mt = drawMountain({ t: localToday(), plan, s: settingsFor(ev, r) });
     peak.replaceChildren(mt.svg, slide);
+    hint.textContent = `Sleep over het profiel en bekijk elke dag van dit schema.${mt.hours ? ' De cijfers zijn je trainingsuren per week.' : ''}`;
     slide.max = daysBetween(plan[0].start, ev.date);
     showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
@@ -554,7 +556,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('p', { class: 'l-lead' }, 'Een berg op de fiets of je eerste (halve) marathon: jij kiest, wij maken het plan. ', h('strong', {}, 'En dat plan beweegt met je mee.'), ' Gratis.')),
       h('div', { class: 'l-day' }, peak,
         h('div', { class: 'l-day-t' }, count, nowBox,
-          h('p', { class: 'l-hint' }, 'Sleep over de berg en bekijk elke dag van dit schema.'))),
+          hint)),
       chips,
       h('div', { class: 'l-cta l-cta-top' }, startBtn(), demoBtn()))),
 

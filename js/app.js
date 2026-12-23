@@ -1544,7 +1544,9 @@ function meter({ label, key, value, sub, now, prev, lo, hi, low = null, high = n
 
 // Tekening en rekenwerk staan in mountain.js; de landingspagina gebruikt dezelfde berg.
 const mainGoal = () => goalInfo(state.settings);
-const mountain = (t, plan) => drawMountain({ t, plan, s: state.settings, phases: !otherPlan(), maps: dayGoals(t), openCourse, midShort });
+// Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
+const rideMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.slot === 'ride' && x.kind !== 'event' ? x.minutes || 0 : 0), 0);
+const mountain = (t, plan) => drawMountain({ t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: rideMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort });
 
 // Hoogtemeters uit je ritten.
 function climbed(from, to) {
@@ -1763,7 +1765,7 @@ function hero(t, ctx) {
     m ? h('div', { class: 'hero-mtn' }, m.svg) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
     m && t < s.planStart ? (g.alt ? h('p', { class: 'hero-alt' }, `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m`) : null)
-    : m && toEvent >= 0 ? h('p', { class: 'hero-alt' }, h('b', {}, `${Math.round(m.frac * 100)}%`), otherPlan() ? ` van de tijd tot ${g.short} zit erop` : ' van je plan zit erop') : null,
+    : m && toEvent >= 0 ? h('p', { class: 'hero-alt' }, h('b', {}, `${Math.round(m.frac * 100)}%`), otherPlan() ? ` van de tijd tot ${g.short} zit erop` : ` van je plan zit erop.${m.hours ? ' De cijfers zijn je uren per week.' : ''}`) : null,
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     todayLine(t, ctx),
     lastRideNote(t, ctx),
