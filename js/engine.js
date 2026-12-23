@@ -27,7 +27,9 @@ export const DEFAULT_SETTINGS = {
     kids: [0, 60, 0, 60, 0, 60, 90], // minuten per dag, ma t/m zo, binnen op de trainer
     free: [0, 60, 0, 60, 0, 75, 150],
   },
-  runBase: null, // hoeveel je nu loopt: 'new', 'some', 'weekly' of 'half' (alleen bij een loopdoel)
+  runBase: null, // hoeveel je nu loopt: 'new', 'some' of 'weekly' (alleen bij een loopdoel)
+  runOwn: false, // je gegevens vulden runBase in, en je koos zelf iets anders
+  runKm: null, // je langste loop van het afgelopen jaar, zelf gekozen: 5, 10, 15, 21 of 30
   ran: null, // je langste loop van het afgelopen jaar, uit je activiteiten: { km, date, at }
   rode: null, // je verste rit van het afgelopen jaar: { km, date, at }
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
@@ -278,14 +280,23 @@ const grown = (f, week) => 1.08 ** Math.max(0, daysBetween(f.from, week.start) /
 // de acht weken regelmatig: een paar drukke weken maken nog geen ervaren loper. Leeg: niet bekend.
 export function runTier(settings, week) {
   const { runWeek: v, steady = 0 } = fitAt(settings, week) || {};
-  return !v ? '' : v < 60 ? 'starter' : v >= 180 && steady >= 6 ? 'strong' : 'regular';
+  const tier = !v ? '' : v < 60 ? 'starter' : v >= 180 && steady >= 6 ? 'strong' : 'regular';
+  // Zette je het antwoord uit je gegevens zelf anders (runOwn), dan gaat dat voor.
+  if (!tier || !settings.runOwn) return tier;
+  return settings.runBase !== 'weekly' ? 'starter' : tier === 'starter' ? 'regular' : tier;
 }
-// Heb je al een halve marathon in de benen? Dat zeg je zelf, of het staat in je activiteiten van het afgelopen
-// jaar (settings.ran). Uit je activiteiten telt het alleen als je nu ook nog elke week een uur loopt.
-export function ranHalf(settings, week) {
+// Je langste loop van het afgelopen jaar, als afstand om uit te kiezen. Net te kort door de gps telt ook.
+export const RUN_KMS = [5, 10, 15, 21, 30];
+export const kmStep = (km) => RUN_KMS.filter((k) => Number(km) >= k * 0.95).pop() || 0;
+// Wat daarvan meetelt. Wat je zelf koos (settings.runKm) gaat voor; anders je activiteiten (settings.ran), en
+// die alleen als bekend is hoeveel je nu loopt: uit je gegevens of omdat je het zei. Wie nu nauwelijks loopt, begint gewoon rustig.
+export function longestRun(settings, week) {
   const tier = runTier(settings, week);
-  return tier !== 'starter' && (settings.runBase === 'half' || (Number(settings.ran?.km) >= 20 && tier !== ''));
+  if (tier === 'starter' || (settings.runBase === 'new' && !tier)) return 0;
+  return settings.runKm || (tier || settings.runBase ? kmStep(settings.ran?.km) : 0);
 }
+// Met hoeveel minuten je lange duurloop dan begint.
+const RUN_START = { 5: 40, 10: 60, 15: 75, 21: 90, 30: 105 };
 // Hetzelfde voor fietsen: welk deel van de afstand van je doel reed je het afgelopen jaar al (settings.rode)?
 // Wie elk jaar 150 km rijdt heeft een andere basis dan wie de 65 deed. Geeft 0 tot 1; 0 als je nu
 // weinig rijdt, want dan is die basis er niet meer.
@@ -296,7 +307,7 @@ export function rodeShare(settings, week, km) {
 // De eerste weken sluiten aan op wat je nu doet: hooguit 30% meer, daarna elke week 8% erbij. Alleen de
 // rustige trainingen worden daarvoor korter, nooit onder een half uur.
 function easeIn(week, days, settings) {
-  const f = fitAt(settings, week); if (!f) return;
+  const f = fitAt(settings, week); if (!f || (isRunGoal(settings) && settings.runOwn)) return;
   const rides = days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride' && x.spec.fn !== 'event' && x.spec.min));
   const easy = rides.filter((y) => ['z2', 'recovery', 'run'].includes(y.spec.fn));
   // Per keer: hooguit 30% langer dan je gewend bent.
@@ -601,7 +612,7 @@ const RUN_DIST = (km) => (km > 30 ? { start: 60, cap: 165, rp: 84, scale: 1 }
 // Hoeveel loop je nu? 'new' = nog niet of nauwelijks, 'some' = af en toe, 'weekly' = elke week.
 // Zonder antwoord (oudere plannen) geldt 'weekly'. Laten je lopen zien dat je al meer kunt, dan telt dat.
 export const RUN_BASE = { new: { start: 30, step: 10, low: 25, easy: 6, noTest: 8 }, some: { start: 45, step: 12, low: 40, easy: 0, noTest: 4 } };
-const runBase = (settings, week) => ((fitAt(settings, week)?.run || 0) >= 45 ? null : RUN_BASE[settings.runBase] || null);
+const runBase = (settings, week) => (!settings.runOwn && (fitAt(settings, week)?.run || 0) >= 45 ? null : RUN_BASE[settings.runBase] || null);
 export function longRunMin(week, settings, level = 1) {
   const dist = RUN_DIST(Number(settings.eventKm) || 42.2); const { cap } = dist;
   const base = runBase(settings, week);
@@ -611,8 +622,10 @@ export function longRunMin(week, settings, level = 1) {
   // Kwamen je gegevens pas na de start binnen, dan geldt de eerste stand.
   const f0 = week.start ? fitAt(settings, { start: addDays(week.start, -7 * week.idx) }) || (settings.fit || [])[0] : null;
   if (f0?.runWeek >= 120) start = clamp(r5(f0.run * 0.9), start, r5(cap * 0.75));
-  // Liep je al een halve marathon, dan hoef je niet bij een uur te beginnen.
-  if (ranHalf(settings, week)) start = Math.max(start, Math.min(90, r5(cap * 0.55)));
+  // Je langste loop bepaalt mee waar je begint. Loop je maar af en toe, dan hooguit bij een uur.
+  const km = longestRun(settings, week);
+  if (km === 5) start = Math.min(start, RUN_START[5]);
+  else if (km) start = Math.max(start, Math.min(RUN_START[km], r5(cap * 0.65), base && !runTier(settings, week) ? 60 : 999));
   if (week.after) return clamp(r5(start * 0.6 + 10 * week.after), 30, 90); // na je doel rustig weer opbouwen
   const peak = Math.max(1, week.total - 4);
   const step = Math.min(base?.step ?? 12, (cap - start) / peak);
@@ -717,7 +730,7 @@ function generateRunWeek(week, settings, level) {
   // Vier lopen bij vijf dagen, of bij vier dagen zonder fietsen: anders blijft er een dag leeg.
   // Wie net begint met lopen krijgt die vierde pas als de benen gewend zijn.
   const base = runBase(settings, week); const tier = runTier(settings, week);
-  const settled = tier === 'strong' || ranHalf(settings, week) || (tier !== 'starter' && (!base || week.idx >= base.noTest));
+  const settled = tier === 'strong' || (longestRun(settings, week) >= 21 && (!base || tier)) || (tier !== 'starter' && (!base || week.idx >= base.noTest));
   const four = usable.length >= 5 || (usable.length === 4 && settings.bikeMode === 'none' && settled);
   const want = four && (week.phase !== 'basis' || tier === 'strong') && week.phase !== 'taper' && !week.recovery ? 4 : 3;
   // Rustige lopen: tot een uur, en op weg naar een (halve) marathon tot vijf kwartier als je die tijd hebt.

@@ -1,4 +1,4 @@
-import { lengthRange, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
+import { kmStep, lengthRange, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -1154,9 +1154,16 @@ t('Conditie: dezelfde acht uur is per persoon anders', () => {
 t('Conditie: al een halve marathon gelopen', () => {
   const long = (extra) => runPlans(runGoal(42.2, extra)).map((p) => slotRides(p).find((x) => x.fn === 'runlong')?.min || 0);
   const fit = (runWeek) => [{ from: '2026-12-28', run: 40, ride: 0, runWeek, week: runWeek }];
-  eq(long({ runBase: 'weekly' })[0], 60); eq(long({ runBase: 'half' })[0], 90, 'zelf gezegd'); eq(Math.max(...long({ runBase: 'half' })), 165);
+  eq(long({ runBase: 'weekly' })[0], 60); eq([5, 10, 15, 21, 30].map((runKm) => long({ runBase: 'weekly', runKm })[0]).join(), '40,60,75,90,105', 'zelf gekozen');
+  for (const runKm of [15, 21, 30]) eq(Math.max(...long({ runBase: 'weekly', runKm })), 165, 'de piek blijft gelijk');
+  eq(long({ runBase: 'some', runKm: 21 })[0], 60, 'af en toe: hooguit een uur'); eq(long({ runBase: 'new', runKm: 21 })[0], long({ runBase: 'new' })[0], 'loopt nu niet');
+  const met = (min, x) => long({ fit: fit(min), ran: { km: 21.3 }, ...x })[0];
+  eq(met(100, { runBase: 'some' }), 90, 'gegevens gaan voor een oud antwoord'); eq(met(100, { runBase: 'some', runOwn: true }) < 60, true, 'zelf lager gezet');
+  eq(met(40, { runBase: 'weekly' }), 60); eq(met(40, { runBase: 'weekly', runOwn: true }), 90, 'zelf hoger gezet');
+  eq([4, 5, 9.4, 9.8, 14.9, 20.9, 25, 42.2].map(kmStep).join(), '0,5,5,10,15,21,21,30', 'uit je activiteiten');
+  eq(long({ runBase: 'weekly', runKm: 10, ran: { km: 21.3 }, fit: fit(100) })[0], 60, 'je eigen keuze gaat voor');
   eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: fit(100) })[0], 90, 'uit je activiteiten');
-  eq(long({ runBase: 'weekly', ran: { km: 21.3 } })[0], 60, 'nu niet bekend'); eq(long({ runBase: 'half', fit: fit(40) })[0] < 90, true, 'uit vorm');
+  eq(long({ runBase: 'weekly', ran: { km: 21.3 } })[0], 90, 'ingevuld uit je activiteiten'); eq(long({ ran: { km: 21.3 } })[0], 60, 'nu niet bekend'); eq(long({ runBase: 'weekly', runKm: 21, fit: fit(40) })[0], 60, 'uit vorm');
   eq(long({ runBase: 'weekly', ran: { km: 12 }, fit: fit(100) })[0], 60);
   eq(ranRes.km, 21.3, 'verder terug gevonden'); ok(/21,3 km/.test(ranRes.text), ranRes.text); eq(ranRes.asked, 1, 'één keer per maand');
 });

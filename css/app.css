@@ -717,10 +717,12 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .copied { font-size: 13px; color: var(--ok); }
 @media (prefers-color-scheme: dark) { .formula code { background: #ffffff0a; } }
 .seg3.seg4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.seg3.seg4 .segb { padding-left: 4px; padding-right: 4px; min-width: 0; }
-.seg3.seg4 .segl { font-size: 17px; gap: 0; }
-.seg3.seg4 .segl::before { display: none; }
-.seg3.seg4 .segb { align-items: center; text-align: center; }
+.seg3.seg5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.run-km { margin-top: 18px; }
+.seg3:is(.seg4, .seg5) .segb { padding-left: 4px; padding-right: 4px; min-width: 0; }
+.seg3:is(.seg4, .seg5) .segl { font-size: 17px; gap: 0; }
+.seg3:is(.seg4, .seg5) .segl::before { display: none; }
+.seg3:is(.seg4, .seg5) .segb { align-items: center; text-align: center; }
 .seg3.seg2 { grid-template-columns: 1fr 1fr; }
 
 /* Afzender onderaan het voorblad: aanwezig, niet opvallend. */

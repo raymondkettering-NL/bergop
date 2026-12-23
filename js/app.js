@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, RUN_KMS, kmStep, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -395,7 +395,11 @@ async function lookFurther() {
       const best = [...(older || []), ...data.acts].filter((a) => is(a) && a.distance > 0).reduce((a, b) => (!a || b.distance > a.distance ? b : a), null);
       return { km: best ? Math.round(best.distance / 100) / 10 : 0, date: best ? (best.start_date_local || '').slice(0, 10) : null, at: t };
     };
+    const before = kmStep(s.ran?.km);
     s.ran = far(isRunAct); s.rode = far(isRideAct);
+    // Vulde je je langste loop in toen er nog geen gegevens waren, dan nemen die het nu over. Koos je
+    // verder dan wat er staat, dan blijft jouw antwoord: een nieuw gekoppeld horloge kent niet alles.
+    if (!before && s.runKm && kmStep(s.ran.km) >= s.runKm) s.runKm = null;
     cache.key = ''; save(); render();
     autoSync();
   } catch { /* een volgende keer weer */ }
@@ -3596,7 +3600,7 @@ const RUN_LEVELS = [
   ['new', 'Nog niet, of nauwelijks', 'Je begint met lopen en wandelen om en om.'],
   ['some', 'Af en toe', 'Een halfuur lukt. Je eerste weken zijn rustig, zonder test.'],
   ['weekly', 'Elke week', 'Je begint met een test van 30 minuten, zodat je hartslagen kloppen.'],
-  ['half', 'Elke week, en ik liep al een halve marathon', 'Je lange duurloop begint langer. Ook jij begint met een test.'],
+
 ];
 // Wat je activiteiten al zeggen: dan hoef je het niet zelf te weten.
 function ranLine() {
@@ -3605,15 +3609,28 @@ function ranLine() {
   return r?.km >= 10 ? `Je langste loop van het afgelopen jaar: ${num(r.km, 1)} km, op ${dateNice(r.date)}.` : '';
 }
 function runBaseField() {
-  const s = state.settings; const cur = s.runBase || 'weekly';
+  // Je gegevens vullen het antwoord in; daarna kun je het zelf veranderen. Zonder gegevens vul je het zelf in.
+  const s = state.settings; const own = !!s.runOwn; const v = fitAt(s, {})?.runWeek || 0;
+  const found = !v ? null : v < 60 ? 'some' : 'weekly'; const cur = (own || !found ? s.runBase : found) || 'weekly';
   return h('div', { class: 'field' }, h('span', { id: 'base-q' }, 'Hoeveel loop je nu?'),
     h('div', { class: 'whos', role: 'radiogroup', 'aria-labelledby': 'base-q' }, RUN_LEVELS.map(([k, t, x]) => h('button', {
       type: 'button', class: `who${cur === k ? ' on' : ''}`, role: 'radio', 'aria-checked': cur === k ? 'true' : 'false',
-      onclick: () => { if (s.runBase !== k) { s.runBase = k; settingsChanged(); } },
+      onclick: () => { if (cur !== k) { s.runBase = k; s.runOwn = !!found && k !== found; settingsChanged(); } },
     }, h('b', { class: 'who-t' }, t), h('span', { class: 'who-s' }, x)))),
-    ranLine() ? h('p', { class: 'hint' }, `${ranLine()} Daar houdt je schema rekening mee.`)
-      : hasLink() ? null : h('p', { class: 'hint' }, 'Koppel je straks je horloge, dan kijkt Bergop zelf wat je al loopt en past het je schema daarop aan.'),
+    found ? h('p', { class: 'hint' }, own ? `Zelf gekozen. Volgens je gegevens loop je zo'n ${fmtHours(r5(v))} per week.` : `Ingevuld op basis van je gegevens: zo'n ${fmtHours(r5(v))} per week. Klopt het niet, kies dan zelf.`) : null,
+    cur === 'new' ? null : runKmField(),
     tooSoon() ? h('p', { class: 'hint warn-t' }, tooSoon()) : null);
+}
+// Je langste loop: Bergop vult hem in uit je activiteiten, en je kunt hem zelf veranderen.
+function runKmField() {
+  const s = state.settings; const found = kmStep(s.ran?.km); const cur = s.runKm || found;
+  return h('div', { class: 'run-km' }, h('span', { id: 'km-q' }, 'Je langste loop van het afgelopen jaar?'),
+    h('div', { class: 'seg3 seg5', role: 'radiogroup', 'aria-labelledby': 'km-q' }, RUN_KMS.map((k) => h('button', {
+      type: 'button', class: `segb${cur === k ? ' on' : ''}`, role: 'radio', 'aria-checked': cur === k ? 'true' : 'false',
+      onclick: () => { if (cur !== k || !s.runKm) { s.runKm = k === found ? null : k; settingsChanged(); } },
+    }, h('span', { class: 'segl' }, `${k} km`)))),
+    h('p', { class: 'hint' }, found ? `${s.runKm ? 'Zelf gekozen. Volgens je gegevens' : 'Ingevuld op basis van je gegevens'}: ${num(s.ran.km, 1)} km, op ${dateNice(s.ran.date)}.${s.runKm ? '' : ' Klopt het niet, kies dan zelf.'}`
+      : hasLink() ? 'Ongeveer is goed. Je lange duurloop begint daar.' : 'Ongeveer is goed. Koppel je straks je horloge, dan kijkt Bergop zelf wat je al loopt.'));
 }
 // Van niets naar een hele of halve marathon kost tijd. Dat zeggen we vooraf.
 function tooSoon() {
@@ -4071,7 +4088,7 @@ function renderWizard() {
   const go = (k) => {
     wiz.step = WIZ.indexOf(steps[Math.min(n - 1, Math.max(0, at + k))]);
     // Een nieuw loopplan begint voorzichtig, tot je zegt dat je elke week loopt.
-    if (state.setup && WIZ[wiz.step].body === partWeek && runGoal() && !state.settings.runBase) { state.settings.runBase = state.settings.ran?.km >= 20 ? 'half' : 'some'; cache.key = ''; }
+    if (state.setup && WIZ[wiz.step].body === partWeek && runGoal() && !state.settings.runBase) { state.settings.runBase = state.settings.ran?.km >= 20 ? 'weekly' : 'some'; cache.key = ''; }
     if (state.setup) { state.setup = { step: wiz.step }; save(); }
     renderWizard(); d.scrollTop = 0;
   };
