@@ -41,6 +41,8 @@ export const DEFAULT_SETTINGS = {
   trainerApp: 'mywhoosh', // mywhoosh | zwift | rouvy | geen
   headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
+  planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
+  otherApp: '', // de naam van die app, bijvoorbeeld JOIN
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
 };
 

@@ -74,7 +74,7 @@ export function lineChart(series, { labels = [], height = 150, zeroLine = false 
 }
 
 // Staafgrafiek gepland tegenover gedaan. items: [{ label, plan, done }]
-export function barChart(items, { height = 150, unit = '' } = {}) {
+export function barChart(items, { height = 150, unit = '', planned = true } = {}) {
   const W = 340; const H = height; const pl = 30; const pr = 6; const pt = 8; const pb = 18;
   const hi = Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0])) * 1.1;
   const bw = (W - pl - pr) / items.length;
@@ -87,12 +87,12 @@ export function barChart(items, { height = 150, unit = '' } = {}) {
   }
   items.forEach((it, i) => {
     const x0 = pl + i * bw;
-    svg.append(s('rect', { x: x0 + bw * 0.12, y: y(it.plan || 0), width: bw * 0.36, height: Math.max(0, H - pb - y(it.plan || 0)), class: 'bar-plan', rx: 2 }));
-    svg.append(s('rect', { x: x0 + bw * 0.52, y: y(it.done || 0), width: bw * 0.36, height: Math.max(0, H - pb - y(it.done || 0)), class: 'bar-done', rx: 2 }));
+    if (planned) svg.append(s('rect', { x: x0 + bw * 0.12, y: y(it.plan || 0), width: bw * 0.36, height: Math.max(0, H - pb - y(it.plan || 0)), class: 'bar-plan', rx: 2 }));
+    svg.append(s('rect', { x: x0 + bw * (planned ? 0.52 : 0.2), y: y(it.done || 0), width: bw * (planned ? 0.36 : 0.6), height: Math.max(0, H - pb - y(it.done || 0)), class: 'bar-done', rx: 2 }));
     if (i % Math.ceil(items.length / 6) === 0) svg.append(s('text', { x: x0 + bw / 2, y: H - 4, class: 'axis', 'text-anchor': 'middle' }, it.label));
   });
   const legend = h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan'));
-  return h('div', {}, svg, legend);
+  return h('div', {}, svg, planned ? legend : null);
 }
 
 // ---------------------------------------------------------------- zones en vermogensprofiel

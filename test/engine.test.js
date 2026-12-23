@@ -99,6 +99,24 @@ const appStale = await inApp({ extra: { wipedAt: 3000 }, notes: [note({ ...planB
 const appWiped = await inApp({ updatedAt: 9000, extra: { wipedAt: 100 }, notes: [note({ wipedAt: 2000 })], act: goalNow });
 const appTab = await inApp({ notes: [note(plan)], act: async (x) => { const p = x.loaded(); localStorage.removeItem('kbm.v1'); await p; return after(x); } });
 const appButtons = await inApp({ notes: [note(plan)], act: async (x) => { x.doc().querySelector('[data-tab=instellingen]').click(); x.doc().querySelector('[data-set=link]').click(); await new Promise((r) => { setTimeout(r, 300); }); return [...x.doc().querySelectorAll('button')].map((b) => b.textContent).filter((b) => /Uitloggen|Ander account|Annuleren|Alles wissen/.test(b)).join(); } });
+// Trainen met een andere app: Bergop plant niets, ruimt zijn eigen trainingen op en is het dashboard.
+const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', autoSync: true, planStart: '2091-01-01' }, notes: [], act: async ({ doc, w, calls, click }) => {
+  await new Promise((r) => { setTimeout(r, 300); });
+  const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return doc().querySelector('#main').textContent; };
+  const r = { calendar: calls.filter(([, , b]) => !b || b.category === 'WORKOUT').map(([m, id]) => `${m} ${id}`),
+    planned: w.kbm.weeks().flatMap((x) => w.kbm.weekPlan(x).days).flatMap((d) => d.sessions.map((x) => x.spec.fn)),
+    today: go('vandaag'), week: go('week'), progress: go('voortgang'), planTab: doc().querySelector('#nav [data-tab=plan]').hidden };
+  go('instellingen'); r.menu = [...doc().querySelectorAll('[data-set]')].map((x) => x.dataset.set);
+  // De hele wizard door: welke stappen horen erbij, en terug naar Bergop geeft het schema terug.
+  const steps = async () => { const out = []; for (;;) { const d = doc().querySelector('#wizard'); if (!d) return out; out.push(d.querySelector('h2').textContent); d.querySelector('.wiz-nav .primary').click(); await new Promise((x) => { setTimeout(x, 20); }); } };
+  const open = () => { go('instellingen'); [...doc().querySelectorAll('.set-row')].find((x) => /stap voor stap/.test(x.textContent)).click(); };
+  open(); r.steps = await steps();
+  go('instellingen'); doc().querySelector('[data-set=planner]').click(); r.page = doc().querySelector('.set-body').textContent;
+  doc().querySelector('.who').click(); r.back = w.kbm.weekPlan(w.kbm.weeks()[0]).days.flatMap((d) => d.sessions).length;
+  r.planBack = !doc().querySelector('#nav [data-tab=plan]').hidden; open(); r.steps2 = await steps();
+  return r;
+} });
+
 // De berg op het voorblad: twee tussendoelen, en acht dicht op elkaar met lange namen.
 const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', mids }, notes: [], act: async ({ doc }) => {
   const box = (r) => { const n = (k) => Number(r.getAttribute(k)); return { x: n('x'), y: n('y'), w: n('width'), h: n('height') }; };
@@ -154,7 +172,7 @@ const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 // Halverwege de wizard: nog geen plan en niets bewaard in je account. Pas na Klaar.
-const setupRes = await inApp({ notes: [], extra: { setup: { step: 2 } }, act: async ({ doc, w, calls }) => {
+const setupRes = await inApp({ notes: [], extra: { setup: { step: 3 } }, act: async ({ doc, w, calls }) => {
   const tick = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const btn = (re, root) => [...(root || doc()).querySelectorAll('button')].find((b) => re.test(b.textContent));
   const wz = () => doc().getElementById('wizard');
@@ -1075,8 +1093,23 @@ t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, eind
   eq(heroRes.rows, 'Volgend doel Amstel 17 apr 240 km | Einddoel Test 5 sep 200 km');
   eq(heroRes.last, 'Einddoel Test 5 sep 200 km', 'tussendoel geweest: alleen het einddoel');
 });
+t('andere app: niets gepland, alleen eigen trainingen gaan uit de kalender', () => {
+  eq(otherRes.planned.join(), 'event'); eq(otherRes.calendar.join(), 'DELETE 1');
+});
+t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
+  ok(otherRes.today.includes('Je training staat in JOIN'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
+  ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Niveau/.test(otherRes.week), otherRes.week);
+  ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
+  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,wipe');
+});
+t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
+  eq(otherRes.steps.join('|'), 'Welkom|Koppelen|Wie maakt je trainingen?|Je doel|Tussendoelen|Blessure|FTP en gewicht');
+  ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
+  ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
+  eq(otherRes.steps2.join('|'), 'Welkom|Koppelen|Wie maakt je trainingen?|Je doel|Tussendoelen|Je week|Blessure|Je fiets en de trainer');
+});
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 9); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 10); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {

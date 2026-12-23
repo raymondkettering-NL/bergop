@@ -793,3 +793,43 @@ p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
 .mid-name, .set-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mid-item.open .mid-name { -webkit-line-clamp: none; }
 @media (prefers-color-scheme: dark) { .mid-item.main { background: #1f5e4e; border-color: #2c7a66; } }
+
+/* ------------------------------------------------------------ trainen met een andere app */
+nav button[hidden] { display: none; }
+.whos { display: grid; gap: 10px; margin-bottom: 20px; }
+.who { display: grid; gap: 3px; width: 100%; padding: 14px 16px 14px 46px; position: relative; text-align: left; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; cursor: pointer; }
+.who::before { content: ""; box-sizing: border-box; position: absolute; left: 16px; top: 18px; width: 18px; height: 18px; border: 2px solid var(--slate); border-radius: 50%; }
+.who.on { border-color: var(--larch); box-shadow: inset 0 0 0 1px var(--larch); }
+.who.on::before { border: 6px solid var(--larch); }
+.who-t { font: 600 20px/1.25 var(--num); }
+.who-s { font-size: 15px; color: var(--slate); text-wrap: pretty; }
+.app-n { font: 700 17px/1.2 var(--num); color: var(--granite); white-space: nowrap; }
+.app-cs { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-c { min-height: 44px; padding: 8px 16px; font: 600 17px/1.2 var(--num); color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: 22px; cursor: pointer; }
+.app-c.on { color: var(--firn); background: var(--larch); border-color: var(--larch); }
+.who:focus-visible, .app-c:focus-visible { outline: 2px solid var(--larch); outline-offset: 2px; }
+.cans { display: grid; gap: 18px; margin: 22px 0 16px; }
+.can h3 { margin: 0 0 6px; font: 600 18px/1.25 var(--num); }
+.can ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.can li { position: relative; padding-left: 26px; font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+.can li::before { position: absolute; left: 2px; font-weight: 700; }
+.can.yes li::before { content: "✓"; color: var(--ok); }
+.can.no li::before { content: "✕"; color: var(--bad); }
+.can.no li { color: var(--slate); }
+
+.act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+.act p { margin: 0; }
+.act + .act { margin-top: 10px; }
+.act-n { font-weight: 600; overflow-wrap: anywhere; }
+.act-t { font: 600 18px/1.35 var(--num); white-space: nowrap; }
+.act-f { grid-column: 1 / -1; font-size: 14px; color: var(--slate); }
+.act-goal { margin: 0; font: 600 18px/1.3 var(--num); color: var(--larch); }
+.day-h.still { cursor: default; align-items: flex-start; }
+.day-h.still .day-s { gap: 0; }
+.acts .act { padding: 10px 0; border-top: 1px solid var(--rule); }
+.acts .act + .act { margin-top: 0; }
+.acts .act:first-child { border-top: 0; padding-top: 0; }
+.roadbook.other > .other-top, .roadbook.other > .act { padding: 0 18px; }
+.other-top h2 { margin: 0 0 4px; }
+.other-top p { margin: 0; color: var(--slate); }
+.other-top + .act { margin-top: 10px; }
