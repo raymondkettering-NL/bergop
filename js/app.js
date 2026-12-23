@@ -68,6 +68,7 @@ function freshState() {
     reviewed: {}, // weekstart -> uitkomst terugblik
     overrides: {}, // datum -> { ride?, gym? }
     checkins: {}, // datum -> { rug, note }
+    ticked: {}, // datum -> true: kracht zelf afgevinkt, omdat er geen training binnenkwam
     handled: {}, // 'datum|slot' -> 'verplaatst' | 'vervallen' | 'genegeerd'
     dismissed: {}, // datum -> true (advies van vandaag genegeerd)
     analysis: {}, // activiteit-id -> { date, fam, name, verdict, reasons }
@@ -615,6 +616,7 @@ function runReviews() {
     for (const day of plan.days) {
       for (const sess of materialize(day)) if (sess.kind !== 'event') plannedLoad += sess.load;
       for (const a of actsBy[day.date] || []) doneLoad += a.icu_training_load || 0;
+      doneLoad += handSess(day)?.load || 0;
       const r = demoRug() ? null : rugOn(day.date);
       if (r) rugs.push(r.value);
     }
@@ -1099,9 +1101,23 @@ function card(title, ...kids) {
 
 function chip(text, cls = '') { return h('span', { class: `chip ${cls}` }, text); }
 
+// Kracht telt als er een training binnenkomt (Garmin, via intervals.icu). Komt die niet, dan vink je hem zelf af.
+// Komt hij later alsnog, dan telt alleen die training, dus nooit dubbel.
+const byHand = (date) => !!state.ticked?.[date] && !(actsBy[date] || []).some(isGymAct);
+const handSess = (day) => (byHand(day.date) ? materialize(day).find((x) => x.slot === 'gym') : null);
+function tickBox(date, sess) {
+  const t = today();
+  if (sess.slot !== 'gym' || date > t || date < addDays(t, -13) || (actsBy[date] || []).some(isGymAct)) return null;
+  const set = (on) => { state.ticked = { ...state.ticked }; if (on) state.ticked[date] = true; else delete state.ticked[date]; save(); render(); };
+  if (byHand(date)) return h('p', { class: 'hint tick' }, 'Zelf afgevinkt. ', h('button', { type: 'button', class: 'linkbtn', onclick: () => set(false) }, 'Toch niet gedaan'));
+  return h('div', { class: 'tick' },
+    h('p', { class: 'hint' }, hasLink() ? 'Neem je hem op met je horloge, dan vinkt Bergop hem vanzelf af. Horloge niet gebruikt?' : 'Klaar? Vink hem af.'),
+    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast('Goed gedaan, je kracht staat erin.'); } }, 'Gedaan'));
+}
+
 function statusOf(date, sess) {
   const t = today();
-  const done = sessionDone({ slot: sess.slot, spec: sess.spec || { fn: sess.key } }, actsBy[date] || []);
+  const done = sessionDone({ slot: sess.slot, spec: sess.spec || { fn: sess.key } }, actsBy[date] || []) || (sess.slot === 'gym' && byHand(date));
   if (done) return ['gedaan', 'ok'];
   if (date < t) return ['gemist', 'bad'];
   if (date === t) return ['vandaag', 'now'];
@@ -1177,6 +1193,7 @@ function sessionRow(date, sess, { detail = false } = {}) {
           h('small', {}, `belasting ${sess.load}`, detail ? infoBtn('load') : null))),
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true })) : null,
     detail ? workoutDetail(sess) : null,
+    tickBox(date, sess),
     detail && sess.spec?.fn === 'horntest' ? hornTimeField(date) : null);
 }
 
@@ -1971,6 +1988,7 @@ function viewWeekTab() {
   for (const day of plan.days) {
     for (const x of materialize(day)) if (x.kind !== 'event') { pm += x.minutes; pl += x.load; if (x.slot === 'gym') gym += x.minutes; }
     for (const a of actsBy[day.date] || []) { dm += (a.moving_time || 0) / 60; dl += a.icu_training_load || 0; }
+    const own = handSess(day); if (own) { dm += own.minutes; dl += own.load; }
   }
   out.push(h('section', { class: 'fields' },
     tile('Gepland', fmtHours(pm), gym ? `waarvan ${fmtHours(gym)} ${plan.days.some((d) => materialize(d).some((x) => x.kind === 'gym')) ? 'gym' : 'mat'}` : ''),
@@ -2496,7 +2514,7 @@ function busyDay(t, day) {
   const ride = of('ride'); const gym = of('gym'); const ov = {};
   if (ride && ride.spec.fn === 'event') return null;
   if (ride && !rideDone(t, ride.spec)) { const neu = shortSpec(t, ride.spec); if (neu && make(neu).minutes < make(ride.spec).minutes) ov.ride = neu; }
-  if (gym && gym.spec.fn === 'gym' && !sessionDone(gym, actsBy[t] || [])) ov.gym = { ...gym.spec, fn: 'mat' };
+  if (gym && gym.spec.fn === 'gym' && !sessionDone(gym, actsBy[t] || []) && !byHand(t)) ov.gym = { ...gym.spec, fn: 'mat' };
   return Object.keys(ov).length ? ov : null;
 }
 function busySheet(t, day, ov, w) {

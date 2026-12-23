@@ -170,6 +170,16 @@ const yesRes = await talkRun({}, {}, async ({ card, press, st }) => { const firs
 const noRes = await talkRun({}, {}, async ({ card, press, st }) => { const first = card(); await press(/Dit is wat lukt/); return { first, sun: st.settings.avail.free[6], after: card() }; });
 const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 0.4, reasons: [], newLevel: 0.85 }]);
 const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
+// Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt.
+const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6] }, notes: [], act: async ({ doc, w }) => {
+  const box = () => doc().querySelector('.tick'); const wait = () => new Promise((r) => { setTimeout(r, 60); });
+  const press = async () => { box().querySelector('button').click(); await wait(); };
+  const chips = () => [...doc().querySelectorAll('.k-gym .chip, .k-mat .chip')].map((x) => x.textContent).join();
+  const r = { gym: w.kbm.dayPlan(localToday())?.sessions.some((x) => x.slot === 'gym'), start: box()?.textContent || '' };
+  if (!box()) return r;
+  await press(); r.done = chips(); r.saved = JSON.stringify(JSON.parse(localStorage.getItem('kbm.v1')).ticked); r.own = box().textContent;
+  await press(); r.undone = chips(); r.again = box().textContent; return r;
+} });
 const lenRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 139), kidsMode: 'never', mids: [] }, notes: [], act: async ({ doc, w }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const wk = w.kbm.weeks().find((x) => x.number > 1 && !x.recovery && w.kbm.weekPlan(x).days.some((d) => d.sessions.some((y) => y.spec.fn === 'z2')));
@@ -1234,6 +1244,11 @@ t('De coach begint zelf over je tijd', () => {
   ok(/anderhalf uur extra op zondag/.test(yesRes.first), yesRes.first); eq(yesRes.sun, 180); eq(yesRes.after, '', 'na ja stil');
   ok(noRes.first); eq(noRes.sun, 90, 'nee verandert niets'); eq(noRes.after, '', 'na nee stil');
   ok(/passender/.test(lessRes.first), lessRes.first); eq(lessRes.free, '0,45,0,45,0,0,90'); eq(lessRes.after, '', 'niet meteen om meer tijd vragen');
+});
+t('Kracht zelf afvinken als achtervang', () => {
+  eq(tickRes.gym, true, 'er staat vandaag kracht'); ok(/horloge.*Gedaan$/.test(tickRes.start), tickRes.start);
+  eq(tickRes.done, 'gedaan'); eq(tickRes.saved, `{"${localToday()}":true}`); ok(/Zelf afgevinkt/.test(tickRes.own), tickRes.own);
+  eq(tickRes.undone, ''); ok(/Gedaan$/.test(tickRes.again));
 });
 t('Korter, langer en HIIT in de app', () => {
   eq(lenRes.start, lenRes.back, 'terug naar het plan'); eq(lenRes.after, lenRes.start + 10); ok(/op schema|meer dan gepland/.test(lenRes.say), lenRes.say); eq(lenRes.cleared, true, 'geen aanpassing over');

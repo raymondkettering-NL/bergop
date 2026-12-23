@@ -881,6 +881,10 @@ nav button[hidden] { display: none; }
 .stepper .btn:disabled { opacity: .4; }
 dialog.sheet .step-s { min-height: 4.5em; }
 
+/* Kracht zelf afvinken als er geen training binnenkomt. */
+.tick { margin: 14px 0 0; }
+.tick .hint { margin: 0 0 8px; }
+
 /* De coach begint over je tijd. */
 .talk { margin: 0 0 22px; padding: 16px; border-radius: 12px; background: var(--paper); border: 1px solid var(--rule); }
 .talk h2 { margin: 0 0 6px; font: 700 18px/1.25 var(--text); color: var(--granite); }
