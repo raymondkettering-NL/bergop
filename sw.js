@@ -1,13 +1,13 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-70';
+const VERSION = 'kbm-71';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
-  './': '2c05f36ff850',
-  'index.html': '2c05f36ff850',
+  './': '87c36438c35c',
+  'index.html': '87c36438c35c',
   'css/app.css': '9893a3890db8',
-  'manifest.webmanifest': '080a3a419bbf',
+  'manifest.webmanifest': '0dc9473a546c',
   'icon.svg': '56f454b99b79',
   'icon-180.png': '305430ca6265',
   'icon-512.png': 'd38c0b38153a',
@@ -21,10 +21,10 @@ const SHELL = {
   'js/analysis.js': 'e82275f9f7b2',
   'js/oauth.js': 'cebb57946856',
   'js/events.js': 'd8a497a1bb06',
-  'js/landing.js': '21d9b9010570',
-  'js/version.js': '88672a58cf9e',
+  'js/landing.js': 'e446f1a44068',
+  'js/version.js': 'f25b9ab27a8f',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '5df31e168b5d',
+  'css/landing.css': 'b24d75b69c4d',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/afzien-m.webp': '2b2298f6b531',
 };

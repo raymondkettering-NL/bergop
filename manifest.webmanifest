@@ -1,7 +1,7 @@
 {
   "name": "Bergop.cc",
   "short_name": "Bergop.cc",
-  "description": "Gratis trainingsschema voor je fietstocht, dat zich aanpast aan je herstel, je blessures en wat je echt gereden hebt.",
+  "description": "Gratis trainingsschema voor je fietstocht of hardloopdoel, dat zich aanpast aan je herstel, je blessures en wat je echt gedaan hebt.",
   "lang": "nl",
   "start_url": "./",
   "scope": "./",

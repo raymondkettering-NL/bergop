@@ -423,18 +423,18 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
 
     h('section', { class: 'l-hero' },
       h('div', { class: 'l-head' },
-        h('h1', { class: 'l-h1' }, 'Kies je berg.'),
+        h('h1', { class: 'l-h1' }, 'Bergop naar je eigen top.'),
         // Dezelfde afzender als onderaan de app, met het bergje.
         h('p', { class: 'l-by' },
           svg('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
             svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
           'Gemaakt door Ketje, samen met Claude'),
-        h('p', { class: 'l-lead' }, 'Bergop maakt je trainingsschema, teruggerekend vanaf de dag van je tocht. Gratis, en via intervals.icu staat elke training op je Garmin of Wahoo.')),
+        h('p', { class: 'l-lead' }, 'Een berg op de fiets of je eerste halve marathon: jij kiest, wij maken het plan. Gratis. Je plan zorgt voor je fitste ik op de dag van je doel. Via intervals.icu staat elke training op je Garmin of Wahoo.')),
       chips,
       h('div', { class: 'l-sheet' },
         h('div', { class: 'l-sheet-h' }, title, meta),
         stage, scrub, sum,
-        h('p', { class: 'l-note' }, 'Dit is het echte schema voor deze tocht, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.')),
+        h('p', { class: 'l-note' }, 'Dit is het echte schema voor dit doel, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.')),
       h('div', { class: 'l-cta' }, startBtn(), demoBtn())),
 
     h('section', { class: 'l-photo l-mist' },
@@ -477,9 +477,9 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
       h('div', { class: 'l-photo-t' }, h('h2', { class: 'l-h2' }, 'Zo begin je.'))),
     h('section', { class: 'l-band l-steps-b' },
       h('ol', { class: 'l-steps' },
-        h('li', {}, h('b', {}, 'Kies je tocht'), h('span', {}, 'Uit de lijst, of vul je eigen tocht in.')),
+        h('li', {}, h('b', {}, 'Kies je tocht of loop'), h('span', {}, 'Uit de lijst, of vul je eigen doel in.')),
         h('li', {}, h('b', {}, 'Koppel intervals.icu'), h('span', {}, 'Een gratis account. Daar leest de coach je ritten, je lopen en je vorm, zodat je plan past bij waar je nu staat.')),
-        h('li', {}, h('b', {}, 'Fiets'), h('span', {}, 'Elke week kijkt de coach terug en stuurt bij.'))),
+        h('li', {}, h('b', {}, 'Ga fietsen of lopen'), h('span', {}, 'Elke week kijkt de coach terug en stuurt bij.'))),
       h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je gegevens staan alleen in je browser en in je eigen intervals.icu.')),
 
     kudos,
