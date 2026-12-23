@@ -208,12 +208,12 @@ async function loadGoal(key) {
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (notes.length) {
       const s = notes[0].settings;
-      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', app: !!notes[0].homeApp };
+      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', app: s.widgetOpen === 'app' };
       Keychain.set(GOAL, JSON.stringify(g));
     } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
   } catch (e) { /* dan de vorige keer */ }
   if (!g && Keychain.contains(GOAL)) g = JSON.parse(Keychain.get(GOAL));
-  if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; CONFIG.homeApp = !!g.app; }
+  if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; CONFIG.openApp = !!g.app; }
 }
 
 // ---- workouttekst naar blokken -------------------------------------------------
@@ -500,15 +500,17 @@ function lock(d, fam) {
 }
 
 // iOS opent een gewone link uit een widget altijd in de browser, nooit in de app op je beginscherm.
-// Via webapp:// kan het wel (niet door Apple beschreven). Zonder die app op je beginscherm geeft dat een
-// fout, dus het gebeurt vanzelf zodra de app zelf heeft gemeld dat je hem vanaf je beginscherm gebruikt
-// (homeApp in je bewaarde plan). Parameter "app" dwingt het af, "web" kiest de browser en iets anders is
-// de naam van een opdracht in Opdrachten.
+// Via webapp:// kan het wel (niet door Apple beschreven), maar Scriptable zelf blijft daarop hangen. Opdrachten
+// niet: de opdracht "Bergop" opent dat adres. Kies je in Bergop bij Widget voor "De app" (widgetOpen in je
+// bewaarde plan), dan start de widget die opdracht. Parameter "web" kiest de browser, een andere Parameter
+// is de naam van een eigen opdracht.
+const SHORTCUT = 'Bergop';
 function tapUrl() {
   const name = String(args.widgetParameter || '').trim();
   if (name.toLowerCase() === 'web') return CONFIG.appUrl;
-  if (name.toLowerCase() === 'app' || (!name && CONFIG.homeApp)) return CONFIG.appUrl.replace('https:', 'webapp:');
-  return name ? `shortcuts://run-shortcut?name=${encodeURIComponent(name)}` : CONFIG.appUrl;
+  const own = name && name.toLowerCase() !== 'app' ? name : '';
+  if (own || CONFIG.openApp) return `shortcuts://run-shortcut?name=${encodeURIComponent(own || SHORTCUT)}`;
+  return name ? CONFIG.appUrl.replace('https:', 'webapp:') : CONFIG.appUrl;
 }
 
 // ---- starten ------------------------------------------------------------------------
@@ -525,6 +527,9 @@ async function main(opts = {}) {
     const problem = await finishLogin();
     if (!problem) data = await load();
     if (problem || data.login) { await askLogin(problem || (data.blocked ? NO_ACCESS : null)); Script.complete(); return; }
+    // Staat de widget op "Run Script" of op scriptable:///run/..., dan start tikken dit script in Scriptable zelf.
+    // Ook dan meteen door naar de app. Net ingelogd: dan eerst laten zien dat het werkt.
+    if (CONFIG.openApp && !(args.queryParameters || {}).code) { Safari.open(tapUrl()); Script.complete(); return; }
   } else data = await load();
   const widget = fam.startsWith('accessory') ? lock(data, fam) : home(data, fam);
   widget.url = data.login ? URLScheme.forRunningScript() : tapUrl(); // zonder inlog: tikken opent het script, dat om inloggen vraagt
