@@ -52,6 +52,9 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-h1 { font-weight: 900; font-size: clamp(76px, 21vw, 184px); line-height: .84; letter-spacing: -.012em; margin: 0; text-wrap: balance; }
 .l-head { width: fit-content; max-width: 100%; }
 .l-lead { width: 0; min-width: 100%; font-size: 17px; line-height: 1.5; max-width: none; margin: 20px 0 22px; color: var(--granite); text-wrap: pretty; }
+.l-lead:has(+ .l-lead2) { margin-bottom: 0; }
+.l-lead2 { margin-top: 10px; }
+.l-lead strong { font-weight: 700; }
 
 .l-chips {
   display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
