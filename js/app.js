@@ -377,7 +377,6 @@ async function loadData() {
   if (!data.error) checkGate();
 }
 
-
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
 const lthr = () => lthrFromAthlete(data.athlete);
 // Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
@@ -2279,9 +2278,17 @@ function viewPlan() {
 // tijdslimieten haalt, je tempo en wat je eet. Eigen keuzes (start en stops) staan in settings.day.
 
 const dayWeight = () => weightNow()?.value || null;
+const toBody = () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0); };
+// Lang geen meting uit intervals.icu: houden of een nieuw gewicht invullen. Allebei tellen ze als vandaag
+// ingevuld, dus de melding is dan weg tot er weer een nieuwe meting komt.
+const keepWeight = (w) => { state.settings.weight = w.value; state.settings.weightAt = today(); settingsChanged(); toast(`Je gewicht blijft ${num(w.value, 1)} kg`); };
 const oldWeightNote = () => {
   const w = weightNow();
-  return w?.old ? h('p', { class: 'day-v warn' }, h('b', {}, 'Je gewicht is niet recent'), `De app rekent met ${num(w.value, 1)} kg van ${dateNice(w.date)}, je laatste meting in intervals.icu. Weeg je opnieuw, of vul het in bij Instellen.`) : null;
+  if (!w?.old) return null;
+  return h('div', { class: 'day-v warn' }, h('b', {}, 'Klopt je gewicht nog?'), `Je laatste meting in intervals.icu is ${num(w.value, 1)} kg, van ${dateNice(w.date)}.`,
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'btn', onclick: () => keepWeight(w) }, `${num(w.value, 1)} kg houden`),
+      h('button', { type: 'button', class: 'btn', onclick: toBody }, 'Nieuw gewicht')));
 };
 function dayGoals(t) {
   const s = state.settings;
@@ -2320,7 +2327,7 @@ function dayCard(g, t) {
   if (!ftp() || !dayWeight()) {
     return card(title, h('p', {}, 'Bergop kan uitrekenen hoe laat je waar bent. Daarvoor zijn je FTP en je gewicht nodig.'),
       dayWeight() ? null : h('p', { class: 'hint' }, 'Staat je gewicht in intervals.icu, bijvoorbeeld via een slimme weegschaal, dan neemt Bergop het vanzelf over. Anders vul je het zelf in; ongeveer is goed genoeg.'),
-      h('button', { class: 'btn', onclick: () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0); } }, 'FTP en gewicht invullen'));
+      h('button', { class: 'btn', onclick: toBody }, 'FTP en gewicht invullen'));
   }
   const { o } = dayOpts(c);
   const plan = eventPlan(c, o);
@@ -2555,7 +2562,7 @@ const INFO = {
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
     'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, zodat het getal klopt.',
-    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het komt uit intervals.icu; staat het daar niet, dan vul je het zelf in. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en zegt dat erbij.',
+    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het komt uit intervals.icu; staat het daar niet, dan vul je het zelf in. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt. Wat je zelf invult, blijft gelden tot er een nieuwe meting komt.',
   ]],
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
@@ -3153,7 +3160,7 @@ function partBody() {
         : sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric', placeholder: 'Bijvoorbeeld 220' }), 'Als intervals.icu er geen heeft', 'ftp'),
       icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), state.demo ? 'Uit de demo.' : `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
         : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: wt?.old ? num(wt.value, 1) : 'Bijvoorbeeld 80', ...(wt?.old ? { value: '' } : {}) }),
-          wt?.old ? `De app gebruikt nu ${num(wt.value, 1)} kg van ${dateNice(wt.date)}, uit intervals.icu. Dat is meer dan 30 dagen oud. Weeg je opnieuw of vul hier je gewicht van nu in.` : 'Ongeveer is goed genoeg. Een nieuwe meting in intervals.icu gaat voor.')),
+          wt?.old ? `De app gebruikt nu ${num(wt.value, 1)} kg van ${dateNice(wt.date)}, uit intervals.icu. Weeg je opnieuw of vul hier je gewicht van nu in.` : 'Ongeveer is goed genoeg. Een nieuwe meting in intervals.icu gaat voor.')),
     // Drempelhartslag: alleen uit intervals.icu. Daarmee rekent de app de hartslag van buitenritten en de back-up.
     lthr() ? h('div', { class: 'two' }, sField('Drempelhartslag', fromIcu(lthr(), 'slagen'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Hiermee rekent de app je hartslag.'))
       : data.athlete && !state.demo ? h('p', { class: 'hint' }, 'Je drempelhartslag staat niet in intervals.icu. Zet hem daar bij Settings, onder fietsen, dan kloppen de hartslagen in je trainingen.') : null,
