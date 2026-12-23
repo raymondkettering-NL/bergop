@@ -27,10 +27,10 @@ const hoursText = (min) => {
 
 // ---------------------------------------------------------------- het schema
 
-// Alleen tochten waar nog genoeg tijd voor is: minstens acht weken vanaf de start.
+// Alleen tochten waar nog genoeg tijd voor is: minstens acht weken vanaf de start (met soon: twee).
 function choices() {
   const start = nextMonday();
-  return EVENTS.filter((e) => e.date >= addDays(start, 56));
+  return EVENTS.filter((e) => e.date >= addDays(start, e.soon ? 14 : 56));
 }
 
 function settingsFor(ev, r) {

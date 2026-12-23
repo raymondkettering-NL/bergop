@@ -44,6 +44,8 @@ export const DEFAULT_SETTINGS = {
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
+  // Wat je al kunt, uit je activiteiten: [{ from: weekstart, run, ride }] in minuten. Zie fitFrom.
+  fit: [],
 };
 
 // Hoe lang je onderweg bent op een toertocht, grof: 25 km/u inclusief stops.
@@ -220,9 +222,9 @@ export function midGoals(settings) {
 
 // De langere loop naar een loop als tussendoel van een fietser: groeit naar driekwart van de
 // verwachte tijd, hooguit 2 uur, twee weken ervoor het langst. Nooit veel langer dan je die dag hebt.
-export function crossRunMin(week, avail) {
+export function crossRunMin(week, avail, settings) {
   const peak = clamp(week.toCrossKm * 6.25 * 0.75, 40, 120);
-  let m = week.toCross === 1 ? peak * 0.6 : peak * (1 - (week.toCross - 2) * 0.1);
+  let m = week.toCross === 1 ? peak * 0.6 : Math.max(peak * (1 - (week.toCross - 2) * 0.1), Math.min(peak * 0.9, fitAt(settings, week)?.run || 0));
   if (week.recovery) m *= 0.7;
   return Math.max(30, Math.min(r5(m), week.kids ? Math.max(60, avail) : avail + 30));
 }
@@ -231,6 +233,29 @@ function crossRideMin(week, day) {
   const m = eventMinutes(week.toCrossKm) * 0.6 * (week.toCross === 1 ? 0.65 : 1 - (week.toCross - 2) * 0.12) * (week.recovery ? 0.7 : 1);
   return Math.max(60, Math.min(r5(m), 210, day.d >= 5 && !week.kids ? 210 : day.avail + 30));
 }
+
+// Wat iemand al kan: de lange training die hij nu aankan, in minuten, per sport. Uit de langste
+// loop en rit van de laatste 16 weken. Een deel telt mee (85%, na zes weken 70%), en wie er de
+// laatste vier weken weinig aan deed begint lager; helemaal niets gedaan is weer van voren af aan.
+// acts: [{ date, sport: 'Run' | 'Ride', min }]
+export function fitFrom(acts, today) {
+  const one = (sport) => {
+    const list = acts.filter((a) => a.sport === sport && a.min > 0 && a.date <= today && daysBetween(a.date, today) <= 112);
+    const recent = list.filter((a) => daysBetween(a.date, today) <= 28).length;
+    if (!recent) return 0;
+    const best = Math.max(...list.map((a) => a.min * (daysBetween(a.date, today) <= 42 ? 0.85 : 0.7)));
+    return r5(best * (recent >= 4 ? 1 : 0.7));
+  };
+  return { run: one('Run'), ride: one('Ride') };
+}
+// De stand die in deze week geldt. Zonder datum (de uitleg bij het doel): de laatste.
+export function fitAt(settings, week) {
+  const list = settings?.fit || [];
+  return (week.start ? list.filter((x) => x.from <= week.start) : list).slice(-1)[0] || null;
+}
+// Met welk niveau je begint: hoger dan 1 als je nu al meer doet dan de eerste weken vragen.
+// Lager niet: weinig ritten in intervals.icu kan ook betekenen dat je er net bent.
+export const startLevel = (ctl, weekLoad) => (ctl > 0 && weekLoad > 0 ? clamp(round2((ctl * 7) / weekLoad), 1, 1.15) : 1);
 
 export function weekFor(weeks, date) {
   const ws = weekStart(date);
@@ -241,16 +266,18 @@ export function weekFor(weeks, date) {
 
 function longTarget(week, settings) {
   if (week.kids || week.recovery) return 0;
+  const can = fitAt(settings, week)?.ride || 0; // reed je al lang, dan begin je niet onderaan
   if (week.toMid) {
     // Naar de tussentocht toe: de lange rit groeit naar ongeveer 75% van de verwachte tijd.
     const goal = eventMinutes(week.toMidKm || 150) * 0.75;
     const t = goal * (1 - (week.toMid - 1) * 0.12);
-    return Math.round(Math.max(150, t) / 15) * 15;
+    return Math.round(Math.max(150, t, Math.min(goal * 0.85, can * 0.8)) / 15) * 15;
   }
   // De langste rit groeit naar ongeveer 70% van de verwachte tijd van de tocht, hooguit 6 uur.
   const cap = Math.min(360, Math.max(150, Math.round((eventMinutes(settings.eventKm || MAIN_KM) * 0.7) / 15) * 15));
-  if (week.phase === 'specifiek') return Math.min(cap, 180 + 30 * week.hardIdx);
-  if (week.phase === 'opbouw') return Math.min(cap, 210, 150 + 15 * week.hardIdx);
+  const from = (max) => Math.floor(Math.min(cap * 0.85, max, can * 0.8) / 15) * 15;
+  if (week.phase === 'specifiek') return Math.max(Math.min(cap, 180 + 30 * week.hardIdx), from(cap));
+  if (week.phase === 'opbouw') return Math.max(Math.min(cap, 210, 150 + 15 * week.hardIdx), from(240));
   return 0;
 }
 
@@ -364,7 +391,7 @@ export function generateWeek(week, settings, level = 1) {
   if (longCross && !week.ftpTest && !week.hornTest) {
     const day = usable.filter((x) => x !== longDay && !hard.has(x.d - 1) && !hard.has(x.d + 1) && !(x.d === 0 && hard.has(6)))
       .sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
-    const min = day ? crossRunMin(week, day.avail) : 0;
+    const min = day ? crossRunMin(week, day.avail, settings) : 0;
     if (min > 60) {
       crossDay = day; hard.add(day.d);
       add(day, 'ride', { fn: 'runlong', min, indoor: false });
@@ -468,7 +495,11 @@ export function longRunMin(week, settings, level = 1) {
   if (week.after) return clamp(r5(start * 0.6 + 10 * week.after), 30, 90); // na je doel rustig weer opbouwen
   const peak = Math.max(1, week.total - 4);
   const step = Math.min(12, (cap - start) / peak);
-  let m = (start + step * Math.min(week.idx, peak)) * clamp(level, 0.8, 1.1);
+  // Loop je al langer dan het schema begint, dan begin je daar, en groeit hij vandaar verder.
+  const fit = fitAt(settings, week);
+  const since = fit && week.start ? clamp(weeksBetween(weekStart(settings.planStart), fit.from), 0, peak) : 0;
+  const own = fit?.run ? Math.min(cap, Math.min(cap * 0.85, fit.run) + step * (Math.min(week.idx, peak) - Math.min(week.idx, since))) : 0;
+  let m = Math.max(start + step * Math.min(week.idx, peak), own) * clamp(level, 0.8, 1.1);
   if (week.phase === 'taper') m *= 0.5;
   else if (week.recovery) m *= 0.7;
   else if (week.idx > peak) m *= 0.75;
@@ -610,7 +641,7 @@ function placeCrossRuns(days, week, settings, key, crossDay, add) {
   if (!main) {
     main = easy().sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
     if (!main) return;
-    put(main, clamp(crossRunMin(week, main.avail), 30, 60));
+    put(main, clamp(crossRunMin(week, main.avail, settings), 30, 60));
   } else key.add(main);
   if (settings.runOn && (settings.runDays || []).length) return;
   const gap = (x) => Math.min(Math.abs(x.d - main.d), 7 - Math.abs(x.d - main.d));

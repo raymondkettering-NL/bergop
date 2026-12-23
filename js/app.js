@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, fitAt, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { exerciseSheet } from './exercises.js';
@@ -369,7 +369,7 @@ async function loadData() {
   for (const a of data.acts) (actsBy[(a.start_date_local || '').slice(0, 10)] ||= []).push(a);
   wellBy = {};
   for (const w of data.wellness) wellBy[w.id] = w;
-  if (!data.error) { runAnalysis(); runReviews(); autoSync(); }
+  if (!data.error) { runAnalysis(); runReviews(); if (updateFit()) save(); autoSync(); }
   render();
 }
 
@@ -545,6 +545,42 @@ function runReviews() {
     log('week', `Terugblik week ${w.number}: ${pct} van het plan gedaan. Niveau ${num(lvl, 2)} → ${num(r.newLevel, 2)}. ${r.reasons.join('. ')}.`, w.end);
   }
   save();
+}
+
+// Wat je al kunt telt mee: de lange training begint waar jij bent, en springt mee omhoog als je
+// verder bent dan het schema. Lopende weken blijven staan; een nieuwe stand geldt vanaf maandag.
+// Met een blessure die opspeelt niet, en in de demo ook niet.
+function updateFit() {
+  const s = state.settings;
+  if (state.demo || otherPlan() || !hasGoal() || !s.planStart || s.example || !data.loadedAt) return false;
+  const t = today(); const cur = weekStart(t); const start = weekStart(s.planStart);
+  const hurt = (rugOn(t)?.value ?? 0) >= 4;
+  const now = hurt ? { run: 0, ride: 0 } : fitFrom(data.acts.filter((a) => isRunAct(a) || isRideAct(a))
+    .map((a) => ({ date: (a.start_date_local || '').slice(0, 10), sport: isRunAct(a) ? 'Run' : 'Ride', min: (a.moving_time || 0) / 60 })), t);
+  const from = start >= cur ? start : addDays(cur, 7);
+  const old = (s.fit || []).filter((x) => x.from < from && x.from >= start);
+  const last = (s.fit || []).filter((x) => x.from >= start).slice(-1)[0] || { run: 0, ride: 0 };
+  let changed = false;
+  if (Math.abs(now.run - last.run) >= 10 || Math.abs(now.ride - last.ride) >= 10) {
+    s.fit = [...old, { from, ...now }].slice(-30);
+    changed = true;
+    cache.key = '';
+    if (!state.setup) log('week', `Wat je nu aankunt: ${[now.run ? `een loop van ${fmtHours(now.run)}` : '', now.ride ? `een rit van ${fmtHours(now.ride)}` : ''].filter(Boolean).join(' en ') || 'rustig opbouwen'}. Je lange trainingen houden daar vanaf ${dateNice(from)} rekening mee.`);
+  }
+  // Voor de eerste week: het beginniveau uit je fitheid.
+  const first = weeks()[0];
+  if (first && start >= cur && !hurt) {
+    const train = weeks().slice(0, 4).filter((w) => !w.recovery && !w.mid && !['race', 'taper'].includes(w.phase));
+    const load = train.reduce((n, w) => n + generateWeek(w, s, 1).days.flatMap((d) => d.sessions).reduce((m, x) => m + make(x.spec).load, 0), 0) / (train.length || 1);
+    const lvl = Math.max(state.level, startLevel(latestWell('ctl')?.value, load));
+    if (lvl !== state.level) { state.level = lvl; changed = true; }
+  }
+  return changed;
+}
+// Eén zin over waar je begint, bij Plan. Leeg als er niets bekend is.
+function fitLine() {
+  const f = fitAt(state.settings, {}); const min = runGoal() ? f?.run : f?.ride;
+  return min ? `Je begint niet bij nul: je activiteiten laten zien dat je nu een lange ${runGoal() ? 'loop' : 'rit'} van ongeveer ${fmtHours(min)} aankunt. Daar rekent je plan mee.` : '';
 }
 
 // ================================================================ kalender bijwerken
@@ -2158,6 +2194,7 @@ function viewPlan() {
   const s = state.settings;
   out.push(card(`Naar ${s.eventName}`,
     h('p', {}, `${all.length} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
+    fitLine() ? h('p', { class: 'small muted' }, fitLine()) : null,
     h('div', { class: 'phasebar' }, Object.keys(PHASES).map((p) => {
       const n = all.filter((w) => w.phase === p).length;
       return n ? h('div', { class: `ph ph-${p}`, style: `flex:${n}`, title: PHASES[p].name, 'aria-hidden': 'true' }) : null;
@@ -2327,6 +2364,7 @@ const INFO = {
   planStart: ['Start van het plan', [
     'Vanaf deze maandag loopt het schema. Daarvoor rijd je rustig en doe je twee keer per week de gym of matoefeningen.',
     'Hoe eerder je begint, hoe langer de basisfase. Minder dan 20 weken kan, maar dan is de opbouw krapper.',
+    'Ben je gekoppeld, dan kijkt de app naar je langste rit en loop van de laatste 16 weken en naar je fitheid. Kun je al veel, dan begin je hoger. Ga je sneller vooruit dan het schema, dan gaan je lange trainingen vanaf de volgende maandag mee.',
   ]],
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
@@ -2521,7 +2559,7 @@ const sField = (label, input, hint, key) => h('label', { class: 'field' },
   h('span', { class: key ? 'field-l' : null }, label, key ? infoBtn(key) : null), input, hint ? h('small', { class: 'muted' }, hint) : null);
 
 function settingsChanged() {
-  save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); syncLater();
+  updateFit(); save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); syncLater();
 }
 
 const sInp = (key, type = 'text', extra = {}) => h('input', {
@@ -3400,6 +3438,7 @@ function renderWizard() {
         if (!hasGoal()) { go(steps.findIndex((x) => x.body === partGoal) - at); toast('Kies eerst je doel en de datum'); return; }
         const fresh = !!state.setup;
         delete state.setup;
+        if (updateFit()) save();
         closeWizard(); tab = 'vandaag'; render(); toast(otherPlan() ? 'Je dashboard staat klaar' : 'Je plan staat klaar');
         if (fresh && !state.demo) { schedulePush(); lastAutoSync = 0; autoSync(); }
       } }, last ? 'Klaar' : 'Volgende'))));

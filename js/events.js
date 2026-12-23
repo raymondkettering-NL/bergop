@@ -10,7 +10,8 @@ const HM = { label: 'Halve marathon', km: 21.1, hm: null };
 
 export const EVENTS = [
   // montferlandhalvemarathon.nl, opgezocht op 23 december 2026.
-  { name: 'Montferland Halve Marathon', short: 'Montferland', date: '2027-01-17', confirmed: true, sport: 'Run',
+  // soon: ook op de landingspagina als er nog maar een paar weken over zijn.
+  { name: 'Montferland Halve Marathon', short: 'Montferland', date: '2027-01-17', confirmed: true, sport: 'Run', soon: true,
     finish: '\'s-Heerenberg',
     routes: [HM, { km: 10, hm: null }] },
   // hanzesport.nl, opgezocht op 23 december 2026.
