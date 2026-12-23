@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, startLevel } from '../js/engine.js';
+import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
@@ -899,33 +899,38 @@ t('Conditie: wat je al kunt, uit je activiteiten', () => {
   eq([startLevel(0, 300), startLevel(20, 300), startLevel(45, 300), startLevel(90, 300)].join(), '1,1,1.05,1.15');
 });
 
-t('Conditie: wie al een halve liep begint hoger, zonder sprongen en binnen de grens', () => {
-  const long = (s2) => runPlans(s2).filter((p) => p.week.phase !== 'race').map((p) => slotRides(p).find((x) => x.fn === 'runlong').min);
-  for (const [km, cap] of [[42.2, 165], [21.1, 110], [15, 75], [10, 75]]) for (const eventDate of ['2027-01-17', '2027-04-11']) for (const run of [60, 100, 200]) {
-    const base = runGoal(km, { eventDate }); const a = long(base);
-    const b = long({ ...base, fit: [{ from: base.planStart, run, ride: 0 }] });
-    ok(b.every((m, i) => m >= a[i] && m <= cap), `${km} ${run}: ${a} / ${b}`);
-    ok(b[b.length - 1] < Math.max(...b), `taper ${b}`);
-    let best = b[0]; for (let i = 1; i < b.length; i++) { ok(b[i] - best <= 25, `sprong ${b}`); best = Math.max(best, b[i]); }
+t('Conditie: al goed zijn maakt geen enkele week langer, wel gerichter, en blijft binnen je uren', () => {
+  const cases = [...[42.2, 21.1, 10].flatMap((km) => ['2027-01-17', '2027-04-11'].map((eventDate) => runGoal(km, { eventDate }))),
+    ...[100, 216].map((eventKm) => ({ ...S, mids: [], eventKm })), { ...S, eventKm: 100, mids: [{ name: 'Tocht', date: '2027-05-23', km: 100 }] }];
+  const mins = (p) => slotRides(p).filter((x) => x.fn !== 'event').map((x) => x.min || 0);
+  for (const base of cases) for (const kidsMode of ['never', 'always']) for (const level of [1, 1.15]) {
+    const s1 = { ...base, kidsMode }; const s2 = { ...s1, fit: [{ from: s1.planStart, run: 150, ride: 400 }] };
+    const a = season(s1).map((w) => generateWeek(w, s1, level)); const b = season(s2).map((w) => generateWeek(w, s2, level));
+    let harder = 0;
+    b.forEach((p, i) => {
+      const sum = (x) => mins(x).reduce((n, m) => n + m, 0); const name = `${base.eventKm} week ${p.week.number}`;
+      ok(goalReady(s2, p.week), 'klaar voor het doel');
+      if (!p.week.toMid && !p.week.mid) ok(Math.max(0, ...mins(p)) <= Math.max(0, ...mins(a[i])), `${name}: langer`);
+      if (p.week.phase === 'race' || p.week.mid) return;
+      const room = p.days.reduce((n, d) => n + d.avail, 0);
+      ok(sum(p) <= room, `${name}: ${sum(p)} van ${room}`);
+      for (const x of slotRides(p)) if (x.fn === 'long' || x.fn === 'runlong') ok(x.min <= Math.max(60, p.days[x.d].avail), `${name}: lange training ${x.min}`);
+      harder += slotRides(p).some((x, k) => x.lvl > (slotRides(a[i])[k]?.lvl ?? 9)) ? 1 : 0;
+      for (const x of slotRides(p)) ok(make(x).minutes > 0, x.fn);
+    });
+    ok(harder > 0, 'intervallen zwaarder');
   }
-  const base = runGoal(42.2);
-  eq(long({ ...base, fit: [{ from: base.planStart, run: 100, ride: 0 }] })[0], 100);
-  // Halverwege een sprong: de weken ervoor blijven wat ze waren.
-  const from = season(base)[5].start; const a = long(base); const b = long({ ...base, fit: [{ from, run: 130, ride: 0 }] });
-  eq(b.slice(0, 5).join(), a.slice(0, 5).join()); ok(b[5] > a[5], `${a} / ${b}`);
 });
 
-t('Conditie: wie al lang fietst krijgt eerder lange ritten, nooit langer dan het doel vraagt', () => {
-  for (const km of [100, 216]) {
-    const base = { ...S, mids: [], eventKm: km }; const L = (s2) => runPlans(s2).map((p) => slotRides(p).find((x) => x.fn === 'long')?.min || 0);
-    const a = L(base); const b = L({ ...base, fit: [{ from: base.planStart, run: 0, ride: 460 }] });
-    ok(b.every((m, i) => m >= a[i]), `${a} / ${b}`); eq(Math.max(...b), Math.max(...a), 'zelfde top');
-    if (km === 216) ok(b.some((m, i) => m > a[i]), 'eerder lang');
+t('Conditie: kun je de afstand nog niet, dan blijft het schema gelijk', () => {
+  for (const base of [runGoal(42.2), { ...S, mids: [] }]) {
+    const s2 = { ...base, fit: [{ from: base.planStart, run: 100, ride: 200 }] };
+    eq(JSON.stringify(runPlans(s2).map(slotRides)), JSON.stringify(runPlans(base).map(slotRides)));
   }
 });
 
 t('Conditie: de app leest je activiteiten en begint daar', () => {
-  eq(fitRes.fit, 1, 'één stand'); eq(fitRes.run, 100); eq(fitRes.first, 100); ok(/Je begint niet bij nul/.test(fitRes.plan), fitRes.plan.slice(0, 200));
+  eq(fitRes.fit, 1, 'één stand'); eq(fitRes.run, 100); eq(fitRes.first, 60, 'niet langer'); ok(/Voor je doel is meer nodig/.test(fitRes.plan), fitRes.plan.slice(0, 200));
   eq(fitRes.again, 1, 'nog eens laden verandert niets'); ok(fitRes.level > 1, 'niveau'); eq(fitRes.hurt, 0, 'blessure speelt op');
 });
 

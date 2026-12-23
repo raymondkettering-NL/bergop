@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, fitAt, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { exerciseSheet } from './exercises.js';
@@ -547,8 +547,8 @@ function runReviews() {
   save();
 }
 
-// Wat je al kunt telt mee: de lange training begint waar jij bent, en springt mee omhoog als je
-// verder bent dan het schema. Lopende weken blijven staan; een nieuwe stand geldt vanaf maandag.
+// Wat je al kunt telt mee: kun je de afstand al, dan blijft de lange training binnen je uren en
+// worden de intervallen zwaarder. Lopende weken blijven staan; een nieuwe stand geldt vanaf maandag.
 // Met een blessure die opspeelt niet, en in de demo ook niet.
 function updateFit() {
   const s = state.settings;
@@ -565,7 +565,7 @@ function updateFit() {
     s.fit = [...old, { from, ...now }].slice(-30);
     changed = true;
     cache.key = '';
-    if (!state.setup) log('week', `Wat je nu aankunt: ${[now.run ? `een loop van ${fmtHours(now.run)}` : '', now.ride ? `een rit van ${fmtHours(now.ride)}` : ''].filter(Boolean).join(' en ') || 'rustig opbouwen'}. Je lange trainingen houden daar vanaf ${dateNice(from)} rekening mee.`);
+    if (!state.setup) log('week', `Wat je nu aankunt: ${[now.run ? `een loop van ${fmtHours(now.run)}` : '', now.ride ? `een rit van ${fmtHours(now.ride)}` : ''].filter(Boolean).join(' en ') || 'rustig opbouwen'}. Je schema houdt daar vanaf ${dateNice(from)} rekening mee.`);
   }
   // Voor de eerste week: het beginniveau uit je fitheid.
   const first = weeks()[0];
@@ -580,7 +580,10 @@ function updateFit() {
 // Eén zin over waar je begint, bij Plan. Leeg als er niets bekend is.
 function fitLine() {
   const f = fitAt(state.settings, {}); const min = runGoal() ? f?.run : f?.ride;
-  return min ? `Je begint niet bij nul: je activiteiten laten zien dat je nu een lange ${runGoal() ? 'loop' : 'rit'} van ongeveer ${fmtHours(min)} aankunt. Daar rekent je plan mee.` : '';
+  if (!min) return '';
+  const can = `Je activiteiten laten zien dat je nu een lange ${runGoal() ? 'loop' : 'rit'} van ongeveer ${fmtHours(min)} aankunt.`;
+  return goalReady(state.settings, {}) ? `${can} Dat is genoeg voor je doel. Je lange training blijft daarom binnen je tijd, en je intervallen zijn een stap zwaarder.`
+    : `${can} Voor je doel is meer nodig, dus je lange training groeit nog.`;
 }
 
 // ================================================================ kalender bijwerken
@@ -2364,7 +2367,7 @@ const INFO = {
   planStart: ['Start van het plan', [
     'Vanaf deze maandag loopt het schema. Daarvoor rijd je rustig en doe je twee keer per week de gym of matoefeningen.',
     'Hoe eerder je begint, hoe langer de basisfase. Minder dan 20 weken kan, maar dan is de opbouw krapper.',
-    'Ben je gekoppeld, dan kijkt de app naar je langste rit en loop van de laatste 16 weken en naar je fitheid. Kun je al veel, dan begin je hoger. Ga je sneller vooruit dan het schema, dan gaan je lange trainingen vanaf de volgende maandag mee.',
+    'Ben je gekoppeld, dan kijkt de app naar je langste rit en loop van de laatste 16 weken en naar je fitheid. Kun je de afstand voor je doel al, dan train je niet langer maar gerichter: je lange training blijft binnen de tijd die je opgaf, en je intervallen worden een stap zwaarder. Bereik je dat onderweg, dan geldt het vanaf de volgende maandag.',
   ]],
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
