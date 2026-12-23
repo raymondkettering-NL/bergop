@@ -8,7 +8,7 @@ import { EVENTS } from '../js/events.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
-import { dayPart, arrival } from '../js/landing.js';
+import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
@@ -1461,6 +1461,15 @@ t("elke coachzin die app.js gebruikt, is ook geïmporteerd", () => {
   const src = moduleTexts.find(([f]) => f === "js/app.js")[1]; const used = coachModule;
   const imp = src.match(/import \{([^}]*)\} from '\.\/coach\.js'/)[1].split(',').map((x) => x.trim());
   for (const name of Object.keys(used)) if (new RegExp(`[^.\\w]${name}\\(`).test(src)) ok(imp.includes(name), `${name} wordt gebruikt maar niet geïmporteerd`);
+});
+t('voorpagina: trainingen in gewone woorden, zonder dubbele tijden', () => {
+  const p = (name) => plain({ name });
+  eq(p("Sweet spot 3x10' (binnen)"), 'Sweet spot 3 × 10 minuten'); eq(p("Z2 duur 45'"), 'Rustige duurrit'); eq(p('Lange rit 2u30'), 'Lange rit');
+  eq(p('Lange rit 3u met tempo'), 'Lange rit met tempo'); eq(p('HIIT Tabata 3x8'), 'Korte, felle intervallen'); eq(p('FTP-test (ramp)'), 'Test van je niveau');
+});
+t('voorpagina: per dag wat er staat, rustdag en de tocht zelf', () => {
+  const plan = [{ start: '2027-01-04', number: 1, days: [{ date: '2027-01-04', sessions: [] }, { date: '2027-01-05', sessions: [{ slot: 'gym', spec: { fn: 'gym' } }, { slot: 'ride', spec: { fn: 'z2', min: 45, indoor: true } }] }] }];
+  eq(dayLine(plan, '2027-01-04').name, 'Rustdag'); eq(dayLine(plan, '2027-01-05').name, 'Rustige duurrit'); eq(dayLine(plan, '2027-01-05').week.number, 1);
 });
 t('herstel: verschil met gisteren in woorden, alleen als beide dagen bekend zijn', () => {
   eq(versus(57, 59), '2 lager dan gisteren'); eq(versus(3.2, 0.9), '2 hoger dan gisteren'); eq(versus(57, 57), 'gelijk aan gisteren');

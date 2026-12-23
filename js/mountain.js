@@ -150,6 +150,14 @@ export function drawMountain({ t, plan, s, phases = true, maps = [], openCourse 
   const topM = g.alt || g.hm;
   const valley = Math.min(VALLEY_M, Math.round(topM * 0.38));
   const alt = Math.round(valley + ridge(fNow) * (topM - valley));
-  return { svg, alt, frac: fNow };
+  // Zet jou op een ander punt van de route (de voorpagina laat je erlangs slepen).
+  const place = (f) => {
+    const x = X(f); const y = Y(f);
+    svg.querySelector('.mtn-done').setAttribute('d', line([...pts.filter((p) => p[0] < x), [x, y]]));
+    for (const c of svg.querySelectorAll('.mtn-ring, .mtn-me')) { c.setAttribute('cx', x); c.setAttribute('cy', y); }
+  };
+  // Van een plek op het scherm naar een punt op de route.
+  const fracAt = (clientX) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, ((clientX - r.left) / r.width * W - L) / (W - L - R))); };
+  return { svg, alt, frac: fNow, place, fracAt };
 }
 

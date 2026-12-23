@@ -49,16 +49,30 @@ function settingsFor(ev, r) {
 function planFor(ev, r) {
   const st = settingsFor(ev, r);
   return season(st).map((w) => {
-    let min = 0;
-    for (const d of generateWeek(w, st, 1).days) {
+    let min = 0; const { days } = generateWeek(w, st, 1);
+    for (const d of days) {
       for (const x of d.sessions) {
         if (x.slot !== 'ride') continue;
         const m = make(x.spec);
         if (m.kind !== 'event') min += m.minutes || 0;
       }
     }
-    return { ...w, min };
+    return { ...w, min, days };
   });
+}
+
+// Een training in gewone woorden: "Sweet spot 3x10' (binnen)" wordt "Sweet spot 3 × 10 minuten".
+export const plain = (w) => w.name.replace(/ \((binnen|ramp)\)/g, '').replace(/^(FTP-test|Drempeltest)/, 'Test van je niveau').replace(/^Horn-test/, 'Lange klimtest').replace(/^Gym: .*/, 'Krachttraining').replace(/^Openers/, 'Losrijden met korte versnellingen').replace(/^Z2 duur/, 'Rustige duurrit')
+  .replace(/^HIIT .*/, 'Korte, felle intervallen').replace(/(\d+)x(\d+)'/, '$1 × $2 minuten').replace(/ (\d+u\d*|\d+')(?= met|$)/, '');
+
+// Wat er op een dag in je schema staat. null = de dag van je tocht of loop zelf.
+export function dayLine(plan, date) {
+  const w = plan.find((x) => date >= x.start && date <= addDays(x.start, 6));
+  const list = w?.days.find((d) => d.date === date)?.sessions || [];
+  const x = list.find((k) => k.slot === 'ride') || list[0];
+  if (!x) return { week: w, name: 'Rustdag', min: 0 };
+  const m = make(x.spec);
+  return m.kind === 'event' ? null : { week: w, name: plain(m), min: m.minutes || 0 };
 }
 
 // ---------------------------------------------------------------- de dag zelf
@@ -303,7 +317,6 @@ function tryOut(sample) {
   const why = h('p', { class: 'l-try-why', role: 'status' });
   const old = h('p', { class: 'l-try-old' }); const name = h('p', { class: 'l-today-n' });
   const len = h('p', { class: 'l-today-m' }); const prof = h('div', { class: 'l-try-prof' });
-  const plain = (w) => w.name.replace(/ \(binnen\)/g, '').replace(/^Z2 duur/, 'Rustige duurrit').replace(/(\d+)x(\d+)'/, '$1 × $2 minuten').replace(/ \d+'$/, '');
   const btns = CASES.map(([label], i) => h('button', { type: 'button', class: 'l-try-b', 'aria-pressed': 'false', onclick: () => { on = on === i ? -1 : i; draw(true); } }, label));
   const draw = (animate) => {
     const c = CASES[on]; let w = sample.w;
@@ -381,6 +394,11 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   const count = h('p', { class: 'l-count' });
   const when = h('p', { class: 'l-when' });
   const basis = h('p', { class: 'l-basis' });
+  // Je seizoen in je vinger: sleep langs de berg en zie elke dag van het schema. Met het toetsenbord via dezelfde schuif.
+  const slide = h('input', { type: 'range', class: 'l-slide', min: 0, max: 1, step: 1, value: 0, 'aria-label': 'Loop door je schema, dag voor dag' });
+  const dayW = h('p', { class: 'l-dw' }); const dayN = h('p', { class: 'l-dn' });
+  const nowBox = h('div', { class: 'l-now' }, dayW, dayN);
+  let mt = null; let ride = 0; let touched = false;
   // Het doel dat je ziet, gaat altijd mee naar je plan. Daar kun je het nog wijzigen.
   const startBtn = (cls) => h('button', { class: `l-btn primary ${cls || ''}`, onclick: close(onStart) }, 'Maak mijn schema');
   const demoBtn = (cls = '') => h('button', { class: `l-btn ghost ${cls}`, onclick: close(onDemo) }, 'Bekijk eerst de demo');
@@ -421,12 +439,51 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     }
   };
 
+  // Dag i van het schema: jij op de berg, het aantal dagen tot je doel en wat je die dag doet.
+  const showDay = (i, { text = true } = {}) => {
+    const last = Number(slide.max); const date = addDays(plan[0].start, i);
+    mt.place(i / last); slide.value = i;
+    const n = daysBetween(i ? date : localToday(), ev.date);
+    count.replaceChildren(h('b', {}, String(n)), h('span', {}, `${n === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`));
+    if (!text) return;
+    // Aan het begin staat je eerste training, ook als het schema met een rustdag opent.
+    let k = 0; if (!i) while (k < 6 && dayLine(plan, addDays(date, k))?.name === 'Rustdag') k++;
+    const on = addDays(date, k); const d = dayLine(plan, on); const big = `${cap(dayLong(on))} ${longMonth(on)}`;
+    dayW.textContent = !d ? big : i ? `${big}, week ${d.week.number} van ${plan.length}` : `Je eerste training, ${dayLong(on).toLowerCase()} ${longMonth(on)}`;
+    dayN.textContent = d ? `${d.name}${d.min ? `, ${fmtHours(d.min)}` : ''}` : `${chipName(ev)}. Hier deed je het voor.`;
+    slide.setAttribute('aria-valuetext', `${dayW.textContent}: ${dayN.textContent}`);
+  };
+  // Eén keer het hele seizoen in een paar tellen: van vandaag naar de top, en weer terug naar het begin.
+  const play = (ms) => {
+    if (still()) return;
+    const last = Number(slide.max); const t0 = performance.now(); const back = 450; const hold = 500;
+    const step = (now) => {
+      const e = Math.max(0, now - t0);
+      const f = e < ms ? 1 - (1 - e / ms) ** 2.2 : e < ms + hold ? 1 : Math.max(0, 1 - (e - ms - hold) / back);
+      const end = e >= ms + hold + back;
+      // Onderweg telt alleen het getal; de tekst staat stil bij de top en aan het begin.
+      const top = f === 1; nowBox.classList.toggle('going', !top && !end);
+      showDay(Math.round(f * last), { text: top || end });
+      if (!end) ride = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(ride); ride = requestAnimationFrame(step);
+  };
+  const grab = (i) => { cancelAnimationFrame(ride); nowBox.classList.remove('going'); touched = true; showDay(i); };
+  slide.addEventListener('input', () => grab(Number(slide.value)));
+  // De hele berg is de schuif, niet alleen het bolletje.
+  let down = false;
+  const drag = (e) => grab(Math.round(mt.fracAt(e.clientX) * Number(slide.max)));
+  peak.addEventListener('pointerdown', (e) => { if (e.button) return; down = true; try { peak.setPointerCapture(e.pointerId); } catch { /* al losgelaten */ } drag(e); });
+  peak.addEventListener('pointermove', (e) => { if (down) drag(e); });
+  for (const k of ['pointerup', 'pointercancel']) peak.addEventListener(k, () => { down = false; });
+
   // De berg bovenaan, met hoe lang het nog duurt en waar je die dag staat.
   const drawPeak = () => {
-    const t = localToday();
-    peak.replaceChildren(drawMountain({ t, plan, s: settingsFor(ev, r), phases: false, id: 'land' }).svg);
-    const n = daysBetween(t, ev.date);
-    count.replaceChildren(h('b', {}, String(n)), h('span', {}, `${n === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`));
+    cancelAnimationFrame(ride);
+    mt = drawMountain({ t: localToday(), plan, s: settingsFor(ev, r), phases: false, id: 'land' });
+    peak.replaceChildren(mt.svg, slide);
+    slide.max = daysBetween(plan[0].start, ev.date);
+    showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
     const c = courseFor(ev.short, r.km); const a = c && arrival(c);
     when.textContent = a ? `${day} sta je ${a.time} ${a.where}.` : `${day} sta je aan de start.`;
@@ -436,7 +493,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
 
   const update = (animate) => {
     plan = planFor(ev, r);
-    drawChips(); drawPeak();
+    drawChips(); drawPeak(); if (animate) play(shown && touched ? 1100 : 2600);
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${nl(r.km)} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
@@ -495,10 +552,14 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
             svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
           'Gemaakt door Ketje, samen met Claude'),
         h('p', { class: 'l-lead' }, 'Een berg op de fiets of je eerste (halve) marathon: jij kiest, wij maken het plan. ', h('strong', {}, 'En dat plan beweegt met je mee.'), ' Gratis.')),
-      h('div', { class: 'l-day' }, peak, h('div', { class: 'l-day-t', 'aria-live': 'polite' }, count, when, basis)))),
+      h('div', { class: 'l-day' }, peak,
+        h('div', { class: 'l-day-t' }, count, nowBox,
+          h('p', { class: 'l-hint' }, 'Sleep over de berg en bekijk elke dag van dit schema.'))),
+      chips,
+      h('div', { class: 'l-cta l-cta-top' }, startBtn(), demoBtn()))),
 
     h('section', { class: 'l-hero' },
-      chips,
+      h('div', { class: 'l-goal' }, when, basis),
       h('div', { class: 'l-sheet' },
         h('div', { class: 'l-sheet-h' }, title, meta),
         stage, scrub, sum,
@@ -515,7 +576,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('p', {}, 'In een drukke week worden je trainingen korter en rijd je binnen. Rijd je onderweg een toertocht, dan groeit je lange rit daar naartoe.')),
       wo ? h('figure', { class: 'l-today' },
         h('figcaption', {}, h('span', { class: 'l-today-d' }, cap(dayLong(sample.date))), h('span', { class: 'l-tag' }, 'Voorbeeld')),
-        h('p', { class: 'l-today-n' }, wo.name || 'Sweet spot'),
+        h('p', { class: 'l-today-n' }, plain(wo)),
         h('p', { class: 'l-today-m' }, `${fmtHours(wo.minutes)} op de trainer`),
         profileChart(wo.blocks),) : null),
 
