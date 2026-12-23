@@ -36,7 +36,7 @@ export const EVENTS = [
   { name: 'Amstel Gold Race toerversie', short: 'Amstel', date: '2027-04-17', confirmed: true,
     finish: 'Cauberg', // finish toerversie niet gevonden; de bekendste helling
     summit: { name: 'Cauberg', alt: null },
-    routes: [{ km: 240, hm: null }, { km: 200, hm: null }, { km: 150, hm: null }, { km: 125, hm: null }, { km: 100, hm: null }, { km: 65, hm: null }] },
+    routes: [{ km: 240, hm: 2715 }, { km: 200, hm: 1986 }, { km: 150, hm: 1920 }, { km: 125, hm: 1135 }, { km: 100, hm: 920 }, { km: 65, hm: 600 }] },
   { name: 'Mallorca 312', short: 'Mallorca', date: '2027-04-24', confirmed: true,
     finish: 'Playa de Muro',
     routes: [{ km: 312, hm: null }, { km: 226, hm: null }, { km: 167, hm: null }] },

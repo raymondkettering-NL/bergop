@@ -4,6 +4,8 @@ import { make, HIIT, setRideContext } from '../js/workouts.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
+import { COURSES, courseFor } from '../js/courses.js';
+import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
@@ -1335,6 +1337,41 @@ t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account m
 
 t('wizard: het plan verschijnt en bewaart pas na Klaar, en elke sport houdt zijn eigen doel', () => { eq(setupRes, 'dicht:1/0 sport:Run, terug:Test open:0/1'); });
 t('blessure: oude standaard "rug" gaat uit, een echt ingevulde blijft', () => { eq(oldRug, false); eq(keptRug, true); });
+
+// ---------------------------------------------------------------- dagplan
+const goodDay = { ftp: 285, kg: 75 };
+t('dagplan: elk parcours klopt met de lijst, en de punten staan op volgorde', () => {
+  for (const c of COURSES) {
+    const P = profile(c); const L = P[P.length - 1][0];
+    ok(Math.abs(L - c.km) < 6, `${c.short} ${c.km}: ${L}`);
+    ok(EVENTS.find((e) => e.short === c.short).routes.some((r) => r.km === c.km), `${c.km} in de lijst`);
+    c.pts.forEach((p, i) => { ok(p[2] <= L && (!p[3] || (p[3] > p[2] && p[3] <= L)), p[1]); if (i) ok(p[2] >= c.pts[i - 1][2], `volgorde ${p[1]}`); if (p[0] === 'k') ok(altAt(P, p[3]) - altAt(P, p[2]) >= 20, `${c.km} ${p[1]} gaat omhoog`); });
+  }
+  eq(EVENTS.find((e) => e.short === 'Amstel').routes.filter((r) => courseFor('Amstel', r.km)).length, 6); ok(!courseFor('Marmotte', 177), 'andere tocht: geen dagplan');
+});
+t('dagplan: tijden lopen op, met een marge, en langer stoppen of later starten schuift alles op', () => {
+  for (const c of COURSES) {
+    const p = eventPlan(c, goodDay);
+    ok(p.total.early < p.total.mid && p.total.mid < p.total.late, `${c.km} marge`);
+    const w = p.points.filter((x) => !x.top); w.forEach((x, i) => { if (i) ok(x.mid >= w[i - 1].mid, `${c.km} ${x.name}`); });
+    ok(p.points[p.points.length - 1].mid <= p.end.mid + 1, 'finish');
+  }
+  const c = courseFor('Amstel', 150); const a = eventPlan(c, goodDay); const b = eventPlan(c, { ...goodDay, stop: 10, start: '8:00' });
+  eq(Math.round(b.end.mid - a.end.mid), 60 + 3 * 2); eq(Math.round(b.points[0].mid - a.points[0].mid), 60, 'de eerste klim ligt voor de eerste stop');
+});
+t('dagplan: Kitzbühel past bij de uitslag van 2026, en de limieten kleuren mee', () => {
+  const c = courseFor('Kitzbühel', 216); const run = (w, kg = 78) => eventPlan(c, { ftp: w * kg, kg });
+  ok(run(3.8).total.mid > 540 && run(3.8).total.mid < 600, `${run(3.8).total.mid}`); ok(run(3).total.mid > 620 && run(3).total.mid < 700, `${run(3).total.mid}`);
+  eq(run(3.8).state, 'ruim'); eq(run(3).state, 'krap'); eq(run(2.4).state, 'laat');
+  eq(run(3).points.filter((x) => x.limit).length, 9); ok(gains(c, { ftp: 187, kg: 78 }).length >= 2, 'wat scheelt het');
+  eq(eventPlan(courseFor('Amstel', 100), goodDay).state, null, 'Amstel heeft geen limieten');
+});
+t('dagplan: bijstellen pas vanaf drie eigen buitenritten, en begrensd', () => {
+  const r = (type, h, km = 90) => ({ type, distance: km * 1000, moving_time: h * 3600, total_elevation_gain: 600, icu_average_watts: 180 });
+  eq(calibrate([r('Ride', 3), r('Ride', 3), r('VirtualRide', 3)], { ftp: 250, kg: 75 }).factor, 1);
+  const slow = calibrate([r('Ride', 5), r('Ride', 5), r('Ride', 5)], { ftp: 250, kg: 75 }); eq(slow.n, 3); eq(slow.factor, 1.12);
+  ok(food(660, 200).now < food(660, 20).now, 'eten bouwt op'); eq(hornShare(null, goodDay), null);
+});
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

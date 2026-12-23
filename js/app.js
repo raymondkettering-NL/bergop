@@ -4,6 +4,8 @@ import {
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
+import { courseFor } from './courses.js';
+import { dayPlan as eventPlan, gains, calibrate, hornShare, food, mins, clock } from './dayplan.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -1181,6 +1183,9 @@ function viewToday() {
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
+  // De laatste week voor een tocht staat je tochtkaart bovenaan.
+  const near = dayGoals(t).find((g) => daysBetween(t, g.date) <= 7);
+  if (near) out.push(dayCard(near, t));
   if (cur === 'goed' || !rugSec) out.push(fields, rugSec || state.demo ? null : injuryBtn(), adv, roadbook, rugSec, tomorrow);
   else out.push(fields, rugSec, adv, roadbook, tomorrow);
   out.push(signature());
@@ -2262,6 +2267,122 @@ function viewPlan() {
   return out;
 }
 
+// ---------------------------------------------------------------- Dagplan
+// Voor tochten waarvan Bergop het parcours kent (js/courses.js): hoe laat je waar bent, of je de
+// tijdslimieten haalt, je tempo en wat je eet. Eigen keuzes (start en stops) staan in settings.day.
+
+const dayWeight = () => latestWell('weight')?.value || Number(state.settings.weight) || null;
+function dayGoals(t) {
+  const s = state.settings;
+  const short = (name) => (/^amstel gold race/i.test(name || '') ? 'Amstel' : midShort(name));
+  const main = !runGoal() && s.eventDate ? [{ name: s.eventName, short: mainGoal().short, date: s.eventDate, km: s.eventKm }] : [];
+  const mids = midGoals(s).filter((g) => g.sport === 'Ride').map((g) => ({ ...g, short: short(g.name) }));
+  return [...mids, ...main].filter((g) => g.date >= t).map((g) => ({ ...g, course: courseFor(g.short, g.km) }))
+    .filter((g) => g.course).sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+function dayOpts(course) {
+  const own = state.settings.day?.[course.short] || {};
+  const f = ftp(); const kg = dayWeight();
+  const cal = calibrate(data.acts, { ftp: f, kg });
+  const last = course.short === 'Kitzbühel' ? Object.keys(state.hornTimes || {}).sort().pop() : null;
+  const o = { ftp: f, kg, factor: cal.factor, stop: own.stop ?? course.stop, start: course.lastStart && own.start && mins(own.start) >= mins(course.start) && mins(own.start) <= mins(course.lastStart) ? own.start : course.start };
+  if (last) o.finalShare = hornShare(timeSecs(state.hornTimes[last]), { ftp: f, kg });
+  return { o, cal, horn: !!last };
+}
+const span = (p) => `${clock(Math.floor(p.early / 5) * 5)}–${clock(Math.ceil(p.late / 5) * 5)}`;
+const hoursSpan = (x) => `${fmtHours(Math.floor(x.early / 5) * 5)} tot ${fmtHours(Math.ceil(x.late / 5) * 5)}`;
+const minWord = (n) => `${n} ${n === 1 ? 'minuut' : 'minuten'}`;
+
+function dayVerdict(plan) {
+  if (!plan.state) return null;
+  const p = plan.tight; const left = Math.round(p.left);
+  if (plan.state === 'ruim') return ['ok', 'Je haalt alle tijdslimieten', `Het krapst is het bij ${p.name}: daar heb je ongeveer ${minWord(left)} over.`];
+  if (plan.state === 'krap') return ['warn', 'Het wordt krap', `Bij ${p.name} heb je ongeveer ${minWord(left)} over. Op een mindere dag ben je daar te laat.`];
+  const first = plan.points.find((x) => x.state === 'laat');
+  return ['bad', 'Nog te laat voor de tijdslimieten', `Met je FTP van nu ben je bij ${first.name} ongeveer ${minWord(Math.max(1, Math.round(-first.left)))} te laat.`];
+}
+
+function dayCard(g, t) {
+  const c = g.course;
+  const n = daysBetween(t, g.date);
+  const title = `Dagplan ${g.short}, ${kmText(g.km)} km`;
+  if (!ftp() || !dayWeight()) {
+    return card(title, h('p', {}, 'Bergop kan uitrekenen hoe laat je waar bent. Daarvoor zijn je FTP en je gewicht nodig.'),
+      h('button', { class: 'btn', onclick: () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0); } }, 'FTP en gewicht invullen'));
+  }
+  const { o } = dayOpts(c);
+  const plan = eventPlan(c, o);
+  const v = dayVerdict(plan);
+  return h('section', { class: 'sec daycard' }, h('h2', {}, title),
+    v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
+    h('p', { class: v ? 'hint' : '' }, `Verwachte tijd: ${hoursSpan(plan.total)}, met je stops erbij. ${n > 21 ? 'Dit beweegt mee als je FTP verandert.' : ''}`),
+    h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
+}
+
+function dayDialog(g) {
+  const c = g.course; const t = today();
+  const d = h('dialog', { class: 'sheet daysheet', 'aria-labelledby': 'day-t' });
+  const keep = (x) => {
+    state.settings.day = { ...state.settings.day, [c.short]: { ...state.settings.day?.[c.short], ...x } };
+    save(); fill();
+  };
+  const row = (p) => {
+    const small = p.kind === 'k' ? `${num(p.len, 1)} km, ${num(p.grade, 1)}%` : p.sub || (p.kind === 'p' ? 'verzorging' : '');
+    return h('tr', { class: `dk-${p.kind}${p.state ? ` st-${p.state}` : ''}` },
+      h('th', { scope: 'row' }, p.top ? `Top ${p.name}` : p.name, small ? h('small', {}, small) : null),
+      h('td', { class: 'num' }, `${p.about ? '± ' : ''}${Math.round(p.km)}`),
+      h('td', { class: 'num day-me' }, span(p)),
+      c.buses ? h('td', { class: 'num' }, p.limit ? clock(p.limit) : '') : null);
+  };
+  const fill = () => {
+    const { o, cal, horn } = dayOpts(c);
+    const plan = eventPlan(c, o); const v = dayVerdict(plan);
+    const help = plan.state && plan.state !== 'ruim' ? gains(c, o) : [];
+    const eat = food(plan.total.mid, daysBetween(t, g.date));
+    const L = lthr();
+    const pace = (label, share) => {
+      const [lo, hi] = hrBand(share * 100);
+      return h('li', {}, h('span', {}, label), h('b', {}, `${Math.round((o.ftp * share * 0.96) / 5) * 5} tot ${Math.round((o.ftp * share * 1.04) / 5) * 5} W`),
+        L ? h('small', {}, `hartslag ${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}`) : null);
+    };
+    const starts = [];
+    if (c.lastStart) for (let m = mins(c.start); m <= mins(c.lastStart); m += 30) starts.push(clock(m));
+    const focus = document.activeElement?.id;
+    d.replaceChildren(h('div', {},
+      h('h2', { id: 'day-t', tabindex: '-1' }, `${g.short}, ${kmText(g.km)} km`),
+      h('p', { class: 'day-when' }, `${cap(dayLong(g.date))} ${dateNice(g.date)}, start ${o.start}, finish ${span(plan.end)}`),
+      v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
+      help.length ? h('div', { class: 'day-help' }, h('p', {}, `Dit scheelt daar het meest:`), h('ul', {}, help.map((x) => h('li', {}, `${x.what}: ongeveer ${minWord(x.min)}`)))) : null,
+      h('div', { class: 'two day-set' },
+        starts.length ? h('label', { class: 'field' }, h('span', {}, 'Je start om'), h('select', { id: 'day-start', onchange: (e) => keep({ start: e.target.value }) }, starts.map((x) => h('option', { value: x, selected: x === o.start }, x)))) : null,
+        plan.posts ? h('label', { class: 'field' }, h('span', {}, 'Stop per post'), h('select', { id: 'day-stop', onchange: (e) => keep({ stop: Number(e.target.value) }) }, [0, 3, 5, 8, 10, 15].map((x) => h('option', { value: String(x), selected: x === o.stop }, x ? `${x} minuten` : 'niet stoppen')))) : null),
+      h('h3', {}, 'Onderweg'),
+      h('table', { class: 'day-tab' },
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Punt'), h('th', { scope: 'col', class: 'num' }, 'Km'), h('th', { scope: 'col', class: 'num' }, 'Jij'), c.buses ? h('th', { scope: 'col', class: 'num' }, 'Limiet') : null)),
+        h('tbody', {}, plan.points.map(row))),
+      h('p', { class: 'hint' }, `Bij een klim zie je hoe laat je onderaan bent, met de lengte en het gemiddelde${plan.points.some((p) => p.about) ? '. Een km met ± is ongeveer' : ''}.`),
+      h('h3', {}, 'Tempo'),
+      h('ul', { class: 'day-pace' }, pace('Vlak', plan.share.flat), pace('Klimmen', plan.share.climb), plan.share.final ? pace('De Horn', plan.share.final) : null),
+      h('p', { class: 'hint' }, `Gemiddelden voor de hele dag: begin rustig, bergop mag er in het begin iets bij. ${horn ? 'Het tempo voor de Horn komt uit je laatste Horn-test.' : ''}`),
+      h('h3', {}, 'Eten en drinken'),
+      h('p', {}, `Op de dag zelf: ${eat.goal[0]} tot ${eat.goal[1]} gram koolhydraten per uur, vanaf het eerste halfuur. Dat is ongeveer ${eat.total} gram in totaal.`),
+      eat.now < eat.goal[1] && daysBetween(t, g.date) > 14 ? h('p', {}, `Oefen dit nu op je lange ritten met ongeveer ${eat.now} gram per uur, dan went je maag eraan.`) : null,
+      h('p', {}, 'Drink ongeveer een halve liter per uur, meer als het warm is. Je dorst is een goede gids.'),
+      c.buses ? [h('h3', {}, 'Als het niet gaat'), h('p', {}, 'Bij elke post kun je in een bus stappen. Vaste bussen terug naar Kitzbühel:'), h('ul', {}, c.buses.map((x) => h('li', {}, x)))] : null,
+      h('p', { class: 'hint' }, `${c.src} Het is een berekening zonder wind, ${cal.n >= 3 ? `bijgesteld op ${cal.n} van je eigen lange ritten` : 'nog niet bijgesteld op jouw lange ritten: dat gebeurt vanzelf vanaf drie buitenritten van twee uur'}.`),
+      h('form', { method: 'dialog', class: 'row day-btns' },
+        h('button', { type: 'button', class: 'btn', onclick: () => print() }, 'Afdrukken'),
+        h('button', { class: 'btn primary' }, 'Sluiten'))));
+    if (focus) d.querySelector(`#${CSS.escape(focus)}`)?.focus();
+  };
+  fill();
+  d.addEventListener('close', () => { d.remove(); render(); });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  document.body.append(d);
+  d.showModal();
+  d.querySelector('h2').focus();
+}
+
 // ---------------------------------------------------------------- Voortgang
 
 // Horn-test bij Voortgang: de geplande tests met je klimtijd, en hoeveel je sneller bent
@@ -2292,6 +2413,7 @@ function viewProgress() {
   const t = today();
   const out = [];
   out.push(analysisCard());
+  out.push(...dayGoals(t).map((g) => dayCard(g, t)));
   const days = [...Array(90)].map((_, i) => addDays(t, i - 89));
   const lab = days.map((d) => (d.endsWith('-01') || d.endsWith('-15') ? dateNice(d) : ''));
   const ctl = days.map((d) => wellBy[d]?.ctl ?? null);
