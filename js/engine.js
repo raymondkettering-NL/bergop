@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
     kids: [0, 60, 0, 60, 0, 60, 90], // minuten per dag, ma t/m zo, binnen op de trainer
     free: [0, 60, 0, 60, 0, 75, 150],
   },
+  runBase: null, // hoeveel je nu loopt: 'new', 'some' of 'weekly' (alleen bij een loopdoel)
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
@@ -529,20 +530,32 @@ function placeGym(week, days, settings, hard, add) {
 const RUN_DIST = (km) => (km > 30 ? { start: 60, cap: 165, rp: 84, scale: 1 }
   : km > 15 ? { start: 50, cap: 110, rp: 92, scale: 0.85 }
     : { start: 40, cap: 75, rp: 100, scale: 0.7 });
+// Hoeveel loop je nu? 'new' = nog niet of nauwelijks, 'some' = af en toe, 'weekly' = elke week.
+// Zonder antwoord (oudere plannen) geldt 'weekly'. Laten je lopen zien dat je al meer kunt, dan telt dat.
+export const RUN_BASE = { new: { start: 30, step: 10, low: 25, easy: 6, noTest: 8 }, some: { start: 45, step: 12, low: 40, easy: 0, noTest: 4 } };
+const runBase = (settings, week) => ((fitAt(settings, week)?.run || 0) >= 45 ? null : RUN_BASE[settings.runBase] || null);
 export function longRunMin(week, settings, level = 1) {
-  const { start, cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
+  const dist = RUN_DIST(Number(settings.eventKm) || 42.2); const { cap } = dist;
+  const base = runBase(settings, week);
+  const start = Math.min(dist.start, base?.start ?? dist.start);
   if (week.after) return clamp(r5(start * 0.6 + 10 * week.after), 30, 90); // na je doel rustig weer opbouwen
   const peak = Math.max(1, week.total - 4);
-  const step = Math.min(12, (cap - start) / peak);
+  const step = Math.min(base?.step ?? 12, (cap - start) / peak);
   let m = (start + step * Math.min(week.idx, peak)) * clamp(level, 0.8, 1); // goed bezig maakt hem niet langer
   if (week.phase === 'taper') m *= 0.5;
   else if (week.recovery) m *= 0.7;
   else if (week.idx > peak) m *= 0.75;
-  return clamp(r5(m), 40, cap);
+  return clamp(r5(m), base?.low ?? 40, cap);
 }
 
-function runQuality(week) {
+function runQuality(week, settings) {
   if (week.recovery) return null;
+  // Wie net begint loopt eerst alleen rustig, en doet pas een test als de benen gewend zijn.
+  const base = runBase(settings, week);
+  if (base && week.phase !== 'taper') {
+    if (week.idx < base.easy) return null;
+    if (week.idx < base.noTest) return 'runstrides';
+  }
   if (week.ftpTest) return 'runtest';
   const odd = week.hardIdx % 2 === 1;
   switch (week.phase) {
@@ -604,7 +617,7 @@ function generateRunWeek(week, settings, level) {
   const { cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
   // Om de week in de specifieke fase: het laatste deel van de lange duurloop op wedstrijdtempo.
   const mp = week.phase === 'specifiek' && !week.recovery && week.hardIdx % 2 === 1 && longMin >= 75 ? r5(Math.min(40, longMin * 0.25)) : 0;
-  add(longDay, 'ride', { fn: 'runlong', min: longMin, rp, ...(mp ? { mp } : {}), ...(cap > 100 ? { fuel: true } : {}) });
+  add(longDay, 'ride', { fn: 'runlong', min: longMin, rp, ...(longMin < 40 || (settings.runBase === 'new' && week.idx < 12 && runBase(settings, week)) ? { walk: true } : {}), ...(mp ? { mp } : {}), ...(cap > 100 ? { fuel: true } : {}) });
 
   const hard = new Set([longDay.d]);
   const runDays = new Set([longDay.d]);
@@ -616,7 +629,7 @@ function generateRunWeek(week, settings, level) {
   if (bikeDay) add(bikeDay, 'ride', { fn: 'long', phase: 'basis', min: crossRideMin(week, bikeDay) });
   const rest = () => usable.filter((x) => !runDays.has(x.d) && x !== bikeDay && !bikes.has(x.d));
 
-  const q = runQuality(week);
+  const q = runQuality(week, settings);
   if (q) {
     const day = rest().filter((x) => x.avail >= 40 && !near(x.d)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
     if (day) {
@@ -871,7 +884,7 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
           reason: 'Er is ruimte zonder twee zware dagen achter elkaar.',
         });
       } else {
-        out.push({ id, type: 'drop', from: day.date, session: s, reason: 'Inhalen zou twee zware dagen achter elkaar geven. Laat hem vallen.' });
+        out.push({ id, type: 'drop', from: day.date, session: s, reason: 'Laat deze los, dan sta je fris aan de volgende.' });
       }
     }
   }

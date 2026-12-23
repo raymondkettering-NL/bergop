@@ -1,5 +1,6 @@
 // De stem van de coach op Vandaag. Regels:
-// - Eerst de mens, dan het getal: de cijfers staan er kleiner onder.
+// - Positief en aansporend, in gewone woorden. Geen schijnprecisie: "ruim een uur", niet "1u05".
+//   De precieze cijfers staan in de training zelf, op de tochtkaart en bij Voortgang.
 // - Een compliment moet kloppen. "Op schema" alleen als je geplande ritten echt gedaan zijn.
 // - Hooguit één uitroepteken per scherm: alleen in de terugblik, nooit in de grote zin.
 // - Bij pijn geen peptalk, maar rustig en duidelijk.
@@ -27,11 +28,41 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   return null;
 }
 
+// Een duur zoals je hem zegt.
+export function roughly(min) {
+  if (min < 25) return 'een kwartiertje';
+  if (min < 38) return 'een halfuurtje';
+  if (min < 53) return 'drie kwartier';
+  if (min < 68) return 'een uur';
+  if (min < 83) return 'ruim een uur';
+  if (min < 98) return 'anderhalf uur';
+  if (min < 113) return 'ruim anderhalf uur';
+  const half = Math.round(min / 30); const n = Math.floor(half / 2);
+  return half % 2 ? `zo'n ${n},5 uur` : `zo'n ${n} uur`;
+}
+
+// Waarom de coach gas terugneemt, zonder percentages. De tekst van de regels zelf (engine.js) blijft in het logboek.
+export function plainReason(r) {
+  if (/^HRV/.test(r)) return 'Je lichaam is nog aan het herstellen';
+  if (/^Rusthartslag/.test(r)) return 'Je hart klopte vannacht wat sneller dan normaal';
+  if (/^Kort geslapen/.test(r)) return 'Je sliep wat kort';
+  if (/^Erg vermoeid/.test(r)) return 'Je hebt de laatste tijd veel gedaan';
+  if (/^Vermoeid/.test(r)) return 'Je hebt flink getraind de laatste dagen';
+  const pain = r.match(/^(.+) (matig|slecht)$/);
+  if (pain) return `Je ${pain[1].toLowerCase()} ${pain[2] === 'matig' ? 'is gevoelig' : 'doet pijn'}`;
+  return r;
+}
+
 // Gisteren stond er iets, maar het is er niet van gekomen.
 export const missedLine = (rest, pick) => ({
   head: 'Gisteren niet gelukt?',
   text: rest ? 'Geeft niks. Rust vandaag lekker uit, dan gaan we daarna weer verder.' : pick(['Geeft niks, vandaag pakken we het weer op.', 'Kan gebeuren. Eén training maakt je seizoen niet.']),
 });
+
+// Geen rit of loop vandaag, wel kracht of matoefeningen: dat is geen rustdag.
+export const restLine = ({ gym, run, pick }) => (gym
+  ? pick([`Vandaag geen ${run ? 'loop' : 'rit'}, wel kracht. Sterke benen en een sterke romp helpen je straks.`, 'Krachtdag. Je benen krijgen iets anders, je conditie rust uit.'])
+  : pick([`Vandaag geen ${run ? 'loop' : 'rit'}, alleen even de mat op voor buik, rug en billen.`, 'Een kwartier op de mat, meer hoeft er vandaag niet.']));
 
 export const flowLine = (pick) => pick(['Keep the flow, je ligt op schema.', 'Je ligt op schema. Zo doorgaan.', 'Alles gedaan, je zit er lekker in.', 'Mooi ritme, je ligt op schema.']);
 

@@ -5,8 +5,9 @@ import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
-import { lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy } from '../js/coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy } from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
+import { dayPart, arrival } from '../js/landing.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
@@ -31,7 +32,7 @@ async function afterFailedLogin() {
   const back = () => [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
   localStorage.clear(); sessionStorage.clear();
   localStorage.setItem('kbm.v1', JSON.stringify({ settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', eventKm: 200, eventHm: 3000 } }));
-  sessionStorage.setItem('bergop.landed', '1'); sessionStorage.setItem('kbm.wizStep', '1');
+  sessionStorage.setItem('bergop.landed', '1');
   const f = document.createElement('iframe'); f.src = '../index.html?error=access_denied';
   const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
   const doc = () => f.contentDocument;
@@ -228,7 +229,7 @@ const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 // Halverwege de wizard: nog geen plan en niets bewaard in je account. Pas na Klaar.
-const setupRes = await inApp({ notes: [], extra: { setup: { step: 3 } }, act: async ({ doc, w, calls }) => {
+const setupRes = await inApp({ notes: [], extra: { setup: { step: 0 } }, act: async ({ doc, w, calls }) => {
   const tick = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const btn = (re, root) => [...(root || doc()).querySelectorAll('button')].find((b) => re.test(b.textContent));
   const wz = () => doc().getElementById('wizard');
@@ -240,7 +241,7 @@ const setupRes = await inApp({ notes: [], extra: { setup: { step: 3 } }, act: as
   const run = w.kbm.state.settings; const sport = run.eventName || run.eventDate ? 'blijft staan' : run.eventSport;
   btn(/^Fietsen/, wz()).click(); await tick();
   const back = w.kbm.state.settings.eventName;
-  for (let i = 0; i < 9 && wz(); i++) { btn(/^(Volgende|Klaar)$/, wz()).click(); await tick(); }
+  for (let i = 0; i < 9 && wz(); i++) { btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick(); }
   return `${out} sport:${sport}, terug:${back} open:${card()}/${Number(!w.kbm.state.setup)}`;
 } });
 
@@ -1324,10 +1325,10 @@ t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,wipe');
 });
 t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
-  eq(otherRes.steps.join('|'), 'Welkom|Koppelen|Wie maakt je trainingen?|Je doel|Tussendoelen|Blessure|FTP en gewicht');
+  eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Tussendoelen|Blessure|FTP en gewicht|Je dashboard staat klaar');
   ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
   ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
-  eq(otherRes.steps2.join('|'), 'Welkom|Koppelen|Wie maakt je trainingen?|Je doel|Tussendoelen|Je week|Blessure|Je fiets en de trainer');
+  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Je week|Tussendoelen|Blessure|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
   eq(appMenu.bad, ''); eq(appMenu.n, 10); ok(appMenu.swipe, 'terugvegen');
@@ -1335,6 +1336,31 @@ t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je na
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
   ok(appTab.landing && !/nep|2091/.test(appTab.left || ''), 'tabblad leeg'); eq(appButtons, 'Uitloggen');
+});
+
+t('beginnende loper: eerst alleen rustig, geen test in de eerste acht weken, en zonder antwoord blijft alles gelijk', () => {
+  const s = (runBase) => ({ ...structuredClone(DEFAULT_SETTINGS), eventName: 'Halve', eventShort: 'Halve', eventSport: 'Run', eventDate: '2027-09-05', eventKm: 21.1, eventHm: '', planStart: '2027-01-04', mids: [], runBase });
+  const plan = (rb) => season(s(rb)).map((w) => generateWeek(w, s(rb), 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec));
+  const nieuw = plan('new'); const fns = (weeks) => weeks.flat().map((x) => x.fn);
+  ok(!fns(nieuw.slice(0, 8)).some((f) => ['runtest', 'runtempo', 'runint', 'runmp'].includes(f)), fns(nieuw.slice(0, 8)).join());
+  const eerste = nieuw[0].find((x) => x.fn === 'runlong'); ok(eerste.min <= 30 && eerste.walk, JSON.stringify(eerste));
+  ok(/wandelen/.test(make(eerste).text), 'wandelen'); eq(make(eerste).minutes, eerste.min);
+  ok(fns(plan('weekly').slice(0, 4)).includes('runtest'), 'wekelijks begint met de test');
+  eq(JSON.stringify(plan(null)), JSON.stringify(plan('weekly')));
+});
+t('aankomst: een dagdeel in plaats van een kloktijd, en waar je dan staat', () => {
+  eq([600, 720, 860, 1000, 1100].map(dayPart).join('|'), 'in de ochtend|aan het begin van de middag|halverwege de middag|aan het eind van de middag|in de avond');
+  const a = arrival(courseFor('Amstel', 240)); eq(a.where, 'onderaan de Cauberg'); ok(/3 watt per kilo/.test(a.basis), a.basis);
+  eq(arrival(courseFor('Kitzbühel', 216)).where, 'onderaan de Kitzbüheler Horn');
+  ok(/jouw FTP/.test(arrival(courseFor('Amstel', 100), { ftp: 250, kg: 75 }).basis), 'eigen cijfers');
+});
+
+t('coach: duur en reden in gewone woorden, zonder precieze cijfers', () => {
+  eq([15, 30, 45, 60, 75, 90, 105, 150, 225].map(roughly).join('|'), "een kwartiertje|een halfuurtje|drie kwartier|een uur|ruim een uur|anderhalf uur|ruim anderhalf uur|zo'n 2,5 uur|zo'n 4 uur");
+  for (const c of [{ hrv: 40, hrvBase: 60 }, { rhr: 60, rhrBase: 50 }, { sleepH: 4.8 }, { tsb: -35 }, { tsb: -25 }, { rug: 5 }, { rug: 8, label: 'knie' }]) {
+    for (const r of assess(c).reasons) { ok(!/\d|HRV/.test(plainReason(r)), plainReason(r)); ok(plainReason(r) !== r, r); }
+  }
+  eq(plainReason('Knie slecht'), 'Je knie doet pijn');
 });
 
 t('wizard: het plan verschijnt en bewaart pas na Klaar, en elke sport houdt zijn eigen doel', () => { eq(setupRes, 'dicht:1/0 sport:Run, terug:Test open:0/1'); });

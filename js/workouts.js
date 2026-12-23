@@ -334,9 +334,10 @@ function runIntervals(spec, { name, title, work, rest, p, nMax, note, minTotal =
 
 const RUN = {
   runlong(spec) {
-    const min = clamp(Math.round(spec.min || 60), 40, 180);
+    const min = clamp(Math.round(spec.min || 60), spec.walk ? 20 : 40, 180);
     const mp = spec.mp && min >= 60 ? Math.min(spec.mp, min - 30) : 0;
     const notes = ['Rustig, op praattempo. Te langzaam bestaat hier niet.'];
+    if (spec.walk) notes.push('Wissel 4 minuten lopen af met 1 minuut wandelen. Gaat dat makkelijk, maak de loopstukken dan langer.');
     if (mp) notes.push(`De laatste ${mp} minuten voor het uitlopen op wedstrijdtempo: zo leer je lopen op vermoeide benen.`);
     if (min >= 75) notes.push('Oefen meteen je eten en drinken: 30 tot 60 g koolhydraten per uur, wat je straks ook neemt.');
     return runSession({
