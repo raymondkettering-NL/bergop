@@ -370,7 +370,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .coach { margin: 14px 0 16px; font: 600 21px/1.3 var(--text); color: #fff; text-wrap: pretty; max-width: 34ch; }
 .goals { list-style: none; margin: 0; padding: 0; border-top: 1px solid #ffffff24; }
 .goal { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ffffff24; font-size: 13px; color: #a9bfbc; white-space: nowrap; }
-.goal-d { flex: none; width: 44px; }
+.goal-d { flex: none; width: 80px; }
 .goal-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 700 17px/1.25 var(--num); color: #fff; }
 .goal-w, .goal-k { flex: none; }
 .goal-k { min-width: 58px; text-align: right; }

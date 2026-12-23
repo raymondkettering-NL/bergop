@@ -1488,10 +1488,9 @@ function hero(t, ctx) {
   const all = weeks();
   const w = weekFor(all, t);
   const toEvent = daysBetween(t, s.eventDate);
-  // Op het voorblad: het eerstvolgende tussendoel, of anders het laatst gereden, en je einddoel.
-  // De andere tussendoelen staan met hun kilometers op de berg.
-  const ms = midGoals(s);
-  const next = ms.find((x) => x.date >= t) || ms[ms.length - 1];
+  // Op het voorblad: het eerstvolgende tussendoel en je einddoel. Is je einddoel het eerstvolgende,
+  // dan alleen dat. De andere tussendoelen staan met hun kilometers op de berg.
+  const next = midGoals(s).find((x) => x.date >= t && (x.date < s.eventDate || toEvent < 0));
   const where = w
     ? `Week ${w.number} van ${all.length}, ${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.mid ? ', tussendoel' : ''}`
     : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : '';
@@ -1504,16 +1503,16 @@ function hero(t, ctx) {
   const g = mainGoal();
   const pct = g.hm ? Math.round((hm / g.hm) * 100) : 0;
 
-  // Eén smalle regel per doel over de volle breedte: datum, naam, wat er nog komt, kilometers.
-  const goal = ({ name, short, date, km, sport, main, hm: up }) => {
+  // Eén smalle regel per doel over de volle breedte: welk doel, naam, wanneer, kilometers.
+  const goal = ({ name, short, date, km, sport, main }) => {
     const n = daysBetween(t, date); const past = n < 0;
-    const note = past ? (sport === 'Run' ? 'gelopen' : 'gereden') : main ? (up ? `${up.toLocaleString('nl-NL')} hm` : '') : n === 0 ? 'vandaag' : n === 1 ? 'morgen' : `nog ${n} dagen`;
+    const note = past ? (sport === 'Run' ? 'gelopen' : 'gereden') : n === 0 ? 'vandaag' : n === 1 ? 'morgen' : dateNice(date);
     return h('li', { class: `goal${past ? ' past' : ''}${main ? ' main' : ''}`, title: name },
-      h('span', { class: 'goal-d' }, dateNice(date)), h('b', { class: 'goal-n' }, short),
-      note ? h('span', { class: 'goal-w' }, note) : null,
+      h('span', { class: 'goal-d' }, main ? 'Einddoel' : 'Volgend doel'), h('b', { class: 'goal-n' }, short),
+      h('span', { class: 'goal-w' }, note),
       km ? h('span', { class: 'goal-k' }, h('b', {}, kmText(km)), ' km') : null);
   };
-  const goals = [next && { ...next, short: midShort(next.name) }, { name: s.eventName || g.short, short: g.short, date: s.eventDate, km: g.km, hm: g.hm, sport: s.eventSport, main: true }]
+  const goals = [next && { ...next, short: midShort(next.name) }, { name: s.eventName || g.short, short: g.short, date: s.eventDate, km: g.km, sport: s.eventSport, main: true }]
     .filter(Boolean).sort((x, y) => (x.date < y.date ? -1 : 1));
 
   return h('header', { class: 'hero' },
