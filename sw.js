@@ -1,7 +1,7 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-87';
+const VERSION = 'kbm-88';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
   './': 'd862c1016caa',
@@ -11,7 +11,7 @@ const SHELL = {
   'icon.svg': '56f454b99b79',
   'icon-180.png': '305430ca6265',
   'icon-512.png': 'd38c0b38153a',
-  'js/app.js': '0a0c5f42b4de',
+  'js/app.js': '61235dfbcd60',
   'js/engine.js': '25ff05b9467f',
   'js/workouts.js': '564a12e9b49b',
   'js/exercises.js': '98d0de5973b0',
@@ -27,7 +27,7 @@ const SHELL = {
   'js/coach.js': '79f5cb7fc03a',
   'js/mountain.js': 'ba4ec6c0b908',
   'js/landing.js': 'e0c3a2f0d9a4',
-  'js/version.js': '03efabdc0e69',
+  'js/version.js': '408c177eac45',
   'js/install.js': 'a35d75daac39',
   'css/landing.css': 'fd32f0e7bd8c',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',

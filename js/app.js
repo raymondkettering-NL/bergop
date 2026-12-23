@@ -1802,8 +1802,8 @@ function hero(t, ctx) {
         : [h('b', {}, '✓'), h('span', {}, `${g.short} ${run ? 'gelopen' : 'gereden'}`)]),
     m ? h('div', { class: 'hero-mtn' }, m.svg) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
-    m && t < s.planStart ? (g.alt ? h('p', { class: 'hero-alt' }, `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m`) : null)
-    : m && toEvent >= 0 ? h('p', { class: 'hero-alt' }, h('b', {}, `${Math.round(m.frac * 100)}%`), otherPlan() ? ` van de tijd tot ${g.short} zit erop` : ` van je plan zit erop.${m.hours ? ' De cijfers zijn je uren per week.' : ''}`) : null,
+    m && t < s.planStart ? (g.alt || m.hours ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null)
+    : m && toEvent >= 0 ? h('p', { class: 'hero-alt' }, h('b', {}, `${Math.round(m.frac * 100)}%`), otherPlan() ? ` van de tijd tot ${g.short} zit erop` : ` van je plan zit erop.${m.hours ? ' De cijfers zijn je trainingsuren per week.' : ''}`) : null,
     h('p', { class: 'coach' }, coachLine(t, ctx)),
     todayLine(t, ctx),
     lastRideNote(t, ctx),
