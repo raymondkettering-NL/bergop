@@ -5,6 +5,7 @@ import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
+import { noAddress } from '../js/mountain.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
@@ -232,7 +233,7 @@ const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', mids
   const box = (r) => { const n = (k) => Number(r.getAttribute(k)); return { x: n('x'), y: n('y'), w: n('width'), h: n('height') }; };
   const b = [...doc().querySelectorAll('.mtn-sign rect')].map(box); let overlap = 0;
   b.forEach((p, i) => b.slice(i + 1).forEach((q) => { if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) overlap++; }));
-  return { names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
+  return { names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ').replace(/\u2060/g, '')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
 } });
 const hero2 = await heroOf([{ name: 'Amstel Gold Race toerversie', date: '2091-04-17', km: 240 }, { name: 'Eiberrun', date: '2091-06-06', km: 21.1, sport: 'Run' }]);
 const hero8 = await heroOf([3, 4, 5, 6].flatMap((m) => [5, 20].map((d) => ({ name: 'Zonnebloemstraatse Heuvellandtocht', date: `2091-0${m}-${String(d).padStart(2, '0')}`, km: 125 }))));
@@ -1244,6 +1245,9 @@ t('De coach begint zelf over je tijd', () => {
   ok(/anderhalf uur extra op zondag/.test(yesRes.first), yesRes.first); eq(yesRes.sun, 180); eq(yesRes.after, '', 'na ja stil');
   ok(noRes.first); eq(noRes.sun, 90, 'nee verandert niets'); eq(noRes.after, '', 'na nee stil');
   ok(/passender/.test(lessRes.first), lessRes.first); eq(lessRes.free, '0,45,0,45,0,0,90'); eq(lessRes.after, '', 'niet meteen om meer tijd vragen');
+});
+t('Bordjes op het profiel lezen niet als een adres', () => {
+  for (const x of ['5 km', '10 km', '42,2 km']) { ok(!/(^|[^\u2060])\d/.test(noAddress(x)), x); eq(noAddress(x).replace(/\u2060/g, ''), x); }
 });
 t('Kracht zelf afvinken als achtervang', () => {
   eq(tickRes.gym, true, 'er staat vandaag kracht'); ok(/horloge.*Gedaan$/.test(tickRes.start), tickRes.start);

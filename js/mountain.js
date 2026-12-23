@@ -57,6 +57,10 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 }
 
 // plan: de weken, met min = trainingsminuten per week (zonder min: gelijke vakken zonder cijfers).
+// "Eiberrun" met "10 km" eronder leest als een straat met huisnummer. Browsers op de iPhone maken daar zelf een
+// link van, en die is in een tekening onzichtbaar: dan blijft er een leeg bordje over. Onzichtbare tekens
+// rond de cijfers voorkomen dat. De meta-regels in index.html vragen het de browser ook.
+export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart.
 export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
@@ -141,7 +145,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
         svgEl('line', { x1: m.px, y1: m.y > m.py ? m.py : m.y + m.h, x2: m.px, y2: m.y > m.py ? m.y : base - 16 }), // stopt boven het aantal uren
         svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, rx: 3 }),
         svgEl('text', { x: m.x + m.w / 2, y: m.y + 13, 'text-anchor': 'middle' }, m.name),
-        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 26.5, 'text-anchor': 'middle' }, m.km) : null), m.map));
+        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 26.5, 'text-anchor': 'middle' }, noAddress(m.km)) : null), m.map));
     }
     svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.4 }));
   }
