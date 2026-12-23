@@ -717,3 +717,6 @@ dialog.sheet .stack { display: grid; gap: 10px; margin-top: 16px; }
 .pick-done .btn { flex: none; }
 .code-line { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .mid-sport { margin: 0 0 6px; font-weight: 600; font-size: 14px; color: var(--slate); }
+.btn.busy-opt { display: grid; gap: 3px; width: 100%; height: auto; padding: 13px 16px; text-align: left; white-space: normal; }
+.busy-opt span { font: 400 14px/1.4 var(--text); color: var(--slate); }
+.field input:disabled { background: var(--rule); color: var(--slate); -webkit-text-fill-color: var(--slate); opacity: 1; cursor: not-allowed; }

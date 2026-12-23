@@ -366,7 +366,7 @@ function home(d, fam) {
   if (!r) {
     // Rustdag: rust voorop, daarna wat er aankomt.
     text(w, 'Rustdag', small ? 20 : 24, C.text, 'bold');
-    if (!small || !d.next) text(w, 'Wandelen, de mat, en vroeg naar bed.', 13, C.soft, 'regular', 2);
+    if (!small || !d.next) text(w, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft, 'regular', 2);
     // Wat er aankomt onderin: links datum en training, rechts je vorm, daaronder het profiel
     // over de volle breedte, gelijk met de onderrand.
     w.addSpacer(small ? 4 : 8); w.addSpacer();

@@ -301,34 +301,35 @@ const LIB = {
   },
 };
 
+// Matoefeningen met een korte uitleg: niet iedereen kent de namen.
+const MAT_LIST = [
+  '- Bird dog: op handen en knieën, strek één arm en het andere been',
+  '- Zijplank: op je zij, steun op je onderarm en houd je lijf recht',
+  '- Curl-up (McGill): op je rug met één knie gebogen en je handen onder je onderrug, til hoofd en schouders een klein stukje op',
+  '- Glute bridge: op je rug met je voeten plat, til je heupen op',
+  '- Pallof press: duw een weerstandsband recht voor je uit zonder mee te draaien. Geen band? Sla deze over',
+];
+
 const GYM_TEXT = [
-  'EGYM-circuit, daarna 10 minuten mat.',
+  'Een krachtrondje langs de apparaten in de sportschool, bijvoorbeeld een EGYM-circuit. Daarna 10 minuten matoefeningen.',
   '',
-  'Machines:',
-  '- Chest press',
-  '- Seated row',
-  '- Lat pulldown',
-  '- Leg extension',
-  '- Leg curl',
-  '- Leg press: kleine uitslag, onderrug blijft tegen de leuning',
-  '- Back extension: niet verder strekken dan rechtop',
-  '- Hip abduction (als die er is)',
+  'Apparaten:',
+  '- Chest press (borst): van je af duwen',
+  '- Seated row (rug): naar je toe trekken',
+  '- Lat pulldown (rug): naar beneden trekken',
+  '- Leg extension (voorkant bovenbeen)',
+  '- Leg curl (achterkant bovenbeen)',
+  '- Leg press (benen): kleine uitslag, onderrug blijft tegen de leuning',
+  '- Back extension (onderrug): niet verder strekken dan rechtop',
+  '- Hip abduction (buitenkant heup), als die er is',
   '',
-  'Mat (in plaats van de abdominal crunch):',
-  '- Bird dog',
-  '- Zijplank',
-  '- McGill curl-up',
-  '- Glute bridge',
-  '- Pallof press',
+  'Matoefeningen (in plaats van het buikspierapparaat):',
+  ...MAT_LIST,
 ].join('\n');
 
 const MAT_TEXT = [
-  'Alleen de mat, rustig en gecontroleerd:',
-  '- Bird dog',
-  '- Zijplank',
-  '- McGill curl-up',
-  '- Glute bridge',
-  '- Pallof press',
+  'Oefeningen op een matje, voor je buik, rug en billen. Rustig en gecontroleerd:',
+  ...MAT_LIST,
 ].join('\n');
 
 // ---------------------------------------------------------------- hardlopen
@@ -422,10 +423,10 @@ const OTHER = {
     };
   },
   gym(spec) {
-    return { key: 'gym', kind: 'gym', hard: false, sport: 'WeightTraining', minutes: 45, load: 30, name: 'Gym: EGYM en mat', text: GYM_TEXT, spec };
+    return { key: 'gym', kind: 'gym', hard: false, sport: 'WeightTraining', minutes: 45, load: 30, name: 'Gym: krachtrondje', text: GYM_TEXT, spec };
   },
   mat(spec) {
-    return { key: 'mat', kind: 'mat', hard: false, sport: 'WeightTraining', minutes: 15, load: 5, name: 'Mat: core en bilspieren', text: MAT_TEXT, spec };
+    return { key: 'mat', kind: 'mat', hard: false, sport: 'WeightTraining', minutes: 15, load: 5, name: 'Matoefeningen', text: MAT_TEXT, spec };
   },
   event(spec) {
     if (spec.sport === 'Run') {
