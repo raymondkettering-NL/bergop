@@ -22,8 +22,8 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   if (verdict === 'licht') return { head: `Dat ging je makkelijk af ${when}!`, text: next ? `Je kunt meer aan: de volgende ${next} wordt zwaarder.` : 'Je kunt meer aan.', small };
   if (verdict === 'zwaar') {
     const hard = said(/Te hard|Dat was zwaar|Belasting/);
-    return { head: hard ? `Stevig gewerkt ${when}.` : `Dat kostte wat meer moeite ${when}.`,
-      text: next ? `Knap volgehouden. De volgende ${next} maken we lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan heb je er meer aan.' : hard ? 'Neem de tijd om te herstellen.' : 'Dat hoort erbij. Goed slapen en eten helpt nu het meest.', small };
+    return { head: hard ? pick([`Stevig gewerkt ${when}.`, `Flink doorgetrokken ${when}.`]) : `Je hebt doorgezet ${when}.`,
+      text: next ? `Knap volgehouden. De volgende ${next} maken we lichter, zodat je weer kunt groeien.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Nu lekker herstellen, dan word je er sterker van.' : 'Het ging niet vanzelf, en juist zulke dagen maken je sterk.', small };
   }
   return null;
 }
@@ -53,6 +53,44 @@ export function plainReason(r) {
   return r;
 }
 
+// De cijfers over je training bij Voortgang: zelfde getal, maar met wat je eraan hebt.
+export const plainAna = (r) => r
+  .replace('Moe, of te veel achter elkaar.', 'Waarschijnlijk was je wat moe. Goed herstellen helpt.')
+  .replace(/Te hard voor een rustige (loop|rit)\./, 'Lekker doorgetrokken. Rustiger haal je er nog meer uit.')
+  .replace('Je duurvermogen mag nog groeien.', 'Daar groei je met elke lange training in.')
+  .replace('Dat was zwaar.', 'Stevig gewerkt.');
+
+// Terugblik op een week. factor onder de 1: de coach maakt de volgende weken iets lichter.
+export function plainWeek({ compliance: c, reasons = [] }) {
+  if (reasons.some((r) => /matig of slecht/.test(r))) return 'Je lichaam vroeg om rust. We bouwen rustig weer op.';
+  if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
+  if (c == null) return 'Een week zonder plan.';
+  if (c < 0.6) return 'Er kwam iets tussen, dat hoort erbij. We maken het iets lichter en bouwen weer op.';
+  if (c < 0.85) return 'Het meeste is gelukt. We maken het iets lichter, zodat het weer past.';
+  return c > 1.1 ? 'Meer gedaan dan gepland. Sterk! Gun jezelf ook je rust.' : 'Sterke week, precies zoals bedoeld.';
+}
+
+// Hoe de coach je begroet. hour: 0-23.
+export const greeting = (hour, name = '') => `${hour < 5 ? 'Hallo' : hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Goedemiddag' : 'Goedenavond'}${name ? `, ${name}` : ''}`;
+
+const TIMES = ['', '', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien'];
+// Waar je trots op mag zijn, in één zin. Alleen dingen die uit je eigen trainingen blijken; niets te melden is een lege zin.
+// week: { planned, done } van deze week tot en met vandaag en wat er nog komt. streak: weken op rij gehaald.
+// climbs: hoe vaak je de hoogtemeters van je doel klom in de laatste twaalf weken. goal: korte naam van je doel.
+// word: rit, loop of allebei, zodat er niet "alles" staat terwijl je kracht nog moet.
+export function proudLine({ week, word = ['rit', 'ritten'], streak = 0, climbs = 0, goal = '', onTrack = false, pick }) {
+  const left = week ? week.planned - week.done : 0;
+  if (week && week.planned >= 2 && week.missed === 0) {
+    if (left === 0) return `Alle ${word[1]} van deze week zijn binnen.`;
+    if (left === 1 && week.done) return `Nog één ${word[0]} en je week is rond.`;
+  }
+  const facts = [];
+  if (streak >= 2) facts.push(`Al ${TIMES[streak] || streak} weken op rij je plan gehaald.`);
+  if (climbs >= 2 && goal) facts.push(`In twaalf weken klom je al ${TIMES[Math.floor(climbs)] || Math.floor(climbs)} keer de hoogtemeters van ${goal}.`);
+  if (onTrack) facts.push(flowLine(pick));
+  return facts.length ? pick(facts) : '';
+}
+
 // Gisteren stond er iets, maar het is er niet van gekomen.
 export const missedLine = (rest, pick) => ({
   head: 'Gisteren niet gelukt?',
@@ -61,7 +99,7 @@ export const missedLine = (rest, pick) => ({
 
 // Geen rit of loop vandaag, wel kracht of matoefeningen: dat is geen rustdag.
 export const restLine = ({ gym, run, pick }) => (gym
-  ? pick([`Vandaag geen ${run ? 'loop' : 'rit'}, wel kracht. Sterke benen en een sterke romp helpen je straks.`, 'Krachtdag. Je benen krijgen iets anders, je conditie rust uit.'])
+  ? pick([`Vandaag geen ${run ? 'loop' : 'rit'}, wel kracht. Sterke benen en een sterke romp helpen je straks.`, `Krachtdag. Hier bouw je de kracht waarmee je straks sterk ${run ? 'finisht' : 'boven komt'}.`])
   : pick([`Vandaag geen ${run ? 'loop' : 'rit'}, alleen even de mat op voor buik, rug en billen.`, 'Een kwartier op de mat, meer hoeft er vandaag niet.']));
 
 export const flowLine = (pick) => pick(['Keep the flow, je ligt op schema.', 'Je ligt op schema. Zo doorgaan.', 'Alles gedaan, je zit er lekker in.', 'Mooi ritme, je ligt op schema.']);
@@ -87,8 +125,8 @@ export const freshLine = (hrvOk, sleepOk) => (hrvOk && sleepOk ? 'Goed geslapen 
 // eased: de coach vraagt al om rust, dan hoeft het hier niet nog een keer.
 export function afterHeavy({ kind, eased = false }) {
   if (eased) return '';
-  if (!kind) return 'Vandaag is een rustdag, dat komt goed uit.';
-  if (kind === 'quality' || kind === 'test') return 'Vandaag staat er weer iets zwaars: begin beheerst en voel hoe het gaat.';
+  if (!kind) return 'Vandaag hoef je niet op pad, precies op tijd.';
+  if (kind === 'quality' || kind === 'test') return 'Vandaag staat er weer iets zwaars: begin beheerst, dan komt de kracht vanzelf.';
   if (kind === 'long' || kind === 'event') return 'Begin vandaag extra rustig.';
   return 'Vandaag blijft rustig, dat past.';
 }

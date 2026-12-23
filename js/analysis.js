@@ -89,4 +89,4 @@ export function nextAdj(adj = 0, verdict) {
   return Math.max(-2, Math.min(2, Math.round((adj + step) * 10) / 10));
 }
 
-export const VERDICT_TEXT = { licht: 'Te licht', goed: 'Goed', zwaar: 'Zwaar', vrij: 'Vrije rit' };
+export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig', vrij: 'Vrije rit' };

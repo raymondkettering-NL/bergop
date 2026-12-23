@@ -342,7 +342,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   position: relative; overflow: hidden;
 }
 .hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.hero-date { margin: 0; font: 600 16px var(--text); color: #cfe0dc; }
+.hero-date { margin: 0; font: 700 22px/1.15 var(--num); color: #fff; overflow-wrap: anywhere; }
 .hero-where { margin: 0; font-size: 13px; color: #8fa9a6; }
 .hero-count { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; }
 .hero-count b { font: 700 76px/0.9 var(--num); letter-spacing: -1px; color: #fff; }
@@ -351,6 +351,12 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .mtn { display: block; width: 100%; height: auto; overflow: visible; }
 .mtn-ahead { fill: none; stroke: #ffffff55; stroke-width: 1.5; stroke-dasharray: 3 4; }
 .mtn-done { fill: none; stroke: #f5c84c; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px #f5c84c88); }
+/* Je route tekent zich tot waar je bent. Eén keer per dag, en als je training binnen is. */
+@media (prefers-reduced-motion: no-preference) { .mtn-done.draw { stroke-dasharray: 1; animation: route 1.5s cubic-bezier(.16, 1, .3, 1) both; } }
+@keyframes route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.recent-n { margin: 0; font-size: 18px; }
+.recent-n b { font: 700 44px/1 var(--num); color: var(--larch); }
+.recent-s { margin: 4px 0 0; }
 .mtn-me { fill: #fff; stroke: #f5c84c; stroke-width: 3; }
 .mtn-ring { fill: none; stroke: #f5c84c; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 2.4s ease-out infinite; }
 @keyframes ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.2); } }
@@ -412,7 +418,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .last-ride b { color: #fff; }
 .last-ride small { display: block; margin-top: 3px; font-size: 12.5px; color: #a9bdba; }
 .last-ride.v-licht { border-color: #6fd39a66; }
-.last-ride.v-zwaar { border-color: #f08a5d80; }
+
 .ana { margin: 10px 0 0; }
 .ana-h { margin: 0; font-weight: 600; }
 .ana-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #d5dbd8; color: var(--granite); }

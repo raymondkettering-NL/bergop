@@ -5,7 +5,8 @@ import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy } from '../js/coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek } from '../js/coach.js';
+import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival } from '../js/landing.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
@@ -1322,7 +1323,7 @@ t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.today.includes('Je training staat in JOIN'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
   ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Niveau/.test(otherRes.week), otherRes.week);
   ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
-  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,wipe');
+  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,name,wipe');
 });
 t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Tussendoelen|Blessure|FTP en gewicht|Je dashboard staat klaar');
@@ -1331,7 +1332,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Je week|Tussendoelen|Blessure|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 10); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 11); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -1439,7 +1440,7 @@ t('coach: een compliment klopt altijd met het oordeel, en er staat hooguit één
     for (const lv of ['oranje', 'rood']) for (const pain of [null, 'knie']) { const s = easeLine(lv, pain, pick); ok(!/!/.test(s), s); if (pain) ok(/knie/.test(s) && !/verdiend|sterker/.test(s), s); }
   }
   const tired = lookBack({ when: 'gisteren', kind: 'easy', verdict: 'zwaar', reasons: ['Hartslag gemiddeld 121, netjes rustig.', '7% minder watt per hartslag dan de vorige keren. Moe.'], pick: (a) => a[0] });
-  ok(/minder watt/.test(tired.small) && /moeite/.test(tired.head), 'het cijfer past bij de zin');
+  ok(/minder watt/.test(tired.small) && /doorgezet/.test(tired.head), 'het cijfer past bij de zin');
   eq(lookBack({ when: 'gisteren', verdict: 'vrij', pick: (a) => a[0] }), null);
 });
 t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
@@ -1448,8 +1449,21 @@ t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
   ok(!onSchedule([d(true, true)]), 'één rit is te weinig'); ok(!onSchedule([d(true, true), d(true, true), d(false, false, true)]), 'zelf overgeslagen'); ok(!onSchedule([]));
 });
 
+t('coach: begroet op de tijd van de dag, prijst alleen wat echt gedaan is', () => {
+  eq(greeting(8, 'Ketje'), 'Goedemorgen, Ketje'); eq(greeting(14), 'Goedemiddag'); eq(greeting(20), 'Goedenavond'); eq(greeting(2), 'Hallo');
+  const pick = (a) => a[0]; const wk = (planned, done, missed = 0) => ({ planned, done, missed });
+  eq(proudLine({ week: wk(4, 3), pick }), 'Nog één rit en je week is rond.'); eq(proudLine({ week: wk(4, 4), pick }), 'Alle ritten van deze week zijn binnen.');
+  eq(proudLine({ week: wk(4, 3, 1), pick }), '', 'een gemiste rit: week is niet rond'); eq(proudLine({ week: wk(3, 0), pick }), ''); eq(proudLine({ week: null, streak: 1, climbs: 1.9, goal: 'X', pick }), '');
+  ok(/drie weken op rij/.test(proudLine({ streak: 3, pick }))); ok(/al twee keer/.test(proudLine({ climbs: 2.9, goal: 'Amstel', pick })));
+  for (const c of [null, 0.3, 0.7, 1, 1.3]) ok(!/%|te weinig|mislukt/.test(plainWeek({ compliance: c })));
+});
+t("elke coachzin die app.js gebruikt, is ook geïmporteerd", () => {
+  const src = moduleTexts.find(([f]) => f === "js/app.js")[1]; const used = coachModule;
+  const imp = src.match(/import \{([^}]*)\} from '\.\/coach\.js'/)[1].split(',').map((x) => x.trim());
+  for (const name of Object.keys(used)) if (new RegExp(`[^.\\w]${name}\\(`).test(src)) ok(imp.includes(name), `${name} wordt gebruikt maar niet geïmporteerd`);
+});
 t('coach: na een zware training een gevolg voor vandaag, dat klopt met wat er staat', () => {
-  ok(/rustdag/.test(afterHeavy({}))); ok(/blijft rustig/.test(afterHeavy({ kind: 'easy' }))); ok(/zwaars/.test(afterHeavy({ kind: 'quality' })));
+  ok(/niet op pad/.test(afterHeavy({}))); ok(/blijft rustig/.test(afterHeavy({ kind: 'easy' }))); ok(/zwaars/.test(afterHeavy({ kind: 'quality' })));
   ok(!/blijft rustig/.test(afterHeavy({ kind: 'long' }))); eq(afterHeavy({ kind: 'easy', eased: true }), '');
 });
 t('grafieken: ronde stappen, vier datums en een beschrijving om voor te lezen', () => {

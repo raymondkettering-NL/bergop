@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   summitName: 'Horn', // de top waar je naartoe rijdt; leeg = de korte naam
   summitAlt: 1670, // finish bij het Alpenhaus (echtsteil.at)
   planStart: '2027-01-04',
+  callName: '', // hoe de coach je noemt; leeg = je voornaam uit intervals.icu
   ftp: null, // leeg: de app neemt je FTP uit intervals.icu
   weight: null, // leeg: de app neemt je gewicht uit intervals.icu
   // Drukke weken: minder tijd, binnen op de trainer. never = zelf per week aanwijzen in Week.
