@@ -147,7 +147,7 @@ function cloudPayload() {
 // Een voorbeelddoel uit de demo, of een app zonder doel, wordt nooit bewaard of overgenomen.
 const realPlan = (s) => !!s?.eventDate && !s.example;
 function schedulePush() {
-  if (signedOut || cloudOff() || state.demo || !hasLink() || !state.cloudSeen || !realPlan(state.settings)) return;
+  if (signedOut || state.setup || cloudOff() || state.demo || !hasLink() || !state.cloudSeen || !realPlan(state.settings)) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(pushState, 2500);
 }
@@ -158,7 +158,7 @@ function pushState() {
 }
 async function doPush() {
   pushTimer = null;
-  if (cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings)) return;
+  if (state.setup || cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings)) return;
   const body = {
     category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
     name: 'Bergop: instellingen (niet weghalen)',
@@ -334,6 +334,7 @@ async function loadData() {
     if (!wiz) openWizard(); // anders loopt de wizard gewoon door
   } else if (pulled) {
     api = makeApi();
+    delete state.setup; // je plan uit je account is al af
     if (wiz) closeWizard();
     toast(pulled === 'gewist' ? 'Je plan is op een ander apparaat gewist. Kies een nieuw doel.' : 'Je plan is opgehaald uit je intervals.icu-account');
   }
@@ -443,7 +444,7 @@ const analysisOf = (date) => Object.values(anaStore().analysis).filter((x) => x.
 // Alleen wat veranderd is wordt verstuurd. intervals.icu zet het door naar je trainerapp.
 let lastAutoSync = 0;
 async function autoSync() {
-  if (state.demo || !api || state.settings.autoSync === false || !realPlan(state.settings)) return;
+  if (state.demo || state.setup || !api || state.settings.autoSync === false || !realPlan(state.settings)) return;
   if (Date.now() - lastAutoSync < 5 * 60e3) return;
   lastAutoSync = Date.now();
   try {
@@ -669,7 +670,7 @@ function render() {
   }
   const same = renderedTab === tab;
   const y = window.scrollY;
-  keepPlace($main, () => $main.replaceChildren(...[banner(), (hasGoal() || tab === 'instellingen' ? VIEWS[tab]() : noGoal())].flat().filter(Boolean)));
+  keepPlace($main, () => $main.replaceChildren(...[banner(), (tab === 'instellingen' || (hasGoal() && (!state.setup || state.demo)) ? VIEWS[tab]() : state.setup && hasGoal() ? notDone() : noGoal())].flat().filter(Boolean)));
   window.scrollTo(0, same ? y : 0);
   renderedTab = tab;
   roving($main);
@@ -883,11 +884,18 @@ function banner() {
 }
 
 // Nog geen doel: dan is er geen plan. Kies je tocht, of kijk eerst rond met een voorbeeld.
+// Het plan verschijnt pas als je de wizard met "Klaar" afrondt. Tot dan blijven je keuzes bewaard
+// (state.setup = { step }) en gaat er niets naar je kalender of je account.
+function notDone() {
+  return card('Maak je plan af',
+    h('p', {}, `Je keuzes zijn bewaard, ook je doel: ${state.settings.eventName || 'je eigen doel'}. Loop de laatste stappen door en tik op "Klaar", dan staat je plan hier.`),
+    h('button', { class: 'btn primary', onclick: openWizard }, 'Verder met de wizard'));
+}
 function noGoal() {
   return card('Kies eerst je doel',
     h('p', {}, 'Je schema rekent terug vanaf je tocht of loop. Kies je doel, dan staat je plan klaar.'),
     h('div', { class: 'row wrap' },
-      h('button', { class: 'btn primary', onclick: () => { wiz = { step: WIZ.findIndex((x) => x.body === partGoal) }; renderWizard(); } }, 'Doel kiezen'),
+      h('button', { class: 'btn primary', onclick: () => { startSetup(WIZ.findIndex((x) => x.body === partGoal)); } }, 'Doel kiezen'),
       h('button', { class: 'btn', onclick: () => useExample() }, 'Bekijk een voorbeeld')));
 }
 
@@ -2475,6 +2483,23 @@ const SPORT_WHY = {
 };
 const listSport = { goal: null, mid: null }; // gekozen filter; null = de sport van je einddoel
 
+const GOAL_KEYS = ['eventName', 'eventShort', 'eventDate', 'eventKm', 'eventHm', 'summitName', 'summitAlt'];
+const goalOf = (s) => Object.fromEntries(['eventSport', ...GOAL_KEYS].map((k) => [k, s[k]]));
+const clearGoal = (s) => { for (const k of GOAL_KEYS) s[k] = ''; };
+// In de wizard hoort bij elke sport een eigen doel: wissel je, dan begint de andere sport leeg.
+// Wissel je terug, dan staat je eerdere keuze er weer.
+function wizardSport(v) {
+  const s = state.settings;
+  const cur = s.eventSport || 'Ride';
+  if (v === cur) return;
+  wiz.goals = { ...wiz.goals, [cur]: goalOf(s) };
+  clearGoal(s);
+  Object.assign(s, wiz.goals[v] || {}, { eventSport: v });
+  if (s.example) { s.mids = []; delete s.example; }
+  listSport.goal = null; listSport.mid = null; pickOpen.goal = -1;
+  settingsChanged();
+}
+
 function partGoal() {
   const s = state.settings;
   const goalSport = s.eventSport || 'Ride';
@@ -2485,6 +2510,7 @@ function partGoal() {
   return [
     // Bij een tocht uit de lijst verandert de schakelaar alleen de lijst, tot je iets anders kiest.
     sportSeg('Waar train je voor?', shown, (v) => {
+      if (wiz) { wizardSport(v); return; }
       if (picked) { listSport.goal = v; pickOpen.goal = v === goalSport ? -1 : -2; render(); return; }
       setSport(v); settingsChanged();
     }),
@@ -2948,9 +2974,17 @@ const WIZ = [
 
 let wiz = null; // { step } zolang de wizard open is
 
-function openWizard() { wiz = { step: 0 }; renderWizard(); }
+// keep: het doel van een lopend plan. Sluit je de wizard zonder nieuw doel, dan komt dat terug.
+function openWizard() {
+  listSport.goal = null; listSport.mid = null;
+  if (state.wizardDone && hasGoal() && !state.setup && !state.settings.example) {
+    wiz = { step: 0, keep: goalOf(state.settings) }; renderWizard(); // er is al een plan: alleen nalopen
+  } else startSetup(state.setup?.step || 0);
+}
+function startSetup(step) { state.setup = { step }; save(); wiz = { step }; render(); }
 
 function closeWizard() {
+  if (wiz?.keep && !hasGoal()) { Object.assign(state.settings, wiz.keep); wiz = null; settingsChanged(); }
   wiz = null;
   state.wizardDone = true; save();
   const d = document.getElementById('wizard');
@@ -2970,7 +3004,11 @@ function renderWizard() {
     d.showModal();
   }
   const n = WIZ.length; const st = WIZ[wiz.step]; const last = wiz.step === n - 1;
-  const go = (k) => { wiz.step = Math.min(n - 1, Math.max(0, wiz.step + k)); renderWizard(); d.scrollTop = 0; };
+  const go = (k) => {
+    wiz.step = Math.min(n - 1, Math.max(0, wiz.step + k));
+    if (state.setup) { state.setup = { step: wiz.step }; save(); }
+    renderWizard(); d.scrollTop = 0;
+  };
   const top = d.scrollTop;
   keepPlace(d, () => d.replaceChildren(
     h('div', { class: 'wiz-top' },
@@ -2985,7 +3023,11 @@ function renderWizard() {
       wiz.step > 0 ? h('button', { class: 'btn', onclick: () => go(-1) }, 'Vorige') : h('span'),
       h('button', { class: 'btn primary', onclick: () => {
         if (!last) return go(1);
+        if (!hasGoal()) { go(WIZ.findIndex((x) => x.body === partGoal) - wiz.step); toast('Kies eerst je doel en de datum'); return; }
+        const fresh = !!state.setup;
+        delete state.setup;
         closeWizard(); tab = 'vandaag'; render(); toast('Je plan staat klaar');
+        if (fresh && !state.demo) { schedulePush(); lastAutoSync = 0; autoSync(); }
       } }, last ? 'Klaar' : 'Volgende'))));
   d.scrollTop = top; // na een wijziging op dezelfde plek blijven
   roving(d);
@@ -3057,18 +3099,18 @@ const leaveLanding = (fn) => (...a) => { try { sessionStorage.setItem('bergop.la
 function startFromLanding(ev, r) {
   const s = state.settings;
   const wasDemo = state.demo;
-  if (s.example) { s.mids = []; delete s.example; } // het voorbeeld uit de demo gaat weg
+  if (s.example) { clearGoal(s); s.eventSport = 'Ride'; s.mids = []; delete s.example; } // het voorbeeld uit de demo gaat weg
   state.demo = false;
   if (ev && r) {
     Object.assign(s, {
       eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
       summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
     });
-    settingsChanged();
   }
+  settingsChanged();
   tab = 'vandaag'; render();
   if (wasDemo) loadData();
-  wiz = { step: WIZ.findIndex((x) => x.body === partLink) }; renderWizard(); // koppelen eerst
+  startSetup(WIZ.findIndex((x) => x.body === partLink)); // koppelen eerst
 }
 if (firstVisit) {
   const shown = splash({ first: true });

@@ -282,6 +282,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   const list = choices();
   let ev = list.find((e) => e.short === 'Amstel') || list[0];
   let r = ev?.routes.find((x) => x.km === 240) || ev?.routes[0];
+  let chosen = false; // zelf een doel aangetikt? Alleen dan gaat het mee naar de wizard
   let plan = [];
   let shown = false;
   document.body.classList.add('is-landing');
@@ -300,7 +301,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     .filter(([, evs]) => evs.length).map(([label, evs]) => {
       const el = h('div', { class: 'l-chips', role: 'radiogroup', 'aria-label': label }, evs.map((e) => h('button', {
         class: 'l-chip', role: 'radio', 'aria-checked': 'false',
-        onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
+        onclick: () => { chosen = true; if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
       }, h('span', { class: 'l-chip-n' }, chipName(e)), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
       // Pijlen schuiven bijna een hele rij op; aan het begin of eind gaat die pijl uit.
       const arrow = (dir, name, d) => h('button', { type: 'button', class: 'l-arrow', 'aria-label': `${label}: ${name}`,
@@ -328,7 +329,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
   const sum = h('p', { class: 'l-sum' });
   const goBtns = [];
   const startBtn = (cls) => {
-    const b = h('button', { class: `l-btn primary ${cls || ''}`, onclick: close(onStart) });
+    const b = h('button', { class: `l-btn primary ${cls || ''}`, onclick: close((e, x) => (chosen ? onStart(e, x) : onStart())) });
     goBtns.push(b); return b;
   };
   const demoBtn = (cls = '') => h('button', { class: `l-btn ghost ${cls}`, onclick: close(onDemo) }, 'Bekijk eerst de demo');
@@ -352,7 +353,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
     for (const x of rows) x.ends();
     routes.replaceChildren(...(ev.routes.length > 1 ? ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
-      onclick: () => { if (x === r) return; r = x; update(true); },
+      onclick: () => { chosen = true; if (x === r) return; r = x; update(true); },
     }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)) : []));
     routes.hidden = ev.routes.length < 2;
     // De afstanden horen bij je keuze: direct onder die rij.

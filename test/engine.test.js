@@ -110,6 +110,22 @@ const appPick = await inApp({ notes: [note(plan)], act: async ({ doc }) => {
 const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
+// Halverwege de wizard: nog geen plan en niets bewaard in je account. Pas na Klaar.
+const setupRes = await inApp({ notes: [], extra: { setup: { step: 2 } }, act: async ({ doc, w, calls }) => {
+  const tick = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
+  const btn = (re, root) => [...(root || doc()).querySelectorAll('button')].find((b) => re.test(b.textContent));
+  const wz = () => doc().getElementById('wizard');
+  const card = () => Number(/Maak je plan af/.test(doc().querySelector('main').textContent));
+  w.kbm.state.updatedAt = Date.now();
+  const out = `dicht:${card()}/${calls.length}`;
+  btn(/^Verder met de wizard/).click(); await tick();
+  btn(/^Hardlopen/, wz()).click(); await tick();
+  const run = w.kbm.state.settings; const sport = run.eventName || run.eventDate ? 'blijft staan' : run.eventSport;
+  btn(/^Fietsen/, wz()).click(); await tick();
+  const back = w.kbm.state.settings.eventName;
+  for (let i = 0; i < 9 && wz(); i++) { btn(/^(Volgende|Klaar)$/, wz()).click(); await tick(); }
+  return `${out} sport:${sport}, terug:${back} open:${card()}/${Number(!w.kbm.state.setup)}`;
+} });
 
 // De widget in een nagebootste Scriptable: inloggen, terugkomen, gegevens ophalen.
 const widgetText = await (await fetch('../widget/bergop-widget.js', { cache: 'no-store' })).text();
@@ -990,6 +1006,7 @@ t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account m
   ok(appTab.landing && !/nep|2091/.test(appTab.left || ''), 'tabblad leeg'); eq(appButtons, 'Uitloggen,Alles wissen');
 });
 
+t('wizard: het plan verschijnt en bewaart pas na Klaar, en elke sport houdt zijn eigen doel', () => { eq(setupRes, 'dicht:1/0 sport:Run, terug:Test open:0/1'); });
 t('blessure: oude standaard "rug" gaat uit, een echt ingevulde blijft', () => { eq(oldRug, false); eq(keptRug, true); });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
