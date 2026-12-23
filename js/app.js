@@ -970,12 +970,11 @@ function sessionRow(date, sess, { detail = false } = {}) {
   return h('article', { class: `sess k-${sess.kind}${detail ? ' big' : ''}` },
     h('header', { class: 'sess-head' },
       h('div', { class: 'sess-main' },
-        h('p', { class: 'sess-kind' }, kind),
+        h('p', { class: 'sess-kind' }, kind, st !== 'gepland' && st !== 'vandaag' ? [' ', chip(st, cls)] : null),
         h('h3', { class: 'sess-name' }, sess.name)),
       sess.kind === 'event'
         ? h('p', { class: 'sess-dur' }, h('b', {}, kmText(sess.spec?.km || mainGoal().km)), ' km')
         : h('p', { class: 'sess-dur' }, h('b', {}, String(sess.minutes)), ' min', h('small', {}, `belasting ${sess.load}`))),
-    st !== 'gepland' && st !== 'vandaag' ? chip(st, cls) : null,
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true })) : null,
     detail ? workoutDetail(sess) : null,
     detail && sess.spec?.fn === 'horntest' ? hornTimeField(date) : null);
