@@ -476,8 +476,27 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .two .field { min-width: 0; }
 
 /* tussendoelen in Instellen */
-.mid-item { padding: 4px 0 10px; border-top: 1px solid var(--rule); }
+/* Tussendoelen als haltes op een route, met je einddoel als laatste grote halte. */
+.mids { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
+.mid-item { position: relative; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); }
+.mid-item:not(:last-child)::after { content: ""; position: absolute; left: 31px; top: 100%; width: 2px; height: 11px; background: var(--larch); }
+.mid-top { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 10px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; }
+button.mid-top { cursor: pointer; }
+.mid-top > svg { flex: none; color: var(--slate); margin-left: -4px; transition: transform .2s; }
+.mid-item.open .mid-top > svg { transform: rotate(180deg); }
+.mid-date { flex: none; width: 44px; display: grid; justify-items: center; }
+.mid-date b, .mid-km b { font: 700 26px/1 var(--num); }
+.mid-date small, .mid-km small { font-size: 13px; line-height: 1.3; color: var(--slate); }
+.mid-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mid-name { font: 600 18px/1.2 var(--num); hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
+.mid-meta { font-size: 14px; line-height: 1.35; color: var(--slate); }
+.mid-km { flex: none; display: flex; align-items: baseline; gap: 3px; }
+.mid-item.main { padding-right: 4px; background: var(--larch); border-color: var(--larch); color: #fff; }
+.mid-item.main small, .mid-item.main .mid-meta { color: #dcebe4; }
+.mid-item > .hint { margin: 0; padding: 0 14px 12px; }
+.mid-edit { padding: 2px 14px 6px; border-top: 1px solid var(--rule); }
 .mid-item .field { margin: 10px 0; }
+@media (prefers-reduced-motion: reduce) { .mid-top > svg { transition: none; } }
 .mid-del { color: var(--bad); }
 .mid-add { margin-top: 10px; width: 100%; }
 
@@ -532,9 +551,19 @@ dialog.wizard:not([open]) { display: none; }
 }
 .wiz-nav .btn { min-width: 120px; }
 
-.wiz-cta { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); }
-.wiz-cta h2 { margin: 0 0 2px; font-size: 18px; }
-.wiz-cta p { margin: 0; }
+/* Instellen: een menu per groep, met per regel je keuze van nu. */
+.set-list { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); overflow: hidden; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px 10px 16px; border: 0; background: none; color: var(--granite); font: inherit; text-align: left; cursor: pointer; }
+.set-row + .set-row { border-top: 1px solid var(--rule); }
+.set-row svg { grid-column: 2; grid-row: 1 / span 2; color: var(--slate); }
+.set-row:active { background: var(--firn); }
+.set-row:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.set-t { font-weight: 600; }
+.set-s { grid-column: 1; font-size: 14px; line-height: 1.35; color: var(--slate); overflow-wrap: anywhere; }
+.set-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 10px 0 0; border: 0; background: none; color: var(--larch); font: 600 16px var(--text); cursor: pointer; }
+.set-page { margin-top: 8px; }
+.set-head h2 { font-size: 26px; outline: none; }
+@media (hover: hover) { .set-row:hover { background: var(--firn); } }
 
 .goal-scale { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 4px; font-size: 14px; color: var(--slate); }
 .goal-scale b { font: 700 24px var(--num); color: var(--granite); }
@@ -622,9 +651,7 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
   main[data-tab="vandaag"]:has(> .banner) > .hero { grid-row: 2 / span 30; }
   main[data-tab="vandaag"] > :not(.hero):not(.banner) { grid-column: 2; }
 
-  /* Instellen: kaarten in twee kolommen. */
-  main[data-tab="instellingen"] { columns: 2 380px; column-gap: 32px; }
-  main[data-tab="instellingen"] > * { break-inside: avoid; }
+  main[data-tab="instellingen"] { max-width: 760px; }
 
   /* Lijsten en grafieken: breder dan op de telefoon, niet te breed om te lezen. */
   main[data-tab="week"], main[data-tab="plan"], main[data-tab="voortgang"], main[data-tab="logboek"] { max-width: 880px; }
@@ -713,7 +740,7 @@ dialog.sheet .stack { display: grid; gap: 10px; margin-top: 16px; }
 .pick-done p { margin: 0; display: grid; gap: 2px; }
 .pick-done .btn { flex: none; }
 .code-line { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
-.mid-sport { margin: 0 0 6px; font-weight: 600; font-size: 14px; color: var(--slate); }
+
 .btn.busy-opt { display: grid; gap: 3px; width: 100%; height: auto; padding: 13px 16px; text-align: left; white-space: normal; }
 .busy-opt span { font: 400 14px/1.4 var(--text); color: var(--slate); }
 .field input:disabled { background: var(--rule); color: var(--slate); -webkit-text-fill-color: var(--slate); opacity: 1; cursor: not-allowed; }
@@ -759,3 +786,7 @@ p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
 .vid:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-color-scheme: dark) { :root { --fig-a: #4cbc7d; --fig-g: #33454c; --fig-f: #8b9a9b; } }
 .cal-auto { margin: 18px 0; }
+/* Lange namen: hooguit twee regels, zodat datum en kilometers altijd zichtbaar blijven. */
+.mid-name, .set-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mid-item.open .mid-name { -webkit-line-clamp: none; }
+@media (prefers-color-scheme: dark) { .mid-item.main { background: #1f5e4e; border-color: #2c7a66; } }

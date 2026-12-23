@@ -658,7 +658,7 @@ function toast(text, bad = false) {
 // Opnieuw tekenen zonder dat je je plek kwijtraakt: alleen bij een ander tabblad naar boven.
 // Het veld waar je op stond krijgt de focus terug (zelfde volgorde = zelfde veld).
 const FOCUSABLE = 'input, select, textarea, button, a[href], summary';
-let renderedTab = null;
+let renderedTab = null; // het tabblad (en bij Instellen het onderwerp) dat er nu staat
 const touch = () => matchMedia('(pointer: coarse)').matches;
 function keepPlace(root, build) {
   const all = [...root.querySelectorAll(FOCUSABLE)];
@@ -681,11 +681,12 @@ function render() {
     b.classList.toggle('on', b.dataset.tab === tab);
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  const same = renderedTab === tab;
+  const at = tab === 'instellingen' ? `${tab}/${setPage || ''}` : tab;
+  const same = renderedTab === at;
   const y = window.scrollY;
   keepPlace($main, () => $main.replaceChildren(...[banner(), (tab === 'instellingen' || (hasGoal() && (!state.setup || state.demo)) ? VIEWS[tab]() : state.setup && hasGoal() ? notDone() : noGoal())].flat().filter(Boolean)));
   window.scrollTo(0, same ? y : 0);
-  renderedTab = tab;
+  renderedTab = at;
   roving($main);
   if (wiz) renderWizard(); // de wizard toont dezelfde instellingen: houd hem bij
 }
@@ -2328,8 +2329,7 @@ function kwgtGuide() {
 }
 
 // Een kaart met een uitlegknop naast de titel.
-const scard = (title, key, ...kids) => h('section', { class: 'sec' },
-  h('div', { class: 'sec-h' }, h('h2', {}, title), key ? infoBtn(key) : null), ...kids);
+
 
 const sField = (label, input, hint, key) => h('label', { class: 'field' },
   h('span', { class: key ? 'field-l' : null }, label, key ? infoBtn(key) : null), input, hint ? h('small', { class: 'muted' }, hint) : null);
@@ -2373,7 +2373,7 @@ async function loginReturn() {
   if (!r) return false;
   const step = sessionStorage.getItem('kbm.wizStep');
   sessionStorage.removeItem('kbm.wizStep');
-  if (step != null) { wiz = { step: +step }; renderWizard(); } else tab = 'instellingen';
+  if (step != null) { wiz = { step: +step }; renderWizard(); } else { tab = 'instellingen'; setPage = 'link'; }
   if (r.error) { linkMsg = { text: LOGIN_FAIL[r.error] || LOGIN_FAIL.failed, bad: true }; render(); renderWizard(); return false; }
   const ok = await linkWith({ token: r.token }, '0');
   if (ok && !wiz) { tab = 'vandaag'; toast(linkMsg.text); render(); }
@@ -2706,6 +2706,7 @@ function partBody() {
 }
 
 
+let midOpen = null; // het tussendoel dat openstaat om aan te passen
 function partMids() {
   const s = state.settings;
   if (!Array.isArray(s.mids)) s.mids = [];
@@ -2728,20 +2729,42 @@ function partMids() {
     if (run && goalSport === 'Ride' && g.km > 30) out.push('Voor een hele marathon loop je zo te weinig: de langste loop is hooguit 2 uur. Kies de marathon liever als einddoel.');
     return out.join(' ') || null;
   };
-  const sorted = [...s.mids].sort((a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1));
+  const byDate = (a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1);
+  const sorted = [...s.mids].sort(byDate);
+  // Je tussendoelen als haltes op weg naar je einddoel: datum links, kilometers rechts.
+  const main = hasGoal() ? { name: mainGoal().short, date: s.eventDate, km: mainGoal().km, sport: s.eventSport } : null;
+  const route = [...sorted, main].filter(Boolean).sort(byDate);
+  const when = (d) => {
+    const n = daysBetween(today(), d);
+    return n < 0 ? 'geweest' : n === 0 ? 'vandaag' : n < 14 ? `over ${n} ${n === 1 ? 'dag' : 'dagen'}` : `over ${Math.round(n / 7)} weken`;
+  };
+  const stop = (g, ...more) => {
+    const [day, month] = g.date ? dateNice(g.date).split(' ') : ['?', ''];
+    const head = [
+      h('span', { class: 'mid-date' }, h('b', {}, day), h('small', {}, month.slice(0, 3))),
+      h('span', { class: 'mid-main' },
+        h('span', { class: 'mid-name' }, g.name || 'Naam invullen'),
+        h('span', { class: 'mid-meta' }, [g === main ? 'Einddoel' : g.sport === 'Run' ? 'Hardlopen' : 'Fietsen', g.date ? when(g.date) : null].filter(Boolean).join(', '))),
+      g.km ? h('span', { class: 'mid-km' }, h('b', {}, kmText(g.km)), h('small', {}, 'km')) : null];
+    const open = midOpen === g;
+    return h('li', { class: `mid-item${g === main ? ' main' : ''}${open ? ' open' : ''}` },
+      g === main ? h('div', { class: 'mid-top' }, head)
+        : h('button', { class: 'mid-top', 'aria-expanded': String(open), onclick: () => { midOpen = open ? null : g; render(); } }, head, chevron('M6 9l6 6 6-6')),
+      ...more);
+  };
   return [
     sorted.length ? null : h('p', { class: 'hint' }, 'Nog geen tussendoel. Voeg er een toe met de knop hieronder.'),
-    ...sorted.map((g) => h('div', { class: 'mid-item' },
-      h('p', { class: 'mid-sport' }, g.sport === 'Run' ? 'Hardlopen' : 'Fietsen'),
+    route.length > 1 || sorted.length ? h('ol', { class: 'mids' }, route.map((g) => (g === main ? stop(g) : stop(g,
+      midHint(g) ? h('p', { class: 'hint' }, midHint(g)) : null,
+      midOpen === g ? h('div', { class: 'mid-edit' },
       midField(g, 'name', 'Naam'),
       h('div', { class: 'two' },
         midField(g, 'date', 'Datum', 'date'),
         midField(g, 'km', 'Afstand in km', 'number', !g.km ? '' : g.sport === 'Run' ? '' : `ongeveer ${fmtHours(Math.round(((g.km / 25) * 60) / 15) * 15)}`)),
-      midHint(g) ? h('p', { class: 'hint' }, midHint(g)) : null,
       h('button', { class: 'linkbtn mid-del', onclick: () => {
         if (!confirm(`${g.name || 'Dit tussendoel'} weghalen?`)) return;
         s.mids = s.mids.filter((x) => x !== g); settingsChanged();
-      } }, 'Weghalen'))),
+      } }, 'Weghalen')) : null)))) : null,
     sportSeg('Tussendoel toevoegen', shown, (v) => { listSport.mid = v; pickOpen.mid = -1; render(); }),
     sField(shown === 'Run' ? 'Kies een bekende loop' : 'Kies een bekende tocht', eventPicker('mid', (ev, r) => {
       s.mids.push({ name: ev.name, date: ev.date, km: r.km, ...(ev.sport ? { sport: ev.sport } : {}) });
@@ -2751,9 +2774,10 @@ function partMids() {
       : { voor: true, na: 'na je einddoel', niet: 'telt niet mee in het plan' }[midPlace(s, x.date)]), null, shown), `Of voeg met de knop hieronder een eigen ${shown === 'Run' ? 'loop' : 'tocht'} toe.`),
     h('button', { class: 'btn mid-add', onclick: () => {
       const last = sorted[sorted.length - 1];
-      s.mids.push({ name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: shown === 'Run' ? 21.1 : 150, ...(shown === 'Run' ? { sport: 'Run' } : {}) });
+      midOpen = { name: '', date: last?.date ? addDays(last.date, 42) : addDays(today(), 56), km: shown === 'Run' ? 21.1 : 150, ...(shown === 'Run' ? { sport: 'Run' } : {}) };
+      s.mids.push(midOpen);
       settingsChanged();
-      requestAnimationFrame(() => [...document.querySelectorAll('.mid-item')].pop()?.querySelector('input')?.focus());
+      requestAnimationFrame(() => [...document.querySelectorAll('.mid-edit input')].pop()?.focus());
     } }, shown === 'Run' ? '+ Eigen loop toevoegen' : '+ Eigen tocht toevoegen'),
   ];
 }
@@ -3009,31 +3033,93 @@ function hoursOverview() {
       runGoal() ? 'Herstelweken zijn korter.' : `Herstelweken zijn ongeveer 60% hiervan. Dit doel telt voor ${Math.round(goalScale(s) * 100)}%.`].join('')));
 }
 
+// Instellen is een kort menu; elk onderwerp heeft een eigen scherm. Achter elk onderwerp
+// staat je keuze van nu, zodat je niet hoeft te openen om te kijken.
+let setPage = null; // het open onderwerp, of null voor het menu
+let menuY = 0;
+
+const TRAINER_APPS = { mywhoosh: 'MyWhoosh', zwift: 'Zwift', rouvy: 'Rouvy' };
+const weekSum = () => {
+  const s = state.settings;
+  const total = (type) => fmtHours(s.avail[type].reduce((a, b) => a + (Number(b) || 0), 0));
+  return s.kidsMode === 'always' ? `${total('kids')} per week` : `Vrije week ${total('free')}, drukke week ${total('kids')}`;
+};
+const SET_PAGES = {
+  goal: { title: 'Doel', info: 'goal', body: partGoal,
+    sum: () => (hasGoal() ? `${mainGoal().short}, ${dateNice(state.settings.eventDate)}` : 'Nog niet gekozen') },
+  mids: { title: 'Tussendoelen', info: 'mids', body: partMids,
+    sum: () => (state.settings.mids || []).filter((g) => g.name).map((g) => (g.km ? `${g.name} ${kmText(g.km)} km` : g.name)).join(', ') || 'Geen' },
+  week: { title: 'Week en tijd', info: 'week', body: partWeek, sum: weekSum },
+  injury: { title: 'Blessure', info: 'injury', body: partInjury, sum: () => Inj() || 'Geen' },
+  trainer: { title: 'Trainer, FTP en gewicht', info: 'trainer', body: () => [...partTrainer(), ...partBody()],
+    sum: () => [TRAINER_APPS[state.settings.trainerApp] || 'Geen trainerapp', ftp() ? `FTP ${ftp()} W` : null].filter(Boolean).join(', ') },
+  link: { title: 'Koppeling met intervals.icu', info: 'link', body: partLink, open: true,
+    sum: () => (state.demo ? 'Demo staat aan' : hasLink() ? `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}` : 'Nog niet gekoppeld') },
+  widget: { title: 'Widget op je telefoon', info: 'widget', body: partWidget, sum: () => 'Je training op je beginscherm' },
+  rules: { title: 'Regels van de coach', body: partRules, open: true, sum: () => 'Zo past de coach je plan aan' },
+  wipe: { title: 'Alles wissen', body: partWipe, sum: () => 'Opnieuw beginnen' },
+};
+
+// Een onderwerp staat in de geschiedenis van de browser: terugvegen brengt je naar het menu.
+function openSet(key) {
+  menuY = window.scrollY;
+  history.pushState({ set: key }, '');
+  showSet(key);
+}
+function closeSet() {
+  if (history.state?.set) history.back(); else showSet(null);
+}
+function showSet(key) {
+  const from = setPage;
+  document.activeElement?.blur?.(); // een veld waar je nog in stond, bewaart zo eerst zijn waarde
+  setPage = key; render();
+  if (key) $main.querySelector('.set-head h2')?.focus({ preventScroll: true });
+  else { window.scrollTo(0, menuY); $main.querySelector(`[data-set="${from}"]`)?.focus({ preventScroll: true }); }
+}
+window.addEventListener('popstate', (e) => {
+  const key = SET_PAGES[e.state?.set] ? e.state.set : null;
+  if (tab === 'instellingen' && key !== setPage) showSet(key);
+});
+
+const chevron = (d) => svgEl('svg', { viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true' },
+  svgEl('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+const setRow = (title, sum, attrs) => h('button', { class: 'set-row', ...attrs },
+  h('span', { class: 'set-t' }, title), h('span', { class: 'set-s' }, sum), chevron('M9 5l7 7-7 7'));
+const setGroup = (title, ...rows) => h('section', { class: 'sec set-group' }, h('h2', {}, title), h('div', { class: 'set-list' }, rows));
+
 function viewSettings() {
-  const out = [];
-  out.push(h('section', { class: 'wiz-cta' },
-    h('div', {}, h('h2', {}, 'Instellingen stap voor stap'), h('p', { class: 'muted small' }, 'Zeven korte stappen, met uitleg bij elke keuze.')),
-    h('button', { class: 'btn primary', onclick: openWizard }, 'Start')));
+  if (setPage) return viewSetPage(setPage);
+  const row = (key) => setRow(SET_PAGES[key].title, SET_PAGES[key].sum(), { 'data-set': key, onclick: () => openSet(key) });
   const inst = installBar({ always: true, cls: 'plain' });
-  if (inst) out.push(card('Op je beginscherm', inst));
-  out.push(scard('Koppeling met intervals.icu', 'link', ...partLink()));
-  out.push(scard('Blessure', 'injury', ...partInjury()));
-  out.push(scard('Doel', 'goal', ...partGoal(), ...partBody()));
-  out.push(scard('Tussendoelen', 'mids', ...partMids()));
-  out.push(scard('Trainen op de trainer', 'trainer', ...partTrainer()));
-  out.push(scard('Week en tijd', 'week', ...partWeek()));
-  out.push(scard('Widget op je telefoon', 'widget', ...partWidget()));
+  return [
+    setGroup('Je plan', row('goal'), row('mids'), row('week'), row('injury'), row('trainer'),
+      state.demo ? null : setRow('Alles stap voor stap', 'Zeven korte stappen, met uitleg', { onclick: openWizard })),
+    setGroup('App en account', row('link'), row('widget'), row('rules'), state.demo ? null : row('wipe')),
+    inst ? card('Op je beginscherm', inst) : null,
+    state.demo ? card('Demo', sField('Doe alsof het vandaag is', h('input', { type: 'date', value: state.demoToday, onchange: (e) => { state.demoToday = e.target.value; save(); loadData(); } }))) : null,
+    h('p', { class: 'muted small center' }, data.loadedAt ? `Bijgewerkt ${data.loadedAt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}` : ''),
+  ];
+}
 
-  if (state.demo) {
-    // In de demo staan de instellingen vast (grijs, niet aan te klikken); de koppeling
-    // blijft open, want koppelen is ook een weg uit de demo.
-    const link = out[1];
-    for (const c of out) if (c !== link) { c.inert = true; c.classList.add('demo-lock'); }
-    out.push(card('Demo', sField('Doe alsof het vandaag is', h('input', { type: 'date', value: state.demoToday, onchange: (e) => { state.demoToday = e.target.value; save(); loadData(); } }))));
-  }
+function viewSetPage(key) {
+  const p = SET_PAGES[key];
+  const body = h('div', { class: 'set-body' }, p.body());
+  // In de demo staan de instellingen vast (grijs, niet aan te klikken); de koppeling
+  // blijft open, want koppelen is ook een weg uit de demo.
+  const locked = state.demo && !p.open;
+  if (locked) { body.inert = true; body.classList.add('demo-lock'); }
+  return [
+    h('button', { class: 'set-back', onclick: closeSet }, chevron('M15 5l-7 7 7 7'), 'Instellen'),
+    h('section', { class: 'sec set-page' },
+      h('div', { class: 'sec-h set-head' }, h('h2', { tabindex: '-1' }, p.title), p.info ? infoBtn(p.info) : null),
+      locked ? h('p', { class: 'hint' }, 'In de demo staan deze instellingen vast.') : null,
+      body),
+  ];
+}
 
-  out.push(card('Regels van de coach',
-    h('ul', { class: 'small' },
+function partRules() {
+  return [
+    h('ul', {},
       h('li', {}, 'Nooit twee zware dagen achter elkaar.'),
       inj() ? h('li', {}, `${Inj()} matig: geen intervallen, alleen rustige Z2.${['gym', 'mix', undefined].includes(state.settings.gymMode) ? ' In plaats van de gym doe je matoefeningen.' : ''}`) : null,
       inj() ? h('li', {}, `${Inj()} slecht: geen rit, hooguit matoefeningen.`) : null,
@@ -3041,10 +3127,12 @@ function viewSettings() {
       h('li', {}, 'HRV 15% onder je gemiddelde, kort geslapen of erg vermoeid: rustiger aan. Twee van die signalen: herstel.'),
       state.settings.gymMode === 'none' ? null : h('li', {}, `${state.settings.gymMode === 'mat' ? 'Matoefeningen' : 'Gym'} nooit op de dag vóór een zware training of een lange rit.`),
       inj() === 'rug' ? h('li', {}, 'Klimmen zittend op een licht verzet, neutrale onderrug.') : null,
-      h('li', {}, `Elke week: reed je minder dan gepland${inj() ? ` of was je ${inj()} onrustig` : ''}, dan wordt de volgende week lichter. Ging alles goed, dan iets zwaarder.`))));
+      h('li', {}, `Elke week: reed je minder dan gepland${inj() ? ` of was je ${inj()} onrustig` : ''}, dan wordt de volgende week lichter. Ging alles goed, dan iets zwaarder.`)),
+  ];
+}
 
-  if (!state.demo) {
-    out.push(card('Alles wissen',
+function partWipe() {
+  return [
       h('p', { class: 'small muted' }, hasLink()
         ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je activiteiten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
         : 'Wist je plan, instellingen, check-ins en logboek op dit apparaat. Daarna begin je opnieuw.'),
@@ -3056,10 +3144,8 @@ function viewSettings() {
           b.disabled = false; b.textContent = 'Alles wissen'; api = makeApi();
           toast(`Wissen lukte niet helemaal. ${errorText(err.message)} Probeer het opnieuw.`, true);
         }
-      } }, 'Alles wissen')));
-  }
-  out.push(h('p', { class: 'muted small center' }, data.loadedAt ? `Bijgewerkt ${data.loadedAt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}` : ''));
-  return out;
+      } }, 'Alles wissen'),
+  ];
 }
 
 // ---------------------------------------------------------------- wizard
@@ -3150,6 +3236,7 @@ $nav.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');
   if (!b) return;
   tab = b.dataset.tab;
+  setPage = null; // Instellen begint altijd bij het menu
   if (tab === 'week') openDay = null;
   render();
 });

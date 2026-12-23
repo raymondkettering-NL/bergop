@@ -71,6 +71,7 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
   await load;
   const click = async (label, away) => {
     f.contentDocument.querySelector('[data-tab=instellingen]').click();
+    f.contentDocument.querySelector(`[data-set=${label === 'Alles wissen' ? 'wipe' : 'link'}]`).click();
     p = away ? loaded() : new Promise((r) => { setTimeout(r, 400); });
     [...f.contentDocument.querySelectorAll('button')].find((b) => b.textContent === label).click(); await p;
   };
@@ -97,12 +98,30 @@ const appClean = await inApp({ cloudSeen: false, notes: [note({ wipedAt: 2000 })
 const appStale = await inApp({ extra: { wipedAt: 3000 }, notes: [note({ ...planB, updatedAt: 9000 })], act: goalNow });
 const appWiped = await inApp({ updatedAt: 9000, extra: { wipedAt: 100 }, notes: [note({ wipedAt: 2000 })], act: goalNow });
 const appTab = await inApp({ notes: [note(plan)], act: async (x) => { const p = x.loaded(); localStorage.removeItem('kbm.v1'); await p; return after(x); } });
-const appButtons = await inApp({ notes: [note(plan)], act: async (x) => { x.doc().querySelector('[data-tab=instellingen]').click(); await new Promise((r) => { setTimeout(r, 300); }); return [...x.doc().querySelectorAll('button')].map((b) => b.textContent).filter((b) => /Uitloggen|Ander account|Annuleren|Alles wissen/.test(b)).join(); } });
+const appButtons = await inApp({ notes: [note(plan)], act: async (x) => { x.doc().querySelector('[data-tab=instellingen]').click(); x.doc().querySelector('[data-set=link]').click(); await new Promise((r) => { setTimeout(r, 300); }); return [...x.doc().querySelectorAll('button')].map((b) => b.textContent).filter((b) => /Uitloggen|Ander account|Annuleren|Alles wissen/.test(b)).join(); } });
+// Instellen: elk onderwerp opent en gaat terug naar het menu; tussendoelen tonen hun kilometers.
+const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: '2091-04-01', km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
+  const rest = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
+  const q = (s) => doc().querySelector(s);
+  q('[data-tab=instellingen]').click();
+  const keys = [...doc().querySelectorAll('[data-set]')].map((b) => b.dataset.set); const bad = [];
+  const sum = q('[data-set=mids]').textContent; let stops = '';
+  for (const k of keys) {
+    const title = q(`[data-set=${k}] .set-t`).textContent;
+    q(`[data-set=${k}]`).click(); await rest();
+    if (q('.set-head h2')?.textContent !== title || !q('.set-body').children.length) bad.push(k);
+    if (k === 'mids') stops = [...doc().querySelectorAll('.mid-item')].map((x) => `${x.querySelector('.mid-name').textContent} ${x.querySelector('.mid-km').textContent}`).join();
+    q('.set-back').click(); for (let i = 0; i < 20 && !q('[data-set]'); i++) await rest();
+    if (!q('[data-set]')) bad.push(`${k} terug`);
+  }
+  q('[data-set=goal]').click(); await rest(); w.history.back(); await rest(300);
+  return { n: keys.length, bad: bad.join(), sum, stops, swipe: !!q('[data-set]') };
+} });
 const appPick = await inApp({ notes: [note(plan)], act: async ({ doc }) => {
   const rest = () => new Promise((r) => { setTimeout(r, 200); });
   const pick = async (sel, re) => { const s = doc().querySelector(sel); s.value = [...s.options].find((o) => re.test(o.text)).value; s.dispatchEvent(new Event('change', { bubbles: true })); await rest(); };
   const n = (q) => doc().querySelectorAll(q).length;
-  doc().querySelector('[data-tab=instellingen]').click(); await rest();
+  doc().querySelector('[data-tab=instellingen]').click(); doc().querySelector('[data-set=goal]').click(); await rest();
   const seen = [n('.pick-goal select')];
   await pick('.pick-goal select', /Amstel/); seen.push(n('.pick-goal .pick-route'));
   await pick('.pick-goal .pick-route', /240/); seen.push(n('.pick-goal select'), n('.pick-done.pick-goal'));
@@ -1019,8 +1038,12 @@ t('inloggen met een bestaand plan: jij kiest tussen verdergaan en een nieuw plan
   ok(!appClean.asked, 'na wissen niets te vragen'); eq(appClean.goal, '2091-09-05,true');
 });
 
+t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
+  eq(appMenu.bad, ''); eq(appMenu.n, 9); ok(appMenu.swipe, 'terugvegen');
+  ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
+});
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
-  ok(appTab.landing && !/nep|2091/.test(appTab.left || ''), 'tabblad leeg'); eq(appButtons, 'Uitloggen,Alles wissen');
+  ok(appTab.landing && !/nep|2091/.test(appTab.left || ''), 'tabblad leeg'); eq(appButtons, 'Uitloggen');
 });
 
 t('wizard: het plan verschijnt en bewaart pas na Klaar, en elke sport houdt zijn eigen doel', () => { eq(setupRes, 'dicht:1/0 sport:Run, terug:Test open:0/1'); });
