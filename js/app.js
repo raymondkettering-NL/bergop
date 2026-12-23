@@ -5,7 +5,7 @@ import {
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
-import { dayPlan as eventPlan, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS } from './dayplan.js';
+import { dayPlan as eventPlan, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -377,10 +377,17 @@ async function loadData() {
   if (!data.error) checkGate();
 }
 
+
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
 const lthr = () => lthrFromAthlete(data.athlete);
 // Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
 const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug' });
+
+// Het gewicht waarmee de app rekent (zie pickWeight in dayplan.js).
+const weightNow = () => pickWeight({
+  known: lastWeight(data.wellness, today()),
+  own: Number(state.settings.weight) || null, ownAt: state.settings.weightAt, today: today(),
+});
 
 function latestWell(field, upto = today()) {
   for (let d = upto, i = 0; i < 30; i++, d = addDays(d, -1)) {
@@ -2271,7 +2278,11 @@ function viewPlan() {
 // Voor tochten waarvan Bergop het parcours kent (js/courses.js): hoe laat je waar bent, of je de
 // tijdslimieten haalt, je tempo en wat je eet. Eigen keuzes (start en stops) staan in settings.day.
 
-const dayWeight = () => latestWell('weight')?.value || Number(state.settings.weight) || null;
+const dayWeight = () => weightNow()?.value || null;
+const oldWeightNote = () => {
+  const w = weightNow();
+  return w?.old ? h('p', { class: 'day-v warn' }, h('b', {}, 'Je gewicht is niet recent'), `De app rekent met ${num(w.value, 1)} kg van ${dateNice(w.date)}, je laatste meting in intervals.icu. Weeg je opnieuw, of vul het in bij Instellen.`) : null;
+};
 function dayGoals(t) {
   const s = state.settings;
   const short = (name) => (/^amstel gold race/i.test(name || '') ? 'Amstel' : midShort(name));
@@ -2317,6 +2328,7 @@ function dayCard(g, t) {
   return h('section', { class: 'sec daycard' }, h('h2', {}, title),
     v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
     h('p', { class: v ? 'hint' : '' }, `Verwachte tijd: ${hoursSpan(plan.total)}, met je stops erbij. ${n > 21 ? 'Dit beweegt mee met je FTP en je gewicht.' : ''}`),
+    oldWeightNote(),
     h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
 }
 
@@ -2444,11 +2456,11 @@ function viewProgress() {
   if (items.length) out.push(card('Uren per week', barChart(items, { unit: 'u', planned: !otherPlan() })));
 
   const f = ftp();
-  const wt = latestWell('weight');
-  const weight = wt?.value || state.settings.weight;
+  const wt = weightNow();
+  const weight = wt?.value;
   out.push(h('section', { class: 'fields' },
     tile('FTP', f ? `${f} W` : '–', f ? (ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen') : 'nog niet bekend'),
-    tile('Gewicht', weight ? `${num(weight, 1)} kg` : '–', weight ? (wt ? dateNice(wt.date) : 'uit instellingen') : 'nog niet bekend'),
+    tile('Gewicht', weight ? `${num(weight, 1)} kg` : '–', weight ? (wt.own ? 'zelf ingevuld' : wt.old ? `van ${dateNice(wt.date)}, niet recent` : dateNice(wt.date)) : 'nog niet bekend'),
     tile('W/kg', f && weight ? num(f / weight, 2) : '–', f && weight ? 'bergop: hoe hoger hoe beter' : 'vul FTP en gewicht in bij Instellen')));
   const horn = hornCard(t);
   if (horn) out.push(horn);
@@ -2543,7 +2555,7 @@ const INFO = {
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
     'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, zodat het getal klopt.',
-    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het komt uit intervals.icu; staat het daar niet, dan vul je het zelf in.',
+    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het komt uit intervals.icu; staat het daar niet, dan vul je het zelf in. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en zegt dat erbij.',
   ]],
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
@@ -2739,7 +2751,7 @@ function settingsChanged() {
 
 const sInp = (key, type = 'text', extra = {}) => h('input', {
   type, value: String(state.settings[key] ?? ''), ...extra,
-  onchange: (e) => { state.settings[key] = type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; if (key.startsWith('event') && state.settings.example) { state.settings.mids = []; delete state.settings.example; } settingsChanged(); },
+  onchange: (e) => { state.settings[key] = type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; if (key === 'weight') state.settings.weightAt = e.target.value ? today() : null; if (key.startsWith('event') && state.settings.example) { state.settings.mids = []; delete state.settings.example; } settingsChanged(); },
 });
 
 // Koppelen met intervals.icu: inloggen met één knop (OAuth, zie oauth.js). De app controleert de
@@ -3132,14 +3144,16 @@ function planSummary() {
 function partBody() {
   // Komt de waarde uit intervals.icu, dan staat hij hier grijs: aanpassen doe je daar.
   const icuFtp = ftpFromAthlete(data.athlete);
-  const icuWt = latestWell('weight');
+  const wt = weightNow();
+  const icuWt = wt && !wt.own && !wt.old ? wt : null;
   const fromIcu = (v, unit) => h('input', { type: 'text', value: `${num(v, unit === 'kg' ? 1 : 0)} ${unit}`, disabled: true, class: 'from-icu' });
   return [
     h('div', { class: 'two' },
       icuFtp ? sField('FTP in watt', fromIcu(icuFtp, 'W'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Pas hem daar aan.', 'ftp')
         : sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric', placeholder: 'Bijvoorbeeld 220' }), 'Als intervals.icu er geen heeft', 'ftp'),
       icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), state.demo ? 'Uit de demo.' : `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
-        : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: 'Bijvoorbeeld 80' }), 'Ongeveer is goed genoeg. Staat het in intervals.icu, dan gaat dat voor.')),
+        : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: wt?.old ? num(wt.value, 1) : 'Bijvoorbeeld 80', ...(wt?.old ? { value: '' } : {}) }),
+          wt?.old ? `De app gebruikt nu ${num(wt.value, 1)} kg van ${dateNice(wt.date)}, uit intervals.icu. Dat is meer dan 30 dagen oud. Weeg je opnieuw of vul hier je gewicht van nu in.` : 'Ongeveer is goed genoeg. Een nieuwe meting in intervals.icu gaat voor.')),
     // Drempelhartslag: alleen uit intervals.icu. Daarmee rekent de app de hartslag van buitenritten en de back-up.
     lthr() ? h('div', { class: 'two' }, sField('Drempelhartslag', fromIcu(lthr(), 'slagen'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Hiermee rekent de app je hartslag.'))
       : data.athlete && !state.demo ? h('p', { class: 'hint' }, 'Je drempelhartslag staat niet in intervals.icu. Zet hem daar bij Settings, onder fietsen, dan kloppen de hartslagen in je trainingen.') : null,

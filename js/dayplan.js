@@ -182,3 +182,16 @@ export function food(totalMin, daysTo) {
   const now = w > 16 ? 40 : w > 10 ? 50 : w > 6 ? 60 : 70;
   return { goal, now: Math.min(now, goal[1]), total: Math.round((goal[0] * h) / 10) * 10, hours: h };
 }
+
+// De laatste meting van je gewicht in de wellness-gegevens van intervals.icu.
+export const lastWeight = (list, upto) => (list || []).filter((w) => w.weight && w.id <= upto)
+  .reduce((a, w) => (!a || w.id > a.date ? { value: w.weight, date: w.id } : a), null);
+
+// Welk gewicht telt? Een meting van de laatste 30 dagen gaat voor. Daarna wint het nieuwste: wat je zelf
+// invulde (ownAt) of je laatste meting. Een oude meting krijgt old, zodat de app het erbij kan zeggen.
+export function pickWeight({ known, own, ownAt, today }) {
+  const days = known ? Math.round((Date.parse(today) - Date.parse(known.date)) / 864e5) : null;
+  if (known && days < 30) return known;
+  if (own && (!known || (ownAt && ownAt >= known.date))) return { value: own, date: ownAt || null, own: true };
+  return known ? { ...known, old: true } : null;
+}
