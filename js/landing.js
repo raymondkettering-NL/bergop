@@ -429,7 +429,7 @@ export function showLanding({ onStart, onDemo, onSkip, ready = Promise.resolve()
           svg('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
             svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
           'Gemaakt door Ketje, samen met Claude'),
-        h('p', { class: 'l-lead' }, 'Een berg op de fiets of je eerste halve marathon: jij kiest, wij maken het plan. ', h('strong', {}, 'En dat plan beweegt met je mee.'), ' Slecht geslapen, drukke week of een blessure? Dan past je training zich aan. Zo sta je op de dag van je doel aan de start als je fitste ik.'),
+        h('p', { class: 'l-lead' }, 'Een berg op de fiets of je eerste halve marathon: jij kiest, wij maken het plan. ', h('strong', {}, 'En dat plan beweegt met je mee.'), ' Slecht geslapen, drukke week of een blessure? Dan past je training zich aan. Zo sta je maximaal voorbereid aan de start.'),
         h('p', { class: 'l-lead l-lead2' }, 'Gratis, en via intervals.icu op je Garmin of Wahoo.')),
       chips,
       h('div', { class: 'l-sheet' },

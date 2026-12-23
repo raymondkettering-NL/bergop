@@ -4,8 +4,8 @@
 const VERSION = 'kbm-72';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
-  './': 'f7d549ae6dfe',
-  'index.html': 'f7d549ae6dfe',
+  './': '999b7506ba05',
+  'index.html': '999b7506ba05',
   'css/app.css': '9893a3890db8',
   'manifest.webmanifest': '0dc9473a546c',
   'icon.svg': '56f454b99b79',
@@ -21,7 +21,7 @@ const SHELL = {
   'js/analysis.js': 'e82275f9f7b2',
   'js/oauth.js': 'cebb57946856',
   'js/events.js': 'd8a497a1bb06',
-  'js/landing.js': 'eec8cdf345f8',
+  'js/landing.js': '7190ebfae313',
   'js/version.js': 'bbe15ae33a90',
   'js/install.js': 'a35d75daac39',
   'css/landing.css': 'c6b358dc588d',
