@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext, MAT_VIDEOS } from '../js/workouts.js';
+import { make, HIIT, setRideContext } from '../js/workouts.js';
+import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
@@ -670,9 +671,11 @@ t('Horn-test: schuift om tussendoelen heen en verdwijnt bij een ander doel', () 
   eq(season(s3).filter((w) => w.hornTest).length, 0, 'geen Horn-test bij de Marmotte');
 });
 
-t('elke matoefening heeft een video', () => {
-  const lines = make({ fn: 'mat' }).text.split('\n').filter((x) => x.startsWith('- ')); const names = Object.keys(MAT_VIDEOS);
-  eq(lines.length, names.length); for (const l of lines) ok(names.some((n) => l.startsWith(`- ${n}:`)), l);
+t('elke oefening heeft een tekening, en elke matoefening een video', () => {
+  const el = exerciseSheet(true); const all = make({ fn: 'gym' }).text;
+  eq(el.querySelectorAll('svg.fig').length, MAT.length + GYM.length); eq(el.querySelectorAll('a.vid').length, MAT.length);
+  for (const x of [...MAT, ...GYM]) ok(all.includes(`- ${x.name}`), x.name);
+  for (const x of MAT) { ok(/^[\w-]{11}$/.test(x.video), x.name); ok(make({ fn: 'mat' }).text.includes(x.cue), x.name); }
 });
 t('Kracht en core: geen = niets, thuis = alleen de mat', () => {
   const slots = (mode) => { const s2 = { ...structuredClone(S), gymMode: mode }; return season(s2).map((w) => generateWeek(w, s2, 1)).flatMap((p) => p.days.flatMap((d) => d.sessions)).filter((x) => x.slot === 'gym'); };

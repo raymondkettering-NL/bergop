@@ -3,7 +3,8 @@ import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
-import { make, fmtHours, HIIT, setRideContext, hrBand, MAT_VIDEOS } from './workouts.js';
+import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
+import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { clientId, startLogin, finishLogin } from './oauth.js';
 import { EVENTS } from './events.js';
@@ -443,10 +444,22 @@ const analysisOf = (date) => Object.values(anaStore().analysis).filter((x) => x.
 // Bij elke keer openen zet de app de komende 14 dagen in je intervals.icu-kalender.
 // Alleen wat veranderd is wordt verstuurd. intervals.icu zet het door naar je trainerapp.
 let lastAutoSync = 0;
+let syncBusy = false;
+let syncTimer = 0;
+// Na een wijziging bij Instellen: even wachten tot je klaar bent, dan in één keer bijwerken.
+function syncLater(ms = 4000) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    if (wiz || syncBusy) return syncLater();
+    lastAutoSync = 0; autoSync();
+  }, ms);
+}
 async function autoSync() {
   if (state.demo || state.setup || !api || state.settings.autoSync === false || !realPlan(state.settings)) return;
+  if (syncBusy) return syncLater();
   if (Date.now() - lastAutoSync < 5 * 60e3) return;
   lastAutoSync = Date.now();
+  syncBusy = true;
   try {
     const r = await syncRange(today(), 14);
     state.lastSync = { at: new Date().toISOString(), ...r };
@@ -455,7 +468,7 @@ async function autoSync() {
   } catch (e) {
     state.lastSync = { at: new Date().toISOString(), error: e.message };
     save();
-  }
+  } finally { syncBusy = false; }
 }
 
 // Fietscomputer: herkend uit je ritten in intervals.icu (device_name), of zelf gekozen.
@@ -921,21 +934,13 @@ function minutesLabel(m) {
   return m < 1 ? `${Math.round(m * 60)} s` : `${num(m, m % 1 ? 1 : 0)} min`;
 }
 
-// Bij elke matoefening een link naar een uitlegvideo; die opent buiten de app.
-const withVideos = (text) => text.split('\n').map((line) => {
-  const [name, id] = Object.entries(MAT_VIDEOS).find(([n]) => line.startsWith(`- ${n}:`)) || [];
-  return h('p', { class: line ? null : 'gap' }, line, id ? h('a', {
-    class: 'vid', href: `https://www.youtube.com/watch?v=${id}`, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Bekijk video van ${name}, opent YouTube`,
-  }, 'Bekijk video') : null);
-});
-
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 function workoutDetail(sess) {
   const isRun = sess.sport === 'Run';
   const f = isRun ? null : ftp();
   const L = isRun ? runLthrFromAthlete(data.athlete) : lthr();
   const hr = !!sess.onHr;
-  if (!sess.blocks) return h('div', { class: 'text' }, withVideos(sess.text));
+  if (!sess.blocks) return sess.key === 'gym' || sess.key === 'mat' ? exerciseSheet(sess.key === 'gym') : h('p', { class: 'text' }, sess.text);
   const split = zoneSplit(sess.blocks);
   const tot = Object.values(split).reduce((a, b) => a + b, 0);
   const used = ZONES.filter((z) => split[z.id]);
@@ -1666,9 +1671,15 @@ function viewWeekTab() {
   }
   out.push(list);
 
-  out.push(card('Kalender',
-    h('p', { class: 'small muted' }, 'Zet de komende 14 dagen in je intervals.icu-kalender. Van daaruit gaan ze naar je trainerapp en je Garmin. Alleen trainingen die deze app zelf heeft gemaakt worden aangepast of verwijderd.'),
-    h('button', { class: 'btn primary', disabled: !api, onclick: syncButton }, 'Zet 14 dagen in de kalender')));
+  // De kalender gaat vanzelf mee. Een knop is er alleen als dat uit staat of niet lukte.
+  if (api && !state.demo && !state.setup && !data.error) {
+    const off = state.settings.autoSync === false;
+    const failed = !off && state.lastSync?.error;
+    out.push(off || failed ? card('Kalender',
+      h('p', { class: 'small muted' }, off ? 'Automatisch bijwerken staat uit bij Instellen. Zet hier zelf de komende 14 dagen in je intervals.icu-kalender.' : `Je intervals.icu-kalender bijwerken lukte niet: ${state.lastSync.error}`),
+      h('button', { class: 'btn primary', onclick: syncButton }, off ? 'Zet 14 dagen in de kalender' : 'Probeer opnieuw'))
+      : h('p', { class: 'small muted cal-auto' }, 'Je intervals.icu-kalender gaat vanzelf mee: altijd de komende 14 dagen.'));
+  }
   return out;
 }
 
@@ -1676,6 +1687,7 @@ async function syncButton(e) {
   e.target.disabled = true;
   try {
     const r = await syncRange(today(), 14);
+    state.lastSync = { at: new Date().toISOString(), ...r }; save();
     const text = `Kalender bijgewerkt (${dateNice(r.start)} tot ${dateNice(r.end)}): ${r.made} nieuw, ${r.changed} gewijzigd, ${r.removed} verwijderd.`;
     log('kalender', text);
     toast(text);
@@ -2319,7 +2331,7 @@ const sField = (label, input, hint, key) => h('label', { class: 'field' },
   h('span', { class: key ? 'field-l' : null }, label, key ? infoBtn(key) : null), input, hint ? h('small', { class: 'muted' }, hint) : null);
 
 function settingsChanged() {
-  save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render();
+  save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); syncLater();
 }
 
 const sInp = (key, type = 'text', extra = {}) => h('input', {

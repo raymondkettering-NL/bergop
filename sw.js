@@ -4,16 +4,17 @@
 const VERSION = 'kbm-70';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
-  './': 'a939ba43d18c',
-  'index.html': 'a939ba43d18c',
-  'css/app.css': 'e085a6ed7a00',
+  './': '2c05f36ff850',
+  'index.html': '2c05f36ff850',
+  'css/app.css': '9893a3890db8',
   'manifest.webmanifest': '080a3a419bbf',
   'icon.svg': '56f454b99b79',
   'icon-180.png': '305430ca6265',
   'icon-512.png': 'd38c0b38153a',
-  'js/app.js': '138595cb09ef',
+  'js/app.js': 'ca7e356d40d3',
   'js/engine.js': '10cc0d0c3949',
-  'js/workouts.js': '307e970c0de3',
+  'js/workouts.js': 'd97f392a8231',
+  'js/exercises.js': '98d0de5973b0',
   'js/api.js': '891956064966',
   'js/dates.js': '6c9d5dca2fed',
   'js/ui.js': 'dc3c2ec3d1f4',

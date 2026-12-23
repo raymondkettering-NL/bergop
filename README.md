@@ -57,12 +57,13 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 3. Open de app, ga naar Instellen en tik op Inloggen met intervals.icu.
 4. Liever met een sleutel? Maak hem in intervals.icu bij Settings → Developer Settings en plak hem in de app bij "Liever met een sleutel".
 5. Controleer de datum van de tocht, de startdatum, de drukke weken en je tijd per dag.
-6. Week → Zet 14 dagen in de kalender. Doe dat daarna elke week (of na een wijziging).
+6. Klaar: de app zet de komende 14 dagen vanzelf in je intervals.icu-kalender, bij elk openen en na een wijziging. Staat "Automatisch bijwerken" uit, dan doe je het zelf met de knop onderaan Week.
 
 ## Ontwikkelen
 
 - `js/engine.js`: seizoen, weekplanning, advies, gemiste trainingen en de terugblik. Puur rekenwerk.
 - `js/workouts.js`: de workoutbibliotheek (% FTP) en het tekstformaat van intervals.icu.
+- `js/exercises.js`: kracht- en matoefeningen, met tekeningen en video.
 - `js/api.js`: intervals.icu en de demo met verzonnen data.
 - `js/app.js`: de schermen, opslag (localStorage) en de kalendersynchronisatie.
 - `test/`: tests van de regels. Start `tools/serve.ps1` en open http://localhost:8765/test/index.html.

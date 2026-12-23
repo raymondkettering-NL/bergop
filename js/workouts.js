@@ -1,3 +1,5 @@
+import { GYM_TEXT, MAT_TEXT } from './exercises.js';
+
 // Workoutbibliotheek. Alle vermogens zijn een percentage van je FTP, zodat
 // intervals.icu, MyWhoosh en je Garmin ze bij een nieuwe FTP vanzelf goed zetten.
 //
@@ -300,46 +302,6 @@ const LIB = {
     });
   },
 };
-
-// Matoefeningen met een korte uitleg: niet iedereen kent de namen.
-const MAT_LIST = [
-  '- Bird dog: op handen en knieën, strek één arm en het andere been',
-  '- Zijplank: op je zij, steun op je onderarm en houd je lijf recht',
-  '- Curl-up (McGill): op je rug met één knie gebogen en je handen onder je onderrug, til hoofd en schouders een klein stukje op',
-  '- Glute bridge: op je rug met je voeten plat, til je heupen op',
-  '- Pallof press: duw een weerstandsband recht voor je uit zonder mee te draaien. Geen band? Sla deze over',
-];
-
-// Uitlegvideo's op YouTube, gecontroleerd op 23 december 2026. De sleutel is het begin van de regel hierboven.
-export const MAT_VIDEOS = {
-  'Bird dog': '4aSWD1ZS7Ik', // HealthCoachPlus, Nederlands
-  Zijplank: '9qH9xWKoCs8', // Fysiotherapie de Klerk, Nederlands
-  'Curl-up (McGill)': 'vLpHJ1Cxj6k', // Northern Nevada Chiropractic, Engels
-  'Glute bridge': '3eapUhOiNz0', // Paramedisch Centrum Eindhoven, Nederlands
-  'Pallof press': 'jGQih-Li0B0', // Training for Mamas, Nederlands
-};
-
-const GYM_TEXT = [
-  'Een krachtrondje langs de apparaten in de sportschool, bijvoorbeeld een EGYM-circuit. Daarna 10 minuten matoefeningen.',
-  '',
-  'Apparaten:',
-  '- Chest press (borst): van je af duwen',
-  '- Seated row (rug): naar je toe trekken',
-  '- Lat pulldown (rug): naar beneden trekken',
-  '- Leg extension (voorkant bovenbeen)',
-  '- Leg curl (achterkant bovenbeen)',
-  '- Leg press (benen): kleine uitslag, onderrug blijft tegen de leuning',
-  '- Back extension (onderrug): niet verder strekken dan rechtop',
-  '- Hip abduction (buitenkant heup), als die er is',
-  '',
-  'Matoefeningen (in plaats van het buikspierapparaat):',
-  ...MAT_LIST,
-].join('\n');
-
-const MAT_TEXT = [
-  'Oefeningen op een matje, voor je buik, rug en billen. Rustig en gecontroleerd:',
-  ...MAT_LIST,
-].join('\n');
 
 // ---------------------------------------------------------------- hardlopen
 // Alles in hartslag (% van je drempelhartslag bij lopen): bij lopen is er zelden een

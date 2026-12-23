@@ -161,7 +161,6 @@ select.btn { appearance: auto; }
 .sched thead th:nth-child(4) { width: 104px; }
 .sched .num { font-family: var(--num); font-size: 17px; }
 .sched .w { text-align: right; color: var(--slate); }
-div.text { font-size: 15px; margin: 14px 0 0; color: var(--granite); }
 .rest { margin: 0 18px; font-size: 17px; }
 
 .mini { margin-top: 8px; }
@@ -719,6 +718,44 @@ dialog.sheet .stack { display: grid; gap: 10px; margin-top: 16px; }
 .busy-opt span { font: 400 14px/1.4 var(--text); color: var(--slate); }
 .field input:disabled { background: var(--rule); color: var(--slate); -webkit-text-fill-color: var(--slate); opacity: 1; cursor: not-allowed; }
 .sess-kind .chip { margin-left: 6px; }
-div.text p { margin: 0; }
-div.text .gap { height: 1em; }
-.vid { display: inline-block; margin-left: 8px; padding: 4px 0; font-weight: 600; color: var(--granite); text-underline-offset: 3px; white-space: nowrap; }
+p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
+
+/* ------------------------------------------------------------ oefeningen: getekend, met uitleg ernaast */
+.exs { margin-top: 14px; font-size: 15px; line-height: 1.4; }
+.exs p { margin: 0; }
+.exs ul { list-style: none; margin: 0; padding: 0; }
+.exs h4 { margin: 0; font: 600 18px/1.2 var(--num); }
+.ex-intro { max-width: 60ch; }
+.exs .ex-key { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; color: var(--slate); }
+.ex-key span::before { content: ""; display: inline-block; width: 16px; height: 7px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; background: var(--fig-a); }
+.ex-key .k-g::before { background: var(--fig-g); }
+.ex-head { display: flex; justify-content: space-between; align-items: baseline; margin: 28px 0 10px; }
+.ex-head h3 { font-size: 21px; }
+.ex-head span { font: 500 16px var(--num); color: var(--slate); }
+.exs .hint { margin: -6px 0 10px; }
+.exs .ex-part { font-size: 14px; color: var(--slate); }
+
+.fig { --w: 7; display: block; width: 100%; background: var(--firn); border-radius: 12px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+:root { --fig-a: #35a06a; --fig-g: #c3cdc9; --fig-f: #6b797b; }
+.fig-n { stroke: var(--granite); stroke-width: var(--w); }
+.fig-t { stroke: var(--granite); stroke-width: 12; }
+.fig-f { stroke: var(--fig-f); stroke-width: var(--w); }
+.fig-g { stroke: var(--fig-g); stroke-width: var(--w); }
+.fig-gh { fill: var(--fig-g); }
+.fig-h { fill: var(--granite); }
+.fig-a { stroke: var(--fig-a); stroke-width: 6; }
+.fig-m { stroke: var(--z1); stroke-width: 3; }
+.fig-roll { fill: var(--z1); }
+.fig-band { stroke: var(--z5); stroke-width: 2; }
+.fig-floor { stroke: var(--fig-g); stroke-width: 1.5; }
+
+.aps { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 20px 14px; }
+.ap .fig { margin-bottom: 8px; }
+.ex { display: grid; grid-template-columns: minmax(118px, 38%) 1fr; gap: 14px; align-items: start; }
+.ex + .ex { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.exs .ex .ex-part { margin-bottom: 5px; }
+.vid { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 600; color: var(--larch); text-decoration: none; }
+.vid svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--larch); fill: var(--paper); }
+.vid:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-color-scheme: dark) { :root { --fig-a: #4cbc7d; --fig-g: #33454c; --fig-f: #8b9a9b; } }
+.cal-auto { margin: 18px 0; }
