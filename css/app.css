@@ -596,8 +596,6 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .link-steps li + li { border-top: 1px solid var(--rule); padding-top: 14px; }
 .link-steps li + li::before { top: 14px; }
 .link-steps p { margin: 0 0 8px; }
-.paste-row { display: flex; gap: 8px; }
-.paste-row input { flex: 1; min-width: 0; font: inherit; padding: 11px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--granite); }
 .link-msg { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--ok); }
 .link-msg.bad { color: var(--bad); }
 .linked { display: flex; gap: 12px; align-items: center; color: var(--ok); margin-bottom: 12px; }

@@ -35,7 +35,6 @@ export const DEFAULT_SETTINGS = {
   // Fietsen naast een loopdoel: 'auto' (op de dagen die overblijven), 'days' (op bikeDays) of 'none'.
   bikeMode: 'auto',
   bikeDays: [],
-  athleteId: '0',
   // Tussendoel: een toertocht onderweg. De datum is een aanname; zet hem goed zodra hij bekend is.
   // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
   mids: [{ name: 'Amstel Gold Race', date: '2027-04-17', km: 150 }],

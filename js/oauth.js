@@ -1,12 +1,9 @@
 // Inloggen met intervals.icu (OAuth met PKCE). Geen geheim en geen server nodig:
 // de browser maakt een eenmalige code, intervals.icu ruilt die om voor een toegangssleutel.
-// De sleutel blijft alleen op dit apparaat, net als een API-sleutel.
+// Die blijft alleen op dit apparaat.
 
 // Client-id van de app bij intervals.icu (intervals.icu/settings/apps).
-// Live toont de app de inlogknop alleen als APPROVED true is; anders alleen de sleutelroute.
-export const CLIENT_ID = '2693'; // Bergop, aangevraagd 2026-12-21
-// Goedgekeurd door intervals.icu op 2026-12-22. Op false verdwijnt de inlogknop en blijft de sleutelroute.
-export const APPROVED = true;
+export const CLIENT_ID = '2693'; // Bergop, goedgekeurd door intervals.icu op 2026-12-22
 
 export const SCOPE = 'ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
 const AUTHORIZE = 'https://intervals.icu/oauth/authorize';
@@ -16,8 +13,7 @@ const KEY = 'kbm.oauth'; // { state, verifier } tijdens het inloggen
 // Op localhost kun je een test-id zetten zonder de code te wijzigen.
 export function clientId() {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if (local) return localStorage.getItem('kbm.oauthClient') || CLIENT_ID;
-  return APPROVED ? CLIENT_ID : '';
+  return (local && localStorage.getItem('kbm.oauthClient')) || CLIENT_ID;
 }
 
 // Het terugkeeradres moet precies kloppen met wat bij intervals.icu geregistreerd staat.

@@ -33,10 +33,10 @@ Adaptieve trainingsapps sturen op vermogen en vermoeidheid. Deze app stuurt eers
 ## Capabilities and Constraints
 
 - Statische webapp op GitHub Pages: HTML, CSS en JavaScript zonder framework of build-stap. Strikte CSP: alleen eigen bestanden, en verbinding met `https://intervals.icu`. Geen externe fonts, CDN's of trackers.
-- Gegevens komen uit intervals.icu via een persoonlijke API-sleutel. Die sleutel en alle app-gegevens blijven in de browser van het eigen toestel. Geen server, geen accounts.
+- Gegevens komen uit intervals.icu via inloggen met intervals.icu (OAuth). Die toegang en alle app-gegevens blijven in de browser van het eigen toestel. Geen server, geen accounts.
 - De rug kent drie standen: goed, matig, slecht. De stand blijft staan tot de gebruiker hem verandert.
 - Vaste coachregels: nooit twee zware dagen achter elkaar; gym nooit op de dag vóór een zware training; matige rug betekent alleen rustig fietsen; slechte rug betekent geen rit.
-- Demo-modus met verzonnen data als er geen sleutel is.
+- Demo-modus met verzonnen data als er geen koppeling is.
 - Besloten: het hoofddoel is helemaal instelbaar (naam, korte naam, datum, afstand, hoogtemeters, de top en zijn hoogte). Kitzbühel is de standaard. De naam van de app is instelbaar; standaard Bergop.
 
 ## Brand Commitments
@@ -53,7 +53,7 @@ Adaptieve trainingsapps sturen op vermogen en vermoeidheid. Deze app stuurt eers
 1. **De rug gaat altijd voor.** Liever een training minder dan een terugval. De app duwt nooit door bij een matige of slechte rug.
 2. **Gratis en zelfstandig.** Geen betaalde diensten, geen abonnement, en alles werkt zonder Claude of een andere AI.
 3. **Geen medische details.** De repo is openbaar: geen diagnose, behandeling of medische geschiedenis in code, tekst of documentatie.
-4. **Jouw gegevens blijven bij jou.** Sleutel en gegevens alleen op het eigen toestel; de app wijzigt in intervals.icu alleen wat hij zelf heeft gemaakt.
+4. **Jouw gegevens blijven bij jou.** Toegang en gegevens alleen op het eigen toestel; de app wijzigt in intervals.icu alleen wat hij zelf heeft gemaakt.
 5. **Uitleggen wat er verandert.** Elke aanpassing aan het plan krijgt een reden, in het logboek en als notitie in de kalender.
 
 ## Accessibility & Inclusion

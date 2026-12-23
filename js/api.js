@@ -1,15 +1,15 @@
 // Koppeling met intervals.icu, en een demo die hetzelfde doet met verzonnen data.
-// De API-sleutel staat alleen in de browser (localStorage) en gaat alleen naar intervals.icu.
+// De toegang (na inloggen) staat alleen in de browser (localStorage) en gaat alleen naar intervals.icu.
 
 import { addDays } from './dates.js';
 
 const BASE = 'https://intervals.icu/api/v1/athlete/';
 
 export class IntervalsApi {
-  // key: API-sleutel, of token: toegangssleutel van "Inloggen met intervals.icu".
-  constructor(key, athleteId = '0', token = '') {
-    this.auth = token ? `Bearer ${token}` : `Basic ${btoa(`API_KEY:${key}`)}`;
-    this.base = BASE + encodeURIComponent(athleteId || '0');
+  // token: de toegang van "Inloggen met intervals.icu". 0 is het account dat is ingelogd.
+  constructor(token) {
+    this.auth = `Bearer ${token}`;
+    this.base = `${BASE}0`;
   }
 
   async req(method, path, { params, body } = {}) {

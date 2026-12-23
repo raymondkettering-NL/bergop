@@ -4,7 +4,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 - Draait als webpagina, gratis op GitHub Pages. Op telefoon en tablet wijst de app hoe je hem op je beginscherm zet; vanaf daar opent hij schermvullend, zonder adresbalk.
 - Haalt je data rechtstreeks uit intervals.icu en zet workouts in je intervals.icu-kalender. Van daaruit gaan ze naar je trainerapp (MyWhoosh, Zwift of Rouvy) en je Garmin.
-- Je API-sleutel staat alleen in de browser van je telefoon. Hij staat niet in deze code en gaat alleen naar intervals.icu.
+- Je inlog van intervals.icu staat alleen in de browser van je telefoon. Hij staat niet in deze code en gaat alleen naar intervals.icu.
 - Er staan geen medische gegevens in deze code, alleen algemene trainingsregels.
 
 ## Wat de coach doet
@@ -55,9 +55,8 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 1. Maak een account op intervals.icu en koppel Garmin Connect en je trainerapp, zoals MyWhoosh, Zwift of Rouvy (Settings → Connections). Zet het uploaden van geplande workouts aan.
 2. Zet in MyWhoosh je Quarq als vermogensbron, zodat binnen en buiten dezelfde watts zijn.
 3. Open de app, ga naar Instellen en tik op Inloggen met intervals.icu.
-4. Liever met een sleutel? Maak hem in intervals.icu bij Settings → Developer Settings en plak hem in de app bij "Liever met een sleutel".
-5. Controleer de datum van de tocht, de startdatum, de drukke weken en je tijd per dag.
-6. Klaar: de app zet de komende 14 dagen vanzelf in je intervals.icu-kalender, bij elk openen en na een wijziging. Staat "Automatisch bijwerken" uit, dan doe je het zelf met de knop onderaan Week.
+4. Controleer de datum van de tocht, de startdatum, de drukke weken en je tijd per dag.
+5. Klaar: de app zet de komende 14 dagen vanzelf in je intervals.icu-kalender, bij elk openen en na een wijziging. Staat "Automatisch bijwerken" uit, dan doe je het zelf met de knop onderaan Week.
 
 ## Ontwikkelen
 
@@ -69,11 +68,11 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 - `test/`: tests van de regels. Start `tools/serve.ps1` en open http://localhost:8765/test/index.html.
 - `tools/make-icons.ps1`: maakt de PNG-iconen opnieuw.
 
-Zonder sleutel draait de app in demo-modus met verzonnen data.
+Zonder koppeling draait de app in demo-modus met verzonnen data.
 
 ## Op al je apparaten
 
-Bergop bewaart je instellingen en voortgang in je eigen intervals.icu-account, als notitie op 1 januari 2000 ("instellingen (niet weghalen)"). Koppel je op je laptop of een nieuwe telefoon dezelfde sleutel, dan haalt de app alles op. Wie het laatst iets veranderde, wint. Je sleutel zelf blijft alleen op het apparaat. Koppel je een sleutel van een ander account, dan begint de app schoon en neemt hij niets mee van de vorige gebruiker.
+Bergop bewaart je instellingen en voortgang in je eigen intervals.icu-account, als notitie op 1 januari 2000 ("instellingen (niet weghalen)"). Log je op je laptop of een nieuwe telefoon in met hetzelfde account, dan haalt de app alles op. Wie het laatst iets veranderde, wint. Je inlog zelf blijft alleen op het apparaat. Log je in met een ander account, dan begint de app schoon en neemt hij niets mee van de vorige gebruiker.
 
 ## Hardlopen
 

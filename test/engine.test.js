@@ -39,7 +39,7 @@ async function afterFailedLogin() {
 const loginError = await afterFailedLogin();
 
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
-async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', act }) {
+async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
@@ -60,7 +60,7 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
   };
   w.confirm = () => true;
   sessionStorage.setItem('kbm.cloudtest', '1');
-  w.kbm.state.apiToken = 'nep';
+  w.kbm.state.apiToken = token;
   let busy = true; let asked = false;
   const load = w.kbm.loadData().finally(() => { busy = false; });
   for (let i = 0; busy && i < 100; i++) { // staat er al een plan, dan vraagt de app wat je wilt
@@ -99,6 +99,17 @@ const appStale = await inApp({ extra: { wipedAt: 3000 }, notes: [note({ ...planB
 const appWiped = await inApp({ updatedAt: 9000, extra: { wipedAt: 100 }, notes: [note({ wipedAt: 2000 })], act: goalNow });
 const appTab = await inApp({ notes: [note(plan)], act: async (x) => { const p = x.loaded(); localStorage.removeItem('kbm.v1'); await p; return after(x); } });
 const appButtons = await inApp({ notes: [note(plan)], act: async (x) => { x.doc().querySelector('[data-tab=instellingen]').click(); x.doc().querySelector('[data-set=link]').click(); await new Promise((r) => { setTimeout(r, 300); }); return [...x.doc().querySelectorAll('button')].map((b) => b.textContent).filter((b) => /Uitloggen|Ander account|Annuleren|Alles wissen/.test(b)).join(); } });
+// Van een API-sleutel (tot versie 75) naar inloggen: de sleutel verdwijnt, het plan blijft.
+const moveKey = (extra, remote) => inApp({ token: '', updatedAt: 5000, extra: { apiKey: 'oudesleutel', athleteName: 'T', overrides: { '2090-01-01': { why: 'ik' } }, sync: { 'kbm-x-ride': { id: 1, fp: 'f' } }, ...extra }, notes: [note(remote)], act: async ({ doc, w, calls }) => {
+  const st = () => w.kbm.state; const main = doc().querySelector('main').textContent;
+  const before = { landing: !!doc().querySelector('.landing'), goal: st().settings.eventDate, login: /Log één keer in/.test(main), stored: localStorage.getItem('kbm.v1').includes('oudesleutel') };
+  await w.kbm.linkWith('nieuw'); await new Promise((r) => { setTimeout(r, 400); });
+  return { before, after: { goal: st().settings.eventDate, own: !!st().overrides['2090-01-01'], sync: st().sync['kbm-x-ride']?.id, token: st().apiToken, gone: 'keyGone' in st(), asked: !!doc().querySelector('dialog[open]'), login: /Log één keer in/.test(doc().querySelector('main').textContent) }, wiped: calls.some((c) => c[0] === 'DELETE') };
+} });
+const keyKnown = await moveKey({ athleteIcu: 'i1' }, planB);
+const keyOld = await moveKey({ wizardDone: false }, planB);
+const keyNewer = await moveKey({ athleteIcu: 'i1' }, { ...planB, updatedAt: 9000 });
+const keyOther = await moveKey({ athleteIcu: 'i2', athleteName: 'Ander' }, planB);
 // Instellen: elk onderwerp opent en gaat terug naar het menu; tussendoelen tonen hun kilometers.
 const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: '2091-04-01', km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
   const rest = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
@@ -1038,6 +1049,15 @@ t('inloggen met een bestaand plan: jij kiest tussen verdergaan en een nieuw plan
   ok(!appClean.asked, 'na wissen niets te vragen'); eq(appClean.goal, '2091-09-05,true');
 });
 
+t('van sleutel naar inloggen: sleutel gewist, plan en kalender blijven, zonder vraag', () => {
+  for (const x of [keyKnown, keyOld]) {
+    eq(JSON.stringify(x.before), '{"landing":false,"goal":"2091-09-05","login":true,"stored":false}');
+    eq(JSON.stringify(x.after), '{"goal":"2091-09-05","own":true,"sync":1,"token":"nieuw","gone":false,"asked":false,"login":false}');
+    ok(!x.wiped, 'niets gewist');
+  }
+  eq(keyNewer.after.goal, '2092-01-01', 'een nieuwer plan van een ander apparaat wint');
+  ok(!keyOther.after.own, 'een ander account neemt niets over');
+});
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
   eq(appMenu.bad, ''); eq(appMenu.n, 9); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
