@@ -2308,7 +2308,7 @@ function dayCard(g, t) {
   const title = `Dagplan ${g.short}, ${kmText(g.km)} km`;
   if (!ftp() || !dayWeight()) {
     return card(title, h('p', {}, 'Bergop kan uitrekenen hoe laat je waar bent. Daarvoor zijn je FTP en je gewicht nodig.'),
-      dayWeight() ? null : h('p', { class: 'hint' }, 'Staat je gewicht in intervals.icu, bijvoorbeeld via een slimme weegschaal, dan neemt Bergop het vanzelf over.'),
+      dayWeight() ? null : h('p', { class: 'hint' }, 'Staat je gewicht in intervals.icu, bijvoorbeeld via een slimme weegschaal, dan neemt Bergop het vanzelf over. Anders vul je het zelf in; ongeveer is goed genoeg.'),
       h('button', { class: 'btn', onclick: () => { tab = 'instellingen'; setPage = otherPlan() || runGoal() ? 'body' : 'trainer'; render(); scrollTo(0, 0); } }, 'FTP en gewicht invullen'));
   }
   const { o } = dayOpts(c);
@@ -2543,7 +2543,7 @@ const INFO = {
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
     'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, zodat het getal klopt.',
-    'Gewicht gebruikt de app voor watt per kilo bij Voortgang.',
+    'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden in je dagplan. Het komt uit intervals.icu; staat het daar niet, dan vul je het zelf in.',
   ]],
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
@@ -3139,7 +3139,7 @@ function partBody() {
       icuFtp ? sField('FTP in watt', fromIcu(icuFtp, 'W'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Pas hem daar aan.', 'ftp')
         : sField('FTP in watt', sInp('ftp', 'number', { inputmode: 'numeric', placeholder: 'Bijvoorbeeld 220' }), 'Als intervals.icu er geen heeft', 'ftp'),
       icuWt ? sField('Gewicht in kg', fromIcu(icuWt.value, 'kg'), state.demo ? 'Uit de demo.' : `Uit intervals.icu, ${dateNice(icuWt.date)}.`)
-        : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: 'Bijvoorbeeld 80' }), 'Als intervals.icu er geen heeft')),
+        : sField('Gewicht in kg', sInp('weight', 'number', { inputmode: 'decimal', placeholder: 'Bijvoorbeeld 80' }), 'Ongeveer is goed genoeg. Staat het in intervals.icu, dan gaat dat voor.')),
     // Drempelhartslag: alleen uit intervals.icu. Daarmee rekent de app de hartslag van buitenritten en de back-up.
     lthr() ? h('div', { class: 'two' }, sField('Drempelhartslag', fromIcu(lthr(), 'slagen'), state.demo ? 'Uit de demo.' : 'Uit intervals.icu. Hiermee rekent de app je hartslag.'))
       : data.athlete && !state.demo ? h('p', { class: 'hint' }, 'Je drempelhartslag staat niet in intervals.icu. Zet hem daar bij Settings, onder fietsen, dan kloppen de hartslagen in je trainingen.') : null,
@@ -3606,7 +3606,7 @@ const WIZ = [
   { title: 'Tussendoelen', lead: 'Een tocht of loop onderweg, of kort na je einddoel. Geen tussendoel? Dan sla je deze stap over.', body: partMids },
   { title: 'Je week', lead: 'Hoeveel tijd heb je per dag? Dat is het maximum; de coach vult het nooit verder.', body: partWeek, skip: otherPlan },
   { title: 'Blessure', lead: 'Moet de coach ergens rekening mee houden? Dan vraagt de app elke dag hoe het gaat.', body: partInjury },
-  { title: 'FTP en gewicht', lead: 'Voor je watt per kilo bij Voortgang.', body: partBody, skip: () => !otherPlan() },
+  { title: 'FTP en gewicht', lead: 'Voor je watt per kilo en de tijden in je dagplan.', body: partBody, skip: () => !otherPlan() },
   { title: 'Je fiets en de trainer', lead: 'Waar rijd je je intervallen, en wat is je FTP?', body: () => [...partTrainer(), ...partBody()], skip: otherPlan },
 ];
 
