@@ -27,12 +27,10 @@ const hoursText = (min) => {
 
 // ---------------------------------------------------------------- het schema
 
-// Geen berg, dus niet op de landingspagina. In de app blijft hij te kiezen, bijvoorbeeld als tussendoel.
-const NO_MOUNTAIN = new Set(['Roubaix']);
 // Alleen tochten waar nog genoeg tijd voor is: minstens acht weken vanaf de start.
 function choices() {
   const start = nextMonday();
-  return EVENTS.filter((e) => e.date >= addDays(start, 56) && !NO_MOUNTAIN.has(e.short));
+  return EVENTS.filter((e) => e.date >= addDays(start, 56));
 }
 
 function settingsFor(ev, r) {

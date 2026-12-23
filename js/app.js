@@ -1083,7 +1083,7 @@ function viewToday() {
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
-  if (cur === 'goed' || !rugSec) out.push(fields, adv, roadbook, rugSec, tomorrow);
+  if (cur === 'goed' || !rugSec) out.push(fields, rugSec || state.demo ? null : injuryBtn(), adv, roadbook, rugSec, tomorrow);
   else out.push(fields, rugSec, adv, roadbook, tomorrow);
   out.push(signature());
   return out.filter(Boolean);
@@ -1112,7 +1112,59 @@ function rugSection(t, rug, cur, { compact }) {
     }, h('span', { class: 'segl' }, r.label), compact ? null : h('span', { class: 'segh' }, r.hint)))),
     h('p', { class: 'hint' }, cur
       ? `${RUG[cur].label} ${since}. Blijft staan tot je het aanpast.`
-      : `Kies hoe je ${inj()} is. De stand blijft staan tot je hem verandert.`));
+      : `Kies hoe je ${inj()} is. De stand blijft staan tot je hem verandert.`),
+    cur === 'goed' && !state.demo ? h('button', { type: 'button', class: 'linkbtn', onclick: injuryOver }, 'Blessure is over') : null);
+}
+// Geblesseerd geraakt terwijl je plan al loopt: direct vanaf Vandaag doorgeven.
+function injuryBtn() {
+  return h('section', { class: 'sec inj-new' },
+    h('button', { type: 'button', class: 'linkbtn', onclick: injurySheet }, 'Ik heb een blessure'));
+}
+function injuryOver() {
+  const word = inj();
+  state.settings.injury = { ...state.settings.injury, on: false }; state.settings.injuryAsked = true;
+  log('instellingen', `${cap(word)}: blessure is over`, today()); settingsChanged();
+  toast('Fijn. De coach houdt er geen rekening meer mee');
+}
+function injurySheet() {
+  const old = state.settings.injury || {};
+  let kind = old.kind || INJURY_KINDS[0]; let level = 'matig';
+  const name = h('input', { type: 'text', value: old.name || '', placeholder: 'Bijvoorbeeld hamstring' });
+  const nameF = h('label', { class: 'field' }, h('span', {}, 'Hoe noem je het?'), name);
+  nameF.hidden = kind !== 'anders';
+  const sel = h('select', { onchange: (e) => { kind = e.target.value; nameF.hidden = kind !== 'anders'; } },
+    INJURY_KINDS.map((k) => h('option', { value: k, selected: kind === k }, k === 'anders' ? 'Iets anders' : cap(k))));
+  const seg = h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-label': 'Hoe erg is het vandaag' });
+  const what = h('p', { class: 'small' });
+  const draw = () => {
+    seg.replaceChildren(...['matig', 'slecht'].map((k) => h('button', {
+      class: `segb rug-${k}${level === k ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': level === k ? 'true' : 'false',
+      onclick: () => { level = k; draw(); seg.querySelector('.on').focus(); },
+    }, h('span', { class: 'segl' }, RUG[k].label), h('span', { class: 'segh' }, RUG[k].hint))));
+    what.textContent = level === 'slecht' ? 'De coach stelt voor om vandaag niet te fietsen of te lopen, hooguit de mat.' : 'De coach stelt voor om het vandaag rustig te houden: geen intervallen en niet lopen.';
+  };
+  draw();
+  const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'inj-t' },
+    h('h2', { id: 'inj-t', tabindex: '-1' }, 'Waar heb je last van?'),
+    h('label', { class: 'field' }, h('span', {}, 'Welke blessure'), sel), nameF,
+    h('div', { class: 'field' }, h('span', {}, 'Hoe erg is het vandaag?'), seg), what,
+    h('p', { class: 'muted small' }, 'Vanaf nu vraagt de app op Vandaag hoe het gaat. Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.'),
+    h('form', { method: 'dialog', class: 'row' },
+      h('button', { class: 'btn', value: 'nee' }, 'Annuleren'),
+      h('button', { class: 'btn primary', value: 'ja' }, 'Geef door')));
+  d.addEventListener('close', () => {
+    d.remove();
+    if (d.returnValue !== 'ja') return;
+    const t = today();
+    state.settings.injury = { ...old, on: true, kind, name: name.value.trim() }; state.settings.injuryAsked = true;
+    state.checkins[t] = { ...(state.checkins[t] || {}), rug: RUG[level].value };
+    delete state.dismissed[t]; // nieuw nieuws: ook na "Houd het plan" komt er weer een voorstel
+    log(inj(), `${Inj()} ${RUG[level].label.toLowerCase()}`, t); settingsChanged();
+  });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
+  document.body.append(d);
+  d.showModal();
+  d.querySelector('h2').focus();
 }
 
 function adviceSection(t, day, verdict, proposal, { declined, strict }) {
@@ -2041,7 +2093,7 @@ const INFO = {
     'Zonder sleutel draait de app als demo met verzonnen gegevens, zodat je kunt rondkijken.',
   ]],
   injury: ['Blessure', [
-    'Heb je een blessure, kies dan welke. Op Vandaag geef je aan of het goed, matig of slecht gaat. De stand blijft staan tot je hem verandert.',
+    'Heb je een blessure, kies dan welke. Raak je later geblesseerd, tik dan op Vandaag op "Ik heb een blessure". Op Vandaag geef je aan of het goed, matig of slecht gaat. De stand blijft staan tot je hem verandert.',
     'Matig: geen intervallen, alleen rustig rijden, en de gym wordt de mat. Slecht: geen rit, hooguit de mat.',
     'Zet je het veld uit, dan let de coach alleen op je herstel: vorm, HRV of rusthartslag, en slaap.',
   ]],

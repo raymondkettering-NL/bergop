@@ -25,6 +25,7 @@ export const EVENTS = [
     finish: 'Oudenaarde',
     routes: [{ label: 'vanaf Brugge', km: 240, hm: 2100 }, { km: 160, hm: 1800 }, { km: 130, hm: 1500 }, { km: 80, hm: 1025 }] },
   { name: 'Paris-Roubaix Challenge', short: 'Roubaix', date: '2027-04-10', confirmed: true,
+    finish: 'Vélodrome',
     routes: [{ km: 170, hm: null }, { km: 145, hm: null }, { km: 70, hm: null }] },
   // Hardlopen: sport 'Run'. Dan maakt de app een loopschema, met fietsen als tweede sport.
   // Datum en afstanden: enschedemarathon.nl, opgezocht op 22 december 2026.

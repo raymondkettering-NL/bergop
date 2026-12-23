@@ -53,6 +53,7 @@ b { font-weight: 600; }
 :focus-visible { outline: 2px solid var(--larch); outline-offset: 2px; }
 
 .sec { margin: 30px 0; }
+.sec.inj-new { margin: -12px 0 14px; }
 /* Tot de app er is: geen lege menubalk die even opflitst. "Laden…" komt pas als het lang duurt. */
 body.boot > #nav { visibility: hidden; }
 body.boot > main { animation: boot-late 0s 1.5s both; }
@@ -508,6 +509,7 @@ dialog.sheet {
 dialog.sheet h2 { margin: 0 0 10px; font: 700 22px var(--num); }
 dialog.sheet p { margin: 0 0 10px; line-height: 1.5; text-wrap: pretty; }
 dialog.sheet form { margin-top: 16px; }
+dialog.sheet .field[hidden] { display: none; }
 dialog.sheet form .btn { width: 100%; }
 dialog::backdrop { background: #0f171b80; }
 dialog[open].sheet { animation: sheet-in 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
