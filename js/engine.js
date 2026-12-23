@@ -29,9 +29,12 @@ export const DEFAULT_SETTINGS = {
   },
   runBase: null, // hoeveel je nu loopt: 'new', 'some' of 'weekly' (alleen bij een loopdoel)
   runOwn: false, // je gegevens vulden runBase in, en je koos zelf iets anders
-  runKm: null, // je langste loop van het afgelopen jaar, zelf gekozen: 5, 10, 15, 21 of 30
-  ran: null, // je langste loop van het afgelopen jaar, uit je activiteiten: { km, date, at }
-  rode: null, // je verste rit van het afgelopen jaar: { km, date, at }
+  runKm: null, // je langste loop, zelf gekozen: 5, 10, 15, 21 of 30
+  ran: null, // je langste loop van de laatste drie jaar, uit je activiteiten: zie furthest
+  rideBase: null, // je niveau op de fiets, zelf gekozen: 'starter', 'regular' of 'strong'
+  rideOwn: false, // je gegevens vulden je niveau in, en je koos zelf iets anders
+  rideKm: null, // je verste rit, zelf gekozen: 50, 100, 150, 200 of 250
+  rode: null, // je verste rit van de laatste drie jaar: zie furthest
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
@@ -271,8 +274,25 @@ export function volumeFrom(acts, today) {
     return list.length < 4 ? 0 : Math.round((list[Math.floor((list.length - 1) / 2)] + list[Math.ceil((list.length - 1) / 2)]) / 2);
   };
   // Hoe regelmatig je loopt: in hoeveel van de laatste acht weken minstens twee keer.
-  const steady = [...Array(8).keys()].filter((w) => acts.filter((a) => a.sport === 'Run' && a.min > 0 && a.date <= today && Math.floor(daysBetween(a.date, today) / 7) === w).length >= 2).length;
-  return { runWeek: one(acts.filter((a) => a.sport === 'Run')), week: one(acts), runTyp: usual('Run'), rideTyp: usual('Ride'), steady };
+  const often = (sport) => [...Array(8).keys()].filter((w) => acts.filter((a) => a.sport === sport && a.min > 0 && a.date <= today && Math.floor(daysBetween(a.date, today) / 7) === w).length >= 2).length;
+  return { runWeek: one(acts.filter((a) => a.sport === 'Run')), rideWeek: one(acts.filter((a) => a.sport === 'Ride')), week: one(acts),
+    runTyp: usual('Run'), rideTyp: usual('Ride'), steady: often('Run'), rideSteady: often('Ride') };
+}
+// Je verste rit of loop van de laatste drie jaar. Het afgelopen jaar telt helemaal, het jaar ervoor voor
+// driekwart en het derde jaar voor de helft. Wat dan het zwaarst telt, is je basis.
+// acts: [{ date, km }]. Geeft { km: wat meetelt, real: de echte afstand, date, years: in hoeveel jaren je
+// minstens 80% daarvan deed }.
+export const YEAR_WEIGHT = [1, 0.75, 0.5];
+export function furthest(acts, today) {
+  const best = [null, null, null];
+  for (const a of acts) {
+    const n = daysBetween(a.date, today); if (!(a.km > 0) || !(n >= 0) || n > 1095) continue;
+    const y = Math.min(2, Math.floor(n / 365)); if (!best[y] || a.km > best[y].km) best[y] = a;
+  }
+  const y = [0, 1, 2].reduce((b, i) => ((best[i]?.km || 0) * YEAR_WEIGHT[i] > (best[b]?.km || 0) * YEAR_WEIGHT[b] ? i : b), 0);
+  const r1 = (n) => Math.round(n * 10) / 10; const top = best[y];
+  return !top ? { km: 0, real: 0, date: null, years: 0 }
+    : { km: r1(top.km * YEAR_WEIGHT[y]), real: r1(top.km), date: top.date, years: best.filter((b) => b && b.km >= top.km * 0.8).length };
 }
 // Hoeveel je training sinds die stand gegroeid mag zijn: 8% per week.
 const grown = (f, week) => 1.08 ** Math.max(0, daysBetween(f.from, week.start) / 7);
@@ -285,9 +305,19 @@ export function runTier(settings, week) {
   if (!tier || !settings.runOwn) return tier;
   return settings.runBase !== 'weekly' ? 'starter' : tier === 'starter' ? 'regular' : tier;
 }
-// Je langste loop van het afgelopen jaar, als afstand om uit te kiezen. Net te kort door de gps telt ook.
+// Hetzelfde voor fietsen: 'starter' onder twee uur per week, 'strong' vanaf zes uur en in zes van de laatste
+// acht weken minstens twee ritten. Zonder gegevens telt wat je zelf koos. Leeg: niet bekend.
+export function rideTier(settings, week) {
+  const f = fitAt(settings, week) || {}; const v = f.rideWeek ?? f.week;
+  const tier = !v ? '' : v < 120 ? 'starter' : v >= 360 && (f.rideSteady || 0) >= 6 ? 'strong' : 'regular';
+  return tier && !settings.rideOwn ? tier : settings.rideBase || tier;
+}
+// Je langste loop of rit, als afstand om uit te kiezen. Net te kort door de gps telt ook.
 export const RUN_KMS = [5, 10, 15, 21, 30];
-export const kmStep = (km) => RUN_KMS.filter((k) => Number(km) >= k * 0.95).pop() || 0;
+export const RIDE_KMS = [50, 100, 150, 200, 250];
+const stepOf = (list) => (km) => list.filter((k) => Number(km) >= k * 0.95).pop() || 0;
+export const kmStep = stepOf(RUN_KMS);
+export const rideStep = stepOf(RIDE_KMS);
 // Wat daarvan meetelt. Wat je zelf koos (settings.runKm) gaat voor; anders je activiteiten (settings.ran), en
 // die alleen als bekend is hoeveel je nu loopt: uit je gegevens of omdat je het zei. Wie nu nauwelijks loopt, begint gewoon rustig.
 export function longestRun(settings, week) {
@@ -297,12 +327,15 @@ export function longestRun(settings, week) {
 }
 // Met hoeveel minuten je lange duurloop dan begint.
 const RUN_START = { 5: 40, 10: 60, 15: 75, 21: 90, 30: 105 };
-// Hetzelfde voor fietsen: welk deel van de afstand van je doel reed je het afgelopen jaar al (settings.rode)?
-// Wie elk jaar 150 km rijdt heeft een andere basis dan wie de 65 deed. Geeft 0 tot 1; 0 als je nu
-// weinig rijdt, want dan is die basis er niet meer.
+// Voor fietsen: welk deel van de afstand van je doel reed je al? Wat je zelf koos (settings.rideKm) gaat
+// voor; anders je activiteiten (settings.rode). Reed je zo'n afstand in meer jaren, dan telt hij per extra
+// jaar 10% zwaarder: elk jaar 150 km is een andere basis dan één keer. Geeft 0 tot 1; 0 als je nu weinig
+// rijdt, want dan is die basis er niet meer.
 export function rodeShare(settings, week, km) {
-  const f = fitAt(settings, week);
-  return !(settings.rode?.km > 0) || !f?.ride || !(f.week >= 120) ? 0 : clamp(settings.rode.km / km, 0, 1);
+  const tier = rideTier(settings, week); const r = settings.rode;
+  if (tier === 'starter' || (!tier && !settings.rideKm)) return 0;
+  const did = settings.rideKm || (r?.km > 0 ? r.km * (1 + 0.1 * Math.max(0, (r.years || 1) - 1)) : 0);
+  return clamp(did / km, 0, 1);
 }
 // De eerste weken sluiten aan op wat je nu doet: hooguit 30% meer, daarna elke week 8% erbij. Alleen de
 // rustige trainingen worden daarvoor korter, nooit onder een half uur.
@@ -362,9 +395,9 @@ function longTarget(week, settings) {
   }
   // De langste rit groeit naar ongeveer 70% van de verwachte tijd van de tocht, hooguit 6 uur.
   const cap = longCap(settings.eventKm || MAIN_KM);
-  // Reed je al minstens twee derde van je afstand, dan beginnen je lange ritten een halfuur langer.
-  // De langste rit verandert niet: je bent er alleen eerder.
-  const more = rodeShare(settings, week, Number(settings.eventKm) || MAIN_KM) >= 0.66 ? 30 : 0;
+  // Reed je al minstens twee derde van je afstand of ben je een ervaren fietser, dan beginnen je lange
+  // ritten een halfuur langer. De langste rit verandert niet: je bent er alleen eerder.
+  const more = rideTier(settings, week) === 'strong' || rodeShare(settings, week, Number(settings.eventKm) || MAIN_KM) >= 0.66 ? 30 : 0;
   if (week.phase === 'specifiek') return Math.min(cap, 180 + more + 30 * week.hardIdx);
   if (week.phase === 'opbouw') return Math.min(cap, 210, 150 + more + 15 * week.hardIdx);
   return 0;
@@ -490,6 +523,9 @@ export function generateWeek(week, settings, level = 1) {
   if (week.recovery) longMin = Math.min(longMin, 120);
   if (week.phase === 'taper') longMin = Math.min(longMin, 150);
   if (!target) longMin = Math.min(longMin, longDay.avail);
+  // Begin je net met fietsen, dan groeit de lange rit vanaf anderhalf uur met een kwartier per week.
+  const fresh = rideTier(settings, week) === 'starter' && ['basis', 'opbouw'].includes(week.phase);
+  if (fresh && !week.toMid) longMin = Math.min(longMin, 90 + 15 * week.idx);
   longMin = Math.max(60, longMin);
   add(longDay, 'ride', { fn: 'long', min: longMin });
 
@@ -501,7 +537,7 @@ export function generateWeek(week, settings, level = 1) {
   const hard = new Set(hardFn('long', week.phase) ? [longDay.d] : []);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
-  const fns = bigLong || longCross ? qualityFns(week).slice(0, 1) : qualityFns(week);
+  const fns = bigLong || longCross || fresh ? qualityFns(week).slice(0, 1) : qualityFns(week);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;

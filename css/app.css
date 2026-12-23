@@ -349,6 +349,10 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   --p-paper: var(--paper); --p-ink: var(--granite); --p-mute: var(--slate); --p-accent: var(--larch); --p-ok: var(--ok);
   --p-line: var(--rule); --p-tile: var(--firn);
 }
+/* In het donker blijft het profiel een gedrukte kaart: wit papier, zwarte inkt. */
+@media (prefers-color-scheme: dark) {
+  .hero .hero-mtn { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f5e4e; --p-ok: #2f8a57; background: var(--p-paper); margin-top: 14px; padding: 10px 0 8px; }
+}
 .hero {
   margin: -4px -18px 22px; padding: 20px 18px 22px; color: var(--p-ink); background: var(--p-paper);
   position: relative; overflow: hidden;
@@ -460,40 +464,40 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 /* ------------------------------------------------------------ donker thema, volgt je telefoon */
 @media (prefers-color-scheme: dark) {
   :root {
-    --firn: #0f171b;
-    --paper: #172227;
-    --granite: #e6ecea;
-    --slate: #9aaaa7;
-    --rule: #2a3a40;
-    --larch: #3fa88a;
-    --ok: #4cbc7d;
+    --firn: #141414;
+    --paper: #1e1e1e;
+    --granite: #ededeb;
+    --slate: #a8a8a5;
+    --rule: #353535;
+    --larch: #7fbf6b;
+    --ok: #62bb6c;
     --warn: #e5ac2e;
     --bad: #ec6a58;
-    --z1: #7d898c;
+    --z1: #868686;
   }
-  .seg3 { background: #1e2b30; }
+  .seg3 { background: #292929; }
   .segb.on { box-shadow: 0 1px 2px #0008, inset 0 -3px 0 var(--c); }
-  .segb:active, .btn:active { background: #22313a; }
-  .segh { color: #b3c0bd; }
-  .btn.primary { color: #07130f; }
-  .btn.primary:active { background: #35917a; }
+  .segb:active, .btn:active { background: #2b2b2b; }
+  .segh { color: #bcbcb9; }
+  .btn.primary { color: #111; }
+  .btn.primary:active { background: #6cab59; }
   .btn.danger { border-color: #ec6a5866; }
   .profile .guide, .chart .grid { stroke: #ffffff17; }
   .sched td { border-top-color: #ffffff12; }
   .day + .day { border-top-color: #ffffff14; }
   .wk + .wk { border-top-color: #ffffff10; }
   .wk.cur { background: #e8b4001f; }
-  .chip { background: #22313a; }
-  .chip.now { color: #0f171b; }
+  .chip { background: #2b2b2b; }
+  .chip.now { color: #141414; }
   .chip.hard { background: #e07b2426; color: #f2a161; }
-  .chart .bar-plan, .legend .bar-plan-i { fill: #2e3d43; background: #2e3d43; }
-  .rugcell { background: #22313a; }
-  nav, .nav, .tabs { background: #172227f2 !important; }
-  .toast { color: #0f171b; }
+  .chart .bar-plan, .legend .bar-plan-i { fill: #3d3d3d; background: #3d3d3d; }
+  .rugcell { background: #2b2b2b; }
+  nav, .nav, .tabs { background: #1e1e1ef2 !important; }
+  .toast { color: #141414; }
   .hero { box-shadow: 0 1px 0 #ffffff10; }
   .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); }
-  .ana-v, .adj-c { background: #22313a; color: var(--granite); }
-  .ana.v-licht .ana-v, .adj-c.up { background: #4cbc7d26; color: #7fdaa6; }
+  .ana-v, .adj-c { background: #2b2b2b; color: var(--granite); }
+  .ana.v-licht .ana-v, .adj-c.up { background: #62bb6c26; color: #93d69b; }
   .ana.v-zwaar .ana-v { background: #ec6a5826; color: #f59a8c; }
   .ana.v-goed .ana-v { background: #3d7fc130; color: #8dbcf0; }
   .ana.v-vrij .ana-v { background: #7b4bb433; color: #c3a3ec; }
@@ -615,7 +619,7 @@ dialog.wizard:not([open]) { display: none; }
 .ph-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
 
 @media (prefers-color-scheme: dark) {
-  .info:hover { background: #3fa88a1f; }
+  .info:hover { background: #7fbf6b1f; }
   dialog::backdrop { background: #000a; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -821,12 +825,12 @@ p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
 .vid { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 600; color: var(--larch); text-decoration: none; }
 .vid svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--larch); fill: var(--paper); }
 .vid:hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (prefers-color-scheme: dark) { :root { --fig-a: #4cbc7d; --fig-g: #33454c; --fig-f: #8b9a9b; } }
+@media (prefers-color-scheme: dark) { :root { --fig-a: #62bb6c; --fig-g: #404040; --fig-f: #999; } }
 .cal-auto { margin: 18px 0; }
 /* Lange namen: hooguit twee regels, zodat datum en kilometers altijd zichtbaar blijven. */
 .mid-name, .set-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mid-item.open .mid-name { -webkit-line-clamp: none; }
-@media (prefers-color-scheme: dark) { .mid-item.main { background: #1f5e4e; border-color: #2c7a66; } }
+@media (prefers-color-scheme: dark) { .mid-item.main { background: #2f5226; border-color: #456f39; } }
 
 /* ------------------------------------------------------------ trainen met een andere app */
 nav button[hidden] { display: none; }

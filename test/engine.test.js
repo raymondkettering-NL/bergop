@@ -1,4 +1,4 @@
-import { kmStep, lengthRange, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -14,7 +14,7 @@ import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
-import { GATE_URL, isBlocked } from '../js/gate.js';
+import { GATE_URL, isBlocked, askGate } from '../js/gate.js';
 import poort from '../worker/poort-worker.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
@@ -857,6 +857,8 @@ await at('poort: inloggen gaat erlangs, geblokkeerd en storing geven elk een eig
   eq((await run(async () => { throw new TypeError('weg'); })).error, 'gate'); eq((await run(async () => new Response('x', { status: 500 }))).error, 'gate');
   eq((await run(async () => new Response('{}', { status: 502 }))).error, 'token');
   eq(await isBlocked('i7', 'M', { gate: G, fetchFn: async () => new Response('nee', { status: 403 }) }), false, 'alleen een duidelijk nee telt');
+  const ask = (fetchFn) => askGate('i7', 'M', { gate: G, fetchFn });
+  eq([await ask(async () => new Response('{"ok":true}')), await ask(async () => new Response('{"blocked":true}', { status: 403 })), await ask(async () => new Response('x', { status: 500 })), await ask(async () => { throw new TypeError('weg'); })].join(), 'ok,blocked,down,down');
 });
 
 t('poort: de app meldt zich, werkt door bij storing en gaat dicht na een blokkade', () => {
@@ -1125,7 +1127,7 @@ t('Conditie: weekvolume, gewone duur en regelmaat', () => {
   const v = volumeFrom([...run(12, 60), { date: D, sport: 'Ride', min: 10 }], D);
   eq([v.runWeek, v.runTyp, v.rideTyp].join(), '180,60,0'); ok(v.week > v.runWeek, `${v.week}`); eq(v.steady, 3, 'regelmaat');
   eq(volumeFrom([...run(8, 45), { date: D, sport: 'Run', min: 180 }], D).runTyp, 45, 'één lange loop telt niet dubbel');
-  eq(JSON.stringify(volumeFrom(run(3, 60), D)), '{"runWeek":0,"week":0,"runTyp":0,"rideTyp":0,"steady":1}', 'te weinig om iets te zeggen');
+  eq(JSON.stringify(volumeFrom(run(3, 60), D)), '{"runWeek":0,"rideWeek":0,"week":0,"runTyp":0,"rideTyp":0,"steady":1,"rideSteady":0}', 'te weinig om iets te zeggen');
 });
 
 t('Conditie: dezelfde acht uur is per persoon anders', () => {
@@ -1176,6 +1178,28 @@ t('Conditie: je verste tocht telt mee', () => {
   eq(d65.join(), none.join(), '65 km op 150: gewoon opbouwen'); ok(sum(d150) > sum(d65), `${sum(d150)} ${sum(d65)}`);
   d150.forEach((m, i) => ok(m >= d65[i], `week ${i + 1}`)); eq(Math.max(...d150), Math.max(...d65), 'de langste rit blijft gelijk');
   eq(longs(150, 0).join(), longs(0, 0).join(), 'nu niets bekend: telt niet');
+  // Drie jaar terug, met minder gewicht voor oudere jaren.
+  const D = '2026-12-23'; const f = (...a) => { const r = furthest(a.map(([n, km]) => ({ date: addDays(D, -n), km })), D); return `${r.km} ${r.real} ${r.years}`; };
+  eq(f(), '0 0 0'); eq(f([100, 65], [500, 150]), '112.5 150 1', 'vorig jaar: driekwart'); eq(f([900, 150]), '75 150 1', 'twee jaar terug: de helft');
+  eq(f([100, 100], [900, 160]), '100 100 2', 'recent gaat voor'); eq(f([250, 150], [615, 150], [980, 150]), '150 150 3', 'elk jaar'); eq(f([1200, 200]), '0 0 0', 'te lang geleden');
+  const share = (o, km = 216) => Math.round(rodeShare({ ...S, fit: [{ from: S.planStart, ride: 90, rideWeek: 240, week: 240 }], ...o }, {}, km) * 100);
+  eq(share({ rode: { km: 150, years: 1 } }), 69); eq(share({ rode: { km: 150, years: 3 } }), 83, 'elk jaar telt zwaarder'); eq(share({ rode: { km: 75, years: 1 } }), 35);
+  eq(share({ rode: { km: 75 }, rideKm: 200 }), 93, 'je eigen keuze gaat voor'); eq(share({ rode: { km: 150 }, fit: [{ from: S.planStart, ride: 60, rideWeek: 80, week: 300 }] }), 0, 'fietst nu weinig');
+  eq(share({ fit: [], rideKm: 150 }), 69, 'zonder gegevens zelf ingevuld');
+  eq([40, 65, 96, 143, 150, 260].map(rideStep).join(), '0,50,100,150,150,250');
+});
+
+t('Conditie: niveau als fietser', () => {
+  const at = (o, x) => rideTier({ ...S, fit: o ? [{ from: S.planStart, ...o }] : [], ...x }, {});
+  eq([at({ rideWeek: 90 }), at({ rideWeek: 240 }), at({ rideWeek: 400, rideSteady: 3 }), at({ rideWeek: 400, rideSteady: 7 }), at(null)].join(), 'starter,regular,regular,strong,');
+  eq(at(null, { rideBase: 'strong' }), 'strong', 'zelf ingevuld'); eq(at({ rideWeek: 90 }, { rideBase: 'strong' }), 'starter', 'gegevens nemen het over'); eq(at({ rideWeek: 90 }, { rideBase: 'strong', rideOwn: true }), 'strong', 'zelf aangepast');
+  const eight = { free: [0, 75, 0, 75, 0, 120, 210], kids: [0, 60, 0, 75, 0, 60, 120] };
+  const plan = (rideBase) => { const s = { ...S, avail: eight, kidsMode: 'never', mids: [], eventKm: 150, rideBase }; return season(s).filter((w) => w.phase !== 'race' && !w.after).map((w) => slotRides(generateWeek(w, s, 1))); };
+  const long = (p) => p.map((r) => r.find((x) => x.fn === 'long')?.min || 0); const hard = (p) => p.reduce((n, r) => n + r.filter((x) => hardFn(x.fn)).length, 0);
+  const [n, lo, mid, hi] = [null, 'starter', 'regular', 'strong'].map(plan);
+  eq(JSON.stringify(n), JSON.stringify(mid), 'zonder antwoord blijft het schema gelijk'); eq(long(lo)[0], 90);
+  long(mid).forEach((m, i) => ok(long(lo)[i] <= m && m <= long(hi)[i], `week ${i + 1}: ${long(lo)[i]} ${m} ${long(hi)[i]}`));
+  eq(Math.max(...long(lo)), Math.max(...long(hi)), 'iedereen haalt dezelfde langste rit'); ok(hard(lo) < hard(mid), `${hard(lo)} ${hard(mid)}`);
 });
 
 t('Korter en langer: binnen de grenzen van je doel', () => {
