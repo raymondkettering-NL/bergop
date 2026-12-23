@@ -870,6 +870,10 @@ nav button[hidden] { display: none; }
 .longer { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var(--larch); background: var(--firn); }
 .roadbook > .longer { margin: 14px 18px; }
 .longer p { margin: 0 0 10px; }
+.stepper { display: grid; grid-template-columns: 1fr minmax(96px, auto) 1fr; align-items: center; gap: 10px; margin: 14px 0 12px; }
+.step-v { text-align: center; font: 700 30px/1 var(--num); font-variant-numeric: tabular-nums; }
+.stepper .btn:disabled { opacity: .4; }
+dialog.sheet .step-s { min-height: 4.5em; }
 
 /* Horloge en trainerapp koppelen bij intervals.icu. */
 .conn { margin: 20px 0; padding-top: 16px; border-top: 1px solid var(--rule); }

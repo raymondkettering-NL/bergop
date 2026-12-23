@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
+import { lengthRange, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -158,6 +158,38 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=week]').click();
   for (const b of [...doc().querySelectorAll('.day-h')].keys()) doc().querySelectorAll('.day-h')[b].click();
   r.hurt = !!box(); return r;
+} });
+// Een rustige rit langer, weer terug, naar HIIT en weer rustig, vanuit de week.
+const lenRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 139), kidsMode: 'never', mids: [] }, notes: [], act: async ({ doc, w }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 60); });
+  const wk = w.kbm.weeks().find((x) => x.number > 1 && !x.recovery && w.kbm.weekPlan(x).days.some((d) => d.sessions.some((y) => y.spec.fn === 'z2')));
+  const at = w.kbm.weekPlan(wk).days.find((d) => d.sessions.some((y) => y.spec.fn === 'z2')); const i = at.d;
+  const spec = () => w.kbm.dayPlan(at.date).sessions.find((x) => x.slot === 'ride').spec;
+  const show = () => { doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=week]').click();
+    for (let n = 0; n < 9 && !new RegExp(`Week ${wk.number},`).test(doc().querySelector('.weeknav').textContent); n++) doc().querySelector('.weeknav .btn:last-child').click(); doc().querySelectorAll('.day-h')[i].click(); };
+  const btn = (re) => [...doc().querySelectorAll('.day-p .btn')].find((b) => re.test(b.textContent));
+  const sheet = async (re) => { [...doc().querySelectorAll('dialog.sheet button')].find((b) => re.test(b.textContent)).click(); await wait(); // In een verborgen venster komt 'close' pas bij het volgende beeld: dan geven we hem zelf.
+    for (const d of doc().querySelectorAll('dialog.sheet:not([open])')) d.dispatchEvent(new w.Event('close')); await wait(); };
+  const r = { start: spec().min }; show();
+  btn(/Korter of langer/).click(); await sheet(/^Langer$/); r.say = doc().querySelector('.step-s').textContent; await sheet(/Pas aan/); r.after = spec().min;
+  show(); btn(/Korter of langer/).click(); await sheet(/^Korter$/); await sheet(/Pas aan/); r.back = spec().min; r.cleared = !w.kbm.state.overrides[at.date];
+  show(); btn(/Maak er HIIT van/).click(); await sheet(/Toch HIIT|Maak er HIIT van/); r.hiit = spec().fn;
+  show(); btn(/Maak rustig/).click(); await wait(); r.calm = `${spec().fn} ${spec().min}`;
+  w.kbm.state.settings.injury = { on: true, kind: 'knie' }; w.kbm.state.checkins[localToday()] = { rug: 8 };
+  show(); r.hurt = [btn(/^Korter/), btn(/HIIT/)].filter(Boolean).map((b) => b.textContent).join();
+  return r;
+} });
+// Een halve marathon van een half jaar terug: de app kijkt verder terug en gebruikt hem.
+const ranRes = await inApp({ settings: { eventSport: 'Run', eventKm: 42.2, eventHm: '', planStart: addDays(weekStart(localToday()), 7), ran: { km: 0, at: '2020-01-01' } }, notes: [], act: async ({ doc, w }) => {
+  const day = (n) => addDays(localToday(), -n); const old = w.fetch; let asked = 0;
+  const act = (n, m, km) => ({ id: `r${n}`, start_date_local: `${day(n)}T09:00:00`, type: 'Run', moving_time: m * 60, distance: km * 1000 });
+  const json = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
+  w.kbm.state.settings.ran = null;
+  w.fetch = async (u, o) => { if (!/\/activities/.test(u)) return old(u, o); const back = new RegExp(`newest=${day(121)}`).test(u); if (back) asked += 1; return json(back ? [act(180, 125, 21.3)] : [2, 5, 9, 12, 16].map((n) => act(n, 40, 7))); };
+  const wait = () => new Promise((r) => { setTimeout(r, 200); });
+  await w.kbm.loadData(); await wait(); await w.kbm.loadData(); await wait();
+  doc().querySelector('#nav [data-tab=plan]').click();
+  return { km: w.kbm.state.settings.ran?.km, asked, text: doc().querySelector('#main').textContent.slice(0, 600) };
 } });
 // Wat je al kunt: zelfde plan, met een halve marathon van drie weken terug in intervals.icu.
 const fitRes = await inApp({ settings: { eventSport: 'Run', eventKm: 42.2, eventHm: '', planStart: addDays(weekStart(localToday()), 7) }, notes: [], act: async ({ doc, w }) => {
@@ -933,10 +965,10 @@ t('Hardlopen: vervangt alleen rustige ritten, nooit in taper, eventweek of week 
   }
 });
 
-t('Hardlopen: 30 tot 60 minuten, in hartslag, als Run in de kalender', () => {
+t('Hardlopen: 30 tot 90 minuten, in hartslag, als Run in de kalender', () => {
   for (const min of [30, 45, 60, 90]) {
     const w = make({ fn: 'run', min });
-    eq(w.minutes, Math.min(60, min)); eq(w.sport, 'Run');
+    eq(w.minutes, min); eq(w.sport, 'Run');
     ok(/% LTHR/.test(w.text) && !/ramp/.test(w.text), 'niet in hartslag');
     eq(w.blocks.reduce((a, b) => a + b.steps[0].m, 0), w.minutes);
   }
@@ -1086,6 +1118,72 @@ t('Conditie: kun je de afstand nog niet, dan blijft het schema gelijk', () => {
     const s2 = { ...base, fit: [{ from: base.planStart, run: 100, ride: 200 }] };
     eq(JSON.stringify(runPlans(s2).map(slotRides)), JSON.stringify(runPlans(base).map(slotRides)));
   }
+});
+
+t('Conditie: weekvolume, gewone duur en regelmaat', () => {
+  const D = '2026-12-23'; const run = (n, min) => Array.from({ length: n }, (_, i) => ({ date: addDays(D, -i * 2), sport: 'Run', min }));
+  const v = volumeFrom([...run(12, 60), { date: D, sport: 'Ride', min: 10 }], D);
+  eq([v.runWeek, v.runTyp, v.rideTyp].join(), '180,60,0'); ok(v.week > v.runWeek, `${v.week}`); eq(v.steady, 3, 'regelmaat');
+  eq(volumeFrom([...run(8, 45), { date: D, sport: 'Run', min: 180 }], D).runTyp, 45, 'één lange loop telt niet dubbel');
+  eq(JSON.stringify(volumeFrom(run(3, 60), D)), '{"runWeek":0,"week":0,"runTyp":0,"rideTyp":0,"steady":1}', 'te weinig om iets te zeggen');
+});
+
+t('Conditie: dezelfde acht uur is per persoon anders', () => {
+  const eight = { free: [0, 75, 0, 75, 0, 120, 210], kids: [0, 60, 0, 75, 0, 60, 120] };
+  for (const bikeMode of ['none', 'auto']) {
+    const base = runGoal(42.2, { avail: eight, bikeMode });
+    const week = (fit) => runPlans({ ...base, fit: fit ? [{ from: base.planStart, ride: 0, rideTyp: 0, ...fit }] : [] });
+    const sum = (p) => slotRides(p).filter((x) => x.fn !== 'event').reduce((n, x) => n + (x.min || 0), 0);
+    const low = week({ run: 40, runWeek: 50, week: 50, runTyp: 30 }); const mid = week(null); const high = week({ run: 100, runWeek: 260, week: 260, runTyp: 65, steady: 8 });
+    ok(sum(low[0]) < sum(mid[0]) && sum(mid[0]) < sum(high[0]), `${bikeMode} week 1: ${[low, mid, high].map((x) => sum(x[0]))}`);
+    ok(sum(high[0]) <= 260 * 1.3, `${bikeMode}: ${sum(high[0])}`);
+    for (const ps of [low, mid, high]) {
+      const L = ps.map((p) => slotRides(p).find((x) => x.fn === 'runlong')?.min || 0);
+      eq(Math.max(...L), 165, 'de lange duurloop haalt zijn piek');
+      for (const p of ps) {
+        const room = p.days.reduce((n, d) => n + d.avail, 0); ok(sum(p) <= room, `${sum(p)} van ${room}`);
+        for (const x of slotRides(p)) if (x.fn !== 'event') ok(x.min >= 20 && make(x).minutes > 0, `${x.fn} ${x.min}`);
+      }
+    }
+  }
+  // Zonder fietsen blijft de vierde dag niet meer leeg.
+  const four = runPlans(runGoal(42.2, { avail: eight, bikeMode: 'none' })).filter((p) => p.week.phase === 'specifiek' && !p.week.recovery);
+  ok(four.length && four.every((p) => slotRides(p).length === 4), four.map((p) => slotRides(p).length).join());
+});
+
+t('Conditie: al een halve marathon gelopen', () => {
+  const long = (extra) => runPlans(runGoal(42.2, extra)).map((p) => slotRides(p).find((x) => x.fn === 'runlong')?.min || 0);
+  const fit = (runWeek) => [{ from: '2026-12-28', run: 40, ride: 0, runWeek, week: runWeek }];
+  eq(long({ runBase: 'weekly' })[0], 60); eq(long({ runBase: 'half' })[0], 90, 'zelf gezegd'); eq(Math.max(...long({ runBase: 'half' })), 165);
+  eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: fit(100) })[0], 90, 'uit je activiteiten');
+  eq(long({ runBase: 'weekly', ran: { km: 21.3 } })[0], 60, 'nu niet bekend'); eq(long({ runBase: 'half', fit: fit(40) })[0] < 90, true, 'uit vorm');
+  eq(long({ runBase: 'weekly', ran: { km: 12 }, fit: fit(100) })[0], 60);
+  eq(ranRes.km, 21.3, 'verder terug gevonden'); ok(/21,3 km/.test(ranRes.text), ranRes.text); eq(ranRes.asked, 1, 'één keer per maand');
+});
+
+t('Conditie: je verste tocht telt mee', () => {
+  // Zelfde doel en uren: wie vorig jaar 150 km reed, begint met langere ritten dan wie 65 km reed.
+  const longs = (km, week = 240) => { const s = { ...S, mids: [], eventKm: 150, fit: [{ from: S.planStart, run: 0, ride: 90, week }], rode: km ? { km } : null };
+    return season(s).filter((w) => w.phase !== 'race' && !w.after).map((w) => slotRides(generateWeek(w, s, 1)).find((x) => x.fn === 'long')?.min || 0); };
+  const sum = (a) => a.reduce((n, x) => n + x, 0); const none = longs(0); const d65 = longs(65); const d150 = longs(150);
+  eq(d65.join(), none.join(), '65 km op 150: gewoon opbouwen'); ok(sum(d150) > sum(d65), `${sum(d150)} ${sum(d65)}`);
+  d150.forEach((m, i) => ok(m >= d65[i], `week ${i + 1}`)); eq(Math.max(...d150), Math.max(...d65), 'de langste rit blijft gelijk');
+  eq(longs(150, 0).join(), longs(0, 0).join(), 'nu niets bekend: telt niet');
+});
+
+t('Korter en langer: binnen de grenzen van je doel', () => {
+  const r = (fn, min, o, more) => { const x = lengthRange({ fn, min, ...more }, o); return x ? `${x.min}-${x.max}` : 'niet'; };
+  eq(r('run', 60), '30-90'); eq(r('run', 60, { calm: true }), '30-60', 'rustige week: niet langer');
+  eq(r('runlong', 120), '100-150'); eq(r('runlong', 160), '130-165', 'nooit boven 2u45'); eq(r('runlong', 60, { km: 10 }), '50-75');
+  eq(r('runtempo', 60), '40-60', 'zwaar wordt niet langer'); eq(r('runtempo', 40), 'niet'); eq(r('hiit', 35), 'niet'); eq(r('ramptest', 60), 'niet'); eq(r('event', 0), 'niet');
+  eq(r('z2', 60), '30-120'); eq(r('long', 180), '145-270'); eq(r('sweetspot', 75), '45-75');
+  eq(r('run', 80, {}, { len: 60 }), '30-90', 'grenzen blijven bij het plan'); eq(make({ fn: 'run', min: 90 }).minutes, 90);
+  eq([weekEnough(300, 340), weekEnough(300, 240), weekEnough(300, 200)].join(), 'meer,genoeg,kort');
+});
+
+t('Korter, langer en HIIT in de app', () => {
+  eq(lenRes.start, lenRes.back, 'terug naar het plan'); eq(lenRes.after, lenRes.start + 10); ok(/genoeg|meer dan gepland/.test(lenRes.say), lenRes.say); eq(lenRes.cleared, true, 'geen aanpassing over');
+  eq(lenRes.hiit, 'hiit'); eq(lenRes.calm, `z2 ${lenRes.start}`, 'weer even lang'); eq(lenRes.hurt, 'Korter', 'met een blessure niet langer en geen HIIT');
 });
 
 t('Conditie: de app leest je activiteiten en begint daar', () => {

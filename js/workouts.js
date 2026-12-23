@@ -379,9 +379,9 @@ const RUN = {
 
 const OTHER = {
   ...RUN,
-  // Rustig hardlopen, 20 tot 60 minuten. Altijd in hartslag: procenten van je drempelhartslag bij lopen.
+  // Rustig hardlopen, 20 tot 90 minuten. Altijd in hartslag: procenten van je drempelhartslag bij lopen.
   run(spec) {
-    const min = clamp(Math.round(spec.min || 30), 20, 60);
+    const min = clamp(Math.round(spec.min || 30), 20, 90);
     const blocks = [
       { title: 'Inlopen', steps: [{ m: 5, p: 55 }] },
       { title: 'Rustig lopen', steps: [{ m: min - 10, p: 72 }] },

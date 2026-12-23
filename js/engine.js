@@ -27,7 +27,9 @@ export const DEFAULT_SETTINGS = {
     kids: [0, 60, 0, 60, 0, 60, 90], // minuten per dag, ma t/m zo, binnen op de trainer
     free: [0, 60, 0, 60, 0, 75, 150],
   },
-  runBase: null, // hoeveel je nu loopt: 'new', 'some' of 'weekly' (alleen bij een loopdoel)
+  runBase: null, // hoeveel je nu loopt: 'new', 'some', 'weekly' of 'half' (alleen bij een loopdoel)
+  ran: null, // je langste loop van het afgelopen jaar, uit je activiteiten: { km, date, at }
+  rode: null, // je verste rit van het afgelopen jaar: { km, date, at }
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
@@ -85,7 +87,7 @@ const round2 = (x) => Math.round(x * 100) / 100;
 
 export const HARD_KINDS = new Set(['quality', 'long', 'test', 'event']);
 const hardFn = (fn, phase) => {
-  if (['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'event', 'runtempo', 'runint', 'runmp', 'runtest', 'runlong'].includes(fn)) return true;
+  if (['hiit', 'tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'event', 'runtempo', 'runint', 'runmp', 'runtest', 'runlong'].includes(fn)) return true;
   if (fn === 'long') return phase !== 'basis';
   return false;
 };
@@ -250,6 +252,67 @@ export function fitFrom(acts, today) {
   };
   return { run: one('Run'), ride: one('Ride') };
 }
+// Hoeveel je per week traint: minuten lopen (runWeek) en alles samen (week). Het gemiddelde van de laatste
+// vier weken, of 80% van dat van twaalf weken als je net een rustige maand had. Bij minder dan vier
+// trainingen in vier weken weten we te weinig: dan 0, en blijft het schema zoals het is.
+export function volumeFrom(acts, today) {
+  const one = (list) => {
+    const sum = (n) => list.filter((a) => a.min > 0 && a.date <= today && daysBetween(a.date, today) < n);
+    const per = (n) => sum(n).reduce((m, a) => m + a.min, 0) / (n / 7);
+    return sum(28).length < 4 ? 0 : Math.round(Math.max(per(28), per(84) * 0.8));
+  };
+  // Je gewone duur, per sport: de middelste van de laatste zes weken. Een gemiddelde zou door één lange
+  // training omhoog gaan. Ritjes onder de twintig minuten (naar je werk, de winkel) tellen niet mee.
+  const usual = (sport) => {
+    const list = acts.filter((a) => a.sport === sport && a.min >= 20 && a.date <= today && daysBetween(a.date, today) < 42)
+      .map((a) => a.min).sort((a, b) => a - b);
+    return list.length < 4 ? 0 : Math.round((list[Math.floor((list.length - 1) / 2)] + list[Math.ceil((list.length - 1) / 2)]) / 2);
+  };
+  // Hoe regelmatig je loopt: in hoeveel van de laatste acht weken minstens twee keer.
+  const steady = [...Array(8).keys()].filter((w) => acts.filter((a) => a.sport === 'Run' && a.min > 0 && a.date <= today && Math.floor(daysBetween(a.date, today) / 7) === w).length >= 2).length;
+  return { runWeek: one(acts.filter((a) => a.sport === 'Run')), week: one(acts), runTyp: usual('Run'), rideTyp: usual('Ride'), steady };
+}
+// Hoeveel je training sinds die stand gegroeid mag zijn: 8% per week.
+const grown = (f, week) => 1.08 ** Math.max(0, daysBetween(f.from, week.start) / 7);
+// Wat dat betekent voor je lopen: 'starter' onder een uur per week, 'strong' vanaf drie uur en al zes van
+// de acht weken regelmatig: een paar drukke weken maken nog geen ervaren loper. Leeg: niet bekend.
+export function runTier(settings, week) {
+  const { runWeek: v, steady = 0 } = fitAt(settings, week) || {};
+  return !v ? '' : v < 60 ? 'starter' : v >= 180 && steady >= 6 ? 'strong' : 'regular';
+}
+// Heb je al een halve marathon in de benen? Dat zeg je zelf, of het staat in je activiteiten van het afgelopen
+// jaar (settings.ran). Uit je activiteiten telt het alleen als je nu ook nog elke week een uur loopt.
+export function ranHalf(settings, week) {
+  const tier = runTier(settings, week);
+  return tier !== 'starter' && (settings.runBase === 'half' || (Number(settings.ran?.km) >= 20 && tier !== ''));
+}
+// Hetzelfde voor fietsen: welk deel van de afstand van je doel reed je het afgelopen jaar al (settings.rode)?
+// Wie elk jaar 150 km rijdt heeft een andere basis dan wie de 65 deed. Geeft 0 tot 1; 0 als je nu
+// weinig rijdt, want dan is die basis er niet meer.
+export function rodeShare(settings, week, km) {
+  const f = fitAt(settings, week);
+  return !(settings.rode?.km > 0) || !f?.ride || !(f.week >= 120) ? 0 : clamp(settings.rode.km / km, 0, 1);
+}
+// De eerste weken sluiten aan op wat je nu doet: hooguit 30% meer, daarna elke week 8% erbij. Alleen de
+// rustige trainingen worden daarvoor korter, nooit onder een half uur.
+function easeIn(week, days, settings) {
+  const f = fitAt(settings, week); if (!f) return;
+  const rides = days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride' && x.spec.fn !== 'event' && x.spec.min));
+  const easy = rides.filter((y) => ['z2', 'recovery', 'run'].includes(y.spec.fn));
+  // Per keer: hooguit 30% langer dan je gewend bent.
+  for (const x of easy) {
+    const usual = x.spec.fn === 'run' ? f.runTyp : f.rideTyp; if (!usual) continue;
+    const most = Math.max(x.spec.fn === 'run' ? 30 : 45, r5(usual * 1.3 * grown(f, week)));
+    if (x.spec.min > most) x.spec = { ...x.spec, min: most };
+  }
+  if (!f.week) return;
+  const room = Math.max(150, f.week * 1.3 * grown(f, week));
+  let over = rides.reduce((n, x) => n + x.spec.min, 0) - room;
+  for (const x of easy.sort((a, b) => b.spec.min - a.spec.min)) {
+    const m = Math.floor(Math.min(over, x.spec.min - 30) / 5) * 5;
+    if (m > 0) { x.spec = { ...x.spec, min: x.spec.min - m }; over -= m; }
+  }
+}
 // De stand die in deze week geldt. Zonder datum (de uitleg bij het doel): de laatste.
 export function fitAt(settings, week) {
   const list = settings?.fit || [];
@@ -288,8 +351,11 @@ function longTarget(week, settings) {
   }
   // De langste rit groeit naar ongeveer 70% van de verwachte tijd van de tocht, hooguit 6 uur.
   const cap = longCap(settings.eventKm || MAIN_KM);
-  if (week.phase === 'specifiek') return Math.min(cap, 180 + 30 * week.hardIdx);
-  if (week.phase === 'opbouw') return Math.min(cap, 210, 150 + 15 * week.hardIdx);
+  // Reed je al minstens twee derde van je afstand, dan beginnen je lange ritten een halfuur langer.
+  // De langste rit verandert niet: je bent er alleen eerder.
+  const more = rodeShare(settings, week, Number(settings.eventKm) || MAIN_KM) >= 0.66 ? 30 : 0;
+  if (week.phase === 'specifiek') return Math.min(cap, 180 + more + 30 * week.hardIdx);
+  if (week.phase === 'opbouw') return Math.min(cap, 210, 150 + more + 15 * week.hardIdx);
   return 0;
 }
 
@@ -478,6 +544,7 @@ export function generateWeek(week, settings, level = 1) {
   const key = new Set([longDay, ...qDays]);
   if (cross) placeCrossRuns(days, week, settings, key, crossDay, add);
   placeRuns(week, days, settings, key, hard, add);
+  easeIn(week, days, settings);
   withinHours(days, 'long');
   placeGym(week, days, settings, hard, add);
   return { week, days };
@@ -538,7 +605,14 @@ const runBase = (settings, week) => ((fitAt(settings, week)?.run || 0) >= 45 ? n
 export function longRunMin(week, settings, level = 1) {
   const dist = RUN_DIST(Number(settings.eventKm) || 42.2); const { cap } = dist;
   const base = runBase(settings, week);
-  const start = Math.min(dist.start, base?.start ?? dist.start);
+  let start = Math.min(dist.start, base?.start ?? dist.start);
+  // Loop je al minstens twee uur per week, dan begint de lange duurloop bij wat je nu kunt. Dat telt
+  // alleen zoals het bij de start was: anders zou je eigen training hem steeds een sprong laten maken.
+  // Kwamen je gegevens pas na de start binnen, dan geldt de eerste stand.
+  const f0 = week.start ? fitAt(settings, { start: addDays(week.start, -7 * week.idx) }) || (settings.fit || [])[0] : null;
+  if (f0?.runWeek >= 120) start = clamp(r5(f0.run * 0.9), start, r5(cap * 0.75));
+  // Liep je al een halve marathon, dan hoef je niet bij een uur te beginnen.
+  if (ranHalf(settings, week)) start = Math.max(start, Math.min(90, r5(cap * 0.55)));
   if (week.after) return clamp(r5(start * 0.6 + 10 * week.after), 30, 90); // na je doel rustig weer opbouwen
   const peak = Math.max(1, week.total - 4);
   const step = Math.min(base?.step ?? 12, (cap - start) / peak);
@@ -640,16 +714,29 @@ function generateRunWeek(week, settings, level) {
       if (hardFn(q, week.phase)) hard.add(day.d);
     }
   }
-  const want = usable.length >= 5 && week.phase !== 'basis' && week.phase !== 'taper' && !week.recovery ? 4 : 3;
+  // Vier lopen bij vijf dagen, of bij vier dagen zonder fietsen: anders blijft er een dag leeg.
+  // Wie net begint met lopen krijgt die vierde pas als de benen gewend zijn.
+  const base = runBase(settings, week); const tier = runTier(settings, week);
+  const settled = tier === 'strong' || ranHalf(settings, week) || (tier !== 'starter' && (!base || week.idx >= base.noTest));
+  const four = usable.length >= 5 || (usable.length === 4 && settings.bikeMode === 'none' && settled);
+  const want = four && (week.phase !== 'basis' || tier === 'strong') && week.phase !== 'taper' && !week.recovery ? 4 : 3;
+  // Rustige lopen: tot een uur, en op weg naar een (halve) marathon tot vijf kwartier als je die tijd hebt.
+  // Naast een andere loop of de lange duurloop blijft het bij een uur.
+  const roomy = settled && cap > 100;
   while (runDays.size < want && rest().length) {
     const day = rest().sort((a, b) => Number(near(a.d)) - Number(near(b.d)) || a.d - b.d)[0];
-    add(day, 'ride', { fn: 'run', min: Math.min(day.avail, week.recovery ? 40 : 60, Math.max(30, r5(day.avail * f * 0.8))) });
+    const more = tier === 'strong' ? 15 : 0; // wie veel loopt, kan ook langere rustige lopen aan
+    const most = (week.recovery ? 40 : roomy && !near(day.d) ? 75 : 60) + more;
+    // Loop je gewoonlijk langer, dan is dat het begin: korter dan je gewend bent levert niets op.
+    const used = week.recovery ? 0 : r5(Math.min(fitAt(settings, week)?.runTyp || 0, 90));
+    add(day, 'ride', { fn: 'run', min: Math.min(day.avail, Math.max(most, used), Math.max(30, used, r5(day.avail * f * (roomy ? 1 : 0.8)))) });
     runDays.add(day.d);
   }
   const rides = settings.bikeMode === 'none' ? [] : settings.bikeMode === 'days' ? usable.filter((x) => bikes.has(x.d) && x !== bikeDay) : rest();
   for (const day of rides) {
     add(day, 'ride', { fn: week.recovery || week.phase === 'taper' ? 'recovery' : 'z2', min: Math.min(day.avail, 90, Math.max(30, r5(day.avail * f))) });
   }
+  easeIn(week, days, settings);
   withinHours(days, 'runlong');
   placeGym(week, days, settings, hard, add);
   return { week, days };
@@ -699,6 +786,29 @@ function placeCrossRuns(days, week, settings, key, crossDay, add) {
   const second = easy().filter((x) => gap(x) >= 2).sort((a, b) => gap(b) - gap(a) || a.d - b.d)[0];
   if (second) put(second, Math.min(week.recovery ? 30 : 40, second.avail));
 }
+
+// Korter of langer: tussen welke minuten je een training zelf mag zetten, of null als dat niet zinvol is.
+// Onder de ondergrens doet de training te weinig voor je doel. Zware trainingen worden nooit langer, en
+// in een rustige week of met een zeurende blessure (calm) wordt niets langer.
+export const plannedMin = (spec) => spec.len ?? spec.was ?? spec.min;
+export function lengthRange(spec, { km = 42.2, calm = false } = {}) {
+  const len = plannedMin(spec); if (!len) return null;
+  const up = (extra, cap) => (calm ? len : Math.max(len, Math.min(cap, len + extra)));
+  const low = (m) => Math.min(m, len);
+  const most = Math.ceil((len * 0.8) / 5) * 5; // de lange training: hooguit een vijfde eraf
+  const r = {
+    run: () => [low(30), up(30, 90)],
+    runlong: () => [low(Math.max(spec.walk ? 25 : 40, most)), up(spec.walk ? 10 : 30, RUN_DIST(km).cap)],
+    runstrides: () => [low(40), len], runtempo: () => [low(40), len], runint: () => [low(40), len], runmp: () => [low(40), len],
+    recovery: () => [low(30), up(15, 60)],
+    z2: () => [low(30), up(60, 240)],
+    long: () => [low(Math.max(60, most)), up(90, 360)],
+    tempo: () => [low(45), len], sweetspot: () => [low(45), len], threshold: () => [low(45), len], vo2: () => [low(45), len], climb: () => [low(45), len],
+  }[spec.fn]?.();
+  return r && r[1] > r[0] ? { min: r[0], max: r[1], len } : null;
+}
+// Is je week nog genoeg voor je doel? Vanaf vier vijfde van wat er gepland stond.
+export const weekEnough = (planned, now) => (now > planned * 1.1 ? 'meer' : now >= planned * 0.8 ? 'genoeg' : 'kort');
 
 // Hardlopen in plaats van een rit: dezelfde plek in het schema, rustig, hooguit een uur.
 export const RUN_MINS = [30, 45, 60];
