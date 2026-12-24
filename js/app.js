@@ -4209,8 +4209,11 @@ function closeWizard() {
   const d = document.getElementById('wizard');
   if (d) { d.close(); d.remove(); }
   if (reloadDue) setTimeout(reloadIfQuiet, 4000); // de nieuwe versie wachtte op de wizard
-  // Zonder doel en zonder koppeling is er niets te zien: terug naar het begin.
-  if (!hasLink() && !hasGoal()) toLanding();
+  // Zonder doel en zonder koppeling is er niets te zien: terug naar de voorpagina. Zonder herladen, dat flitst.
+  if (!hasLink() && !hasGoal()) {
+    try { sessionStorage.removeItem('bergop.landed'); } catch { /* privémodus */ }
+    openLanding();
+  }
 }
 
 function renderWizard() {
@@ -4344,15 +4347,16 @@ function startFromLanding(ev, r) {
   if (wasDemo) loadData();
   startSetup(0, !ev);
 }
-if (firstVisit) {
-  const shown = splash({ first: true });
+function openLanding(ready) {
   showLanding({
-    ready: shown,
+    ready,
     onStart: leaveLanding(startFromLanding),
     onDemo: leaveLanding((ev, r) => { useExample(ev, r); tab = 'vandaag'; render(); toast('Demo staat aan, met verzonnen ritten'); }),
     onLogin: leaveLanding(openLink),
   });
-} else if (returning) splashSeen(); // terug van het inloggen: geen openingsscherm
+}
+if (firstVisit) openLanding(splash({ first: true }));
+else if (returning) splashSeen(); // terug van het inloggen: geen openingsscherm
 else splash(); // wie al bezig is: kort
 document.body.classList.remove('boot'); // vanaf hier staat er iets echts
 lookVersion();
