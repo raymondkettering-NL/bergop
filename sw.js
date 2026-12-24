@@ -27,7 +27,7 @@ const SHELL = {
   'js/coach.js': '63a3761060fd',
   'js/mountain.js': 'b8222cabaafd',
   'js/landing.js': '65b72e1ca977',
-  'js/signs.js': 'f287fc1f0285',
+  'js/signs.js': 'f1f7f920ae94',
   'js/version.js': '2e6e131f86c2',
   'js/install.js': 'a35d75daac39',
   'css/landing.css': '75a09e694bd7',

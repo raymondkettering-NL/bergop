@@ -54,14 +54,13 @@ const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'ari
     el('circle', { r: 16, fill: '#f3c31b', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: 'M-12 6L-4-7l5 7 3-4 8 10z', fill: '#1f2a2c' })),
   svg('g', { transform: 'translate(214 141) scale(.93)' },
     el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-14 14.5H14V5Z', fill: '#111' }), el('text', { y: 4.5, 'font-size': 9.5, fill: '#111' }, '12%')),
-  // Getapt biertje en de Needse Bergrenners: recht, op één lijn en met dezelfde witte stickerrand.
-  svg('g', { transform: 'translate(36 137.5) scale(.93)' },
-    el('circle', { r: 20.5, fill: '#fff', stroke: '#1f2a2c', 'stroke-width': .8 }), el('circle', { r: 18, fill: '#1f2a2c' }),
-    el('path', { d: 'M-8-5H8L6 12.500Q5.900 13.500 4.900 13.500H-4.900Q-5.900 13.500-6 12.500Z', fill: '#f3b51b' }), el('path', { d: 'M-4.500-1L-3.500 10', stroke: '#ffe08a', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
-    el('path', { d: 'M-8.700-3.500A3.600 3.600 0 0 1-7.500-10.200A4.600 4.600 0 0 1 0-12.300A4.600 4.600 0 0 1 7.500-10.200A3.600 3.600 0 0 1 8.700-3.500Z', fill: '#fff' })),
-  svg('g', { transform: 'translate(121 137.5) scale(.93)' },
-    el('rect', { x: -57, y: -20.5, width: 114, height: 41, rx: 20.5, fill: '#fff', stroke: '#1f2a2c', 'stroke-width': .8 }), el('rect', { x: -54.5, y: -18, width: 109, height: 36, rx: 18, fill: '#17407f' }),
-    el('text', { y: -3, 'font-size': 12, fill: '#ffe9a3' }, 'Needse'), el('text', { y: 11.5, 'font-size': 15.5, fill: '#fff' }, 'Bergrenners')));
+  // Eén sticker, scheef geplakt: links een getapt biertje, rechts de Needse Bergrenners.
+  svg('g', { transform: 'translate(99 139) rotate(-5)' },
+    el('rect', { x: -75, y: -20, width: 150, height: 40, rx: 11, fill: '#fff', stroke: '#1f2a2c', 'stroke-width': .8 }), el('rect', { x: -72.5, y: -17.5, width: 145, height: 35, rx: 8.5, fill: '#17407f' }),
+    svg('g', { transform: 'translate(-54 .8) scale(1.12)' },
+      el('path', { d: 'M-8-5H8L6 12.500Q5.900 13.500 4.900 13.500H-4.900Q-5.900 13.500-6 12.500Z', fill: '#f3b51b' }), el('path', { d: 'M-4.500-1L-3.500 10', stroke: '#ffe08a', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
+      el('path', { d: 'M-8.700-3.500A3.600 3.600 0 0 1-7.500-10.200A4.600 4.600 0 0 1 0-12.300A4.600 4.600 0 0 1 7.500-10.200A3.600 3.600 0 0 1 8.700-3.500Z', fill: '#fff' })),
+    el('text', { x: 15, y: -3.5, 'font-size': 12.5, fill: '#ffe9a3' }, 'Needse'), el('text', { x: 15, y: 11.5, 'font-size': 17, fill: '#fff' }, 'Bergrenners')));
 
 // De letters vullen het bord. Gemeten in het lettertype dat dit toestel heeft, als deel van de hoogte
 // van het bord: dan schaalt alles mee, zonder opnieuw te meten.
