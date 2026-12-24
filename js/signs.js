@@ -50,16 +50,18 @@ const el = (tag, attrs, text) => { const x = svg(tag, attrs); if (text) x.textCo
 const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'aria-hidden': 'true' },
   svg('g', { transform: 'translate(228 23) rotate(9)' },
     el('rect', { x: -23, y: -10, width: 46, height: 20, rx: 3, fill: '#f0b323', stroke: '#111', 'stroke-width': 1.2 }), el('text', { y: 5.2, 'font-size': 15, fill: '#111' }, 'N590')),
-  svg('g', { transform: 'translate(30 31) rotate(-10)' },
-    el('circle', { r: 16, fill: '#1f5e4e', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: 'M-12 6L-4-7l5 7 3-4 8 10z', fill: '#fff' })),
-  svg('g', { transform: 'translate(218 144) rotate(5)' },
-    el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-15 14L13 14V1Z', fill: '#111' }), el('text', { y: 1, 'font-size': 11, fill: '#111' }, '12%')),
-  // Getapt biertje, in twee vlakken.
-  svg('g', { transform: 'translate(35 146) rotate(-8)' },
-    el('circle', { r: 18, fill: '#17181b' }), el('path', { d: 'M-7.500-3H7.500L6 11.500H-6Z', fill: '#f0b323' }), el('path', { d: 'M-8.500-11H8.500V-4.500H-8.500Z', fill: '#fff' })),
-  svg('g', { transform: 'translate(124 139) rotate(-3)' },
-    el('ellipse', { rx: 57, ry: 21, fill: '#17407f' }), el('ellipse', { rx: 53.5, ry: 17.5, fill: 'none', stroke: '#fff', 'stroke-width': 1.2 }),
-    el('text', { y: -1.5, 'font-size': 13, fill: '#fff' }, 'Needse'), el('text', { y: 11, 'font-size': 13, fill: '#fff' }, 'Bergrenners')));
+  svg('g', { transform: 'translate(30 31)' },
+    el('circle', { r: 16, fill: '#f3c31b', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: 'M-12 6L-4-7l5 7 3-4 8 10z', fill: '#1f2a2c' })),
+  svg('g', { transform: 'translate(214 141) scale(.93)' },
+    el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-14 14.5H14V5Z', fill: '#111' }), el('text', { y: 4.5, 'font-size': 9.5, fill: '#111' }, '12%')),
+  // Getapt biertje en de Needse Bergrenners: recht, op één lijn en met dezelfde witte stickerrand.
+  svg('g', { transform: 'translate(36 137.5) scale(.93)' },
+    el('circle', { r: 20.5, fill: '#fff', stroke: '#1f2a2c', 'stroke-width': .8 }), el('circle', { r: 18, fill: '#1f2a2c' }),
+    el('path', { d: 'M-8-5H8L6 12.500Q5.900 13.500 4.900 13.500H-4.900Q-5.900 13.500-6 12.500Z', fill: '#f3b51b' }), el('path', { d: 'M-4.500-1L-3.500 10', stroke: '#ffe08a', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M-8.700-3.500A3.600 3.600 0 0 1-7.500-10.200A4.600 4.600 0 0 1 0-12.300A4.600 4.600 0 0 1 7.500-10.200A3.600 3.600 0 0 1 8.700-3.500Z', fill: '#fff' })),
+  svg('g', { transform: 'translate(121 137.5) scale(.93)' },
+    el('rect', { x: -57, y: -20.5, width: 114, height: 41, rx: 20.5, fill: '#fff', stroke: '#1f2a2c', 'stroke-width': .8 }), el('rect', { x: -54.5, y: -18, width: 109, height: 36, rx: 18, fill: '#17407f' }),
+    el('text', { y: -3, 'font-size': 12, fill: '#ffe9a3' }, 'Needse'), el('text', { y: 11.5, 'font-size': 15.5, fill: '#fff' }, 'Bergrenners')));
 
 // De letters vullen het bord. Gemeten in het lettertype dat dit toestel heeft, als deel van de hoogte
 // van het bord: dan schaalt alles mee, zonder opnieuw te meten.
