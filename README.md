@@ -80,7 +80,7 @@ Bij elke rit kun je "Ik wil hardlopen" kiezen: 30, 45 of 60 minuten rustig, in p
 
 Is je doel een hardloopwedstrijd, zoals de Enschede Marathon, dan maakt de app een loopschema: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen, met rustig fietsen op de dagen die overblijven. Bij "Wil je ook fietsen?" kies je zelf de fietsdagen, of alleen lopen. Bij een loop ruil je met "Ik wil fietsen". Alles staat in hartslag. De regels staan in `generateRunWeek` in `js/engine.js`, de trainingen in `RUN` in `js/workouts.js`.
 
-Uitloggen (Instellen, Koppeling met intervals.icu) wist alleen dit apparaat; je plan blijft in je account. Alles wissen haalt ook het plan en de geplande Bergop-trainingen vanaf vandaag uit intervals.icu. In de notitie blijft dan alleen een markering staan, zodat je andere apparaten het oude plan niet terugzetten.
+Uitloggen (Instellen, Koppeling met intervals.icu) wist alleen dit apparaat; je plan blijft in je account. Alles wissen haalt ook het plan en de geplande Bergop-trainingen vanaf vandaag uit intervals.icu, en haalt je van de lijst bij de inlogpoort. In de notitie blijft dan alleen een markering staan, zodat je andere apparaten het oude plan niet terugzetten.
 
 ## Widget op je iPhone
 
@@ -99,7 +99,7 @@ iOS bepaalt zelf wanneer de widget ververst, meestal een paar keer per uur. Zond
 
 ## De inlogpoort
 
-`worker/poort-worker.js` is een kleine Cloudflare Worker. Inloggen loopt erlangs, en wie al is ingelogd meldt zich bij het openen van de app (de widget eens per zes uur). De Worker houdt een lijst bij van naam, accountnummer en eerste en laatste dag, en weigert geblokkeerde accounts. Ligt de Worker eruit, dan werkt de app gewoon door voor wie al is ingelogd; alleen nieuw inloggen lukt dan even niet.
+`worker/poort-worker.js` is een kleine Cloudflare Worker. Inloggen loopt erlangs, en wie al is ingelogd meldt zich bij het openen van de app (de widget eens per zes uur). De Worker houdt een lijst bij van naam, accountnummer en eerste en laatste dag, en weigert geblokkeerde accounts. Alles wissen in de app haalt je van de lijst af (`/wis`): de Worker vraagt met jouw inlog aan intervals.icu wie je bent en verwijdert alleen die regel. Ligt de Worker eruit, dan werkt de app gewoon door voor wie al is ingelogd; alleen nieuw inloggen lukt dan even niet.
 
 Eenmalig instellen in Cloudflare:
 
@@ -109,6 +109,8 @@ Eenmalig instellen in Cloudflare:
 4. Voeg een Secret toe met de naam `CLIENT_SECRET`: het geheim van de Bergop-app bij intervals.icu. Zet het nergens anders neer.
 5. Zet het adres van de Worker in `GATE_URL` (`js/gate.js`), `GATE` (`widget/bergop-widget.js`) en `connect-src` (`index.html`). Een test controleert of ze gelijk zijn.
 6. Werkt inloggen via de poort, zet dan bij intervals.icu "Openbare Client" uit. Vanaf dan kan niemand meer buiten de poort om inloggen.
+
+Verandert `worker/poort-worker.js`, plak de code dan opnieuw in de Worker en kies Deploy. De instellingen blijven staan.
 
 Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe, met een willekeurige waarde. Het kan een minuut duren voor het werkt. Haal de sleutel weg om iemand weer toe te laten.
 

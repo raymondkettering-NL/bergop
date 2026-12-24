@@ -10,7 +10,7 @@ import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeL
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
-import { gateUrl, askGate } from './gate.js';
+import { gateUrl, askGate, leaveGate } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
@@ -949,13 +949,19 @@ async function wipeCloud() {
   return { wipedAt, cloudId: keep?.id || made?.id || null };
 }
 
-// Alles wissen. Lukt het in intervals.icu niet, dan blijft ook hier alles staan.
+// Alles wissen: ook van de lijst bij de inlogpoort. Lukt het in intervals.icu niet, dan blijft ook hier alles staan.
+// Geeft false als je er zelf van afziet.
 async function wipeAll() {
+  if (hasLink() && gateUrl()) {
+    gateAt = Date.now(); // de app meldt je onderweg niet opnieuw aan
+    if (!await leaveGate(state.apiToken) && !confirm('Je van de gebruikerslijst halen lukte nu niet. Toch alles wissen? Je gaat dan vanzelf van de lijst als je Bergop een jaar niet gebruikt.')) return false;
+  }
   if (hasLink() && !cloudOff()) {
     api = null; // een kalendersynchronisatie die nog loopt, zet niets meer terug
     await wipeCloud();
   }
   forgetDevice();
+  return true;
 }
 
 // Na het inloggen staat er al een plan in je account. Geeft true als je daarmee verdergaat, en
@@ -4122,14 +4128,15 @@ function partRules() {
 function partWipe() {
   return [
       h('p', { class: 'small muted' }, hasLink()
-        ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je activiteiten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
+        ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je gaat ook van de lijst met gebruikers af. Je activiteiten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
         : 'Wist je plan, instellingen, check-ins en logboek op dit apparaat. Daarna begin je opnieuw.'),
       h('button', { class: 'btn danger', onclick: async (e) => {
         const b = e.currentTarget;
         if (!confirm(hasLink() ? 'Je hele plan wissen, ook uit je intervals.icu-account? Dit kan niet ongedaan worden gemaakt.' : 'Alles in deze app wissen? Dit kan niet ongedaan worden gemaakt.')) return;
         b.disabled = true; b.textContent = 'Bezig met wissen…';
-        try { await wipeAll(); } catch (err) {
-          b.disabled = false; b.textContent = 'Alles wissen'; api = makeApi();
+        const again = () => { b.disabled = false; b.textContent = 'Alles wissen'; };
+        try { if (!await wipeAll()) again(); } catch (err) {
+          again(); api = makeApi();
           toast(`Wissen lukte niet helemaal. ${errorText(err.message)} Probeer het opnieuw.`, true);
         }
       } }, 'Alles wissen'),

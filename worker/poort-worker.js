@@ -3,6 +3,7 @@
 // Inloggen met intervals.icu loopt hierlangs: de Worker ruilt de eenmalige code om voor toegang en
 // kijkt of iemand geblokkeerd is. De toegang zelf gaat door naar het apparaat en wordt hier niet bewaard.
 // Wie al is ingelogd, meldt zich bij het openen van de app (/check).
+// Wie in de app Alles wissen kiest, gaat van de lijst af (/wis).
 //
 // Instellen in Cloudflare (deze worker > Settings):
 //   Bindings:               LIJST          KV namespace, bijvoorbeeld "bergop-gebruikers"
@@ -81,6 +82,17 @@ async function check(env, data, origin) {
   return reply(200, { ok: true }, origin);
 }
 
+// Alles wissen in de app: haal deze persoon van de lijst. Wie het is, vraagt de Worker met de inlog van die
+// persoon aan intervals.icu; zo kan niemand een ander weghalen. De inlog wordt niet bewaard. Een blokkade blijft staan.
+async function forget(env, data, origin) {
+  if (typeof data.token !== 'string' || !data.token || data.token.length > 4000) return reply(400, { error: 'onvolledig' }, origin);
+  const res = await fetch('https://intervals.icu/api/v1/athlete/0', { headers: { Authorization: `Bearer ${data.token}` } });
+  const id = String((res.ok ? await res.json().catch(() => null) : null)?.id ?? '');
+  if (!OK_ID.test(id)) return reply(401, { error: 'account onbekend' }, origin);
+  await env.LIJST.delete(`gebruiker:${id}`);
+  return reply(200, { ok: true }, origin);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -95,6 +107,7 @@ export default {
       const path = new URL(request.url).pathname;
       if (path === '/token') return await token(env, data, origin);
       if (path === '/check') return await check(env, data, origin);
+      if (path === '/wis') return await forget(env, data, origin);
       return reply(404, { error: 'onbekend' }, origin);
     } catch {
       return reply(500, { error: 'storing' }, origin);

@@ -20,3 +20,7 @@ export const isBlocked = async (id, name, opts) => (await askGate(id, name, opts
 export async function askGate(id, name, opts) {
   try { const res = await gatePost('/check', { id, name }, opts); return await saysBlocked(res) ? 'blocked' : res.ok ? 'ok' : 'down'; } catch { return 'down'; }
 }
+// Alles wissen: van de lijst af. De poort vraagt met je inlog aan intervals.icu wie je bent. Geeft true als het lukte.
+export async function leaveGate(token, opts) {
+  try { return (await gatePost('/wis', { token }, opts)).ok; } catch { return false; }
+}

@@ -370,6 +370,17 @@ async function gateApp(answer) {
     return { seen, info, after: /houdt bij wie/.test(doc().body.textContent), text: doc().body.textContent, stored: localStorage.getItem('kbm.v1') };
   } });
 }
+// Alles wissen langs de poort: gelukt, en bij een storing waarbij je ervan afziet.
+const wipeGate = async (up) => {
+  const seen = [];
+  const gate = (u, o) => { if (u.startsWith(G)) seen.push(JSON.parse(o.body)); return new Response('{}', { status: up || u.endsWith('/check') ? 200 : 500 }); };
+  return inApp({ notes: [note(plan)], gate, act: async (x) => {
+    let asks = 0; x.w.confirm = () => { asks += 1; return up || asks === 1; };
+    await x.click('Alles wissen', up);
+    return { ...after(x), seen, asks, button: [...x.doc().querySelectorAll('button')].some((b) => b.textContent === 'Alles wissen' && !b.disabled) };
+  } });
+};
+const appLeave = await wipeGate(true); const appLeaveNo = await wipeGate(false);
 const gApp = {
   ok: await gateApp(() => new Response('{"ok":true}')), no: await gateApp(() => new Response('{"blocked":true}', { status: 403 })),
   down: await gateApp(() => { throw new TypeError('Failed to fetch'); }), odd: await gateApp(() => new Response('<h1>403</h1>', { status: 403 })),
@@ -377,7 +388,7 @@ const gApp = {
 // De Worker zelf.
 async function runPoort() {
   const kv = new Map(); const out = []; const r = {}; let athlete = { id: 'i7', name: 'Merijn' };
-  const env = { CLIENT_SECRET: 'geheim', LIJST: { get: async (k) => kv.get(k) ?? null, put: async (k, v, o) => { kv.set(k, v); r.ttl = o.expirationTtl; } } };
+  const env = { CLIENT_SECRET: 'geheim', LIJST: { get: async (k) => kv.get(k) ?? null, put: async (k, v, o) => { kv.set(k, v); r.ttl = o.expirationTtl; }, delete: async (k) => { kv.delete(k); } } };
   const call = async (path, body, { origin = 'https://bergop.cc', e = env, method = 'POST' } = {}) => {
     const res = await poort.fetch({ method, url: G + path, headers: new Headers(origin ? { 'X-O': origin } : {}), json: async () => JSON.parse(JSON.stringify(body)) }, e);
     return { status: res.status, body: await res.json().catch(() => null), cors: res.headers.get('Access-Control-Allow-Origin') };
@@ -398,6 +409,12 @@ async function runPoort() {
     r.blockedLogin = await call('/token', body); r.revoked = out.some(([u, o]) => /disconnect-app/.test(u) && o.method === 'DELETE');
     r.blockedCheck = await call('/check', { id: 'i8', name: 'X' }); r.noted = kv.has('gebruiker:i8');
     kv.delete('blok:i8'); r.back = await call('/check', { id: 'i8', name: 'X' });
+    // Alles wissen: de Worker vraagt intervals.icu wie het is; een meegestuurd nummer telt niet.
+    const real2 = window.fetch; let who = { id: 'i8' }; out.length = 0;
+    window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
+    kv.set('blok:i8', '');
+    r.wis = await call('/wis', { token: 'mijn', id: 'i7' }); r.wisLeft = [...kv.keys()].sort().join(); r.wisAuth = out[0][1].headers.Authorization; r.wisBlocked = await call('/check', { id: 'i8', name: 'X' });
+    who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7'); window.fetch = real2;
   } finally { window.fetch = real; Headers.prototype.get = get; }
   return r;
 }
@@ -901,6 +918,12 @@ t('poort: de Worker houdt bij wie er is, en houdt geblokkeerde accounts tegen', 
   eq(wk.kv.naam, 'Merijn', 'naam van intervals.icu wint'); eq(wk.kv.bron, 'inlog'); ok(!JSON.stringify(wk.kv).includes('tok'), 'toegang niet bewaard');
   eq([wk.badBack, wk.badId, wk.foreign, wk.widget, wk.noKv, wk.options].map((x) => x.status).join(), '400,400,403,200,500,204'); eq(wk.foreign.cors, 'https://bergop.cc');
   ok(wk.blockedLogin.status === 403 && wk.blockedLogin.body.blocked && !wk.blockedLogin.body.access_token && wk.revoked, 'inloggen'); ok(wk.blockedCheck.body.blocked && !wk.noted, 'openen'); eq(wk.back.status, 200);
+});
+
+t('poort: Alles wissen haalt je van de lijst, en alleen jezelf', () => {
+  eq([wk.wis, wk.wisBad, wk.wisNone].map((x) => x.status).join(), '200,401,400'); eq(wk.wisLeft, 'blok:i8,gebruiker:i7'); eq(wk.wisAuth, 'Bearer mijn'); ok(wk.wisStill, 'een ander blijft staan'); ok(wk.wisBlocked.status === 403 && wk.wisBlocked.body.blocked, 'geblokkeerd blijft geblokkeerd');
+  eq(appLeave.seen.filter((x) => x.token).map((x) => x.token).join(), 'nep'); ok(appLeave.landing, 'gewist');
+  ok(!appLeaveNo.landing && /"apiToken":"nep"/.test(appLeaveNo.left) && !appLeaveNo.calls.length && appLeaveNo.asks === 2 && appLeaveNo.button, 'bij een storing kun je nog terug');
 });
 
 t('poort: app, widget en beveiligingsregel noemen hetzelfde adres', () => {
