@@ -233,10 +233,11 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-try-prof.go { animation: l-reveal .6s var(--ease) both; }
 .l-try-why { margin: 10px 0 0; font-size: 15px; line-height: 1.45; min-height: 2.9em; }
 
-/* stappen */
+/* stappen: kilometerpalen langs een Franse klim, wit met een gele kop */
 .l-steps { list-style: none; counter-reset: st; padding: 0; margin: 0; display: grid; gap: 22px; }
 .l-steps li { counter-increment: st; display: grid; grid-template-columns: 54px 1fr; grid-template-rows: auto 1fr; column-gap: 12px; align-items: start; }
-.l-steps li::before { content: counter(st); grid-row: span 2; font: 900 64px/.8 var(--disp); color: var(--signal); margin-top: -2px; }
+.l-steps li::before { content: counter(st); grid-row: span 2; display: grid; place-items: end center; width: 46px; height: 62px; padding-bottom: 5px; border-radius: 23px 23px 2px 2px;
+  background: linear-gradient(var(--geel) 21px, #f4f5f2 21px); color: var(--granite); font: 900 34px/1 var(--disp); }
 .l-steps b { font: 800 30px/1 var(--disp); color: #fff; letter-spacing: .005em; }
 .l-steps span { font-size: 16px; line-height: 1.5; color: #c9d2cf; margin-top: 4px; }
 .l-free { font-size: 15px; color: #aab6b2; margin: 0; }
@@ -293,12 +294,13 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
   .l-band { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: start; column-gap: 64px;
     padding: 12px max(48px, calc((100% - 1160px) / 2 + 48px)) 80px; }
   .l-band > * { margin: 0; }
-  .l-steps-b { grid-template-columns: 1fr; padding-top: 32px; }
+  .l-steps-b { grid-template-columns: 1fr; padding-top: 32px; row-gap: 44px; }
   .l-steps { grid-template-columns: repeat(3, 1fr); gap: 32px; }
   .l-close { padding: 72px 48px 80px; }
   .l-close-in { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 56px; padding: 0 48px; }
   .l-close-s { --h: 300px; order: 0; }
   .l-close .l-btn { max-width: 420px; }
+  .l-close .l-cta { margin-top: 34px; }
   .l-foot p { padding-inline: 48px; }
 }
 

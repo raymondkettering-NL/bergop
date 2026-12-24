@@ -611,7 +611,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([e]) => { inView = e.isIntersecting; ridePeak(); }, { threshold: 0.6 }).observe(peak);
     // Zijn de bordjes uit beeld, dan brengt de balk je er weer heen.
-    new IntersectionObserver(([e]) => { go.classList.toggle('up', !e.isIntersecting); drawGo(); goS.textContent = e.isIntersecting ? 'Bekijk het schema' : 'Terug naar de bordjes'; }).observe(rows[0].wrap.parentElement);
+    new IntersectionObserver(([e]) => { go.classList.toggle('up', !e.isIntersecting); drawGo(); goS.textContent = e.isIntersecting ? 'Bekijk het schema' : 'Terug naar de bordjes'; }, { rootMargin: '-40% 0px 0px 0px' }).observe(rows[0].wrap.parentElement);
     // Onderaan staat de startknop groot op de pagina zelf; dan mag de balk weg.
     new IntersectionObserver(([e]) => { go.classList.toggle('off', e.isIntersecting || e.boundingClientRect.top < 0); }, { threshold: 0.35 }).observe(last);
   }
