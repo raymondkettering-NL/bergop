@@ -208,6 +208,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-band > * { width: 100%; max-width: 1160px; margin-left: auto; margin-right: auto; }
 .l-band { padding: 8px 20px 56px; display: grid; gap: 28px; }
 .l-copy p { font-size: 18px; line-height: 1.55; margin: 0 0 14px; }
+.l-copy p:last-child { margin-bottom: 0; }
 
 /* voorbeeldtraining */
 .l-today { margin: 0; background: var(--paper); color: var(--granite); border-radius: 6px; padding: 14px 16px 16px; width: 100%;
@@ -255,6 +256,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 /* tablet: naast elkaar wat op een telefoon onder elkaar staat */
 @media (min-width: 640px) {
   .l-head .l-h1 { font-size: min(12.4vw, 112px); }
+  .l-copy { order: -1; } /* naast elkaar: tekst links, voorbeeld rechts */
   .l-go { display: flex; align-items: center; gap: 24px; padding-top: 10px; }
   .l-go-t { flex: 1; min-width: 0; padding: 0; }
   .l-go .l-btn { flex: none; width: 280px; }
