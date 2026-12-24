@@ -10,6 +10,7 @@ import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeL
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
+import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
@@ -1632,6 +1633,13 @@ t("elke coachzin die app.js gebruikt, is ook geïmporteerd", () => {
   const src = moduleTexts.find(([f]) => f === "js/app.js")[1]; const used = coachModule;
   const imp = src.match(/import \{([^}]*)\} from '\.\/coach\.js'/)[1].split(',').map((x) => x.trim());
   for (const name of Object.keys(used)) if (new RegExp(`[^.\\w]${name}\\(`).test(src)) ok(imp.includes(name), `${name} wordt gebruikt maar niet geïmporteerd`);
+});
+t('voorpagina: elke tocht en loop heeft een eigen bordje, met de afstand die je kiest', () => {
+  eq(EVENTS.filter((e) => !hasSign(e)).map((e) => e.name).join(), '');
+  const amstel = EVENTS.find((e) => e.short === 'Amstel'); const x = goalSign(amstel, 0, {});
+  ok(/Cauberg/.test(x.el.textContent) && /17 apr/.test(x.el.textContent) && /240\skm/.test(x.el.textContent), x.el.textContent);
+  x.setKm(150); ok(/150\skm/.test(x.el.textContent), 'gekozen afstand');
+  const plain2 = goalSign({ ...amstel, short: 'Nieuw', name: 'Nieuwe tocht', finish: 'Ergens' }, 0, {}); ok(/Nieuwe tocht/.test(plain2.el.textContent) && /Ergens/.test(plain2.el.textContent), 'zonder eigen bordje');
 });
 t('voorpagina: trainingen in gewone woorden, zonder dubbele tijden', () => {
   const p = (name) => plain({ name });

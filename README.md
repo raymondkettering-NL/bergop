@@ -112,6 +112,10 @@ Eenmalig instellen in Cloudflare:
 
 Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe, met een willekeurige waarde. Het kan een minuut duren voor het werkt. Haal de sleutel weg om iemand weer toe te laten.
 
+## De bordjes op de voorpagina
+
+Elke tocht en loop uit `js/events.js` hangt op de voorpagina als verweerd klimbordje. Hoe een bordje eruitziet, staat in `js/signs.js`; een test controleert dat geen tocht zonder bordje zit. De roest en krassen (`img/land/roest.png` en `kras.png`) komen uit `tools/make-roest.pl`.
+
 ## Een nieuwe versie publiceren
 
 1. Verhoog het nummer in `js/version.js` en `sw.js`.

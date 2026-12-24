@@ -1,10 +1,10 @@
 // Landingspagina voor wie bergop.cc voor het eerst opent, en een kort openingsscherm.
-// Het profiel bovenaan is het echte schema voor de gekozen tocht: dezelfde engine als
-// de app, met de standaard beschikbare tijd. Je seizoen, getekend als klim.
+// Bovenaan alle tochten en lopen als klimbordje (signs.js). Het profiel eronder is het echte
+// schema voor de gekozen tocht: dezelfde engine als de app, met de standaard beschikbare tijd. Je seizoen, getekend als klim.
 
 import { addDays, daysBetween, weekStart, localToday, dateNice, dayShort, dayLong, dow, toD } from './dates.js';
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-import { DEFAULT_SETTINGS, PHASES, season, generateWeek, assess, adapt } from './engine.js';
+import { DEFAULT_SETTINGS, season, generateWeek, assess, adapt } from './engine.js';
 import { make, fmtHours } from './workouts.js';
 import { EVENTS } from './events.js';
 import { h, s as svg, profileChart } from './ui.js';
@@ -12,6 +12,7 @@ import { versionLabel } from './version.js';
 import { drawMountain } from './mountain.js';
 import { dayPlan } from './dayplan.js';
 import { courseFor } from './courses.js';
+import { goalSign, ownSign } from './signs.js';
 
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -154,34 +155,7 @@ export function climb(weeks, ev, host) {
     svg('text', { x: fx - 8, y: fy - (small ? 16 : 20), class: 'fd', 'text-anchor': 'end' }, `${dayShort(ev.date)} ${dateNice(ev.date)}`));
   root.append(flag);
 
-  // Wijzen of tikken toont de week onder je vinger.
-  const mark = svg('g', { class: 'climb-mark', visibility: 'hidden' },
-    svg('line', { class: 'mk-l', y1: 0, y2: base }), svg('circle', { class: 'mk-d', r: 4.5 }));
-  root.append(mark);
-  return { root, mark, n, X, Y, cum, segW, base };
-}
-
-function scrubber(c, weeks, out, run) {
-  const show = (i) => {
-    if (i == null) { c.mark.setAttribute('visibility', 'hidden'); out.textContent = ''; return; }
-    const w = weeks[i];
-    const x = c.X(i) + c.segW / 2; const y = c.Y((c.cum[i] + c.cum[i + 1]) / 2);
-    c.mark.setAttribute('visibility', 'visible');
-    c.mark.querySelector('.mk-l').setAttribute('x1', x); c.mark.querySelector('.mk-l').setAttribute('x2', x);
-    c.mark.querySelector('.mk-l').setAttribute('y1', y);
-    c.mark.querySelector('.mk-d').setAttribute('cx', x); c.mark.querySelector('.mk-d').setAttribute('cy', y);
-    const what = w.phase === 'race' ? (run ? 'de week van je wedstrijd' : 'de week van je tocht')
-      : `${PHASES[w.phase].name.toLowerCase()}${w.recovery ? ', herstelweek' : ''}${w.ftpTest ? (run ? ', met drempeltest' : ', met FTP-test') : ''}`;
-    out.textContent = `Week ${w.number}, ${dayShort(w.start)} ${dateNice(w.start)}: ${what}. ${w.min ? `${fmtHours(w.min)} ${run ? 'lopen en fietsen' : 'op de fiets'}.` : ''}`;
-  };
-  const at = (e) => {
-    const r = c.root.getBoundingClientRect();
-    const i = Math.floor((e.clientX - r.left) / c.segW);
-    return i >= 0 && i < weeks.length ? i : null;
-  };
-  c.root.addEventListener('pointermove', (e) => show(at(e)));
-  c.root.addEventListener('pointerdown', (e) => show(at(e)));
-  c.root.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') show(null); });
+  return { root };
 }
 
 // ---------------------------------------------------------------- de pagina
@@ -189,12 +163,8 @@ function scrubber(c, weeks, out, run) {
 const PHOTOS = {
   afzien: 'img/land/afzien.webp',
   afzienM: 'img/land/afzien-m.webp',
-  mist: 'img/land/mist.webp',
   afloop: 'img/land/na-afloop.webp',
-  stelvio: 'img/land/stelvio.webp',
-  mistM: 'img/land/mist-m.webp',
   afloopM: 'img/land/na-afloop-m.webp',
-  stelvioM: 'img/land/stelvio-m.webp',
 };
 // Telefoons krijgen een kleinere foto, met alleen het deel dat daar in beeld komt.
 const photo = (name, alt) => h('picture', {},
@@ -351,44 +321,51 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   document.body.classList.add('is-landing');
   window.scrollTo(0, 0);
 
-  const close = (fn) => () => {
+  const close = (fn, pick = true) => () => {
     document.body.classList.remove('is-landing');
     page.remove();
     removeEventListener('resize', onResize);
-    fn?.(ev, r);
+    if (pick) fn?.(ev, r); else fn?.();
   };
 
-  // ---- kop met de tochtkiezer
-  // Twee rijen: fietstochten, en daaronder de lopen. Samen één keuze.
+  // ---- de bordjes: elke tocht en loop, in twee rijen. Samen één keuze.
+  const signs = new Map();
+  const arrow = (row, dir, name, d) => h('button', { type: 'button', class: `l-arrow ${dir < 0 ? 'prev' : 'next'}`, 'aria-label': name,
+    onclick: () => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.75), behavior: still() ? 'auto' : 'smooth' }) },
+  svg('svg', { viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' },
+    svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
   const rows = [['Fietsen', list.filter((e) => e.sport !== 'Run')], ['Hardlopen', list.filter((e) => e.sport === 'Run')]]
-    .filter(([, evs]) => evs.length).map(([label, evs]) => {
-      const el = h('div', { class: 'l-chips', role: 'radiogroup', 'aria-label': label }, evs.map((e) => h('button', {
-        class: 'l-chip', role: 'radio', 'aria-checked': 'false',
-        onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); },
-      }, h('span', { class: 'l-chip-n' }, chipName(e)), h('span', { class: 'l-chip-d' }, dateNice(e.date)))));
-      // Pijlen schuiven bijna een hele rij op; aan het begin of eind gaat die pijl uit.
-      const arrow = (dir, name, d) => h('button', { type: 'button', class: 'l-arrow', 'aria-label': `${label}: ${name}`,
-        onclick: () => el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.75), behavior: still() ? 'auto' : 'smooth' }) },
-      svg('svg', { viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true' },
-        svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
-      const prev = arrow(-1, 'vorige doelen', 'M15 5l-7 7 7 7'); const next = arrow(1, 'volgende doelen', 'M9 5l7 7-7 7');
-      const nav = h('span', { class: 'l-arrows' }, prev, next);
-      const ends = () => {
-        const max = el.scrollWidth - el.clientWidth;
-        nav.hidden = max < 4; prev.disabled = el.scrollLeft < 4; next.disabled = el.scrollLeft > max - 4;
-      };
+    .filter(([, evs]) => evs.length).map(([label, evs], n) => {
+      const el = h('div', { class: 'l-row', role: 'group', 'aria-label': label });
+      // Met het toetsenbord: Tab gaat naar je keuze, de pijltjes naar het bord ernaast.
+      el.addEventListener('keydown', (k) => {
+        const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[k.key]; const all = [...signs.values()].map((x) => x.el); const at = all.indexOf(k.target);
+        if (!dir || at < 0) return;
+        k.preventDefault(); const to = all[(at + dir + all.length) % all.length]; to.click(); to.focus({ preventScroll: true });
+      });
+      evs.forEach((e, i) => {
+        const x = goalSign(e, i + n * 5, { role: 'radio', 'aria-checked': 'false', onclick: () => { if (e === ev) return; ev = e; r = e.routes[0]; update(true); } });
+        signs.set(e, x); el.append(x.el);
+      });
+      el.append(ownSign(close(onStart, false)));
+      const prev = arrow(el, -1, `${label}: vorige bordjes`, 'M15 5l-7 7 7 7'); const next = arrow(el, 1, `${label}: volgende bordjes`, 'M9 5l7 7-7 7');
+      // Aan het begin of eind gaat die pijl weg.
+      const ends = () => { prev.disabled = el.scrollLeft < 4; next.disabled = el.scrollLeft > el.scrollWidth - el.clientWidth - 4; };
       el.addEventListener('scroll', ends, { passive: true });
-      // Elke rij heeft een eigen keuze: de Amstel en Enschede staan klaar.
-      const pick = evs.includes(ev) ? ev : evs.find((e) => e.short === 'Enschede') || evs[0];
-      return { label, evs, el, nav, ends, pick };
+      return { evs, el, ends, wrap: h('div', { class: 'l-rowbox' }, el, prev, next) };
     });
-  const chips = h('div', { class: 'l-picks', role: 'group', 'aria-label': 'Kies je tocht of loop' },
-    rows.flatMap((x) => [h('div', { class: 'l-chips-t' }, h('span', {}, x.label), x.nav), x.el]));
+  // Het gekozen bord helemaal in beeld, als het dat niet al is.
+  const reveal = (center) => {
+    const x = rows.find((k) => k.evs.includes(ev)); const el = signs.get(ev)?.el;
+    if (!x || !el?.isConnected) return;
+    const a = el.getBoundingClientRect(); const b = x.el.getBoundingClientRect();
+    if (!center && a.left >= b.left + 16 && a.right <= b.right - 16) return;
+    x.el.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: still() || !shown ? 'auto' : 'smooth' });
+  };
+
   const routes = h('div', { class: 'l-routes', role: 'radiogroup', 'aria-label': 'Afstand' });
   const title = h('h2', { class: 'l-ride' });
   const meta = h('p', { class: 'l-meta' });
-  const stage = h('div', { class: 'l-stage' });
-  const scrub = h('p', { class: 'l-scrub', 'aria-live': 'polite' });
   const sum = h('p', { class: 'l-sum' });
   const peak = h('div', { class: 'l-peak' });
   const count = h('p', { class: 'l-count' });
@@ -398,45 +375,31 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   const slide = h('input', { type: 'range', class: 'l-slide', min: 0, max: 1, step: 1, value: 0, 'aria-label': 'Loop door je schema, dag voor dag' });
   const dayW = h('p', { class: 'l-dw' }); const dayN = h('p', { class: 'l-dn' });
   const nowBox = h('div', { class: 'l-now' }, dayW, dayN);
+  const hint = h('p', { class: 'l-hint' });
   let mt = null; let ride = 0; let touched = false;
   // Het doel dat je ziet, gaat altijd mee naar je plan. Daar kun je het nog wijzigen.
   const startBtn = (cls) => h('button', { class: `l-btn primary ${cls || ''}`, onclick: close(onStart) }, 'Maak mijn schema');
-  const demoBtn = (cls = '') => h('button', { class: `l-btn ghost ${cls}`, onclick: close(onDemo) }, 'Bekijk eerst de demo');
+  const demoBtn = () => h('button', { class: 'l-demo', onclick: close(onDemo) }, 'Bekijk eerst de demo');
 
-  const drawChips = () => {
-    // Donker = het schema hieronder; een rand = de keuze in de andere rij.
-    for (const x of rows) {
-      if (x.evs.includes(ev)) x.pick = ev;
-      x.evs.forEach((e, i) => {
-        const c = x.el.children[i];
-        c.classList.toggle('on', e === ev); c.classList.toggle('picked', e === x.pick && e !== ev);
-        c.setAttribute('aria-checked', String(e === x.pick));
-      });
-      const row = x.el; const on = row.children[x.evs.indexOf(x.pick)];
-      if (!on?.isConnected) continue;
-      // De rij blijft staan waar hij staat; alleen een doel dat half buiten beeld valt schuift erin.
-      const a = on.getBoundingClientRect(); const b = row.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(row).paddingLeft) || 20;
-      const by = a.left < b.left + pad ? a.left - b.left - pad : a.right > b.right - pad ? a.right - b.right + pad : 0;
-      if (Math.abs(by) > 1) row.scrollBy({ left: by, behavior: still() || !shown ? 'auto' : 'smooth' });
+  // ---- de balk onderaan: je keuze, en de startknop altijd bij je duim
+  const goN = h('b', {}); const goA = h('span', { class: 'l-go-a' }); const goB = h('span', { class: 'l-go-b' });
+  const goS = h('span', { class: 'sr' }, 'Bekijk het schema');
+  const goT = h('button', { type: 'button', class: 'l-go-t', onclick: () => (go.classList.contains('up') ? page : planBox).scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }) },
+      goN, h('span', { class: 'l-go-x' }, goA, goB, goS),
+      svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' },
+        svg('path', { d: 'M12 4v15M5 12l7 7 7-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+  const go = h('div', { class: 'l-go' }, goT, startBtn());
+
+  const drawPicks = () => {
+    for (const [e, x] of signs) {
+      x.el.classList.toggle('on', e === ev); x.el.setAttribute('aria-checked', String(e === ev)); x.el.tabIndex = e === ev ? 0 : -1;
+      x.setKm((e === ev ? r : e.routes[0]).km);
     }
     for (const x of rows) x.ends();
-    routes.replaceChildren(...(ev.routes.length > 1 ? ev.routes.map((x) => h('button', {
+    routes.replaceChildren(...ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
       onclick: () => { if (x === r) return; r = x; update(true); },
-    }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)) : []));
-    routes.hidden = ev.routes.length < 2;
-    // De afstanden horen bij je keuze: direct onder die rij.
-    const mine = rows.find((x) => x.evs.includes(ev))?.el;
-    if (mine && mine.nextElementSibling !== routes) mine.after(routes);
-  };
-
-  const draw = (animate) => {
-    const c = climb(plan, ev, stage);
-    stage.replaceChildren(c.root);
-    scrubber(c, plan, scrub, ev.sport === 'Run');
-    if (animate && !still()) {
-      stage.classList.remove('go'); void stage.offsetWidth; stage.classList.add('go');
-    }
+    }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)));
   };
 
   // Dag i van het schema: jij op de berg, het aantal dagen tot je doel en wat je die dag doet.
@@ -477,10 +440,12 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   peak.addEventListener('pointermove', (e) => { if (down) drag(e); });
   for (const k of ['pointerup', 'pointercancel']) peak.addEventListener(k, () => { down = false; });
 
-  const hint = h('p', { class: 'l-hint' });
-  // De berg bovenaan, met hoe lang het nog duurt en waar je die dag staat.
+  // De berg staat op een telefoon onder de bordjes. De rit speelt zich af zodra je hem ziet, één keer per keuze.
+  let inView = false; let waiting = false;
+  const ridePeak = () => { if (!waiting || !inView || !shown) return; waiting = false; play(touched ? 1100 : 2200); };
+
   const drawPeak = () => {
-    cancelAnimationFrame(ride);
+    cancelAnimationFrame(ride); nowBox.classList.remove('going');
     mt = drawMountain({ t: localToday(), plan, s: settingsFor(ev, r) });
     peak.replaceChildren(mt.svg, slide);
     hint.textContent = `Sleep over het profiel en bekijk elke dag van dit schema.${mt.hours ? ' De cijfers zijn je trainingsuren per week.' : ''}`;
@@ -495,7 +460,10 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
 
   const update = (animate) => {
     plan = planFor(ev, r);
-    drawChips(); drawPeak(); if (animate) play(shown && touched ? 1100 : 2600);
+    drawPicks(); drawPeak();
+    const days = daysBetween(localToday(), ev.date);
+    goN.textContent = String(days); goA.textContent = `${days === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`;
+    goB.textContent = `${plan.length} weken trainen, ${nl(r.km)} km`;
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${nl(r.km)} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
@@ -505,18 +473,16 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.min, 0) / nTrain;
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
     sum.textContent = `${plan.length} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week ${ev.sport === 'Run' ? 'lopen en rustig fietsen' : 'op de fiets'}, in de zwaarste week ${halfHours(hard)}.`;
-
-    scrub.textContent = '';
-    draw(animate);
+    waiting = true;
+    if (!animate) return;
+    reveal(false); ridePeak();
   };
 
   let rz = 0;
-  const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { draw(false); for (const x of rows) x.ends(); }); };
+  const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { for (const x of rows) x.ends(); }); };
   addEventListener('resize', onResize);
 
-  // ---- voorbeeldtraining
-  const sample = list.length ? sampleWorkout(ev, r) : null;
-  const wo = sample?.w;
+  const sample = list.length ? sampleWorkout(ev, r) : null; // voor "Geen goede dag?"
 
   // Het peloton: kudo's uit kudos.txt in de repo ("naam, doel" per regel) als rolodex.
   // Zonder namen blijft het blok weg. Alleen textContent, dus een naam kan geen HTML zijn.
@@ -529,96 +495,89 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     h('p', { class: 'l-kudos-s' }, 'Wie met Bergop naar de top trainde.'),
     rolo.el,
     kform);
-  fetch('kudos.txt', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')).then((txt) => {
+  fetch('kudos.txt', { cache: 'no-cache' }).then((x) => (x.ok ? x.text() : '')).then((txt) => {
     const seen = new Set();
-    const list = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    const names = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
       .map((l) => { const [n, ...g] = l.split(','); return { name: n.trim().slice(0, 30), goal: g.join(',').trim().slice(0, 40) }; })
       .filter((k) => k.name && !seen.has(k.name.toLowerCase()) && seen.add(k.name.toLowerCase()));
-    if (!list.length) return;
-    rolo.set(list);
+    if (!names.length) return;
+    rolo.set(names);
     kudos.hidden = false;
   }).catch(() => {});
 
+  const planBox = h('section', { class: 'l-plan', 'aria-label': 'Het schema voor dit doel' },
+    h('div', { class: 'l-plan-h' }, title, meta),
+    peak,
+    h('div', { class: 'l-day-t' }, count, nowBox, hint),
+    h('div', { class: 'l-plan-t' },
+      h('div', { class: 'l-goal' }, when, basis),
+      h('div', {},
+        sum,
+        h('p', { class: 'l-note' }, 'Dit is het echte schema voor dit doel, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.'),
+        demoBtn())));
+  const last = h('section', { class: 'l-close' },
+    h('h2', { class: 'l-h1' }, 'Op naar de top.'),
+    h('div', { class: 'l-cta' }, startBtn('big')), demoBtn());
+
   const page = h('div', { id: 'landing', class: 'landing' },
     h('div', { class: 'l-top' },
-    h('header', { class: 'l-bar' },
-      h('span', { class: 'l-logo' }, mark(), 'Bergop'),
-      h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen')),
-    h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
-    h('section', { class: 'l-intro' },
+      h('header', { class: 'l-bar' },
+        h('span', { class: 'l-logo' }, mark(), 'Bergop'),
+        h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen')),
+      h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
         h('h1', { class: 'l-h1' }, 'Bergop naar je eigen top.'),
-        // Dezelfde afzender als onderaan de app, met het bergje.
-        h('p', { class: 'l-by' },
-          svg('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
-            svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
-          'Gemaakt door Ketje, samen met Claude'),
-        h('p', { class: 'l-lead' }, 'Een berg op de fiets of je eerste (halve) marathon: jij kiest, wij maken het plan. ', h('strong', {}, 'En dat plan beweegt met je mee.'), ' Gratis.')),
-      h('div', { class: 'l-day' }, peak,
-        h('div', { class: 'l-day-t' }, count, nowBox,
-          hint)),
-      chips,
-      h('div', { class: 'l-cta l-cta-top' }, startBtn(), demoBtn()))),
+        h('p', { class: 'l-lead' }, 'Kies je bordje. Je krijgt een gratis trainingsplan dat met je meebeweegt.')),
+      h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.map((x) => x.wrap)),
+      routes),
 
-    h('section', { class: 'l-hero' },
-      h('div', { class: 'l-goal' }, when, basis),
-      h('div', { class: 'l-sheet' },
-        h('div', { class: 'l-sheet-h' }, title, meta),
-        stage, scrub, sum,
-        h('p', { class: 'l-note' }, 'Dit is het echte schema voor dit doel, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.')),
-      h('div', { class: 'l-cta' }, startBtn(), demoBtn())),
-
-    h('section', { class: 'l-photo l-mist' },
-      photo('mist', 'Een renner alleen op een natte weg in de mist'),
-      h('div', { class: 'l-photo-t' },
-        h('h2', { class: 'l-h2' }, 'Half zeven, mist. Je weet precies wat je gaat doen.'))),
-    h('section', { class: 'l-band' },
-      h('div', { class: 'l-copy' },
-        h('p', {}, 'Elke dag zegt Bergop welke training er staat, hoe zwaar hij is en waarom je hem doet. Via intervals.icu, een gratis dienst, komt hij ook op je Garmin, op je Wahoo of in MyWhoosh.'),
-        h('p', {}, 'In een drukke week worden je trainingen korter en rijd je binnen. Rijd je onderweg een toertocht, dan groeit je lange rit daar naartoe.')),
-      wo ? h('figure', { class: 'l-today' },
-        h('figcaption', {}, h('span', { class: 'l-today-d' }, cap(dayLong(sample.date))), h('span', { class: 'l-tag' }, 'Voorbeeld')),
-        h('p', { class: 'l-today-n' }, plain(wo)),
-        h('p', { class: 'l-today-m' }, `${fmtHours(wo.minutes)} op de trainer`),
-        profileChart(wo.blocks),) : null),
+    planBox,
 
     h('section', { class: 'l-photo l-afloop' },
       photo('afloop', 'Een renner zit uitgeput naast zijn fiets'),
       h('div', { class: 'l-photo-t' },
         h('h2', { class: 'l-h2' }, 'Kapot of geblesseerd? Het plan schakelt terug.'))),
-    h('section', { class: 'l-band dark' },
+    h('section', { class: 'l-band' },
       h('div', { class: 'l-copy' },
         h('p', {}, 'Draag je een horloge, dan ziet Bergop hoe je sliep en of je hersteld bent. Is het te veel, dan wordt de intervaltraining een rustige rit, of een rustdag.'),
-        h('p', {}, 'Heb je een blessure, aan je rug of je knie bijvoorbeeld, dan vraagt de app elke dag hoe het gaat. Zeurt het, dan fiets je die dag rustig. Gaat het slecht, dan blijft de fiets staan en doe je hooguit oefeningen op de mat.'),
+        h('p', {}, 'Heb je een blessure, dan vraagt de app elke dag hoe het gaat. Zeurt het, dan doe je rustig aan. Gaat het slecht, dan blijft de fiets staan.'),
         h('p', { class: 'l-fine' }, 'Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.')),
       sample ? tryOut(sample) : null),
 
-    h('section', { class: 'l-photo l-stelvio' },
-      photo('stelvio', 'De haarspeldbochten van de Stelviopas van bovenaf'),
-      h('div', { class: 'l-photo-t' }, h('h2', { class: 'l-h2' }, 'Zo begin je.'))),
     h('section', { class: 'l-band l-steps-b' },
+      h('h2', { class: 'l-h2' }, 'Zo begin je.'),
       h('ol', { class: 'l-steps' },
-        h('li', {}, h('b', {}, 'Kies je tocht of loop'), h('span', {}, 'Uit de lijst, of vul je eigen doel in.')),
+        h('li', {}, h('b', {}, 'Kies je tocht of loop'), h('span', {}, 'Uit de bordjes, of vul je eigen doel in.')),
         h('li', {}, h('b', {}, 'Bekijk je plan'), h('span', {}, 'Zeg hoeveel tijd je hebt en je ziet meteen je weken en je eerste training. Zonder account.')),
-        h('li', {}, h('b', {}, 'Koppel je horloge'), h('span', {}, 'Mag later. Dan staan je trainingen op je Garmin of Wahoo, en kijkt de coach elke week terug.'))),
+        h('li', {}, h('b', {}, 'Koppel je horloge'), h('span', {}, 'Mag later. Via intervals.icu, een gratis dienst, staan je trainingen op je Garmin of Wahoo of in MyWhoosh, en kijkt de coach elke week terug.'))),
       h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je gegevens staan alleen in je browser en in je eigen intervals.icu.')),
 
     kudos,
-
-    h('section', { class: 'l-close' },
-      h('h2', { class: 'l-h1' }, 'Op naar de top.'),
-      h('div', { class: 'l-cta' }, startBtn('big'), demoBtn('big'))),
+    last,
 
     h('footer', { class: 'l-foot' },
+      // Dezelfde afzender als onderaan de app, met het bergje.
+      h('p', { class: 'l-by' },
+        svg('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
+          svg('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
+        'Gemaakt door Ketje, samen met Claude'),
       h('p', {}, h('a', { href: 'privacy.html' }, 'Privacy')),
       h('p', { id: 'l-vnr' }, versionLabel()),
-      h('p', { class: 'l-credit' }, "Foto's: Angel Santos, Luca J, Anton Savinov en jean wimmerlin, via Unsplash.")));
+      h('p', { class: 'l-credit' }, "Foto's: Angel Santos, Luca J, Anton Savinov en jean wimmerlin, via Unsplash.")),
+    go);
 
   document.body.append(page);
-  // Tekenen zodra het openingsscherm weg is, anders speelt de klim zich onzichtbaar af.
-  stage.classList.add('wait');
   update(false);
-  ready.then(() => { shown = true; stage.classList.remove('wait'); update(true); });
+  reveal(true);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { inView = e.isIntersecting; ridePeak(); }, { threshold: 0.6 }).observe(peak);
+    // Zijn de bordjes uit beeld, dan brengt de balk je er weer heen.
+    new IntersectionObserver(([e]) => { go.classList.toggle('up', !e.isIntersecting); goS.textContent = e.isIntersecting ? 'Bekijk het schema' : 'Terug naar de bordjes'; }).observe(rows[0].wrap.parentElement);
+    // Onderaan staat de startknop groot op de pagina zelf; dan mag de balk weg.
+    new IntersectionObserver(([e]) => { go.classList.toggle('off', e.isIntersecting || e.boundingClientRect.top < 0); }, { threshold: 0.35 }).observe(last);
+  }
+  // Pas na het openingsscherm, anders speelt de rit zich onzichtbaar af.
+  ready.then(() => { shown = true; page.classList.add('ready'); ridePeak(); });
   return page;
 }
 

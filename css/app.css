@@ -345,7 +345,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 
 /* ------------------------------------------------------------ hero: de klim naar de Horn */
 /* Een bladzijde uit een routeboek: gewoon papier, zwarte inkt en alleen kleur in het profiel. */
-.hero, .l-top {
+.hero, .l-plan {
   --p-paper: var(--paper); --p-ink: var(--granite); --p-mute: var(--slate); --p-accent: var(--larch); --p-ok: var(--ok);
   --p-line: var(--rule); --p-tile: var(--firn);
 }
