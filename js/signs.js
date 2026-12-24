@@ -7,6 +7,7 @@
 
 import { h, s as svg } from './ui.js';
 import { dateNice } from './dates.js';
+import { B } from './brand.js';
 
 const SIGNS = {
   Montferland: { look: 'groen', top: 'Montferland Halve Marathon', small: true, big: ["'s-Heeren-", 'berg'] },
@@ -51,7 +52,7 @@ const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'ari
   svg('g', { transform: 'translate(228 23) rotate(9)' },
     el('rect', { x: -23, y: -10, width: 46, height: 20, rx: 3, fill: '#f0b323', stroke: '#111', 'stroke-width': 1.2 }), el('text', { y: 5.2, 'font-size': 15, fill: '#111' }, 'N590')),
   svg('g', { transform: 'translate(30 31)' },
-    el('circle', { r: 16, fill: '#f3c31b', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: 'M-12 6L-4-7l5 7 3-4 8 10z', fill: '#1f2a2c' })),
+    el('circle', { r: 16, fill: '#f3c31b', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: B, 'fill-rule': 'evenodd', fill: '#1f2a2c', transform: 'translate(-6.6 -10) scale(.167)' })),
   svg('g', { transform: 'translate(214 141) scale(.93)' },
     el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-14 14.5H14V5Z', fill: '#111' }), el('text', { y: 4.5, 'font-size': 9.5, fill: '#111' }, '12%')),
   // Eén sticker, scheef geplakt: links een getapt biertje, rechts de Needse Bergrenners.

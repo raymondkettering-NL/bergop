@@ -16,6 +16,7 @@ import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit,
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
+import { wordmark } from './brand.js';
 import { installBar } from './install.js';
 import { goalInfo, drawMountain } from './mountain.js';
 
@@ -827,7 +828,7 @@ function render() {
   // De lange titel uit index.html is voor Google en wie de site voor het eerst ziet;
   // wie een eigen plan heeft, ziet gewoon "Bergop" in het tabblad.
   if (hasLink() || (state.wizardDone && hasGoal() && !state.settings.example)) document.title = 'Bergop';
-  $main.dataset.tab = tab; $nav.dataset.brand = 'Bergop'; // voor de laptopindeling
+  $main.dataset.tab = tab; if (!$nav.querySelector('.brand')) $nav.prepend(wordmark()); // zichtbaar in de laptopindeling
   for (const b of $nav.querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.tab === tab);
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1724,11 +1725,6 @@ function midShort(name) {
 }
 
 // Het logo: de berg van het app-icoon.
-const logo = () => svgEl('svg', { viewBox: '56 148 400 272', class: 'logo', 'aria-hidden': 'true' },
-  svgEl('path', { class: 'logo-m', d: 'M56 400L196 196L262 290L330 150L456 400Z' }),
-  svgEl('path', { class: 'logo-s', d: 'M330 150L366 224L338 212L316 238L298 214ZM196 196L222 234L204 228L190 244L176 226Z' }),
-  svgEl('rect', { class: 'logo-g', x: 56, y: 400, width: 400, height: 18, rx: 9 }));
-
 // Direct onder de coach: wat je vandaag doet, in één regel. Tik en je gaat naar de training.
 function todayLine(t, { day, proposal }) {
   const sess = day && !otherPlan() ? materialize(day) : [];
@@ -1815,7 +1811,7 @@ function hero(t, ctx) {
   }
 
   return h('header', { class: 'hero' },
-    h('p', { class: 'hero-brand' }, logo(), 'Bergop'),
+    h('p', { class: 'hero-brand' }, wordmark()),
     h('div', { class: 'hero-top' },
       h('h1', { class: 'hero-date' }, greeting(clockHour(), callName())),
       h('p', { class: 'hero-where' }, cap(`${dayLong(t)} ${dateNice(t)}`))),

@@ -13,6 +13,7 @@ import { drawMountain } from './mountain.js';
 import { dayPlan } from './dayplan.js';
 import { courseFor } from './courses.js';
 import { goalSign, ownSign } from './signs.js';
+import { wordmark, brandB } from './brand.js';
 
 const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t), 7));
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -253,11 +254,6 @@ function kudoForm() {
       h('label', { class: 'l-kfield', for: 'k-goal' }, h('span', {}, 'Je doel'), goal)),
     trap, goals, btn, msg,
     h('p', { class: 'l-kudos-s small' }, 'Je naam en doel komen op deze openbare pagina, na een korte controle.'));
-}
-
-function mark() {
-  return svg('svg', { viewBox: '0 0 24 24', class: 'l-mark', 'aria-hidden': 'true' },
-    svg('path', { d: 'M2 20l6-10 4 6 3-4 7 8z' }));
 }
 
 // Voorbeeld uit het schema zelf: de eerste kwaliteitstraining binnen in de opbouwfase.
@@ -565,12 +561,12 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   const page = h('div', { id: 'landing', class: 'landing' },
     h('div', { class: 'l-top' },
       h('header', { class: 'l-bar' },
-        h('span', { class: 'l-logo' }, mark(), 'Bergop'),
+        h('span', { class: 'l-logo' }, wordmark()),
         h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen')),
       h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
-        h('h1', { class: 'l-h1' }, h('span', {}, 'Bergop'), ' naar je eigen top.'),
-        h('p', { class: 'l-lead' }, 'Kies je bordje en krijg een gratis trainingsplan', h('span', {}, ' dat met je meebeweegt'), '.')),
+        h('h1', { class: 'l-h1' }, 'Zet je conditie ', wordmark()),
+        h('p', { class: 'l-lead' }, h('span', {}, 'Fietsen of hardlopen: '), 'kies je bordje en train naar je eigen top.')),
       h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap]))),
 
     planBox,
@@ -653,7 +649,7 @@ export function splash({ first = false } = {}) {
   } catch { /* privémodus */ }
   splashSeen();
   const quick = still();
-  const word = h('p', { class: 'sp-word', 'aria-hidden': 'true' }, ...'BERGOP'.split('').map((c, i) => h('span', { class: `sp-c c${i}` }, c)));
+  const word = h('p', { class: 'sp-word', 'aria-hidden': 'true' }, ...[brandB(), ...'ergop'].map((c, i) => h('span', { class: `sp-c c${i}` }, c)));
   const el = h('div', { id: 'splash', class: `splash${first ? ' first' : ''}`, role: 'button', tabindex: '0', 'aria-label': 'Bergop. Doorgaan' },
     signWall(),
     h('div', { class: 'sp-t' }, word, h('p', { class: 'sp-sub' }, 'Je eigen coach, naar je eigen top.')));

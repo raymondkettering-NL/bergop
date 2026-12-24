@@ -540,12 +540,15 @@ button.mid-top { cursor: pointer; }
 .mid-del { color: var(--bad); }
 .mid-add { margin-top: 10px; width: 100%; }
 
+/* Het logo als eerste letter van Bergop (js/brand.js). Schaalt mee met de tekst eromheen. */
+.brand { white-space: nowrap; }
+.brand-b { display: inline-block; height: .7em; width: auto; margin-right: .035em; vertical-align: baseline; fill: currentColor; }
+.l-logo .brand-b { fill: #f3c31b; }
+@media (prefers-color-scheme: dark) { .hero-brand .brand-b, nav > .brand .brand-b { fill: #f3c31b; } }
+nav > .brand { display: none; }
+
 /* de naam van de app, klein bovenaan het voorblad */
-.hero-brand { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font: 700 25px/1 var(--num); letter-spacing: 0.3px; color: var(--p-ink); }
-.logo { width: 38px; height: auto; flex: none; }
-.logo-m { fill: #f0a24a; }
-.logo-s { fill: #f4f6f7; }
-.logo-g { fill: #5fb36b; }
+.hero-brand { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font: 900 34px/1 "Sofia Sans Extra Condensed", var(--num); letter-spacing: -.012em; color: var(--p-ink); }
 
 /* ------------------------------------------------------------ uitleg en wizard */
 .sec-h { display: flex; align-items: center; gap: 6px; }
@@ -675,7 +678,7 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
     top: 0; right: auto; width: 232px; flex-direction: column; justify-content: flex-start; gap: 2px;
     border-top: 0; border-right: 1px solid var(--rule); padding: 28px 14px;
   }
-  nav::before { content: attr(data-brand); font: 700 22px/1.2 var(--num); color: var(--granite); padding: 0 12px 24px; }
+  nav > .brand { display: block; font: 900 32px/1.1 "Sofia Sans Extra Condensed", var(--num); letter-spacing: -.012em; color: var(--granite); padding: 0 12px 24px; }
   nav button {
     flex: none; max-width: none; flex-direction: row; justify-content: flex-start; gap: 12px;
     font-size: 15px; padding: 10px 12px; border-radius: 10px;
