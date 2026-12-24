@@ -48,13 +48,40 @@ async function afterFailedLogin() {
 }
 const loginError = await afterFailedLogin();
 
+// Het openingsscherm in de echte app: bij openen, herladen en terugkomen van de achtergrond.
+async function openings() {
+  const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
+  localStorage.clear(); sessionStorage.clear();
+  localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000 } }));
+  const f = document.createElement('iframe');
+  const wait = (go) => new Promise((r) => { f.onload = () => setTimeout(r, 200); go(); });
+  const seen = () => !!f.contentDocument.getElementById('splash');
+  const res = {};
+  await wait(() => { f.src = '../index.html'; document.body.append(f); }); res.open = seen();
+  await wait(() => { f.src = '../index.html?weer'; }); res.again = seen();
+  await wait(() => f.contentWindow.location.reload()); res.reload = seen();
+  await wait(() => { f.src = '../index.html?p#terug'; }); res.privacy = seen();
+  const back = (min) => { // weg, en na zoveel minuten terug
+    const d = f.contentDocument; let now = 'hidden';
+    Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => now });
+    d.dispatchEvent(new Event('visibilitychange'));
+    localStorage.setItem('bergop.splashAt', String(Number(localStorage.getItem('bergop.splashAt')) - min * 60e3));
+    now = 'visible'; d.dispatchEvent(new Event('visibilitychange'));
+    return seen();
+  };
+  res.back20 = back(20); res.back61 = back(61);
+  f.remove(); [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
+  return res;
+}
+const splashes = await openings();
+
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
 async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
   localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
-  localStorage.setItem('bergop.splashAt', String(Date.now())); sessionStorage.setItem('bergop.splash', '1');
+  sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
   const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
   let p = loaded(); document.body.append(f); await p;
@@ -1417,6 +1444,9 @@ t('laden: elk script staat vooraf klaar en in de bewaarde versie', () => {
   eq(pre.join(), shell.join());
 });
 
+t('openingsscherm: elke keer bij openen, na de achtergrond pas na een uur, niet bij herladen', () => {
+  eq(JSON.stringify(splashes), JSON.stringify({ open: true, again: true, reload: false, privacy: false, back20: false, back61: true }));
+});
 t('openingsscherm: na een mislukte login komt het niet alsnog over de melding heen', () => {
   eq(loginError.first, 'melding zonder openingsscherm'); eq(loginError.reload, 'geen openingsscherm');
 });

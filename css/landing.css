@@ -54,15 +54,17 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
 /* De kop is donker, met Bergop in het geel van de klimborden. Dat geel komt terug op de knop, in de balk en in het logo. */
 .l-top { background: var(--granite); color: #fff; }
 .l-top .l-version, .l-top .l-skip { color: #e3e9e6; }
-.l-top .l-skip:focus-visible { outline-color: var(--geel); }
+.l-top :is(.l-skip, .l-own):focus-visible { outline-color: var(--geel); }
 .l-wall { background: var(--wall); color: var(--granite); padding: 6px 0 26px; }
 .l-head { max-width: 1160px; margin: 0 auto; padding: 8px 20px 0; }
 .l-h1 { font-weight: 900; font-size: clamp(56px, 17vw, 184px); line-height: .84; letter-spacing: -.012em; margin: 0; }
 .l-head .l-h1 { line-height: 1.02; text-wrap: wrap; } /* lucht tussen de staart van de g en de punt van de i; op de telefoon staat Bergop op zijn eigen regel */
 .l-head .brand { color: var(--geel); }
 .landing :is(h1, h2) { text-wrap: balance; }
-.l-lead { font-size: 17px; line-height: 1.4; margin: 12px 0 14px; max-width: 60ch; }
-@media (max-width: 500px) and (max-height: 720px) { .l-head { padding-top: 0; } .l-head .l-h1 { font-size: 12.5vw; } .l-lead { margin: 7px 0 2px; font-size: 16px; } .l-lead span { display: none; } .l-lead::first-letter { text-transform: uppercase; } .l-row { padding: 8px 20px 11px; } }
+.l-lead { font-size: 17px; line-height: 1.4; margin: 12px 0 14px; max-width: 80ch; }
+.l-own { padding: 6px 0; margin: -6px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--geel); text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; }
+.l-own:hover { color: var(--geel); }
+@media (max-width: 500px) and (max-height: 720px) { .l-head { padding-top: 0; } .l-head .l-h1 { font-size: 12.5vw; } .l-lead { margin: 7px 0 2px; font-size: 16px; } .l-row { padding: 8px 20px 11px; } }
 .l-row-t { max-width: 1160px; margin: 12px auto -3px; padding: 0 20px; font: 900 34px/.9 var(--disp); }
 .l-rowbox { position: relative; }
 .l-row { display: flex; gap: 13px; overflow-x: auto; scrollbar-width: none; padding: 9px 20px 13px; overscroll-behavior-x: contain; }
@@ -74,7 +76,7 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
   font: 600 16px var(--text); cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 500px) { .l-route { padding: 6px 10px; } }
 .l-route.on { background: var(--granite); border-color: var(--granite); color: #fff; }
-.landing :is(.l-route, .l-arrow, .l-btn, .l-demo, .l-skip):focus-visible { outline: 3px solid var(--larch); outline-offset: 2px; }
+.landing :is(.l-own, .l-route, .l-arrow, .l-btn, .l-demo, .l-skip):focus-visible { outline: 3px solid var(--larch); outline-offset: 2px; }
 
 .sg { --a: #fff; --i: #111; --r: #111; position: relative; flex: none; height: var(--h); width: calc(var(--h) * .68); padding: 0; border: 0; border-radius: 9px;
   background: var(--a); color: var(--i); font: 700 14px/1 var(--bord); text-align: center; cursor: pointer; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent;

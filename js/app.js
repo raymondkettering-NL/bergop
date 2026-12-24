@@ -889,7 +889,7 @@ function dropExample() {
 // Terug naar de landingspagina, zonder nog een keer het openingsscherm.
 function toLanding() {
   try { sessionStorage.removeItem('bergop.landed'); } catch { /* privémodus */ }
-  splashSeen(); leaving = true;
+  splashSeen(true); leaving = true;
   location.href = location.pathname;
 }
 
@@ -4200,7 +4200,7 @@ function openWizard() {
     wiz = { step: 0, keep: goalOf(state.settings) }; renderWizard(); // er is al een plan: alleen nalopen
   } else startSetup(state.setup?.step || 0);
 }
-function startSetup(step) { state.setup = { step: Math.min(step, WIZ.length - 1) }; save(); wiz = { step: state.setup.step }; render(); }
+function startSetup(step, own = false) { state.setup = { step: Math.min(step, WIZ.length - 1) }; save(); wiz = { step: state.setup.step, own }; render(); }
 
 function closeWizard() {
   if (wiz?.keep && !hasGoal()) { Object.assign(state.settings, wiz.keep); wiz = null; settingsChanged(); }
@@ -4275,7 +4275,8 @@ $nav.addEventListener('click', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') { splashSeen(); return; }
+  if (!document.querySelector('dialog[open]')) splash({ back: true }); // alleen als je een uur weg was
   lookVersion();
   if (data.loadedAt && Date.now() - data.loadedAt > 10 * 60e3) loadData(); else checkWeight();
 });
@@ -4337,11 +4338,11 @@ function startFromLanding(ev, r) {
       eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
       summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
     });
-  }
+  } else if (EVENTS.some((x) => x.name === s.eventName)) clearGoal(s); // zelf een doel maken: de velden staan meteen open
   settingsChanged();
   tab = 'vandaag'; render();
   if (wasDemo) loadData();
-  startSetup(0);
+  startSetup(0, !ev);
 }
 if (firstVisit) {
   const shown = splash({ first: true });
@@ -4351,7 +4352,7 @@ if (firstVisit) {
     onDemo: leaveLanding((ev, r) => { useExample(ev, r); tab = 'vandaag'; render(); toast('Demo staat aan, met verzonnen ritten'); }),
     onLogin: leaveLanding(openLink),
   });
-} else if (returning) splashSeen(); // terug van het inloggen: geen openingsscherm, ook straks niet
-else splash(); // wie al bezig is: één keer per sessie kort
+} else if (returning) splashSeen(); // terug van het inloggen: geen openingsscherm
+else splash(); // wie al bezig is: kort
 document.body.classList.remove('boot'); // vanaf hier staat er iets echts
 lookVersion();

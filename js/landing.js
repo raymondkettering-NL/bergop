@@ -566,7 +566,8 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
         h('h1', { class: 'l-h1' }, 'Met je conditie ', wordmark()),
-        h('p', { class: 'l-lead' }, h('span', {}, 'Fietsen of hardlopen: '), 'kies je bordje en train naar je eigen top.')),
+        h('p', { class: 'l-lead' }, 'Kies je bordje (je doel) of ',
+          h('button', { type: 'button', class: 'l-own', onclick: close(onStart, false) }, 'maak er zelf een aan'), ' en train naar je eigen top.')),
       h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap]))),
 
     planBox,
@@ -623,15 +624,23 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
 // ---------------------------------------------------------------- openingsscherm
 
 // Kort en krachtig: een muur van klimborden en het woord BERGOP. Tik om door te gaan.
-// first = eerste bezoek (iets langer); daarna hooguit één keer per sessie, kort.
-// Herlaadt de app zichzelf voor een nieuwe versie, dan komt het scherm niet meteen nog een keer.
-// Het openingsscherm telt als gezien, ook als het bewust is overgeslagen (bijvoorbeeld bij
-// terugkomst van het inloggen). Anders komt het bij de volgende herlaadbeurt alsnog, over een melding heen.
-export function splashSeen() {
+// first = eerste bezoek (iets langer). Je ziet het elke keer als je Bergop opent. Stond hij nog open op de
+// achtergrond, dan pas weer na een uur. Herlaadt de app zichzelf (nieuwe versie), dan komt het niet nog een keer.
+const AWAY = 3600e3;
+// Onthoudt wanneer je hier voor het laatst was. skip = de volgende keer laden is geen openen, maar terug naar het begin.
+export function splashSeen(skip = false) {
   try {
-    sessionStorage.setItem('bergop.splash', '1');
     localStorage.setItem('bergop.splashAt', String(Date.now()));
+    if (skip) sessionStorage.setItem('bergop.splashSkip', '1');
   } catch { /* privémodus */ }
+}
+function splashDue(back) {
+  let opened = !back && (performance.getEntriesByType('navigation')[0]?.type || 'navigate') === 'navigate';
+  if (location.hash === '#terug') { opened = false; history.replaceState(null, '', location.pathname + location.search); } // van de privacypagina
+  try {
+    if (!back && sessionStorage.getItem('bergop.splashSkip')) { sessionStorage.removeItem('bergop.splashSkip'); return false; }
+    return opened || Math.abs(Date.now() - Number(localStorage.getItem('bergop.splashAt') || 0)) > AWAY;
+  } catch { return opened; /* privémodus */ }
 }
 
 // Alle borden door elkaar, in rijen die om en om naar links en rechts schuiven. Alleen om te kijken.
@@ -642,11 +651,9 @@ function signWall() {
   return h('div', { class: 'sp-wall', inert: '', 'aria-hidden': 'true' }, row(rides, 1, 0), row(runs, 0, 1), row(rides, 8, 2), row(runs, 4, 3));
 }
 
-export function splash({ first = false } = {}) {
-  try {
-    const justSeen = Math.abs(Date.now() - Number(localStorage.getItem('bergop.splashAt') || 0)) < 60e3;
-    if (justSeen || (!first && sessionStorage.getItem('bergop.splash'))) return Promise.resolve();
-  } catch { /* privémodus */ }
+// back = de app kwam terug van de achtergrond.
+export function splash({ first = false, back = false } = {}) {
+  if (document.getElementById('splash') || !splashDue(back)) return Promise.resolve();
   splashSeen();
   const quick = still();
   const word = h('p', { class: 'sp-word', 'aria-hidden': 'true' }, ...[brandB(), ...'ergop'].map((c, i) => h('span', { class: `sp-c c${i}` }, c)));
