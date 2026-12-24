@@ -11,7 +11,9 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Drukke weken (korter, binnen op de trainer) kun je om de week laten terugkomen of per week zelf aanwijzen. De tijd per dag stel je zelf in.
 
-**De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (krachtrondje en matoefeningen). In de eerste gewone week van basis, opbouw en specifiek een FTP-test, en een extra als er meer dan 10 weken tussen twee tests zitten. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
+**De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (krachtrondje en matoefeningen). In de eerste gewone week van basis, opbouw en specifiek een FTP-test, en een extra als er meer dan 10 weken tussen twee tests zitten. Een test vervalt als een rit van de laatste vier weken (minstens 8 minuten voluit) je FTP al bevestigt. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
+
+**De methode.** Basis en opbouw zijn piramidaal: veel rustig, een deel rond je drempel. In de laatste weken voor je doel wordt het gepolariseerd (minder rond je drempel, meer erboven) als je dat aankunt; [die volgorde werkte het best](https://pubmed.ncbi.nlm.nih.gov/34792817/) in een onderzoek met 60 goed getrainde lopers. Je kunt het aan als je in 9 van de laatste 12 weken minstens twee keer trainde, geen blessure hebt die opspeelt, en je lichaam het bijhoudt: herstel (HRV of rusthartslag, slaap, vorm), hoe trainingen voelden, watt per hartslag tegenover je eigen gewone waarde en hoe ver je hartslag op lange ritten wegloopt. Nooit op één getal, en wat onbekend is telt niet mee. De grenzen zijn vuistregels, geen uitkomst van onderzoek. Elke week kijkt de app opnieuw. Klimblokken in de lange rit staan aan het eind, op vermoeide benen.
 
 **Elke ochtend.** Je geeft aan hoe je rug is: goed, matig of slecht. Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
 
@@ -20,6 +22,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 | Uitstraling, krachtverlies of doof gevoel in het zadelgebied | Niet trainen; hulp zoeken (zadelgebied: direct naar de SEH) |
 | Rug slecht | Geen rit, hooguit matoefeningen |
 | Rug matig | Intervallen worden rustige Z2, gym wordt matoefeningen |
+| In het hardere blok: drie rustige trainingen op rij meer dan 5% minder watt per hartslag | De zware training van vandaag wordt rustig |
 | HRV 15% onder je gemiddelde, minder dan 6 uur slaap, of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
 
 Jij beslist: **Pas toe** of **Toch zoals gepland**.

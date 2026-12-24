@@ -216,8 +216,8 @@ const LIB = {
   vo2(spec) {
     const lvl = spec.lvl || 0;
     return intervalSession(spec, {
-      title: 'VO2max', name: 'VO2max', work: 3, rest: 3, pWork: 110, pRest: 50, nMax: lvl >= 2 ? 6 : 5,
-      note: 'Blijf zitten, ook als het zwaar wordt.',
+      title: 'VO2max', name: 'VO2max', work: lvl >= 2 ? 4 : 3, rest: 3, pWork: lvl >= 2 ? 108 : 110, pRest: 50, nMax: lvl === 1 ? 6 : 5,
+      note: 'Blijf zitten, ook als het zwaar wordt. Zakt je vermogen ver weg, stop dan na dat blok: beter vier goede dan zes halve.',
     });
   },
 
@@ -242,17 +242,15 @@ const LIB = {
       });
     }
     const n = clamp(1 + lvl, 1, 3);
-    const rest = min - 25 - n * 30;
-    const a = r5(rest / 2);
-    const b = Math.max(5, rest - a);
+    // Het klimwerk komt aan het eind, op vermoeide benen: zo is het op de dag zelf ook.
+    const a = min - 25 - n * 30;
     return ride({
       key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec,
-      name: `Lange rit ${inName(min)} met tempo`, notes: [...notes, NOTE_CLIMB],
+      name: `Lange rit ${inName(min)} met tempo`, notes: [...notes, 'De klimblokken komen aan het eind, met vermoeide benen. Houd er in het begin dus genoeg over.', NOTE_CLIMB],
       blocks: [
         WU(15, 50, 65),
         { title: 'Duur Z2', steps: [{ m: a, p: 65 }] },
         { title: 'Tempo, als een col', n, steps: [{ m: 20, p: 80 }, { m: 10, p: 65 }] },
-        { title: 'Duur Z2', steps: [{ m: b, p: 65 }] },
         CD(10, 50),
       ],
     });

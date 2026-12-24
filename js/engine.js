@@ -53,6 +53,8 @@ export const DEFAULT_SETTINGS = {
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
+  ready: [], // [{ from, ok, why }]: kan je lichaam het hardere blok aan, per maandag (zie readiness)
+  noTest: {}, // weekstart -> true: FTP-test niet nodig, een rit bevestigde je FTP al
   // Wat je al kunt, uit je activiteiten: [{ from: weekstart, run, ride }] in minuten. Zie fitFrom.
   fit: [],
 };
@@ -65,7 +67,7 @@ export const MAIN_HM = 4400;
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
   opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Twee kwaliteitstrainingen per week.' },
-  specifiek: { name: 'Specifiek', goal: 'Lange ritten en lange klimblokken, zoals op de dag zelf. In vrije weken groeit de lange rit, zo ver als je weekuren toelaten.' },
+  specifiek: { name: 'Specifiek', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In vrije weken groeit de lange rit, zo ver als je weekuren toelaten.' },
   taper: { name: 'Taper', goal: 'Minder volume, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Eventweek', goal: 'Openers, rust en de tocht.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
@@ -180,6 +182,8 @@ export function season(settings) {
   }
   extraTests(weeks);
   if (isKitz(settings)) pickHornWeeks(weeks.slice(0, n));
+  // Reed je kort geleden al voluit, dan hoeft die test niet. De andere tests blijven staan waar ze staan.
+  for (const w of weeks) if (w.ftpTest && !isRunGoal(settings) && settings.noTest?.[w.start]) w.ftpTest = false;
   return weeks;
 }
 
@@ -435,9 +439,23 @@ export const hiitFor = (week, k = 0) => {
   return { fn: 'hiit', v: list[(week.number + k * 2) % list.length] };
 };
 
+// Het hardere blok: eerst piramidaal (veel rustig, een deel rond je drempel), in de laatste weken gepolariseerd
+// (veel rustig, weinig rond je drempel, meer erboven). Alleen als je het volhield en je lichaam het aankan:
+// settings.ready, elke week opnieuw bekeken (zie readiness in analysis.js). Een lopende week blijft staan.
+export const readyAt = (settings, week) => (settings?.ready || []).filter((x) => !week.start || x.from <= week.start).slice(-1)[0] || null;
+export const hardBlock = (settings, week) => ['specifiek', 'taper'].includes(week.phase) && !!readyAt(settings, week)?.ok;
+const HARD_HIIT = ['3030', 'vo2short', '4020'];
+function hardFns(week) {
+  const h = week.hardIdx; const hiit = { fn: 'hiit', v: HARD_HIIT[week.number % 3] };
+  if (week.phase === 'taper') return [hiit]; // minder doen, wel scherp blijven
+  const climb = h % 3 === 2; // om de drie weken het klimblok, voor het gevoel van een lange klim
+  return week.kids ? [hiit, climb ? 'climb' : 'vo2'] : climb ? ['climb', hiit] : ['vo2', hiit];
+}
+
 // Kwaliteitstrainingen per week. In kidsweken (weinig tijd, binnen) kort en fel: HIIT.
-function qualityFns(week) {
+function qualityFns(week, settings) {
   if (week.recovery) return [];
+  if (hardBlock(settings, week)) return hardFns(week);
   const h = week.hardIdx;
   if (week.kids) {
     switch (week.phase) {
@@ -557,7 +575,7 @@ export function generateWeek(week, settings, level = 1) {
   const hard = new Set(hardFn('long', week.phase) ? [longDay.d] : []);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
-  const fns = bigLong || longCross || fresh ? qualityFns(week).slice(0, 1) : qualityFns(week);
+  const fns = bigLong || longCross || fresh ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;
@@ -705,7 +723,7 @@ function runQuality(week, settings) {
   switch (week.phase) {
     case 'basis': return odd ? 'runtempo' : 'runstrides';
     case 'opbouw': return odd ? 'runint' : 'runtempo';
-    case 'specifiek': return odd ? 'runtempo' : 'runmp';
+    case 'specifiek': return odd ? (hardBlock(settings, week) ? 'runint' : 'runtempo') : 'runmp';
     case 'taper': return 'runmp';
     default: return null;
   }
@@ -995,7 +1013,7 @@ export function goalScale(settings) {
   return Math.round(Math.min(1, Math.max(0.65, 0.55 + 0.45 * (demand / ref))) * 100) / 100;
 }
 
-// c: { rug, hrv, hrvBase, sleepH, tsb }
+// c: { rug, hrv, hrvBase, sleepH, tsb, beat }
 export function assess(c) {
   const red = [];
   const amber = [];
@@ -1010,6 +1028,7 @@ export function assess(c) {
   }
   // Zonder HRV (Vivoactive 4) is je rusthartslag het signaal: 5 slagen of meer boven normaal.
   if (!c.hrv && c.rhr && c.rhrBase && c.rhr - c.rhrBase >= 5) amber.push(`Rusthartslag ${Math.round(c.rhr - c.rhrBase)} slagen hoger dan normaal`);
+  if (c.beat) amber.push(`Hartslag ${Math.round(c.beat * 100)}% hoger dan normaal bij hetzelfde werk`);
   if (c.sleepH != null && c.sleepH < 6) amber.push(`Kort geslapen (${c.sleepH.toFixed(1).replace('.', ',')} u)`);
   if (c.tsb != null) {
     if (c.tsb < -30) red.push(`Erg vermoeid (vorm ${Math.round(c.tsb)})`);

@@ -17,7 +17,7 @@ export const efficiency = (a) => (power(a) && a.average_heartrate ? power(a) / a
 
 // a: activiteit uit intervals.icu. planned: uitgewerkte geplande sessie of null.
 // history: eerdere activiteiten van dezelfde soort (voor vermogen per hartslag).
-export function analyzeRide(a, planned, history = []) {
+export function analyzeRide(a, planned, history = [], { tired = false } = {}) {
   const kind = planned?.kind || 'easy';
   const hr = a.average_heartrate || null;
   const lthr = a.lthr || (a.athlete_max_hr ? a.athlete_max_hr * 0.9 : null);
@@ -60,7 +60,9 @@ export function analyzeRide(a, planned, history = []) {
   const prev = history.map(efficiency).filter(Boolean);
   if (ef && prev.length >= 2) {
     const d = ef / median(prev) - 1;
-    if (d > 0.04) { score += 1; reasons.push(`${pct(d)} meer watt per hartslag dan de vorige keren. Je wordt fitter.`); }
+    // Een lage hartslag bij veel watt past ook bij vermoeidheid: dan is het geen reden voor meer.
+    if (d > 0.04 && (heavyFeel(a) || tired)) reasons.push(`${pct(d)} meer watt per hartslag, maar ${heavyFeel(a) ? 'het voelde zwaar' : 'je was nog niet goed hersteld'}. Je hart kan dan ook lager blijven doordat je moe bent.`);
+    else if (d > 0.04) { score += 1; reasons.push(`${pct(d)} meer watt per hartslag dan de vorige keren. Je wordt fitter.`); }
     else if (d < -0.05) { score -= 1; reasons.push(`${pct(-d)} minder watt per hartslag dan de vorige keren. Moe, of te veel achter elkaar.`); }
   }
 
@@ -90,3 +92,72 @@ export function nextAdj(adj = 0, verdict) {
 }
 
 export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig', vrij: 'Vrije rit' };
+
+// ---------------------------------------------------------------- wat je lichaam aankan
+
+// Hoe het voelde, uit intervals.icu: feel loopt van 1 (sterk) tot 5 (zwak). Vaak leeg.
+export const heavyFeel = (a) => a.feel >= 4;
+const actDate = (a) => (a.start_date_local || '').slice(0, 10);
+const ago = (a, today) => Math.round((Date.parse(today) - Date.parse(actDate(a))) / 864e5);
+const isSport = (a, run) => (run ? /run/i : /ride/i).test(a.type || '');
+const isHot = (a) => a.average_temp >= 28; // bij warmte klopt je hart sneller zonder dat je moe bent
+// Werk per hartslag: watt, of bij lopen je snelheid.
+const perBeat = (a, run) => (run ? (a.average_heartrate && a.average_speed ? a.average_speed / a.average_heartrate : null) : efficiency(a));
+// Alleen rustige, gelijkmatige trainingen zijn met elkaar te vergelijken.
+const isEven = (a, run) => a.moving_time >= 2400 && !isHot(a) && !(a.icu_variability_index > 1.15)
+  && !(!run && a.icu_ftp && power(a) / a.icu_ftp > 0.8) && !!perBeat(a, run);
+
+// Rustige trainingen van de laatste twaalf weken, met hun werk per hartslag tegenover wat voor jou gewoon
+// is: de middelste van je trainingen van dezelfde soort (binnen, buiten) van meer dan `base` dagen terug.
+function beats(acts, today, run, base) {
+  const list = acts.filter((a) => isSport(a, run) && ago(a, today) >= 0 && ago(a, today) < 84 && isEven(a, run))
+    .sort((a, b) => (a.start_date_local < b.start_date_local ? 1 : -1));
+  return list.filter((a) => ago(a, today) < base).map((a) => {
+    const old = list.filter((b) => b.type === a.type && ago(b, today) >= base).map((b) => perBeat(b, run));
+    return old.length >= 3 ? { days: ago(a, today), d: perBeat(a, run) / median(old) - 1 } : null;
+  }).filter(Boolean);
+}
+
+// Klopt je hart de laatste drie rustige trainingen duidelijk harder voor hetzelfde werk? Geeft het deel (0,07 is
+// 7%), of null. Duurt het langer dan vijf trainingen, dan is het je nieuwe gewoon (of een andere meter).
+export function beatDrop(acts, today, run = false) {
+  const b = beats(acts, today, run, 21); const low = b.findIndex((x) => x.d > -0.05);
+  const n = low < 0 ? b.length : low;
+  return n >= 3 && n <= 5 && b[0].days <= 4 ? -median(b.slice(0, n).map((x) => x.d)) : null;
+}
+
+// Kun je een blok met hardere intervallen aan? Nooit op één getal: eerst of je het volhield, dan of je
+// lichaam het bijhoudt. Wat we niet weten, telt niet mee. De grenzen zijn vuistregels.
+// pain: speelt er een blessure op; tired: je bent al een week minder goed hersteld (zie worn).
+export const READY_WEEKS = 9;
+export function readiness({ acts = [], today, run = false, pain = false, tired = false }) {
+  const mine = acts.filter((a) => isSport(a, run) && ago(a, today) >= 0 && ago(a, today) < 84);
+  const weeks = [...Array(12).keys()].filter((w) => mine.filter((a) => a.moving_time >= 1200 && Math.floor(ago(a, today) / 7) === w).length >= 2).length;
+  const now = beats(acts, today, run, 28).map((x) => x.d);
+  const long = mine.filter((a) => a.moving_time >= 5400 && a.decoupling != null && !isHot(a) && ago(a, today) < 56)
+    .sort((a, b) => (a.start_date_local < b.start_date_local ? 1 : -1)).slice(0, 3).map((a) => a.decoupling);
+  const felt = mine.filter((a) => a.feel && ago(a, today) < 14);
+  const heart = now.length >= 3; const drift = long.length >= 2;
+  const why = pain ? 'blessure' : weeks < READY_WEEKS ? 'weken'
+    : tired ? 'herstel' : felt.length >= 3 && felt.filter(heavyFeel).length > felt.length / 2 ? 'gevoel'
+      : heart && median(now) < -0.05 ? 'hart' : drift && [...long].sort((a, b) => a - b)[Math.floor(long.length / 2)] > 8 ? 'lang' : null;
+  return { ok: !why, why, weeks, body: heart || drift };
+}
+
+// Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en
+// slaap: het gemiddelde van zeven dagen, want één slechte nacht zegt weinig. Zonder HRV telt je rusthartslag.
+export function worn(days, today) {
+  const part = (key, lo, hi, n) => { const v = days.filter((w) => w[key] && ago({ start_date_local: w.id }, today) >= lo && ago({ start_date_local: w.id }, today) < hi).map((w) => w[key]); return v.length >= n ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const [hrv, hrvWas, rhr, rhrWas, sleep] = [part('hrv', 0, 7, 4), part('hrv', 7, 35, 10), part('restingHR', 0, 7, 4), part('restingHR', 7, 35, 10), part('sleepSecs', 0, 7, 4)];
+  if (sleep && sleep < 6 * 3600) return true;
+  return hrv && hrvWas ? hrv < hrvWas * 0.92 : !!(rhr && rhrWas && rhr - rhrWas >= 4);
+}
+
+// Bevestigt een rit van de laatste vier weken je FTP al? Dan was je minstens acht minuten voluit en komt de
+// schatting uit op wat er staat. Kortere inspanningen schatten te hoog als je goed bent in korte stukken.
+// Wijkt de schatting af, dan is de test juist nuttig. ftp: waar je nu mee traint.
+export function ftpKnown(acts, today, ftp) {
+  const est = acts.filter((a) => isSport(a, false) && ago(a, today) >= 0 && ago(a, today) <= 28 && a.icu_pm_ftp && a.icu_pm_ftp_secs >= 480)
+    .sort((a, b) => b.icu_pm_ftp - a.icu_pm_ftp)[0];
+  return !!(ftp && est && est.icu_pm_ftp >= ftp * 0.97 && est.icu_pm_ftp <= ftp * 1.05);
+}

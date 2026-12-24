@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -13,7 +13,7 @@ import { startLogin, finishLogin } from './oauth.js';
 import { gateUrl, askGate, leaveGate } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
-import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
+import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, ftpKnown } from './analysis.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { wordmark } from './brand.js';
@@ -378,7 +378,7 @@ async function loadData() {
   for (const a of data.acts) (actsBy[(a.start_date_local || '').slice(0, 10)] ||= []).push(a);
   wellBy = {};
   for (const w of data.wellness) wellBy[w.id] = w;
-  if (!data.error) { runAnalysis(); runReviews(); if (updateFit()) save(); autoSync(); }
+  if (!data.error) { runAnalysis(); runReviews(); if ([updateFit(), updateReady()].some(Boolean)) save(); autoSync(); }
   render();
   if (!data.error) { checkGate(); lookFurther(); }
 }
@@ -524,7 +524,7 @@ function runAnalysis() {
     if (sport === 'Run' && !planned && !runGoal()) continue; // losse loopjes bij een fietsdoel
     const fam = planned?.spec.fn || 'vrij';
     const history = rides.filter((b) => key(b) < key(a) && b.type === a.type && st.analysis[b.id]?.fam === fam).slice(-5);
-    const r = analyzeRide(a, planned, history);
+    const r = analyzeRide(a, planned, history, { tired: worn(data.wellness, date) });
     st.analysis[a.id] = { v: 2, date, fam, name: planned ? planned.name : (a.name || (sport === 'Run' ? 'Loop' : 'Rit')), verdict: r.verdict, reasons: r.reasons };
     if (planned && r.verdict && QUALITY_FNS.has(fam) && date >= addDays(t, -21)) {
       const before = st.adj[fam] || 0;
@@ -671,6 +671,49 @@ function updateFit() {
     if (lvl !== state.level) { state.level = lvl; changed = true; }
   }
   return changed;
+}
+// Kan je lichaam het hardere blok aan (zie readiness)? Elke keer opnieuw bekeken, geldig vanaf maandag: een lopende
+// week blijft staan. En een FTP-test vervalt als een rit van de laatste weken je FTP al bevestigt.
+function updateReady() {
+  const s = state.settings;
+  if (state.demo || otherPlan() || !hasGoal() || !s.planStart || s.example || !data.loadedAt) return false;
+  const t = today(); const cur = weekStart(t); const start = weekStart(s.planStart);
+  const from = start > cur ? start : addDays(cur, 7);
+  const ctl = latestWell('ctl'); const atl = latestWell('atl');
+  const r = readiness({ acts: data.acts, today: t, run: runGoal(), pain: (rugOn(t)?.value ?? 0) >= 4,
+    tired: worn(data.wellness, t) || !!(ctl && atl && ctl.value - atl.value < -30) });
+  const kept = (s.ready || []).filter((x) => x.from < from && x.from >= start);
+  const last = kept[kept.length - 1]; const now = (s.ready || []).find((x) => x.from === from);
+  const same = (x) => !!x && x.ok === r.ok && (x.why || null) === r.why;
+  let changed = false;
+  if (now ? !same(now) : !same(last)) {
+    s.ready = same(last) ? kept : [...kept, { from, ok: r.ok, why: r.why }].slice(-30);
+    changed = true; cache.key = '';
+    const w = weekFor(weeks(), from);
+    if (w?.phase === 'specifiek' && !!last?.ok !== r.ok && !!now?.ok !== r.ok) log('week', `${readyLine()} Dit geldt vanaf ${dateNice(from)}.`);
+  }
+  const test = weeks().find((w) => w.start === from && w.ftpTest);
+  if (test && !runGoal() && ftpKnown(data.acts, t, ftp())) {
+    s.noTest = { ...s.noTest, [from]: true };
+    changed = true; cache.key = '';
+    log('week', 'Je reed kort geleden al voluit, en dat klopt met je FTP. De FTP-test is dus niet nodig.');
+  }
+  return changed;
+}
+const READY_WHY = {
+  weken: 'Train je de komende tijd regelmatig door, dan komen er in de laatste weken hardere intervallen bij.',
+  blessure: 'Eerst je blessure. Daarna kijken we weer naar hardere intervallen.',
+  herstel: 'Je lichaam herstelt nog, dus je intervallen blijven zoals ze zijn. Volgende week kijk ik opnieuw.',
+  gevoel: 'Je trainingen voelden zwaar, dus je intervallen blijven zoals ze zijn. Volgende week kijk ik opnieuw.',
+  hart: 'Je hart werkt nu wat harder dan normaal, dus je intervallen blijven zoals ze zijn. Volgende week kijk ik opnieuw.',
+  lang: 'Je lange ritten maken je nu sterker. Gaan die makkelijker, dan komen er hardere intervallen bij.',
+};
+// Wat de check zegt, bij Plan. Leeg zolang er niets bekeken is, of als de laatste weken al voorbij zijn.
+function readyLine() {
+  const r = readyAt(state.settings, {});
+  if (!r || otherPlan() || !weeks().some((w) => w.phase === 'specifiek' && w.end >= today())) return '';
+  if (r.ok) return 'Je traint regelmatig en je lichaam kan het aan. In de laatste weken voor je doel worden je intervallen daarom korter en harder.';
+  return r.why === 'lang' && runGoal() ? READY_WHY.lang.replace('lange ritten', 'lange duurlopen') : READY_WHY[r.why] || '';
 }
 const r15 = (m) => Math.round((m || 0) / 15) * 15; const r5 = (m) => Math.round((m || 0) / 5) * 5;
 // Waar je begint, bij Plan. Leeg als er niets bekend is.
@@ -1280,7 +1323,10 @@ function viewToday() {
   const sleepH = state.demo && demoMem.badDay ? 4.8 : wl.sleepSecs ? wl.sleepSecs / 3600 : null;
   const rhr = wl.restingHR ?? wellBy[addDays(t, -1)]?.restingHR ?? null;
   const rhrBase = rhrBaseline(t);
-  const verdict = assess({ rug: rug?.value ?? null, label: inj(), hrv, hrvBase: base, rhr, rhrBase, sleepH, tsb });
+  // In het hardere blok kijkt de coach voor een zware training ook of je hart niet harder werkt dan normaal.
+  const wk = weekFor(weeks(), t); const main = day?.sessions.find((x) => x.slot === 'ride')?.spec.fn;
+  const beat = !state.demo && !otherPlan() && wk && hardBlock(state.settings, wk) && QUALITY_FNS.has(main) ? beatDrop(data.acts, t, runGoal()) : null;
+  const verdict = assess({ rug: rug?.value ?? null, label: inj(), hrv, hrvBase: base, rhr, rhrBase, sleepH, tsb, beat });
   freshToday = verdict.level === 'groen';
   const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
@@ -2421,7 +2467,7 @@ function shorten(date, spec) {
 let timeMemo = { key: '', val: null };
 function timeSays(target = null) {
   const s = state.settings;
-  const key = JSON.stringify([target, s.avail, s.kidsMode, s.kidsAnchor, s.busyWeeks, s.eventDate, s.eventKm, s.eventHm, s.eventSport, s.mids, s.planStart, s.fit, s.rode, s.ran, s.rideBase, s.rideOwn, s.rideKm, s.runBase, s.runOwn, s.runKm, s.bikeMode, s.bikeDays, s.runOn, s.runDays, s.runMin]);
+  const key = JSON.stringify([target, s.avail, s.kidsMode, s.kidsAnchor, s.busyWeeks, s.eventDate, s.eventKm, s.eventHm, s.eventSport, s.mids, s.planStart, s.fit, s.ready, s.noTest, s.rode, s.ran, s.rideBase, s.rideOwn, s.rideKm, s.runBase, s.runOwn, s.runKm, s.bikeMode, s.bikeDays, s.runOn, s.runDays, s.runMin]);
   if (timeMemo.key !== key) timeMemo = { key, val: timeAdvice(s, target) };
   return timeMemo.val;
 }
@@ -2576,6 +2622,7 @@ function viewPlan() {
   out.push(card(`Naar ${s.eventName}`,
     h('p', {}, `${all.length} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
     fitLine() ? h('p', { class: 'small muted' }, fitLine()) : null,
+    readyLine() ? h('p', { class: 'small muted' }, readyLine()) : null,
     h('div', { class: 'phasebar' }, Object.keys(PHASES).map((p) => {
       const n = all.filter((w) => w.phase === p).length;
       return n ? h('div', { class: `ph ph-${p}`, style: `flex:${n}`, title: PHASES[p].name, 'aria-hidden': 'true' }) : null;
@@ -2927,10 +2974,11 @@ const INFO = {
     'Vanaf deze maandag loopt het schema. Daarvoor rijd je rustig en doe je twee keer per week de gym of matoefeningen.',
     'Hoe eerder je begint, hoe langer de basisfase. Minder dan 20 weken kan, maar dan is de opbouw krapper.',
     'Ben je gekoppeld, dan kijkt de app naar je langste rit en loop van de laatste 16 weken en naar je fitheid. Kun je de afstand voor je doel al, dan train je niet langer maar gerichter: je lange training blijft binnen de tijd die je opgaf, en je intervallen worden een stap zwaarder. Bereik je dat onderweg, dan geldt het vanaf de volgende maandag.',
+    'In de laatste weken voor je doel kunnen je intervallen korter en harder worden. Dat gebeurt alleen als je de laatste drie maanden bijna elke week trainde en je lichaam het aankan. De coach kijkt daarvoor naar je herstel, hoe je trainingen voelden en of je hart rustig blijft bij hetzelfde werk. Dat bekijkt hij elke week opnieuw.',
   ]],
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
-    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, en in een lange fase komt er halverwege een bij, zodat het getal klopt.',
+    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, en in een lange fase komt er halverwege een bij, zodat het getal klopt. Reed je kort ervoor al voluit en klopt dat met je FTP, dan vervalt de test.',
     'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden op je tochtkaart. Het nieuwste telt: elke keer dat je gewicht in beeld komt of meerekent, kijkt de app of intervals.icu een meting heeft van dezelfde dag of later dan wat je zelf invulde. Zo ja, dan geldt die. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt.',
   ]],
   mids: ['Tussendoelen', [
@@ -3157,7 +3205,7 @@ const sField = (label, input, hint, key) => {
 };
 
 function settingsChanged() {
-  updateFit(); save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); syncLater();
+  updateFit(); updateReady(); save(); cache.key = ''; log('instellingen', 'Instellingen gewijzigd'); render(); syncLater();
 }
 
 const sInp = (key, type = 'text', extra = {}) => h('input', {
@@ -4258,7 +4306,7 @@ function renderWizard() {
         if (!last) return go(1);
         const fresh = !!state.setup;
         delete state.setup;
-        if (updateFit()) save();
+        if ([updateFit(), updateReady()].some(Boolean)) save();
         closeWizard(); tab = 'vandaag'; render();
         if (fresh && !state.demo) { schedulePush(); lastAutoSync = 0; autoSync(); }
       } }, last ? 'Naar mijn plan' : 'Volgende'))));

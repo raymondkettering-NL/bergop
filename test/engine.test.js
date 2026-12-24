@@ -12,7 +12,7 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -1742,6 +1742,64 @@ t('grafieken: ronde stappen, vier datums en een beschrijving om voor te lezen', 
 t('duur in de app: één schrijfwijze, namen voor de kalender blijven gelijk', () => {
   eq([30, 60, 90, 225].map(fmtHours).join(), '30 min,1u,1u30,3u45');
   eq(make({ fn: 'z2', min: 45, indoor: true }).name, "Z2 duur 45' (binnen)");
+});
+
+// Twaalf weken rustige ritten op di, do en za; f past de laatste n ritten aan.
+const T0 = '2027-07-01';
+const rideAt = (d, x = {}) => ({ type: 'Ride', start_date_local: `${addDays(T0, -d)}T09:00:00`, moving_time: 3600, average_heartrate: 130, icu_weighted_avg_watts: 160, icu_ftp: 240, ...x });
+const block = (weeks = 12, edit = () => ({})) => [...Array(weeks).keys()].flatMap((w) => [1, 3, 5].map((d) => w * 7 + d)).map((d, i) => rideAt(d, { ...(d % 7 === 5 ? { moving_time: 10800, decoupling: 4 } : {}), ...edit(d, i) }));
+const nights = (now, was) => [...Array(35).keys()].map((d) => ({ id: addDays(T0, -d), ...(d < 7 ? now : was) }));
+t('hardere blok: alleen wie bijna elke week trainde en het bijhoudt', () => {
+  const r = (acts, x = {}) => readiness({ acts, today: T0, ...x });
+  eq(r(block()).ok, true); eq(r(block(9)).ok, true); eq(r(block(8)).why, 'weken'); eq(r([]).why, 'weken');
+  eq(r(block(), { pain: true }).why, 'blessure'); eq(r(block(), { tired: true }).why, 'herstel');
+  eq(r(block(12, (d) => (d < 14 ? { feel: 4 } : {}))).why, 'gevoel');
+  eq(r(block(12, (d) => (d < 28 ? { average_heartrate: 142 } : {}))).why, 'hart');
+  eq(r(block(12, (d) => (d < 28 ? { average_heartrate: 125 } : {}))).ok, true);
+  eq(r(block(12, (d) => (d % 7 === 5 ? { decoupling: 11 } : {}))).why, 'lang');
+  // Eén rit zegt niets, warmte ook niet, en binnen telt apart van buiten.
+  eq(r(block(12, (d) => (d === 1 ? { average_heartrate: 160 } : {}))).ok, true);
+  eq(r(block(12, (d) => (d < 28 ? { average_heartrate: 142, average_temp: 31 } : {}))).ok, true);
+  eq(r(block(12, (d) => (d < 28 ? { average_heartrate: 142, type: 'VirtualRide' } : {}))).ok, true);
+  // Zonder hartslag of vermogen telt alleen of je het volhield.
+  const bare = r(block(12, () => ({ average_heartrate: null, icu_weighted_avg_watts: null, decoupling: null }))); eq(bare.ok, true); eq(bare.body, false);
+  const runs = block(12, (d) => ({ type: 'Run', average_speed: 3, ...(d < 28 ? { average_heartrate: 142 } : {}) })); eq(r(runs, { run: true }).why, 'hart'); eq(r(runs).why, 'weken');
+});
+t('hardere blok: hart werkt drie trainingen op rij harder, dan rustiger', () => {
+  const drop = (n) => beatDrop(block(12, (d, i) => (i < n ? { average_heartrate: 142 } : {})), T0);
+  eq(drop(0), null); eq(drop(2), null); ok(drop(3) > 0.05, drop(3)); eq(drop(7), null, 'daarna is het je nieuwe gewoon');
+  eq(assess({ beat: 0.08 }).level, 'oranje'); ok(/^Je hart/.test(plainReason(assess({ beat: 0.08 }).reasons[0])));
+  eq(assess({ beat: null }).level, 'groen');
+});
+t('herstel over een week: HRV, anders rusthartslag, en slaap', () => {
+  eq(worn(nights({ hrv: 50 }, { hrv: 60 }), T0), true); eq(worn(nights({ hrv: 58 }, { hrv: 60 }), T0), false);
+  eq(worn(nights({ restingHR: 56 }, { restingHR: 50 }), T0), true); eq(worn(nights({ hrv: 60, restingHR: 56 }, { hrv: 60, restingHR: 50 }), T0), false);
+  eq(worn(nights({ sleepSecs: 5.5 * 3600 }, {}), T0), true); eq(worn([], T0), false);
+});
+t('meer watt per hartslag is geen "fitter" als het zwaar voelde of je moe bent', () => {
+  const q = { kind: 'quality', load: 60, minutes: 60 }; const hist = [1, 2, 3].map(() => ({ average_heartrate: 140, icu_weighted_avg_watts: 200 }));
+  const a = { average_heartrate: 140, lthr: 160, icu_weighted_avg_watts: 215 };
+  eq(analyzeRide(a, q, hist).verdict, 'licht'); eq(analyzeRide({ ...a, feel: 5 }, q, hist).verdict, 'goed'); eq(analyzeRide(a, q, hist, { tired: true }).verdict, 'goed');
+});
+t('FTP-test vervalt alleen als een lange, verse inspanning je FTP bevestigt', () => {
+  const k = (x, d = 10) => ftpKnown([rideAt(d, { icu_pm_ftp: 242, icu_pm_ftp_secs: 1200, ...x })], T0, 240);
+  eq(k({}), true); eq(k({}, 40), false); eq(k({ icu_pm_ftp_secs: 200 }), false); eq(k({ icu_pm_ftp: 265 }), false); eq(k({ icu_pm_ftp: 215 }), false); eq(ftpKnown([], T0, 240), false);
+  const s = { ...DEFAULT_SETTINGS }; const all = season(s); const tests = all.filter((w) => w.ftpTest).map((w) => w.start);
+  eq(season({ ...s, noTest: { [tests[1]]: true } }).filter((w) => w.ftpTest).map((w) => w.start).join(), tests.filter((_, i) => i !== 1).join());
+});
+t('hardere blok in het schema: korte harde intervallen, om de drie weken een klimblok', () => {
+  const s = { ...DEFAULT_SETTINGS }; const hardS = { ...s, ready: [{ from: s.planStart, ok: true, why: null }] };
+  const fns = (x, ph) => season(x).filter((w) => w.phase === ph && !w.recovery && !w.mid && !w.ftpTest && !w.hornTest).map((w) => generateWeek(w, x).days.flatMap((d) => d.sessions).map((y) => y.spec.fn).filter((f) => ['vo2', 'hiit', 'climb', 'sweetspot', 'threshold', 'tempo'].includes(f)));
+  for (const ph of ['basis', 'opbouw']) eq(JSON.stringify(fns(hardS, ph)), JSON.stringify(fns(s, ph)), ph);
+  const spec = fns(hardS, 'specifiek'); ok(spec.some((x) => x.includes('vo2')), JSON.stringify(spec)); ok(!spec.flat().includes('sweetspot')); ok(!fns(s, 'specifiek').flat().includes('vo2'));
+  eq(JSON.stringify(fns({ ...s, ready: [{ from: s.planStart, ok: false, why: 'weken' }] }, 'specifiek')), JSON.stringify(fns(s, 'specifiek')));
+  for (const kidsMode of ['always', 'alternate']) for (const p of season({ ...hardS, kidsMode })) for (const d of generateWeek(p, { ...hardS, kidsMode }).days) for (const x of d.sessions) ok(make(x.spec).minutes >= 0);
+});
+t('lange rit in de laatste weken: klimwerk aan het eind, even lang als eerst', () => {
+  for (const min of [150, 180, 240, 330, 360]) for (const lvl of [0, 1, 2, 3]) {
+    const r = make({ fn: 'long', phase: 'specifiek', min, lvl }); eq(r.minutes, min, `${min}/${lvl}`);
+    const i = r.blocks.findIndex((b) => /Tempo/.test(b.title)); eq(i, r.blocks.length - 2); ok(r.blocks[i - 1].steps[0].m >= 30);
+  }
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

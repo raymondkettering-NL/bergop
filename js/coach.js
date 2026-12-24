@@ -45,6 +45,7 @@ export function roughly(min) {
 export function plainReason(r) {
   if (/^HRV/.test(r)) return 'Je lichaam is nog aan het herstellen';
   if (/^Rusthartslag/.test(r)) return 'Je hart klopte vannacht wat sneller dan normaal';
+  if (/^Hartslag \d+% hoger/.test(r)) return 'Je hart werkt wat harder dan normaal voor hetzelfde werk';
   if (/^Kort geslapen/.test(r)) return 'Je sliep wat kort';
   if (/^Erg vermoeid/.test(r)) return 'Je hebt de laatste tijd veel gedaan';
   if (/^Vermoeid/.test(r)) return 'Je hebt flink getraind de laatste dagen';
