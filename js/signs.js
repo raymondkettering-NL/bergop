@@ -15,7 +15,7 @@ const SIGNS = {
   Ronde: { look: 'be', wide: true, top: 'Ronde van Vlaanderen', big: ['Oude', 'Kwaremont'] }, // werideflanders.com
   Roubaix: { look: 'kassei', top: 'Paris-Roubaix', big: ['Roubaix'], alt: 'Vélodrome' },
   Enschede: { look: 'rood', wide: true, top: 'Enschede Marathon', big: ['Enschede'] },
-  Amstel: { look: 'nl', wide: true, top: 'Amstel Gold Race', big: ['Cauberg'], alt: 'max. 12%' },
+  Amstel: { look: 'col', wide: true, top: 'Amstel Gold Race', big: ['Col du Cauberg'], alt: 'hoogte 134 m', stickers: true }, // naar het echte bord boven op de Cauberg
   Mallorca: { look: 'es', top: 'Mallorca 312', big: ['Playa', 'de Muro'] },
   LBL: { look: 'rood', small: true, top: 'Luik-Bastenaken-Luik', big: ['Côte de', 'La Redoute'] }, // bevestigd door de maker
   Tecklenburg: { look: 'de', wide: true, top: 'Tecklenburg Rundfahrt', big: ['Tecklenburg'] },
@@ -44,6 +44,21 @@ const ICONS = {
 };
 const icon = (name) => (ICONS[name] ? svg('svg', { viewBox: ICONS[name][0], class: 'sg-ic', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name][1] })) : null);
 
+// Het bord op de Cauberg hangt vol stickers. Alleen eigen tekeningen, geen logo's van clubs of merken.
+// Getekend op 254 bij 200, de verhouding van een breed bord. De tekst van het bord blijft vrij.
+const el = (tag, attrs, text) => { const x = svg(tag, attrs); if (text) x.textContent = text; return x; };
+const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'aria-hidden': 'true' },
+  svg('g', { transform: 'translate(228 23) rotate(9)' },
+    el('rect', { x: -23, y: -10, width: 46, height: 20, rx: 3, fill: '#f0b323', stroke: '#111', 'stroke-width': 1.2 }), el('text', { y: 5.2, 'font-size': 15, fill: '#111' }, 'N590')),
+  svg('g', { transform: 'translate(30 31) rotate(-10)' },
+    el('circle', { r: 16, fill: '#1f5e4e', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: 'M-12 6L-4-7l5 7 3-4 8 10z', fill: '#fff' })),
+  svg('g', { transform: 'translate(218 144) rotate(5)' },
+    el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-15 14L13 14V1Z', fill: '#111' }), el('text', { y: 1, 'font-size': 11, fill: '#111' }, '12%')),
+  svg('g', { transform: 'translate(36 144) rotate(-14) scale(1.12)' },
+    el('path', { d: 'M-11-23h22v4l-2 3v32l2 3v4h-22v-4l2-3v-32l-2-3z', fill: '#e2661a', stroke: '#fff', 'stroke-width': 1.4 }), el('path', { d: 'M-11-19h22M-11 19h22', stroke: '#fff', 'stroke-width': 1 }), el('text', { y: 5, 'font-size': 12, fill: '#fff' }, 'gel')),
+  svg('g', { transform: 'translate(122 147) rotate(-4)' },
+    el('rect', { x: -45, y: -9, width: 90, height: 18, rx: 2, fill: '#c22a6b' }), el('text', { y: 4.6, 'font-size': 13, fill: '#fff' }, 'Ketje was hier')));
+
 // De letters vullen het bord. Gemeten in het lettertype dat dit toestel heeft, als deel van de hoogte
 // van het bord: dan schaalt alles mee, zonder opnieuw te meten.
 const FONT = '700 100px "DIN Alternate", Bahnschrift, Roboto, sans-serif'; // gelijk aan --bord in landing.css
@@ -58,7 +73,8 @@ const plate = (d, foot, attrs) => {
     h('span', { class: 'sg-in' },
       h('span', { class: `sg-top${d.small ? ' small' : ''}` }, d.top),
       h('span', { class: 'sg-mid', style: `--k:${fit(d.big, room, max)}` }, icon(d.icon), d.big.map((t) => h('span', { class: 'sg-big' }, t)), d.alt ? h('span', { class: 'sg-alt' }, d.alt) : null),
-      h('span', { class: 'sg-foot' }, foot)));
+      h('span', { class: 'sg-foot' }, foot)),
+    d.stickers ? stickers() : null);
 };
 
 const km = (n) => `${n.toLocaleString('nl-NL')}\u00a0km`;

@@ -27,10 +27,10 @@ const SHELL = {
   'js/coach.js': '63a3761060fd',
   'js/mountain.js': 'b8222cabaafd',
   'js/landing.js': '04448b2d68db',
-  'js/signs.js': 'e7c77cf68322',
+  'js/signs.js': '6d3495d5b546',
   'js/version.js': '2e6e131f86c2',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '945ff8a7b108',
+  'css/landing.css': 'ac16323f75c8',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/afzien-m.webp': '2b2298f6b531',
 };
