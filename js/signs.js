@@ -54,8 +54,9 @@ const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'ari
     el('circle', { r: 16, fill: '#1f5e4e', stroke: '#fff', 'stroke-width': 1.6 }), el('path', { d: 'M-12 6L-4-7l5 7 3-4 8 10z', fill: '#fff' })),
   svg('g', { transform: 'translate(218 144) rotate(5)' },
     el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-15 14L13 14V1Z', fill: '#111' }), el('text', { y: 1, 'font-size': 11, fill: '#111' }, '12%')),
-  svg('g', { transform: 'translate(36 144) rotate(-14) scale(1.12)' },
-    el('path', { d: 'M-11-23h22v4l-2 3v32l2 3v4h-22v-4l2-3v-32l-2-3z', fill: '#e2661a', stroke: '#fff', 'stroke-width': 1.4 }), el('path', { d: 'M-11-19h22M-11 19h22', stroke: '#fff', 'stroke-width': 1 }), el('text', { y: 5, 'font-size': 12, fill: '#fff' }, 'gel')),
+  svg('g', { transform: 'translate(36 146) rotate(-9)' },
+    el('path', { d: 'M-13-20H13L10 23H-10Z', fill: '#f2a71b', stroke: '#111', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }), el('path', { d: 'M-5-6L-4 15M4-6L3.4 15', stroke: '#ffd675', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M-14-9Q-17-13-14-18-16-25-8-25-4-31 2-27 9-31 12-25 17-22 14-17 16-11 11-9 7-12 4-9 1-6-2-9-7-12-9-9-12-6-14-9Z', fill: '#fff', stroke: '#111', 'stroke-width': 1.6, 'stroke-linejoin': 'round' })), // getapt biertje: die drink je op de top
   svg('g', { transform: 'translate(122 147) rotate(-4)' },
     el('rect', { x: -45, y: -9, width: 90, height: 18, rx: 2, fill: '#c22a6b' }), el('text', { y: 4.6, 'font-size': 13, fill: '#fff' }, 'Ketje was hier')));
 

@@ -352,7 +352,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       // Aan het begin of eind gaat die pijl weg.
       const ends = () => { prev.disabled = el.scrollLeft < 4; next.disabled = el.scrollLeft > el.scrollWidth - el.clientWidth - 4; };
       el.addEventListener('scroll', ends, { passive: true });
-      return { evs, el, ends, wrap: h('div', { class: 'l-rowbox' }, el, prev, next) };
+      return { evs, el, ends, head: h('p', { class: 'l-row-t', 'aria-hidden': 'true' }, label), wrap: h('div', { class: 'l-rowbox' }, el, prev, next) };
     });
   // Het gekozen bord helemaal in beeld, als het dat niet al is.
   const reveal = (center) => {
@@ -396,7 +396,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       x.setKm((e === ev ? r : e.routes[0]).km);
     }
     for (const x of rows) x.ends();
-    routes.replaceChildren(...ev.routes.map((x) => h('button', {
+    routes.replaceChildren(h('span', { class: 'l-routes-t' }, 'Afstand', h('b', {}, chipName(ev))), ...ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
       onclick: () => { if (x === r) return; r = x; update(true); },
     }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)));
@@ -527,8 +527,8 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
         h('h1', { class: 'l-h1' }, 'Bergop naar je eigen top.'),
-        h('p', { class: 'l-lead' }, 'Kies je bordje. Je krijgt een gratis trainingsplan dat met je meebeweegt.')),
-      h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.map((x) => x.wrap)),
+        h('p', { class: 'l-lead' }, 'Kies je bordje en krijg een gratis trainingsplan', h('span', {}, ' dat met je meebeweegt'), '.')),
+      h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap])),
       routes),
 
     planBox,
