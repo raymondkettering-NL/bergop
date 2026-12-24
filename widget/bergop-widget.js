@@ -500,14 +500,11 @@ function lock(d, fam) {
 }
 
 // iOS opent een gewone link uit een widget altijd in de browser, nooit in de app op je beginscherm.
-// Scriptable kan het adres webapp:// niet openen. De widget is daarom om te kijken: tikken start dit script, dat
-// je training van vandaag vers laat zien. Helemaal niets doen kan niet, iOS opent bij een tik altijd Scriptable.
-// Parameter "web" kiest de browser, een andere naam start een opdracht uit Opdrachten.
+// Scriptable kan het adres webapp:// niet openen. Een tik opent Bergop daarom in de browser.
+// Vul je bij Parameter een naam in, dan start de opdracht met die naam in Opdrachten ("web" en "app" tellen niet als naam).
 function tapUrl() {
   const name = String(args.widgetParameter || '').trim();
-  if (name.toLowerCase() === 'web') return CONFIG.appUrl;
-  if (name && name.toLowerCase() !== 'app') return `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`;
-  return URLScheme.forRunningScript();
+  return !name || /^(web|app)$/i.test(name) ? CONFIG.appUrl : `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`;
 }
 
 // ---- starten ------------------------------------------------------------------------

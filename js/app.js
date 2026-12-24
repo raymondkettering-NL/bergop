@@ -2953,7 +2953,7 @@ const INFO = {
     'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
     'Je plakt één keer een kort laadscript. Dat haalt zelf steeds de nieuwste widget op, dus verbeteringen komen vanzelf binnen.',
     'De widget logt zelf in met intervals.icu, los van de app: Scriptable kan niet bij de inlog van Bergop. Een sleutel is niet nodig.',
-    'Tik je op de widget, dan zie je hetzelfde in Scriptable. Bergop zelf open je met het icoon op je beginscherm: iOS laat een widget van Scriptable die app niet openen.',
+    'Tik je op de widget, dan opent Bergop in je browser. De app op je beginscherm open je met het icoon: iOS laat een widget van Scriptable die niet openen.',
     'Op Android gaat het via Google Agenda: die volgt je intervals.icu-agenda, en de gewone agendawidget laat je trainingen zien. Google ververst zo\'n gevolgde agenda zelf, soms pas na een paar uur. Een aanpassing van vandaag kan dus even op zich laten wachten.',
   ]],
   sleep: ['Slaap', [
@@ -3084,8 +3084,8 @@ function partWidget() {
         h('p', { class: 'muted small' }, 'Scriptable vraagt er zelf om en opent Safari. Geef toestemming en ga terug naar Scriptable. Dit hoeft maar één keer. Je tocht en de datum haalt de widget uit je plan.')),
       h('li', {}, h('p', { class: 'strong' }, 'Zet de widget neer'),
         h('p', { class: 'muted small' }, 'Houd je beginscherm ingedrukt, tik op +, kies Scriptable en een formaat. Tik op de widget en kies bij Script "Bergop". Op het toegangsscherm gaat het net zo, via Pas aan.')),
-      h('li', {}, h('p', { class: 'strong' }, 'Kijk op de widget, open Bergop met het icoon'),
-        h('p', { class: 'muted small' }, 'De widget laat zien wat er vandaag op je plan staat. Tik je erop, dan zie je het in Scriptable. Wil je verder in Bergop, tik dan op het icoon op je beginscherm.'))),
+      h('li', {}, h('p', { class: 'strong' }, 'Tik op de widget om Bergop te openen'),
+        h('p', { class: 'muted small' }, 'Bergop opent dan in je browser. Daar log je misschien één keer opnieuw in, want de browser en de app op je beginscherm delen je inlog niet. Liever de app zelf? Tik op het icoon op je beginscherm.'))),
 
     h('h3', { class: 'os-h' }, 'Android'),
     h('ol', { class: 'link-steps' },

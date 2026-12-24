@@ -1420,7 +1420,7 @@ t('widget: na inloggen toegang bewaard, sleutel weg, tocht uit het nieuwste plan
 t('widget: zonder inlog of met ingetrokken toegang vraagt hij om inloggen, zonder internet niet', () => {
   for (const w of [wNone, wRevoked]) { ok(w.texts.some((x) => /in te loggen/.test(x)), w.texts.join('|')); eq(w.url, 'scriptable:///run/Bergop'); }
   eq(wNone.calls.length, 0);
-  ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'scriptable:///run/Bergop');
+  ok(wDown.texts.includes('intervals.icu is niet bereikbaar.') && wDown.texts.some((x) => /de Horn/.test(x)), wDown.texts.join('|')); eq(wDown.url, 'https://bergop.cc/');
 });
 
 t('widget: één regel plakken zet het laadscript neer, een ander script blijft staan', () => { eq(line, 'true,1 false,1'); });
@@ -1433,8 +1433,8 @@ t('tocht kiezen: daarna gaan de lijsten dicht, en Wijzig opent ze weer', () => {
   eq(appPick.join(), '1,1,0,1,1');
 });
 
-t('widget: tikken laat je training zien, of opent met een Parameter de browser of een opdracht', () => {
-  eq(wTap.join(' '), 'scriptable:///run/Bergop shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop https://bergop.cc/');
+t('widget: tikken opent de browser, of met een Parameter een opdracht', () => {
+  eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop https://bergop.cc/');
 });
 
 t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {
