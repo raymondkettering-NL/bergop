@@ -361,6 +361,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     x.el.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: still() || !shown ? 'auto' : 'smooth' });
   };
 
+  const lastSign = h('div', { class: 'l-close-s', inert: '', 'aria-hidden': 'true' });
   const routes = h('div', { class: 'l-routes', role: 'radiogroup', 'aria-label': 'Afstand' });
   const title = h('h2', { class: 'l-ride' });
   const meta = h('p', { class: 'l-meta' });
@@ -387,6 +388,14 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' },
         svg('path', { d: 'M12 4v15M5 12l7 7 7-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
   const go = h('div', { class: 'l-go' }, goT, startBtn());
+
+  // Bij de bordjes telt de balk af. Verderop staat dat getal al bij het schema en noemt de balk je tocht.
+  const drawGo = () => {
+    const up = go.classList.contains('up'); const days = daysBetween(localToday(), ev.date);
+    goN.textContent = String(days); goN.hidden = up;
+    goA.textContent = up ? chipName(ev) : `${days === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`;
+    goB.textContent = `${plan.length} weken trainen, ${nl(r.km)} km`;
+  };
 
   // De afstanden hangen onder de rij waarin je koos. Wissel je van rij, dan glijden de rijen naar hun nieuwe plek.
   const placeRoutes = () => {
@@ -473,9 +482,8 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   const update = (animate) => {
     plan = planFor(ev, r);
     drawPicks(); drawPeak();
-    const days = daysBetween(localToday(), ev.date);
-    goN.textContent = String(days); goA.textContent = `${days === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`;
-    goB.textContent = `${plan.length} weken trainen, ${nl(r.km)} km`;
+    drawGo();
+    const big = goalSign(ev, 2, { tabindex: '-1' }); big.setKm(r.km); lastSign.replaceChildren(big.el);
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${nl(r.km)} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
@@ -527,9 +535,12 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         sum,
         h('p', { class: 'l-note' }, 'Dit is het echte schema voor dit doel, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.'),
         demoBtn())));
-  const last = h('section', { class: 'l-close' },
-    h('h2', { class: 'l-h1' }, 'Op naar de top.'),
-    h('div', { class: 'l-cta' }, startBtn('big')), demoBtn());
+  // De pagina eindigt waar ze begon: op de muur, met alleen het bord dat je koos.
+  const last = h('section', { class: 'l-close' }, h('div', { class: 'l-close-in' },
+    h('div', { class: 'l-close-t' },
+      h('h2', { class: 'l-h1' }, 'Op naar de top.'),
+      h('div', { class: 'l-cta' }, startBtn('big')), demoBtn()),
+    lastSign));
 
   const page = h('div', { id: 'landing', class: 'landing' },
     h('div', { class: 'l-top' },
@@ -547,7 +558,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     h('section', { class: 'l-photo l-afloop' },
       photo('afloop', 'Een renner zit uitgeput naast zijn fiets'),
       h('div', { class: 'l-photo-t' },
-        h('h2', { class: 'l-h2' }, 'Kapot of geblesseerd? Het plan schakelt terug.'))),
+        h('h2', { class: 'l-h2' }, 'Vermoeid of geblesseerd? Het plan schakelt terug.'))),
     h('section', { class: 'l-band' },
       h('div', { class: 'l-copy' },
         h('p', {}, 'Draag je een horloge, dan ziet Bergop hoe je sliep en of je hersteld bent. Is het te veel, dan wordt de intervaltraining een rustige rit, of een rustdag.'),
@@ -583,7 +594,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([e]) => { inView = e.isIntersecting; ridePeak(); }, { threshold: 0.6 }).observe(peak);
     // Zijn de bordjes uit beeld, dan brengt de balk je er weer heen.
-    new IntersectionObserver(([e]) => { go.classList.toggle('up', !e.isIntersecting); goS.textContent = e.isIntersecting ? 'Bekijk het schema' : 'Terug naar de bordjes'; }).observe(rows[0].wrap.parentElement);
+    new IntersectionObserver(([e]) => { go.classList.toggle('up', !e.isIntersecting); drawGo(); goS.textContent = e.isIntersecting ? 'Bekijk het schema' : 'Terug naar de bordjes'; }).observe(rows[0].wrap.parentElement);
     // Onderaan staat de startknop groot op de pagina zelf; dan mag de balk weg.
     new IntersectionObserver(([e]) => { go.classList.toggle('off', e.isIntersecting || e.boundingClientRect.top < 0); }, { threshold: 0.35 }).observe(last);
   }

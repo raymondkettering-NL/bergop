@@ -197,7 +197,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-h2 { font-weight: 900; font-size: clamp(54px, 14vw, 136px); line-height: .86; color: #fff; margin: 0; letter-spacing: -.008em; }
 
 .l-band { background: var(--granite); color: #e3e9e6; }
-.l-band > * { max-width: 1160px; margin-left: auto; margin-right: auto; }
+.l-band > * { width: 100%; max-width: 1160px; margin-left: auto; margin-right: auto; }
 .l-band { padding: 8px 20px 56px; display: grid; gap: 28px; }
 .l-copy p { font-size: 18px; line-height: 1.55; margin: 0 0 14px; }
 
@@ -206,7 +206,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
   box-shadow: 0 20px 44px -24px #000c; }
 .l-today figcaption { display: flex; justify-content: space-between; align-items: center; }
 .l-today-d { font: 600 14px var(--text); color: var(--slate); }
-.l-tag { font: 600 12px var(--text); color: var(--z7); border: 1px solid color-mix(in srgb, var(--z7) 45%, transparent); border-radius: 999px; padding: 2px 9px; }
+.l-tag { font: 600 12px var(--text); color: var(--slate); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 9px; }
 .l-today-n { font: 800 34px/1 var(--disp); margin: 8px 0 0; }
 .l-today-m { margin: 4px 0 6px; font-size: 14px; color: var(--slate); }
 .l-today .profile { height: 120px; }
@@ -235,14 +235,17 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-free strong { display: block; font: 900 56px/.9 var(--disp); color: var(--signal); letter-spacing: .005em; margin-bottom: 10px; }
 
 /* slot */
-.l-close { max-width: 1160px; margin: 0 auto; padding: 64px 20px 64px; }
+.l-close { background: var(--wall); padding: 48px 20px 56px; }
+.l-close-in { max-width: 1160px; margin: 0 auto; display: grid; gap: 30px; }
+.l-close-s { --h: min(250px, 58vw); order: -1; }
+.l-close-s .sg { cursor: default; }
 .l-foot { background: var(--granite); color: #aab6b2; padding: 22px 20px calc(26px + env(safe-area-inset-bottom)); font-size: 13px; }
 .l-foot p { max-width: 1160px; margin: 4px auto; }
 .l-foot a { color: #e3e9e6; text-underline-offset: 3px; }
 
 @media (min-width: 900px) {
   .landing { --h: clamp(150px, calc((100svh - 448px) / 2), 250px); }
-  .l-bar, .l-version, .l-head, .l-plan, .l-photo-t, .l-close { padding-left: 48px; padding-right: 48px; }
+  .l-bar, .l-version, .l-head, .l-plan, .l-photo-t { padding-left: 48px; padding-right: 48px; }
   /* De eerste bordjes staan gelijk met de kop, ook op een breed scherm. */
   .l-row, .l-routes { padding-left: max(48px, calc((100% - 1160px) / 2 + 48px)); padding-right: 48px; gap: 18px; }
   .l-routes { gap: 8px; }
@@ -271,6 +274,9 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
   .l-band > * { margin: 0; }
   .l-steps-b { grid-template-columns: 1fr; }
   .l-steps { grid-template-columns: repeat(3, 1fr); gap: 32px; }
+  .l-close { padding: 72px 48px 80px; }
+  .l-close-in { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 56px; padding: 0 48px; }
+  .l-close-s { --h: 300px; order: 0; }
   .l-close .l-btn { max-width: 420px; }
   .l-foot p { padding-inline: 48px; }
 }
