@@ -576,7 +576,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     planBox,
 
     h('section', { class: 'l-photo l-afloop' },
-      photo('afloop', 'Een renner zit uitgeput naast zijn fiets'),
+      photo('afloop', 'Twee sporters staan uitgeput voorovergebogen'),
       h('div', { class: 'l-photo-t' },
         h('h2', { class: 'l-h2' }, 'Vermoeid of geblesseerd? Het plan schakelt terug.'))),
     h('section', { class: 'l-band' },
@@ -606,7 +606,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         'Gemaakt door Ketje, samen met Claude'),
       h('p', {}, h('a', { href: 'privacy.html' }, 'Privacy')),
       h('p', { id: 'l-vnr' }, versionLabel()),
-      h('p', { class: 'l-credit' }, "Foto's: Angel Santos, Luca J, Anton Savinov en jean wimmerlin, via Unsplash.")),
+      h('p', { class: 'l-credit' }, 'Foto: Esteban Rojas, via Pexels.')),
     go);
 
   document.body.append(page);
