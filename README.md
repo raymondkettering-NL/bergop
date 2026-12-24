@@ -11,7 +11,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Drukke weken (korter, binnen op de trainer) kun je om de week laten terugkomen of per week zelf aanwijzen. De tijd per dag stel je zelf in.
 
-**De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (krachtrondje en matoefeningen). In de eerste week van basis, opbouw en specifiek een FTP-test. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
+**De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (krachtrondje en matoefeningen). In de eerste gewone week van basis, opbouw en specifiek een FTP-test, en een extra als er meer dan 10 weken tussen twee tests zitten. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
 
 **Elke ochtend.** Je geeft aan hoe je rug is: goed, matig of slecht. Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
 

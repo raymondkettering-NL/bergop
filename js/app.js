@@ -2930,7 +2930,7 @@ const INFO = {
   ]],
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
-    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, zodat het getal klopt.',
+    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, en in een lange fase komt er halverwege een bij, zodat het getal klopt.',
     'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden op je tochtkaart. Het nieuwste telt: elke keer dat je gewicht in beeld komt of meerekent, kijkt de app of intervals.icu een meting heeft van dezelfde dag of later dan wat je zelf invulde. Zo ja, dan geldt die. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt.',
   ]],
   mids: ['Tussendoelen', [

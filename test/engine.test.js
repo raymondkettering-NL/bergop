@@ -527,6 +527,24 @@ t('herstelweken hebben geen intervallen', () => {
   }
 });
 
+t('FTP-test: extra in een lange fase, na een herstelweek en niet vlak voor een tussendoel', () => {
+  const at = (n, extra = {}) => season({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: addDays('2026-12-28', n * 7 - 1), planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], ...extra });
+  const nrs = (weeks) => weeks.filter((w) => w.ftpTest).map((w) => w.number).join();
+  const mids = [{ name: 'A', date: '2027-04-17', km: 240, sport: 'Ride' }, { name: 'E', date: '2027-06-06', km: 10, sport: 'Run' }];
+  eq(nrs(at(36, { mids })), '1,9,18,27', '36 weken met tussendoelen');
+  eq(nrs(at(20)), '1,11', 'kort plan blijft gelijk');
+  for (let n = 4; n <= 80; n++) for (const m of [[], mids]) {
+    const weeks = at(n, { mids: m }); const tests = weeks.filter((w) => w.ftpTest);
+    tests.forEach((w, i) => {
+      ok(!w.recovery && !w.mid, `${n} weken: test in week ${w.number}`);
+      const first = weeks.find((x) => x.phase === w.phase && !x.recovery && !x.mid) === w;
+      if (!first) ok(weeks[w.idx - 1].recovery && !(w.toMid <= 2), `${n} weken: extra test in week ${w.number}`);
+      if (i && !m.length) ok(w.idx - tests[i - 1].idx <= 10, `${n} weken: te lang voor week ${w.number}`);
+      if (i && !first) ok(w.idx - tests[i - 1].idx >= 4, `${n} weken: te kort voor week ${w.number}`);
+    });
+  }
+});
+
 t('FTP-test in de eerste gewone week van basis, opbouw en specifiek', () => {
   for (const ph of ['basis', 'opbouw', 'specifiek']) {
     const p = plans.find((x) => x.week.phase === ph && !x.week.recovery && !x.week.mid);

@@ -178,8 +178,28 @@ export function season(settings) {
     const w = weeks.find((x) => x.phase === ph && !x.recovery && !x.mid);
     if (w) w.ftpTest = true;
   }
+  extraTests(weeks);
   if (isKitz(settings)) pickHornWeeks(weeks.slice(0, n));
   return weeks;
+}
+
+// Is een fase lang, dan klopt je FTP aan het eind niet meer. Zitten er meer dan 10 weken tussen
+// twee tests, dan komt er een bij, in de eerste week na een herstelweek (dan ben je fris) en het
+// dichtst bij 8 weken na de vorige. Dit is een vuistregel van coaches, geen uitkomst van onderzoek.
+// Niet vlak voor een tussendoel, en minstens 4 weken van een andere test.
+const TEST_GAP = 10;
+function extraTests(weeks) {
+  const full = new Set(); // geen goede week gevonden: dan blijft het zo
+  for (;;) {
+    const at = weeks.filter((w) => w.ftpTest).map((w) => w.idx);
+    const g = at.findIndex((a, i) => at[i + 1] - a > TEST_GAP && !full.has(a));
+    if (g < 0) return;
+    const [a, b] = [at[g], at[g + 1]];
+    const best = weeks.slice(a + 4, b - 3)
+      .filter((w) => !w.recovery && !w.mid && !(w.toMid <= 2) && weeks[w.idx - 1].recovery)
+      .sort((x, y) => Math.abs(x.idx - a - 8) - Math.abs(y.idx - a - 8))[0];
+    if (best) best.ftpTest = true; else full.add(a);
+  }
 }
 
 // Horn-test: de slotklim van Kitzbühel (7,1 km, 870 hm) drie keer op de trainer, om te
@@ -565,7 +585,7 @@ export function generateWeek(week, settings, level = 1) {
     // Zonder vermogensmeter buiten zijn intervallen op % FTP niet goed te rijden: dan binnen op de trainer.
     add(day, 'ride', { ...q, min, ...(settings.outdoorPower ? {} : { indoor: true }) });
   }
-  // FTP-test in de eerste week van basis, opbouw en specifiek.
+  // FTP-test in de eerste week van basis, opbouw en specifiek, en halverwege een lange fase.
   if (week.ftpTest && qDays.length) {
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
     s.spec = { ...s.spec, fn: 'ramptest', indoor: true };
