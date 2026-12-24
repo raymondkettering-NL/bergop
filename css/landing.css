@@ -207,7 +207,8 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-photo { position: relative; height: clamp(440px, 82svh, 860px); background: var(--granite); overflow: hidden; }
 .l-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .l-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #1f2a2c00 40%, #1f2a2ccc 88%, #1f2a2c); }
-.l-afloop img { object-position: 50% 45%; }
+/* Iets hoger dan het vak, zodat ogen en mond boven de kop blijven, ook op een kleine telefoon. */
+.l-afloop img { top: -18%; height: 118%; object-position: 50% 100%; }
 .l-photo-t { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; max-width: 1160px; margin: 0 auto; padding: 0 20px 26px; }
 .l-h2 { font-weight: 900; font-size: clamp(54px, 14vw, 136px); line-height: .86; color: #fff; margin: 0; letter-spacing: -.008em; }
 
@@ -398,7 +399,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 @media (min-width: 900px) { .l-kudos { padding: 96px 48px 0; } }
 /* Op brede schermen staat de foto rechts en de kop links, zodat het gezicht vrij blijft. */
 @media (min-width: 900px) {
-  .l-afloop img { left: auto; right: 0; width: 64%; object-position: 35% 45%; }
+  .l-afloop img { top: 0; left: auto; right: 0; width: 64%; height: 100%; object-position: 50% 60%; }
   .l-afloop::after { background: linear-gradient(90deg, #1f2a2c 36%, #1f2a2c00 66%), linear-gradient(180deg, #1f2a2c00 62%, #1f2a2c); }
   .l-afloop .l-h2 { max-width: 600px; font-size: clamp(72px, 7vw, 96px); }
 }

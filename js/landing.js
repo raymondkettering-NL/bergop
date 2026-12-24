@@ -162,10 +162,10 @@ export function climb(weeks, ev, host) {
 // ---------------------------------------------------------------- de pagina
 
 const PHOTOS = {
-  afloop: 'img/land/na-afloop.webp',
-  afloopM: 'img/land/na-afloop-m.webp',
+  afloop: 'img/land/afzien.webp',
+  afloopM: 'img/land/afzien-m.webp',
 };
-// Telefoons krijgen een kleinere foto, met alleen het deel dat daar in beeld komt.
+// Telefoons krijgen een kleinere versie van dezelfde foto.
 const photo = (name, alt) => h('picture', {},
   h('source', { media: '(max-width: 500px)', srcset: PHOTOS[`${name}M`] }),
   h('img', { src: PHOTOS[name], alt, loading: 'lazy', decoding: 'async' }));
@@ -573,7 +573,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     planBox,
 
     h('section', { class: 'l-photo l-afloop' },
-      photo('afloop', 'Twee sporters staan uitgeput voorovergebogen'),
+      photo('afloop', 'Uitgeputte renner met modder op zijn gezicht'),
       h('div', { class: 'l-photo-t' },
         h('h2', { class: 'l-h2' }, 'Vermoeid of geblesseerd? Het plan schakelt terug.'))),
     h('section', { class: 'l-band' },
@@ -603,7 +603,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         'Gemaakt door Ketje, samen met Claude'),
       h('p', {}, h('a', { href: 'privacy.html' }, 'Privacy')),
       h('p', { id: 'l-vnr' }, versionLabel()),
-      h('p', { class: 'l-credit' }, 'Foto: Esteban Rojas, via Pexels.')),
+      h('p', { class: 'l-credit' }, 'Foto: Fernando Lucas, via Pexels.')),
     go);
 
   document.body.append(page);
