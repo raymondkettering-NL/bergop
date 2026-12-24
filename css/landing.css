@@ -58,7 +58,7 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
 .l-wall { background: var(--wall); color: var(--granite); padding: 6px 0 26px; }
 .l-head { max-width: 1160px; margin: 0 auto; padding: 8px 20px 0; }
 .l-h1 { font-weight: 900; font-size: clamp(56px, 17vw, 184px); line-height: .84; letter-spacing: -.012em; margin: 0; }
-.l-head .l-h1 { line-height: 1.02; } /* lucht tussen de staart van de g en de punt van de i eronder */
+.l-head .l-h1 { line-height: 1.02; text-wrap: wrap; } /* lucht tussen de staart van de g en de punt van de i; op de telefoon staat Bergop op zijn eigen regel */
 .l-head .brand { color: var(--geel); }
 .landing :is(h1, h2) { text-wrap: balance; }
 .l-lead { font-size: 17px; line-height: 1.4; margin: 12px 0 14px; max-width: 60ch; }

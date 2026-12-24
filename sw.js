@@ -1,11 +1,11 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-92';
+const VERSION = 'kbm-93';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
-  './': '9e9fef6ecb1b',
-  'index.html': '9e9fef6ecb1b',
+  './': '060196d57c1d',
+  'index.html': '060196d57c1d',
   'css/app.css': '53090e372de3',
   'manifest.webmanifest': '0dc9473a546c',
   'js/brand.js': '56451695a0c3',
@@ -27,11 +27,11 @@ const SHELL = {
   'js/dayplan.js': '1ec66d9c68e1',
   'js/coach.js': '63a3761060fd',
   'js/mountain.js': 'b8222cabaafd',
-  'js/landing.js': 'b42d2ffa7c57',
+  'js/landing.js': 'd2b271bcd2f3',
   'js/signs.js': '6d878657fc68',
-  'js/version.js': '674aa564b905',
+  'js/version.js': 'dfe7cf01455a',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '52f0747fca01',
+  'css/landing.css': 'ea7ee623b466',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/roest.png': '77b4e7334f3b',
   'img/land/kras.png': '39bf9b00d6e7',

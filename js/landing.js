@@ -565,7 +565,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen')),
       h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
-        h('h1', { class: 'l-h1' }, 'Zet je conditie ', wordmark()),
+        h('h1', { class: 'l-h1' }, 'Met je conditie ', wordmark()),
         h('p', { class: 'l-lead' }, h('span', {}, 'Fietsen of hardlopen: '), 'kies je bordje en train naar je eigen top.')),
       h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap]))),
 
