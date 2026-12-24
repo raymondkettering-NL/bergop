@@ -49,7 +49,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 /* Bovenaan hangen alle tochten en lopen als verweerde klimbordjes. De hoogte volgt het scherm, zodat
    beide rijen boven de balk passen; alle maten op een bord zijn een deel van die hoogte (--h). */
 html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab bereikt, blijft boven de balk */
-.landing, .splash { --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; }
+.landing, .splash, .pick-sign { --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; }
 .landing { --wall: #dcdedb; --geel: #f3c31b;
   --h: clamp(112px, min(calc((100svh - 522px) / 2), 50vw), 236px); }
 .l-top { background: var(--wall); padding-bottom: 26px; }

@@ -780,6 +780,12 @@ dialog.sheet .stack { display: grid; gap: 10px; margin-top: 16px; }
 .pick-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; }
 .pick-done p { margin: 0; display: grid; gap: 2px; }
 .pick-done .btn { flex: none; }
+/* In de wizard hangt je gekozen bord erbij; dan is een kader eromheen te veel. */
+.pick-done.has-sign { flex-wrap: wrap; gap: 14px 18px; padding: 4px 0 0; border: 0; }
+.pick-done.has-sign p { flex: 1 1 110px; }
+.pick-sign { --h: clamp(130px, 19svh, 180px); flex: none; }
+.pick-sign:has(.wide) { --h: clamp(150px, 22svh, 190px); flex: 0 0 100%; }
+@media (min-width: 560px) { .pick-done.has-sign .pick-sign { flex: none; } }
 .code-line { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
 .btn.busy-opt { display: grid; gap: 3px; width: 100%; height: auto; padding: 13px 16px; text-align: left; white-space: normal; }

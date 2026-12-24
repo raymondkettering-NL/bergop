@@ -12,6 +12,7 @@ import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthl
 import { startLogin, finishLogin } from './oauth.js';
 import { gateUrl, askGate } from './gate.js';
 import { EVENTS } from './events.js';
+import { goalSign, hasSign } from './signs.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
@@ -3408,7 +3409,10 @@ function eventPicker(slot, onPick, show = () => true, cur = null, sport = 'Ride'
   const now = ev && ev.name === cur?.name ? ev.routes.findIndex((r) => r.km === Number(cur.km)) : -1;
   // Gekozen: de lijsten gaan dicht en je ziet alleen je tocht. pickOpen -2 = je tikte op Wijzig.
   if (now >= 0 && (pickOpen[slot] ?? -1) === -1) {
-    return h('div', { class: `pick-done pick-${slot}` },
+    // Het bord dat je op de voorpagina koos, gaat mee de wizard in.
+    const sign = wiz && slot === 'goal' && hasSign(ev) ? goalSign(ev, 2, { tabindex: '-1' }) : null; sign?.setKm(ev.routes[now].km);
+    return h('div', { class: `pick-done pick-${slot}${sign ? ' has-sign' : ''}` },
+      sign ? h('div', { class: 'pick-sign', inert: '', 'aria-hidden': 'true' }, sign.el) : null,
       h('p', {}, h('b', {}, ev.name), h('span', { class: 'muted small' }, `${evDate(ev)}, ${routeText(ev.routes[now])}`)),
       h('button', { type: 'button', class: 'btn', 'aria-label': 'Andere tocht of afstand kiezen', onclick: () => { pickOpen[slot] = -2; render(); } }, 'Wijzig'));
   }
@@ -3491,7 +3495,7 @@ function partGoal() {
         Object.assign(s, { eventName: '', eventShort: '', eventHm: '', summitName: '', summitAlt: null });
         setSport(shown); listSport.goal = null; pickOpen.goal = -1; settingsChanged();
       } }, `Eigen ${shown === 'Run' ? 'loop' : 'tocht'} invullen`)) : null,
-    sField(shown === 'Run' ? 'Kies een loop' : 'Kies een tocht', eventPicker('goal', (ev, r) => {
+    sField(`${picked && shown === goalSport && pickOpen.goal === -1 ? 'Je' : 'Kies een'} ${shown === 'Run' ? 'loop' : 'tocht'}`, eventPicker('goal', (ev, r) => {
       listSport.goal = null; listSport.mid = null;
       Object.assign(s, {
         eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
