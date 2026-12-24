@@ -561,7 +561,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('h2', { class: 'l-h2' }, 'Vermoeid of geblesseerd? Het plan schakelt terug.'))),
     h('section', { class: 'l-band' },
       h('div', { class: 'l-copy' },
-        h('p', {}, 'Draag je een horloge, dan ziet Bergop hoe je sliep en of je hersteld bent. Is het te veel, dan wordt de intervaltraining een rustige rit, of een rustdag.'),
+        h('p', {}, 'Aan je horloge ziet Bergop hoe je sliep en of je hersteld bent. Met een hartslagband of vermogensmeter ziet de coach ook hoe zwaar je training echt was. Is het te veel, dan wordt de intervaltraining een rustige rit, of een rustdag.'),
         h('p', {}, 'Heb je een blessure, dan vraagt de app elke dag hoe het gaat. Zeurt het, dan doe je rustig aan. Gaat het slecht, dan blijft de fiets staan.'),
         h('p', { class: 'l-fine' }, 'Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.')),
       sample ? tryOut(sample) : null),
@@ -571,7 +571,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       h('ol', { class: 'l-steps' },
         h('li', {}, h('b', {}, 'Kies je tocht of loop'), h('span', {}, 'Uit de bordjes, of vul je eigen doel in.')),
         h('li', {}, h('b', {}, 'Bekijk je plan'), h('span', {}, 'Zeg hoeveel tijd je hebt en je ziet meteen je weken en je eerste training. Zonder account.')),
-        h('li', {}, h('b', {}, 'Koppel je horloge'), h('span', {}, 'Mag later. Via intervals.icu, een gratis dienst, staan je trainingen op je Garmin of Wahoo of in MyWhoosh, en kijkt de coach elke week terug.'))),
+        h('li', {}, h('b', {}, 'Koppel je horloge'), h('span', {}, 'Mag later. Via intervals.icu, een gratis dienst, staan je trainingen op je Garmin of Wahoo of in MyWhoosh, en kijkt de coach elke week terug. Je hartslagband en vermogensmeter tellen vanzelf mee.'))),
       h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je gegevens staan alleen in je browser en in je eigen intervals.icu.')),
 
     kudos,
