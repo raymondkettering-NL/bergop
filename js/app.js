@@ -12,7 +12,6 @@ import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthl
 import { startLogin, finishLogin } from './oauth.js';
 import { gateUrl, askGate } from './gate.js';
 import { EVENTS } from './events.js';
-import { goalSign, hasSign } from './signs.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT } from './analysis.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
@@ -3409,10 +3408,7 @@ function eventPicker(slot, onPick, show = () => true, cur = null, sport = 'Ride'
   const now = ev && ev.name === cur?.name ? ev.routes.findIndex((r) => r.km === Number(cur.km)) : -1;
   // Gekozen: de lijsten gaan dicht en je ziet alleen je tocht. pickOpen -2 = je tikte op Wijzig.
   if (now >= 0 && (pickOpen[slot] ?? -1) === -1) {
-    // Het bord dat je op de voorpagina koos, gaat mee de wizard in.
-    const sign = wiz && slot === 'goal' && hasSign(ev) ? goalSign(ev, 2, { tabindex: '-1' }) : null; sign?.setKm(ev.routes[now].km);
-    return h('div', { class: `pick-done pick-${slot}${sign ? ' has-sign' : ''}` },
-      sign ? h('div', { class: 'pick-sign', inert: '', 'aria-hidden': 'true' }, sign.el) : null,
+    return h('div', { class: `pick-done pick-${slot}` },
       h('p', {}, h('b', {}, ev.name), h('span', { class: 'muted small' }, `${evDate(ev)}, ${routeText(ev.routes[now])}`)),
       h('button', { type: 'button', class: 'btn', 'aria-label': 'Andere tocht of afstand kiezen', onclick: () => { pickOpen[slot] = -2; render(); } }, 'Wijzig'));
   }
@@ -3472,6 +3468,14 @@ function wizardSport(v) {
 // Bij Instellen kun je ze daarna wel aanpassen.
 const fixedEvent = (name, date, km) => (wiz ? EVENTS.find((e) => e.name === name && e.date === date && e.routes.some((r) => r.km === Number(km))) : null);
 
+// Je schema als berg, dezelfde als op de voorpagina. Verandert mee met je tocht, afstand en startdatum.
+function goalPeak() {
+  const s = state.settings;
+  if (otherPlan() || !hasGoal() || !s.planStart || s.eventDate <= s.planStart || !weeks().length) return null;
+  const mt = drawMountain({ t: today(), plan: weeks().map((w) => ({ ...w, min: rideMin(w) })), s, midShort });
+  return h('div', { class: 'wiz-peak' }, mt.svg, mt.hours ? h('p', { class: 'hint' }, 'De cijfers zijn je trainingsuren per week. Hoeveel tijd je hebt, kies je straks.') : null);
+}
+
 function partGoal() {
   const s = state.settings;
   const fixed = fixedEvent(s.eventName, s.eventDate, s.eventKm);
@@ -3490,6 +3494,7 @@ function partGoal() {
       setSport(v); settingsChanged();
     }),
     h('p', { class: 'hint sport-why' }, SPORT_WHY[shown]),
+    wiz && shown === goalSport ? goalPeak() : null,
     picked && shown !== goalSport ? h('div', {}, h('p', { class: 'hint' }, `Je doel blijft ${s.eventName}, tot je hieronder iets anders kiest.`),
       h('button', { type: 'button', class: 'linkbtn', onclick: () => {
         Object.assign(s, { eventName: '', eventShort: '', eventHm: '', summitName: '', summitAlt: null });
