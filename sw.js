@@ -26,13 +26,14 @@ const SHELL = {
   'js/dayplan.js': '1ec66d9c68e1',
   'js/coach.js': '63a3761060fd',
   'js/mountain.js': 'b8222cabaafd',
-  'js/landing.js': '60cc8fdebd9c',
-  'js/signs.js': 'ad3e6f9791ec',
+  'js/landing.js': '7a9ffeda477f',
+  'js/signs.js': '44d7171bace9',
   'js/version.js': '2e6e131f86c2',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '5395233bacdc',
+  'css/landing.css': '3c7615d086e1',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
-  'img/land/afzien-m.webp': '2b2298f6b531',
+  'img/land/roest.png': '77b4e7334f3b',
+  'img/land/kras.png': '39bf9b00d6e7',
 };
 const SHELL_URLS = new Set(Object.keys(SHELL).map((u) => new URL(u, self.registration.scope).href));
 

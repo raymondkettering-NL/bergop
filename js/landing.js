@@ -161,8 +161,6 @@ export function climb(weeks, ev, host) {
 // ---------------------------------------------------------------- de pagina
 
 const PHOTOS = {
-  afzien: 'img/land/afzien.webp',
-  afzienM: 'img/land/afzien-m.webp',
   afloop: 'img/land/na-afloop.webp',
   afloopM: 'img/land/na-afloop-m.webp',
 };
@@ -596,7 +594,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
 
 // ---------------------------------------------------------------- openingsscherm
 
-// Kort en krachtig: een renner die afziet en het woord BERGOP. Tik om door te gaan.
+// Kort en krachtig: een muur van klimborden en het woord BERGOP. Tik om door te gaan.
 // first = eerste bezoek (iets langer); daarna hooguit één keer per sessie, kort.
 // Herlaadt de app zichzelf voor een nieuwe versie, dan komt het scherm niet meteen nog een keer.
 // Het openingsscherm telt als gezien, ook als het bewust is overgeslagen (bijvoorbeeld bij
@@ -608,6 +606,14 @@ export function splashSeen() {
   } catch { /* privémodus */ }
 }
 
+// Alle borden door elkaar, in rijen die om en om naar links en rechts schuiven. Alleen om te kijken.
+function signWall() {
+  const rides = EVENTS.filter((e) => e.sport !== 'Run'); const runs = EVENTS.filter((e) => e.sport === 'Run');
+  const n = innerWidth > 700 ? 14 : 6;
+  const row = (list, from, k) => h('div', { class: 'sp-row' }, Array.from({ length: n }, (_, i) => goalSign(list[(from + i) % list.length], i + k * 5, { tabindex: '-1' }).el));
+  return h('div', { class: 'sp-wall', inert: '', 'aria-hidden': 'true' }, row(rides, 1, 0), row(runs, 0, 1), row(rides, 8, 2), row(runs, 4, 3));
+}
+
 export function splash({ first = false } = {}) {
   try {
     const justSeen = Math.abs(Date.now() - Number(localStorage.getItem('bergop.splashAt') || 0)) < 60e3;
@@ -617,10 +623,8 @@ export function splash({ first = false } = {}) {
   const quick = still();
   const word = h('p', { class: 'sp-word', 'aria-hidden': 'true' }, ...'BERGOP'.split('').map((c, i) => h('span', { class: `sp-c c${i}` }, c)));
   const el = h('div', { id: 'splash', class: `splash${first ? ' first' : ''}`, role: 'button', tabindex: '0', 'aria-label': 'Bergop. Doorgaan' },
-    h('picture', {},
-      h('source', { media: '(max-width: 700px)', srcset: PHOTOS.afzienM }),
-      h('img', { src: PHOTOS.afzien, alt: '' })),
-    h('div', { class: 'sp-t' }, word, h('p', { class: 'sp-sub' }, 'Je eigen coach, naar je eigen top.', first ? h('span', { class: 'sp-go' }, 'Tik om door te gaan') : null)));
+    signWall(),
+    h('div', { class: 'sp-t' }, word, h('p', { class: 'sp-sub' }, 'Je eigen coach, naar je eigen top.')));
   document.body.append(el);
   if (first) el.focus({ preventScroll: true });
   return new Promise((done) => {
