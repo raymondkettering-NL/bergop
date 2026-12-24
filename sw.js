@@ -30,7 +30,7 @@ const SHELL = {
   'js/signs.js': '44d7171bace9',
   'js/version.js': '2e6e131f86c2',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': '0f8e5623ea1d',
+  'css/landing.css': 'd53ea18d9d3b',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/roest.png': '77b4e7334f3b',
   'img/land/kras.png': '39bf9b00d6e7',
