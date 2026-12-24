@@ -60,6 +60,11 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
 .l-h1 { font-weight: 900; font-size: clamp(56px, 17vw, 184px); line-height: .84; letter-spacing: -.012em; margin: 0; }
 .l-head .l-h1 { line-height: 1.02; text-wrap: wrap; } /* lucht tussen de staart van de g en de punt van de i; op de telefoon staat Bergop op zijn eigen regel */
 .l-head .brand { color: var(--geel); }
+/* De weg uit de B loopt onder Bergop door het scherm uit. */
+.l-top { overflow-x: clip; }
+.l-head .l-h1 { margin-bottom: .4em; }
+.l-h1 .brand { position: relative; }
+.brand-b.run { overflow: visible; pointer-events: none; }
 .landing :is(h1, h2) { text-wrap: balance; }
 .l-lead { font-size: 17px; line-height: 1.4; margin: 12px 0 14px; max-width: 80ch; }
 .l-own { padding: 6px 0; margin: -6px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--geel); text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; }

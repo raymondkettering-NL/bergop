@@ -544,6 +544,9 @@ button.mid-top { cursor: pointer; }
 /* Het logo als eerste letter van Bergop (js/brand.js). Schaalt mee met de tekst eromheen. */
 .brand { white-space: nowrap; }
 .brand-b { display: inline-block; height: .7em; width: auto; margin-right: .035em; vertical-align: baseline; fill: currentColor; }
+.brand-line { fill: none; stroke: #fff; stroke-width: 1.9; stroke-dasharray: 6 4.5; stroke-linecap: round; }
+.brand-line.small { stroke-width: 3.6; stroke-dasharray: 8 8.5; }
+.brand-road { fill: #43575a; }
 .l-logo .brand-b { fill: #f3c31b; }
 @media (prefers-color-scheme: dark) { .hero-brand .brand-b, nav > .brand .brand-b { fill: #f3c31b; } }
 nav > .brand { display: none; }
