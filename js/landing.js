@@ -562,6 +562,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     h('section', { class: 'l-band' },
       h('div', { class: 'l-copy' },
         h('p', {}, 'Aan je horloge ziet Bergop hoe je sliep en of je hersteld bent. Met een hartslagband of vermogensmeter ziet de coach ook hoe zwaar je training echt was. Is het te veel, dan wordt de intervaltraining een rustige rit, of een rustdag.'),
+        h('p', {}, 'Heb je dit allemaal niet? Dan kun je gewoon trainen. Je schema staat klaar, de coach past het alleen niet aan op je slaap en herstel.'),
         h('p', {}, 'Heb je een blessure, dan vraagt de app elke dag hoe het gaat. Zeurt het, dan doe je rustig aan. Gaat het slecht, dan blijft de fiets staan.'),
         h('p', { class: 'l-fine' }, 'Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.')),
       sample ? tryOut(sample) : null),
