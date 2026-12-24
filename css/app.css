@@ -6,8 +6,8 @@
   --granite: #1f2a2c;   /* tekst */
   --slate: #5e6b6e;     /* tweede tekst */
   --rule: #d5dbd8;      /* lijnen */
-  --larch: #1f5e4e;     /* acties */
-  --signal: #e8b400;    /* je bent hier */
+  --larch: #1f2a2c;     /* gekozen, link, focus: donker op licht, geel op donker, net als het logo */
+  --signal: #f3c31b;    /* het geel van Bergop: de hoofdknop, en waar je nu bent */
 
   --ok: #2f8a57;
   --warn: #c98a00;
@@ -75,11 +75,12 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 /* ------------------------------------------------------------ rug */
 .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); background: #dfe4e1; border-radius: 12px; padding: 3px; gap: 3px; }
 .segb {
-  --c: var(--ok);
+  --c: var(--signal);
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
   border: 0; background: transparent; color: var(--granite); border-radius: 9px; min-height: 44px; justify-content: center; padding: 10px 11px 11px;
   font: inherit; cursor: pointer; position: relative;
 }
+.segb[class*="rug-"] { --c: var(--ok); }
 .segb.rug-matig { --c: var(--warn); }
 .segb.rug-slecht { --c: var(--bad); }
 .segl { font-family: var(--num); font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
@@ -105,8 +106,9 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
   padding: 10px 15px; min-height: 44px; font: 600 15px var(--text); cursor: pointer;
 }
 .btn:active { background: #e6ebe8; }
-.btn.primary { background: var(--larch); border-color: var(--larch); color: #fff; }
-.btn.primary:active { background: #174a3d; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #1f2a2c; }
+@media (hover: hover) { .btn.primary:hover { background: #ffd23f; border-color: #ffd23f; } }
+.btn.primary:active { background: #dcae0c; border-color: #dcae0c; }
 .btn.danger { color: var(--bad); border-color: #c23b2c66; }
 .btn:disabled { opacity: .45; }
 select.btn { appearance: auto; }
@@ -178,7 +180,7 @@ select.btn { appearance: auto; }
 .f3-v { font: 700 30px/1.1 var(--num); }
 .f3-s { font-size: 12px; color: var(--slate); }
 .f3-b { justify-content: flex-start; text-align: left; background: none; border: 0; border-radius: 0; font: inherit; color: inherit; cursor: pointer; }
-.f3-b:hover { background: #1f5e4e0d; }
+.f3-b:hover { background: #1f2a2c0a; }
 .f3-b:focus-visible { outline: 2px solid var(--larch); outline-offset: -2px; }
 .meter { display: block; width: 100%; height: auto; margin: 5px 0 4px; }
 .m-ok { fill: var(--ok); fill-opacity: .4; }
@@ -351,8 +353,8 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 }
 /* In het donker blijft het profiel een gedrukte kaart: wit papier, zwarte inkt. */
 @media (prefers-color-scheme: dark) {
-  .hero .hero-mtn { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f5e4e; --p-ok: #2f8a57; background: var(--p-paper); margin-top: 14px; padding: 10px 0 8px; }
-  .wiz-body .wiz-peak { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f5e4e; --p-ok: #2f8a57; }
+  .hero .hero-mtn { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f2a2c; --p-ok: #2f8a57; background: var(--p-paper); margin-top: 14px; padding: 10px 0 8px; }
+  .wiz-body .wiz-peak { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f2a2c; --p-ok: #2f8a57; }
   .wiz-peak .mtn { background: var(--p-paper); margin-top: 14px; }
 }
 .hero {
@@ -471,7 +473,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
     --granite: #ededeb;
     --slate: #a8a8a5;
     --rule: #353535;
-    --larch: #7fbf6b;
+    --larch: #f3c31b;
     --ok: #62bb6c;
     --warn: #e5ac2e;
     --bad: #ec6a58;
@@ -481,8 +483,6 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   .segb.on { box-shadow: 0 1px 2px #0008, inset 0 -3px 0 var(--c); }
   .segb:active, .btn:active { background: #2b2b2b; }
   .segh { color: #bcbcb9; }
-  .btn.primary { color: #111; }
-  .btn.primary:active { background: #6cab59; }
   .btn.danger { border-color: #ec6a5866; }
   .profile .guide, .chart .grid { stroke: #ffffff17; }
   .sched td { border-top-color: #ffffff12; }
@@ -532,7 +532,8 @@ button.mid-top { cursor: pointer; }
 .mid-meta { font-size: 14px; line-height: 1.35; color: var(--slate); }
 .mid-km { flex: none; display: flex; align-items: baseline; gap: 3px; }
 .mid-item.main { padding-right: 4px; background: var(--larch); border-color: var(--larch); color: #fff; }
-.mid-item.main small, .mid-item.main .mid-meta { color: #dcebe4; }
+.mid-item.main small, .mid-item.main .mid-meta { color: #d5dcda; }
+
 .mid-item > .hint { margin: 0; padding: 0 14px 12px; }
 .mid-edit { padding: 2px 14px 6px; border-top: 1px solid var(--rule); }
 .mid-item .field { margin: 10px 0; }
@@ -559,7 +560,7 @@ nav > .brand { display: none; }
   display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -12px -10px -12px -8px;
   padding: 0; border: 0; border-radius: 50%; background: none; color: var(--slate); cursor: pointer;
 }
-.info:hover { color: var(--larch); background: #1f5e4e12; }
+.info:hover { color: var(--larch); background: #1f2a2c0f; }
 .info:focus-visible { outline: 2px solid var(--larch); outline-offset: 1px; }
 
 dialog.sheet, dialog.wizard {
@@ -624,7 +625,7 @@ dialog.wizard:not([open]) { display: none; }
 .ph-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
 
 @media (prefers-color-scheme: dark) {
-  .info:hover { background: #7fbf6b1f; }
+  .info:hover { background: #f3c31b1f; }
   dialog::backdrop { background: #000a; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -684,7 +685,7 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
     font-size: 15px; padding: 10px 12px; border-radius: 10px;
   }
   nav button:hover { background: #1f2a2c0a; color: var(--granite); }
-  nav button.on { background: #2f6b4f14; }
+  nav button.on { background: #1f2a2c12; }
   nav button:focus-visible { outline: 2px solid var(--larch); outline-offset: -2px; }
 
   main { max-width: 1120px; padding: 32px 40px 56px; }
@@ -702,7 +703,6 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
   main[data-tab="week"], main[data-tab="plan"], main[data-tab="voortgang"], main[data-tab="logboek"] { max-width: 1120px; }
 }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) {
-  nav::before { color: #fff; }
   nav button:hover { background: #ffffff0d; color: #fff; }
   nav button.on { background: #ffffff12; }
 }
@@ -837,7 +837,7 @@ p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
 /* Lange namen: hooguit twee regels, zodat datum en kilometers altijd zichtbaar blijven. */
 .mid-name, .set-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mid-item.open .mid-name { -webkit-line-clamp: none; }
-@media (prefers-color-scheme: dark) { .mid-item.main { background: #2f5226; border-color: #456f39; } }
+@media (prefers-color-scheme: dark) { .mid-item.main { background: #37311a; border-color: #f3c31b73; color: #ededeb; } }
 
 /* ------------------------------------------------------------ trainen met een andere app */
 nav button[hidden] { display: none; }

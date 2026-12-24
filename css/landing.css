@@ -1,4 +1,4 @@
-/* Landingspagina en openingsscherm. Zelfde wereld als de app (firn, granite, larch, de
+/* Landingspagina en openingsscherm. Zelfde wereld als de app (firn, granite, het geel, de
    fasekleuren), maar luider: koppen als geschilderde letters op het asfalt, en het schema
    getekend als klimprofiel uit een koersroadbook. */
 @font-face {
@@ -23,7 +23,7 @@
 /* De landingspagina heeft vaste kleuren: de foto's en de donkere banden zijn erop gemaakt.
    Zo blijft hij ook in de donkere modus van je telefoon leesbaar. */
 .landing, .splash {
-  --firn: #edf0ee; --paper: #fbfcfb; --granite: #1f2a2c; --slate: #5e6b6e; --rule: #d5dbd8; --larch: #1f5e4e;
+  --firn: #edf0ee; --paper: #fbfcfb; --granite: #1f2a2c; --slate: #5e6b6e; --rule: #d5dbd8; --larch: #1f2a2c;
   --ok: #2f8a57; --warn: #c98a00; --bad: #c23b2c; --z1: #9aa5a8;
   color-scheme: light;
 }
@@ -49,7 +49,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
    beide rijen boven de balk passen; alle maten op een bord zijn een deel van die hoogte (--h). */
 html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab bereikt, blijft boven de balk */
 .landing, .splash { --geel: #f3c31b; --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; }
-.landing { --wall: #dcdedb; --larch: #1f2a2c; --signal: var(--geel);
+.landing { --wall: #dcdedb; --signal: var(--geel);
   --h: clamp(112px, min(calc((100svh - 588px) / 2), 50vw), 236px); }
 /* De kop is donker, met Bergop in het geel van de klimborden. Dat geel komt terug op de knop, in de balk en in het logo. */
 .l-top { background: var(--granite); color: #fff; }
@@ -249,7 +249,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-close-s .sg { cursor: default; }
 .l-foot { background: var(--granite); color: #aab6b2; padding: 22px 20px calc(26px + env(safe-area-inset-bottom)); font-size: 13px; }
 .l-foot p { max-width: 1160px; margin: 4px auto; }
-.l-foot a { color: #e3e9e6; text-underline-offset: 3px; }
+.l-foot a { display: inline-flex; align-items: center; min-height: 44px; color: #e3e9e6; text-underline-offset: 3px; }
 
 /* tablet: naast elkaar wat op een telefoon onder elkaar staat */
 @media (min-width: 640px) {
@@ -321,7 +321,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .sp-c.c4 { animation-delay: .2s; } .sp-c.c5 { animation-delay: .25s; }
 .sp-sub { margin: 12px 0 0; font: 600 17px var(--text); color: #e3e9e6; animation: sp-fade .6s .55s both; }
 .splash:focus { outline: none; }
-.splash:focus-visible .sp-sub { outline: 2px solid #fff; outline-offset: 6px; width: fit-content; }
+.splash:not(.first):focus-visible .sp-sub { outline: 2px solid #fff; outline-offset: 6px; width: fit-content; }
 .splash.out { clip-path: inset(0 0 100% 0); }
 @keyframes sp-up { from { transform: translateY(105%); } to { transform: none; } }
 @keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
