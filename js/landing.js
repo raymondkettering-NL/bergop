@@ -390,16 +390,30 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         svg('path', { d: 'M12 4v15M5 12l7 7 7-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
   const go = h('div', { class: 'l-go' }, goT, startBtn());
 
+  // De afstanden hangen onder de rij waarin je koos. Wissel je van rij, dan glijden de rijen naar hun nieuwe plek.
+  const placeRoutes = () => {
+    const x = rows.find((k) => k.evs.includes(ev)); if (!x || x.wrap.nextSibling === routes) return;
+    const parts = rows.flatMap((k) => [k.head, k.wrap]); const was = parts.map((p) => p.offsetTop);
+    x.wrap.after(routes);
+    if (!shown || still()) return;
+    parts.forEach((p, i) => { const d = was[i] - p.offsetTop; if (d) p.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' }); });
+    routes.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+  };
+
   const drawPicks = () => {
     for (const [e, x] of signs) {
       x.el.classList.toggle('on', e === ev); x.el.setAttribute('aria-checked', String(e === ev)); x.el.tabIndex = e === ev ? 0 : -1;
       x.setKm((e === ev ? r : e.routes[0]).km);
     }
     for (const x of rows) x.ends();
-    routes.replaceChildren(h('span', { class: 'l-routes-t' }, 'Afstand', h('b', {}, chipName(ev))), ...ev.routes.map((x) => h('button', {
+    placeRoutes();
+    routes.setAttribute('aria-label', `Afstand voor ${ev.name}`);
+    const had = routes.contains(document.activeElement);
+    routes.replaceChildren(...ev.routes.map((x) => h('button', {
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
       onclick: () => { if (x === r) return; r = x; update(true); },
     }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)));
+    if (had) routes.querySelector('.on')?.focus({ preventScroll: true });
   };
 
   // Dag i van het schema: jij op de berg, het aantal dagen tot je doel en wat je die dag doet.
@@ -528,8 +542,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       h('div', { class: 'l-head' },
         h('h1', { class: 'l-h1' }, 'Bergop naar je eigen top.'),
         h('p', { class: 'l-lead' }, 'Kies je bordje en krijg een gratis trainingsplan', h('span', {}, ' dat met je meebeweegt'), '.')),
-      h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap])),
-      routes),
+      h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap]))),
 
     planBox,
 
