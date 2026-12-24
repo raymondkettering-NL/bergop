@@ -4,8 +4,8 @@
 const VERSION = 'kbm-91';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
-  './': '56fe764e20ff',
-  'index.html': '56fe764e20ff',
+  './': '60cbf2a6c85c',
+  'index.html': '60cbf2a6c85c',
   'css/app.css': 'ac0eddb6fd77',
   'manifest.webmanifest': '0dc9473a546c',
   'icon.svg': '56f454b99b79',
@@ -26,11 +26,11 @@ const SHELL = {
   'js/dayplan.js': '1ec66d9c68e1',
   'js/coach.js': '63a3761060fd',
   'js/mountain.js': 'b8222cabaafd',
-  'js/landing.js': 'f4be2e2487b3',
+  'js/landing.js': '65b72e1ca977',
   'js/signs.js': '44d7171bace9',
   'js/version.js': '2e6e131f86c2',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': 'd53ea18d9d3b',
+  'css/landing.css': '75a09e694bd7',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/roest.png': '77b4e7334f3b',
   'img/land/kras.png': '39bf9b00d6e7',

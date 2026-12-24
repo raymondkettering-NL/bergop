@@ -317,10 +317,15 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   let plan = [];
   let shown = false;
   document.body.classList.add('is-landing');
+  // De balk van de telefoon kleurt mee met de donkere kop.
+  const bars = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => [m, m.content]);
+  const paintBar = (on) => bars.forEach(([m, was]) => { m.content = on ? '#1f2a2c' : was; });
+  paintBar(true);
   window.scrollTo(0, 0);
 
   const close = (fn, pick = true) => () => {
     document.body.classList.remove('is-landing');
+    paintBar(false);
     page.remove();
     removeEventListener('resize', onResize);
     if (pick) fn?.(ev, r); else fn?.();
@@ -349,7 +354,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       const prev = arrow(el, -1, `${label}: vorige bordjes`, 'M15 5l-7 7 7 7'); const next = arrow(el, 1, `${label}: volgende bordjes`, 'M9 5l7 7-7 7');
       // Aan het begin of eind gaat die pijl weg.
       const ends = () => { prev.disabled = el.scrollLeft < 4; next.disabled = el.scrollLeft > el.scrollWidth - el.clientWidth - 4; };
-      el.addEventListener('scroll', ends, { passive: true });
+      el.addEventListener('scroll', () => { ends(); if (evs.includes(ev)) aim(); }, { passive: true });
       return { evs, el, ends, head: h('p', { class: 'l-row-t', 'aria-hidden': 'true' }, label), wrap: h('div', { class: 'l-rowbox' }, el, prev, next) };
     });
   // Het gekozen bord helemaal in beeld, als het dat niet al is.
@@ -357,8 +362,22 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     const x = rows.find((k) => k.evs.includes(ev)); const el = signs.get(ev)?.el;
     if (!x || !el?.isConnected) return;
     const a = el.getBoundingClientRect(); const b = x.el.getBoundingClientRect();
-    if (!center && a.left >= b.left + 16 && a.right <= b.right - 16) return;
+    if (!center && a.left >= b.left + 16 && a.right <= b.right - 16 && aim().under) return;
     x.el.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: still() || !shown ? 'auto' : 'smooth' });
+  };
+
+  // De afstanden hangen onder het gekozen bord: de middelste knop (bij een even aantal het midden van de rij) onder
+  // het midden van het bord. Aan de rand van het scherm schuiven ze net genoeg op om heel in beeld te blijven.
+  const aim = () => {
+    const kids = [...routes.children]; const el = signs.get(ev)?.el; const width = routes.clientWidth;
+    if (!kids.length || !el?.isConnected || !width) return { under: true };
+    const from = kids[0].offsetLeft; const last = kids[kids.length - 1]; const all = last.offsetLeft + last.offsetWidth - from;
+    const m = kids[(kids.length - 1) / 2]; const mid = m ? m.offsetLeft + m.offsetWidth / 2 - from : all / 2;
+    const a = el.getBoundingClientRect(); const want = a.left + a.width / 2 - routes.getBoundingClientRect().left - mid;
+    const edge = 20; const room = width - 2 * edge - all;
+    // Past de rij niet op het scherm, dan begint hij links en veeg je verder.
+    routes.style.paddingRight = `${edge}px`; routes.style.paddingLeft = `${room < 0 ? edge : Math.min(Math.max(want, edge), edge + room)}px`;
+    return { under: room < 0 || (want >= edge && want <= edge + room) };
   };
 
   const lastSign = h('div', { class: 'l-close-s', inert: '', 'aria-hidden': 'true' });
@@ -420,6 +439,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       class: `l-route${x === r ? ' on' : ''}`, role: 'radio', 'aria-checked': x === r ? 'true' : 'false',
       onclick: () => { if (x === r) return; r = x; update(true); },
     }, x.label ? `${x.label} ${nl(x.km)} km` : `${nl(x.km)} km`)));
+    aim();
     if (had) routes.querySelector('.on')?.focus({ preventScroll: true });
   };
 
@@ -499,7 +519,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   };
 
   let rz = 0;
-  const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { for (const x of rows) x.ends(); }); };
+  const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { for (const x of rows) x.ends(); aim(); }); };
   addEventListener('resize', onResize);
 
   const sample = list.length ? sampleWorkout(ev, r) : null; // voor "Geen goede dag?"
@@ -549,7 +569,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen')),
       h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
-        h('h1', { class: 'l-h1' }, 'Bergop naar je eigen top.'),
+        h('h1', { class: 'l-h1' }, h('span', {}, 'Bergop'), ' naar je eigen top.'),
         h('p', { class: 'l-lead' }, 'Kies je bordje en krijg een gratis trainingsplan', h('span', {}, ' dat met je meebeweegt'), '.')),
       h('div', { class: 'l-wall', role: 'radiogroup', 'aria-label': 'Kies je tocht of loop' }, rows.flatMap((x) => [x.head, x.wrap]))),
 
@@ -591,7 +611,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
 
   document.body.append(page);
   update(false);
-  reveal(true);
+  reveal(true); aim();
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([e]) => { inView = e.isIntersecting; ridePeak(); }, { threshold: 0.6 }).observe(peak);
     // Zijn de bordjes uit beeld, dan brengt de balk je er weer heen.

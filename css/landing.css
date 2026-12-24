@@ -41,7 +41,7 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 .l-version { box-sizing: border-box; max-width: 1160px; margin: 12px auto 0; padding: 0 20px; font-size: 14px; line-height: 1.45; color: var(--slate); }
 .l-version[hidden] { display: none; }
 .l-logo { display: inline-flex; align-items: center; gap: 8px; font: 800 25px/1 var(--disp); letter-spacing: .01em; }
-.l-mark { width: 24px; height: 24px; fill: var(--larch); }
+.l-mark { width: 24px; height: 24px; fill: var(--geel); }
 .l-skip { min-height: 44px; border: 0; background: none; font: 600 15px var(--text); color: var(--larch); padding: 10px 0 10px 12px; cursor: pointer;
   text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
@@ -49,17 +49,22 @@ body.is-landing > main, body.is-landing > #nav { display: none; }
 /* Bovenaan hangen alle tochten en lopen als verweerde klimbordjes. De hoogte volgt het scherm, zodat
    beide rijen boven de balk passen; alle maten op een bord zijn een deel van die hoogte (--h). */
 html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab bereikt, blijft boven de balk */
-.landing, .splash { --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; }
-.landing { --wall: #dcdedb; --geel: #f3c31b;
-  --h: clamp(112px, min(calc((100svh - 530px) / 2), 50vw), 236px); }
-.l-top { background: var(--wall); padding-bottom: 26px; }
-.l-top .l-version, .l-top .l-skip { color: var(--granite); }
+.landing, .splash { --geel: #f3c31b; --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; }
+.landing { --wall: #dcdedb; --larch: #1f2a2c; --signal: var(--geel);
+  --h: clamp(112px, min(calc((100svh - 588px) / 2), 50vw), 236px); }
+/* De kop is donker, met Bergop in het geel van de klimborden. Dat geel komt terug op de knop, in de balk en in het logo. */
+.l-top { background: var(--granite); color: #fff; }
+.l-top .l-version, .l-top .l-skip { color: #e3e9e6; }
+.l-top .l-skip:focus-visible { outline-color: var(--geel); }
+.l-wall { background: var(--wall); color: var(--granite); padding: 6px 0 26px; }
 .l-head { max-width: 1160px; margin: 0 auto; padding: 8px 20px 0; }
 .l-h1 { font-weight: 900; font-size: clamp(56px, 17vw, 184px); line-height: .84; letter-spacing: -.012em; margin: 0; }
+.l-head .l-h1 { line-height: 1.02; } /* lucht tussen de staart van de g en de punt van de i eronder */
+.l-head .l-h1 span { color: var(--geel); }
 .landing :is(h1, h2) { text-wrap: balance; }
 .l-lead { font-size: 17px; line-height: 1.4; margin: 12px 0 14px; max-width: 60ch; }
 @media (max-width: 500px) and (max-height: 720px) { .l-head { padding-top: 0; } .l-head .l-h1 { font-size: 12.5vw; } .l-lead { margin: 7px 0 2px; font-size: 16px; } .l-lead span { display: none; } .l-row { padding: 8px 20px 11px; } }
-.l-row-t { max-width: 1160px; margin: 9px auto -3px; padding: 0 20px; font: 800 22px/1 var(--disp); }
+.l-row-t { max-width: 1160px; margin: 12px auto -3px; padding: 0 20px; font: 900 34px/.9 var(--disp); }
 .l-rowbox { position: relative; }
 .l-row { display: flex; gap: 13px; overflow-x: auto; scrollbar-width: none; padding: 9px 20px 13px; overscroll-behavior-x: contain; }
 .l-row::-webkit-scrollbar { display: none; }
@@ -68,6 +73,7 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
 .l-routes::-webkit-scrollbar { display: none; }
 .l-route { flex: none; min-height: 46px; padding: 6px 15px; border: 1.5px solid #1f2a2c66; border-radius: 6px; background: transparent; color: var(--granite);
   font: 600 16px var(--text); cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 500px) { .l-route { padding: 6px 10px; } }
 .l-route.on { background: var(--granite); border-color: var(--granite); color: #fff; }
 .landing :is(.l-route, .l-arrow, .l-btn, .l-demo, .l-skip):focus-visible { outline: 3px solid var(--larch); outline-offset: 2px; }
 
@@ -88,6 +94,9 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
   background-position: 0 0, 0 0, 0 0, 0 0, var(--at, 0 0); background-size: auto, auto, auto, auto, 420px; }
 .sg-in { position: absolute; inset: 5px; display: flex; flex-direction: column; border: 3px solid var(--r); border-radius: 5px; overflow: hidden; }
 .sg-top { flex: none; height: 25%; display: flex; align-items: center; justify-content: center; padding: 0 calc(var(--h) * .035); font-size: calc(var(--h) * .076); line-height: 1.02; background: var(--sb, transparent); color: var(--si, inherit); }
+/* Donkere borden: de naam van de tocht op een plaatje van glas, in lichtgeel. Lichte borden: een balk in de kleur van het bord. */
+.sg:is(.sg-nl, .sg-kassei, .sg-es, .sg-pas, .sg-rood, .sg-groen, .sg-bruin, .sg-nacht, .sg-herfst) .sg-top { height: 22%; margin: calc(var(--h) * .03) calc(var(--h) * .03) 0; padding: 0 calc(var(--h) * .02); border-radius: calc(var(--h) * .035);
+  color: #ffe9a3; background: linear-gradient(180deg, #0003, #0000004d); box-shadow: inset 0 0 0 1px #ffffff4d, inset 0 1.5px 0 #ffffff66; }
 .sg-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; }
 .sg-big { font-size: calc(var(--h) * var(--k)); line-height: 1.04; }
 .sg-alt { margin-top: calc(var(--h) * .025); font-size: calc(var(--h) * .07); }
@@ -97,13 +106,13 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
 .wide .sg-top { height: 27%; font-size: calc(var(--h) * .092); }
 .wide .sg-foot { justify-content: center; gap: calc(var(--h) * .08); font-size: calc(var(--h) * .085); }
 .sg-nl { --a: #143a78; --i: #fff; --r: #fff; } .sg-be { --a: #f5cf1d; --sb: #141414; --si: #f5cf1d; } .sg-wal { --sb: #c8261d; --si: #fff; }
-.sg-kassei { --a: #5b6062; --i: #fff; --r: #fff; } .sg-kom { --r: #c8261d; } .sg-fr { --sb: #e6ad14; } .sg-es { --a: #0e6b78; --i: #fff; --r: #fff; }
-.sg-it { --a: #5f3416; --i: #fff; --sb: #f6f4ee; --si: #111; } .sg-roze { --a: linear-gradient(118deg, #df8fbe 49.6%, #f8f6f2 50%); }
-.sg-de { --a: #f3c31b; } .sg-pas { --a: #1b4d9b; --i: #fff; --r: #fff; } .sg-rood { --a: #b3231c; --i: #fff; --r: #fff; }
-.sg-groen { --a: #1c6b45; --i: #fff; --r: #fff; } .sg-bruin { --a: #6d3c1c; --i: #fff; --r: #fff; } .sg-wit { --i: #17407f; --r: #17407f; }
+.sg-kassei { --a: #5b6062; --i: #fff; --r: #fff; } .sg-kom { --r: #c8261d; --sb: #c8261d; --si: #fff; } .sg-fr { --sb: #e6ad14; } .sg-es { --a: #0e6b78; --i: #fff; --r: #fff; }
+.sg-it { --a: #5f3416; --i: #fff; --sb: #f6f4ee; --si: #111; } .sg-roze { --sb: #a63f77; --si: #fff; --a: linear-gradient(118deg, #df8fbe 49.6%, #f8f6f2 50%); }
+.sg-de { --a: #f3c31b; --sb: #1f2a2c; --si: #fff; } .sg-pas { --a: #1b4d9b; --i: #fff; --r: #fff; } .sg-rood { --a: #b3231c; --i: #fff; --r: #fff; }
+.sg-groen { --a: #1c6b45; --i: #fff; --r: #fff; } .sg-bruin { --a: #6d3c1c; --i: #fff; --r: #fff; } .sg-wit { --i: #17407f; --r: #17407f; --sb: #17407f; --si: #fff; }
 .sg-nacht { --a: #17181b; --i: #f5cf1d; --r: #f5cf1d; } .sg-herfst { --a: #b9560f; --i: #fff; --r: #fff; }
 /* Het lege bord voor een eigen doel: nieuw, dus zonder roest. */
-.sg-col .sg-alt { font-size: calc(var(--h) * .1); margin-top: 0; } .sg-col .sg-mid { justify-content: flex-start; }
+.sg-col { --sb: #1f2a2c; --si: #fff; } .sg-col .sg-alt { font-size: calc(var(--h) * .1); margin-top: 0; } .sg-col .sg-mid { justify-content: flex-start; }
 .sg-st { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; font: 700 12px var(--bord); text-anchor: middle; pointer-events: none; }
 .sg-leeg { --i: var(--granite); --r: var(--granite); } .sg-leeg .sg-in { border-style: dashed; } .sg-leeg .sg-foot { justify-content: center; }
 .sg-leeg::before, .sg-leeg::after { content: none; }
@@ -245,6 +254,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 
 /* tablet: naast elkaar wat op een telefoon onder elkaar staat */
 @media (min-width: 640px) {
+  .l-head .l-h1 { font-size: min(12.4vw, 112px); }
   .l-go { display: flex; align-items: center; gap: 24px; padding-top: 10px; }
   .l-go-t { flex: 1; min-width: 0; padding: 0; }
   .l-go .l-btn { flex: none; width: 280px; }
@@ -256,16 +266,16 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 }
 
 @media (min-width: 900px) {
-  .landing { --h: clamp(150px, calc((100svh - 460px) / 2), 250px); }
+  .landing { --h: clamp(150px, calc((100svh - 506px) / 2), 250px); }
   .l-bar, .l-version, .l-head, .l-plan, .l-photo-t { padding-left: 48px; padding-right: 48px; }
   /* De eerste bordjes staan gelijk met de kop, ook op een breed scherm. */
   .l-row, .l-routes { padding-left: max(48px, calc((100% - 1160px) / 2 + 48px)); padding-right: 48px; gap: 18px; }
   .l-routes { gap: 8px; }
-  .l-row-t { padding-left: 48px; margin-top: 8px; font-size: 24px; }
+  .l-row-t { padding-left: 48px; margin-top: 14px; font-size: 40px; }
   /* Onder de pijlen vervagen de bordjes, zodat er geen tekst achter een knop staat. */
   .l-row { --l: 100px; --r: 100px; -webkit-mask-image: linear-gradient(90deg, #0000 calc(var(--l) * .14), #000 var(--l) calc(100% - var(--r)), #0000 calc(100% - var(--r) * .14)); mask-image: linear-gradient(90deg, #0000 calc(var(--l) * .14), #000 var(--l) calc(100% - var(--r)), #0000 calc(100% - var(--r) * .14)); }
   .l-rowbox:has(.prev:disabled) .l-row { --l: 0px; } .l-rowbox:has(.next:disabled) .l-row { --r: 0px; }
-  .l-h1 { font-size: clamp(72px, 8vw, 112px); }
+  .l-h1, .l-head .l-h1 { font-size: clamp(72px, 8vw, 112px); }
   .l-lead { font-size: 19px; margin-bottom: 18px; }
   /* Met een muis kun je niet vegen: pijlen aan de randen. */
   .l-arrow { position: absolute; z-index: 2; top: 50%; display: grid; place-items: center; width: 52px; height: 52px; margin-top: -28px; padding: 0; border: 0; border-radius: 50%; background: var(--granite); color: #fff; cursor: pointer; box-shadow: 0 4px 14px -4px #0009; }
@@ -305,7 +315,7 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .sp-row:nth-child(even) { animation-direction: reverse; }
 .splash::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #1f2a2c00 42%, #1f2a2ce6 72%, #1f2a2c 88%); }
 .sp-t { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 0 18px calc(30px + env(safe-area-inset-bottom)); max-width: 1240px; margin: 0 auto; }
-.sp-word { margin: 0; font: 900 clamp(112px, 32vw, 320px)/.78 var(--disp); color: #fff; letter-spacing: -.012em; display: flex; overflow: hidden; padding-top: .06em; }
+.sp-word { margin: 0; font: 900 clamp(112px, 32vw, 320px)/.78 var(--disp); color: var(--geel); letter-spacing: -.012em; display: flex; overflow: hidden; padding-top: .06em; }
 .sp-c { display: inline-block; animation: sp-up .9s var(--ease) both; }
 .sp-c.c1 { animation-delay: .05s; } .sp-c.c2 { animation-delay: .1s; } .sp-c.c3 { animation-delay: .15s; }
 .sp-c.c4 { animation-delay: .2s; } .sp-c.c5 { animation-delay: .25s; }
