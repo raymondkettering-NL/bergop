@@ -11,7 +11,7 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   const find = (re) => reasons.find((r) => re.test(r));
   const said = (re) => !!find(re);
   // Het cijfer eronder hoort bij wat de zin zegt, anders spreken ze elkaar tegen.
-  const small = (verdict === 'goed' ? find(/fitter/) : verdict === 'licht' ? find(/bleef laag|fitter/) : find(/Te hard|Dat was zwaar|minder watt|Belasting|liep/)) || reasons[0] || '';
+  const small = (verdict === 'goed' ? find(/fitter/) : verdict === 'licht' ? find(/bleef laag|fitter/) : find(/Te hard|Dat was zwaar|minder watt|vermoeid|Belasting|liep/)) || reasons[0] || '';
   if (verdict === 'goed') {
     const why = said(/fitter/) ? 'Je wordt fitter.'
       : kind === 'quality' ? pick(['Hier groei je van.', 'Zo hoort een zware training.'])

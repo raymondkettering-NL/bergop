@@ -12,8 +12,8 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand } from '../js/analysis.js';
-import { signalOf, asks, noteDay, tally, checkLines, NEED } from '../js/check.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest } from '../js/analysis.js';
+import { signalOf, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -1904,40 +1904,64 @@ t('Body Battery: laag telt alleen op een nacht met slaapuren', () => {
   eq(worn(wk(4), T0, { [T0]: 'goed' }), false, 'jouw antwoord telt boven de batterij');
 });
 
-t('Klopte de coach: elke reden van de coach hoort bij een signaal', () => {
-  const sig = (c) => assess(c).reasons.map(signalOf).join();
-  eq(sig({ hrv: 40, hrvBase: 60 }), 'hrv'); eq(sig({ rhr: 60, rhrBase: 50 }), 'rust'); eq(sig({ beat: 0.08 }), 'hart');
-  eq(sig({ sleepH: 5 }), 'slaap'); eq(sig({ sleepH: 8, sleepScore: 40 }), 'slaap'); eq(sig({ sleepH: 8, charge: { value: 40, low: true } }), 'batterij');
-  eq(sig({ tsb: -25 }), 'vorm'); eq(sig({ tsb: -35 }), 'vorm');
-  eq(sig({ rug: 5, label: 'knie' }), 'zelf'); eq(sig({ rug: 7 }), 'zelf'); eq(sig({ sleepFelt: 'slecht' }), 'zelf'); eq(sig({ sleepFelt: 'matig', sleepH: 6.2 }), 'zelf');
+t('Klopt de meting: elke reden van de coach hoort bij een meting, en bij de juiste vraag', () => {
+  const day = (c) => { const d = {}; noteDay(d, T0, assess(c)); return d[T0]; }; const q = (c) => questions(day(c)).join();
+  const sig = (c) => day(c).s.join();
+  eq(sig({ hrv: 40, hrvBase: 60 }), 'hrv'); eq(sig({ rhr: 60, rhrBase: 50 }), 'rust'); eq(sig({ beat: 0.08 }), 'hart'); eq(sig({ sleepH: 5 }), 'slaap');
+  eq(sig({ sleepH: 8, sleepScore: 40 }), 'slaap'); eq(sig({ sleepH: 8, charge: { value: 40, low: true } }), 'batterij'); eq(sig({ tsb: -35 }), 'vorm');
+  eq(sig({ rug: 7 }), 'zelf'); eq(sig({ sleepFelt: 'slecht' }), 'zelf');
+  eq(q({ sleepH: 5 }), 'slaap'); eq(q({ sleepH: 8, charge: { value: 40, low: true } }), 'slaap'); eq(q({ rhr: 60, rhrBase: 50 }), 'oorzaak');
+  eq(q({ sleepH: 5, hrv: 40, hrvBase: 60 }), 'slaap,oorzaak'); eq(q({ tsb: -25 }), ''); eq(q({ rug: 7 }), ''); eq(questions(undefined).length, 0);
 });
 
-t('Klopte de coach: alleen vragen als een meting waarschuwt', () => {
-  const day = (c) => { const d = {}; noteDay(d, T0, assess(c)); return d[T0]; };
-  eq(asks(day({ sleepH: 5 })), true); eq(asks(day({ sleepH: 8 })), false); eq(asks(day({ rug: 7 })), false, 'pijn zei je zelf al');
-  eq(asks(day({ rug: 7, sleepH: 5 })), true); eq(asks(undefined), false);
+t('Klopt de meting: sliep je goed, dan telt de slaapmeting vandaag niet mee en de rest wel', () => {
+  const lvl = (c, q) => assess(corrected(c, q)).level;
+  for (const c of [{ sleepH: 5 }, { sleepH: 8, sleepScore: 40 }, { sleepH: 8, charge: { value: 40, low: true } }]) { eq(lvl(c, {}), 'oranje'); eq(lvl(c, { slaap: 'ja' }), 'oranje'); eq(lvl(c, { slaap: 'nee' }), 'groen'); }
+  eq(lvl({ sleepH: 5, tsb: -25 }, { slaap: 'nee' }), 'oranje'); eq(lvl({ rhr: 60, rhrBase: 50 }, { oorzaak: 'alcohol' }), 'oranje', 'een oorzaak maakt je niet fris');
+  const d = {}; noteDay(d, T0, assess({ sleepH: 5 })); d[T0].q = { slaap: 'nee' }; eq(noteDay(d, T0, assess({ sleepH: 5 })), false); eq(noteDay(d, T0, assess({ sleepH: 5, tsb: -25 })), true); eq(d[T0].q.slaap, 'nee', 'je antwoord blijft staan');
 });
 
-t('Klopte de coach: een dag bijschrijven bewaart je antwoord en ruimt oude dagen op', () => {
-  const d = { [addDays(T0, -181)]: { l: 'groen', s: [] }, [addDays(T0, -180)]: { l: 'groen', s: [] } }; const bad = assess({ sleepH: 5 });
-  eq(noteDay(d, T0, bad), true); eq(noteDay(d, T0, bad), false, 'niets nieuws: niet opnieuw bewaren'); eq(Object.keys(d).length, 2);
-  d[T0].a = 'moe'; eq(noteDay(d, T0, assess({ sleepH: 5, tsb: -25 })), true); eq([d[T0].l, d[T0].s.join('+'), d[T0].a].join(), 'rood,slaap+vorm,moe');
-  d[T0].fix = true; eq(noteDay(d, T0, assess({ sleepH: 8 })), false, 'je verbeterde de batterij: die dag ligt vast');
+t('Eigen grenzen: berekend uit hoeveel jouw waarden schommelen', () => {
+  const well = (rh, hv, n = 30) => [...Array(n)].map((_, i) => ({ id: addDays(T0, -i - 1), restingHR: rh(i), hrv: hv(i) }));
+  const even = ownLimits(well(() => 50, () => 60), T0); eq([even.rust, even.hrv].join(), '4,0.1', 'heel gelijkmatig: de kleinste grens');
+  const wild = ownLimits(well((i) => 50 + (i % 5) * 3, (i) => 60 - (i % 5) * 5), T0); eq(wild.rust, 6); ok(wild.hrv > 0.15 && wild.hrv <= 0.25);
+  eq(ownLimits(well((i) => 50 + (i % 5) * 9, () => 60), T0).rust, 8, 'nooit ruimer dan 8'); eq(ownLimits(well(() => 50, () => 60, 13), T0).rust, 5, 'te weinig dagen: de vuistregel'); eq(ownLimits([], T0).hrv, 0.15);
+  eq(ownLimits([], T0, { rust: true, hrv: true, batterij: true }).rust, 7);
+  const c = { rhr: 56, rhrBase: 50 }; eq(assess(c).level, 'oranje'); eq(assess({ ...c, limits: { rust: 7 } }).level, 'groen'); eq(assess({ rhr: 54, rhrBase: 50, limits: { rust: 4 } }).level, 'oranje');
+  eq(assess({ hrv: 50, hrvBase: 60, limits: { hrv: 0.2 } }).level, 'groen'); eq(assess({ hrv: 50, hrvBase: 60 }).level, 'oranje');
 });
 
-t('Klopte de coach: pas een uitkomst na acht antwoorden, en eerlijk geteld', () => {
-  const at = (i) => addDays(T0, -i); const d = {}; const warn = (i, s, a, f) => { d[at(i)] = { l: 'oranje', s, a, f }; };
-  for (let i = 0; i < 7; i++) warn(i, ['rust'], i < 6 ? 'moe' : 'goed');
-  warn(20, ['zelf'], 'moe'); warn(21, ['rust']); // zelf gezegd, en niet beantwoord: tellen niet
-  eq(tally(d).n, 7); eq(checkLines(tally(d)), null);
-  for (let i = 7; i < 11; i++) warn(i, ['batterij'], i === 7 ? 'moe' : 'goed', i < 10 ? 'nee' : 'ja');
-  const c = tally(d, [{ date: at(8), fam: 'z2', verdict: 'zwaar' }, { date: at(7), fam: 'z2', verdict: 'goed' }, { date: at(9), fam: 'z2', verdict: 'goed' }, { date: at(10), fam: 'z2', verdict: 'zwaar' }]);
-  eq([c.n, c.yes].join(), '11,7'); eq([c.kept.n, c.kept.heavy].join(), '3,1');
-  eq(checkLines(c).join('|'), 'Bij 7 van de 11 waarschuwingen was je ook echt moe.|Je rusthartslag klopte meestal (6 van de 7).|Je Body Battery waarschuwde vaak te vroeg (1 van de 4 klopte).|Je hield 3 keer toch het plan aan. Dat viel 1 keer zwaar uit.');
-  // Groene dagen: alleen trainingen uit je plan, en pas vanaf acht.
-  const g = [...Array(8)].map((_, i) => { d[at(30 + i)] = { l: 'groen', s: [] }; return { date: at(30 + i), fam: 'z2', verdict: i ? 'goed' : 'zwaar' }; });
-  eq(tally(d, [...g, { date: at(30), fam: 'vrij', verdict: 'vrij' }]).green.n, 8); ok(checkLines(tally(d, g)).some((x) => x.includes('1 van de 8 keer zwaarder uit')));
-  eq(NEED, 8);
+t('Eigen grenzen: pas een voorstel na acht dagen waarop de meting meestal te vroeg waarschuwde', () => {
+  const at = (i) => addDays(T0, -i); const make8 = (n, moe) => { const d = {}; const r = {}; for (let i = 0; i < n; i++) { d[at(i)] = { l: 'oranje', s: ['rust'] }; r[at(i)] = i < moe ? 'moe' : 'normaal'; } return [d, r]; };
+  eq(widen(...make8(7, 0)), null); eq(widen(...make8(8, 3)).key, 'rust'); eq(widen(...make8(8, 4)), null, 'de helft klopte: niets veranderen');
+  eq(widen(...make8(8, 0), { rust: true }), null, 'hooguit één stap'); eq(widen(...make8(8, 0), {}, { rust: at(3) }), null, 'na je besluit opnieuw tellen');
+  const [d, r] = make8(8, 0); d[at(0)].q = { oorzaak: 'alcohol' }; d[at(1)].s = ['rust', 'slaap']; eq(proof(d, r, 'rust').n, 6);
+  eq(proof({ [T0]: { l: 'oranje', s: ['batterij'], q: { slaap: 'nee' } } }, {}, 'batterij').early, 1, 'jouw antwoord telt ook zonder rit');
+});
+
+t('Lange blokken: watts tegenover hartslag, vergeleken met je eigen eerdere blokken', () => {
+  const iv = (secs, w, hr, start = 0) => ({ type: 'WORK', moving_time: secs, average_watts: w, average_heartrate: hr, start_time: start });
+  eq(JSON.stringify(longBlocks([iv(600, 200, 150, 900), iv(300, 260, 165), iv(600, 201, 148, 100), { ...iv(600, 120, 110), type: 'RECOVERY' }, iv(600, 200, null)])), '[[600,201,148],[600,200,150]]');
+  const st = (now, extra = {}) => ({ n: { d: T0, b: now, ...extra }, ...Object.fromEntries([7, 14, 21].map((i) => [i, { d: addDays(T0, -i), b: [[600, 200, 150], [600, 200, 150]] }])) });
+  const j = (now, heavy, extra) => judgeBlocks('n', st(now, extra), heavy);
+  eq(j([[600, 200, 150]]).q, 'normaal'); eq(j([[600, 200, 160]]).q, 'moe'); eq(j([[600, 200, 160]]).norm, 150); eq(j([[600, 200, 142]]).q, 'fit'); eq(j([[600, 200, 142]], true).q, 'moe', 'lage hartslag en zwaar: ook moe');
+  eq(j([[600, 205, 151], [600, 180, 151]]).q, 'moe', 'je watts zakten weg'); eq(j([[600, 205, 151], [600, 180, 138]]).q, 'normaal', 'een lichter blok aan het eind is geen vermoeidheid'); eq(j([[600, 206, 154]]).q, 'normaal', 'iets meer watt telt mee');
+  eq(j([[600, 240, 160]]), null, 'andere watts: niet te vergelijken'); eq(j([[2400, 200, 160]]), null, 'veel langer blok'); eq(j([[600, 200, 160]], false, { in: true }), null, 'binnen niet met buiten'); eq(j([[600, 200, 160]], false, { hot: true }), null, 'warmte'); eq(j([]), null); eq(judgeBlocks('x', {}), null);
+  const two = st([[600, 200, 160]]); delete two[21]; eq(judgeBlocks('n', two), null, 'pas vanaf drie eerdere ritten');
+  eq(blockLine(j([[600, 200, 160]])), 'Lange blokken: 200 watt bij hartslag 160. Normaal is dat 150: je was vermoeid.'); ok(/fitter/.test(blockLine(j([[600, 200, 142]])))); ok(/normaal voor jou/.test(blockLine(j([[600, 200, 150]])))); ok(/laatste blok ging 12% minder hard/.test(blockLine(j([[600, 205, 151], [600, 180, 151]]))));
+  // Het oordeel stuurt de volgende training.
+  const plan = { kind: 'quality', load: 60, minutes: 70 }; const a = { average_heartrate: 140, lthr: 160 };
+  eq(analyzeRide(a, plan, [], { blocks: j([[600, 200, 160]]) }).verdict, 'zwaar'); eq(analyzeRide(a, plan, [], { blocks: j([[600, 200, 150]]) }).verdict, 'goed'); eq(analyzeRide(a, plan, [], { blocks: j([[600, 200, 142]]) }).verdict, 'licht');
+  eq(swapAdj(0.2, 'goed', 'zwaar'), -1); eq(swapAdj(-1, 'zwaar', 'goed'), 0.2); eq(swapAdj(-2, 'goed', 'zwaar'), -2);
+  ok(/vermoeid/.test(lookBack({ when: 'gisteren', kind: 'quality', verdict: 'zwaar', reasons: ['Hartslag gemiddeld 140, 88% van je drempel. Precies waar hij moet zitten.', blockLine(j([[600, 200, 160]]))], pick: (l) => l[0] }).small));
+});
+
+t('Rustige rit en de proef in de warming-up: uit je eigen ritten, voor elke gebruiker anders', () => {
+  const ride = (i, w, hr, x = {}) => ({ id: `r${i}`, type: 'VirtualRide', start_date_local: `${addDays(T0, -i)}T10:00:00`, moving_time: 3600, icu_weighted_avg_watts: w, average_heartrate: hr, icu_ftp: 220, ...x });
+  const old = [7, 14, 21].map((i) => ride(i, 143, 120));
+  eq(beatOn(ride(0, 143, 121), old), 'normaal'); eq(beatOn(ride(0, 143, 130), old), 'moe'); eq(beatOn(ride(0, 143, 130), old.slice(1)), null); eq(beatOn(ride(0, 200, 150), old), null, 'geen rustige rit'); eq(beatOn(ride(0, 143, 130, { type: 'Ride' }), old), null);
+  eq(JSON.stringify(warmTest(old, T0, 220, true)), '{"watts":145,"hr":122,"max":128}'); eq(warmTest(old, T0, 220, false), null, 'binnen telt niet voor buiten'); eq(warmTest(old.slice(1), T0, 220, true), null); eq(warmTest(old, T0, null, true), null);
+  const other = [7, 14, 21].map((i) => ride(i, 200, 135, { icu_ftp: 300 })); eq(warmTest(other, T0, 300, true).watts, 195); eq(warmTest(other, T0, 300, true).hr, 132);
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

@@ -25,11 +25,17 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 | Rug slecht | Geen rit, hooguit matoefeningen |
 | Rug matig | Intervallen worden rustige Z2, gym wordt matoefeningen |
 | In het hardere blok: drie rustige trainingen op rij meer dan 5% minder watt per hartslag | De zware training van vandaag wordt rustig |
-| HRV 15% onder je gemiddelde, een slechte nacht (minder dan 6 uur, slaapscore onder 60, een Body Battery onder je eigen bandbreedte (pas na 14 gemeten nachten) of onder de 50, of zelf slecht ingevuld als je horloge geen score geeft), of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
+| HRV verder onder je gemiddelde dan bij jou gewoon is, een slechte nacht (minder dan 6 uur, slaapscore onder 60, een Body Battery onder je eigen bandbreedte (pas na 14 gemeten nachten) of onder de 50, of zelf slecht ingevuld als je horloge geen score geeft), of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
 
 Jij beslist: **Pas toe** of **Toch zoals gepland**.
 
-**Klopte de coach?** Waarschuwt een meting, dan vraagt de app of je dat zelf ook voelt. Je antwoord verandert het advies niet. Na 8 antwoorden staat bij Voortgang hoe vaak de coach gelijk had, en welk signaal bij jou meestal klopt of juist te vroeg waarschuwt. De grenzen passen zich er niet vanzelf op aan (`js/check.js`).
+**Klopt de meting?** (`js/check.js`) Alles gaat uit van je eigen cijfers, per gebruiker berekend.
+
+- *De grens.* Je rusthartslag en HRV waarschuwen als ze verder afwijken dan op 9 van je 10 dagen in de laatste zes weken (rusthartslag tussen 4 en 8 slagen, HRV tussen 10 en 25%). Tot 14 metingen gelden 5 slagen en 15%.
+- *De vraag.* Waarschuwt je slaap, dan vraagt de coach of dat klopt; zo niet, dan telt die meting die dag niet mee. Bij een hoge rusthartslag of lage HRV vraagt hij naar de oorzaak. Ziek is rust.
+- *De proef.* Bij één lichte waarschuwing voor een zware rit krijg je watts en een hartslag om in je warming-up na te gaan, uit minstens drie van je eigen rustige ritten.
+- *Het oordeel.* Na de rit vergelijkt hij je blokken vanaf 8 minuten met eerdere blokken van ongeveer dezelfde lengte en watts, uit minstens drie ritten, binnen met binnen. 5% minder watt per hartslag is vermoeid: de volgende van die soort wordt lichter.
+- *Je eigen stap.* Waarschuwt een meting op minstens 8 dagen vaak te vroeg, dan stelt de coach een ruimere grens voor. Jij beslist, en bij Voortgang zet je hem terug.
 
 **Gemist of geen tijd.** Een gemiste zware training wordt verplaatst naar een dag waar hij past zonder twee zware dagen achter elkaar; anders vervalt hij. Een gemiste rustige rit hoeft niet ingehaald te worden. Per dag kun je een training overslaan, inkorten, rustig maken, verplaatsen of binnen/buiten wisselen.
 

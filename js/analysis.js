@@ -1,4 +1,5 @@
 import { addDays } from './dates.js';
+import { blockLine } from './check.js';
 // Analyse van een gereden training: was hij te licht, goed of te zwaar?
 // Werkt op hartslag (Vivoactive, borstband) en, als die er is, vermogen (trainer,
 // powermeter). Puur rekenwerk, zodat het te testen is.
@@ -18,7 +19,8 @@ export const efficiency = (a) => (power(a) && a.average_heartrate ? power(a) / a
 
 // a: activiteit uit intervals.icu. planned: uitgewerkte geplande sessie of null.
 // history: eerdere activiteiten van dezelfde soort (voor vermogen per hartslag).
-export function analyzeRide(a, planned, history = [], { tired = false } = {}) {
+// blocks: het oordeel over je lange blokken (judgeBlocks in check.js). Dat is preciezer dan de hele rit, en gaat dus voor.
+export function analyzeRide(a, planned, history = [], { tired = false, blocks = null } = {}) {
   const kind = planned?.kind || 'easy';
   const hr = a.average_heartrate || null;
   const lthr = a.lthr || (a.athlete_max_hr ? a.athlete_max_hr * 0.9 : null);
@@ -59,7 +61,10 @@ export function analyzeRide(a, planned, history = [], { tired = false } = {}) {
 
   const ef = efficiency(a);
   const prev = history.map(efficiency).filter(Boolean);
-  if (ef && prev.length >= 2) {
+  if (blocks) {
+    score += { moe: -1, fit: 1 }[blocks.q] || 0;
+    reasons.push(blockLine(blocks));
+  } else if (ef && prev.length >= 2) {
     const d = ef / median(prev) - 1;
     // Een lage hartslag bij veel watt past ook bij vermoeidheid: dan is het geen reden voor meer.
     if (d > 0.04 && (heavyFeel(a) || tired)) reasons.push(`${pct(d)} meer watt per hartslag, maar ${heavyFeel(a) ? 'het voelde zwaar' : 'je was nog niet goed hersteld'}. Je hart kan dan ook lager blijven doordat je moe bent.`);
@@ -89,10 +94,14 @@ export function analyzeRide(a, planned, history = [], { tired = false } = {}) {
 
 // Bijsturen per soort training: te licht maakt de volgende zwaarder, te zwaar lichter.
 // Een niveau is een stap in de opbouw (bijvoorbeeld 2x10 naar 2x12 minuten).
+const STEP = { licht: 0.5, goed: 0.2, zwaar: -1 };
 export function nextAdj(adj = 0, verdict) {
-  const step = { licht: 0.5, goed: 0.2, zwaar: -1 }[verdict] ?? 0;
+  const step = STEP[verdict] ?? 0;
   return Math.max(-2, Math.min(2, Math.round((adj + step) * 10) / 10));
 }
+
+// Het oordeel over dezelfde training veranderde, omdat je blokken later binnenkwamen: oude stap eraf, nieuwe erbij.
+export const swapAdj = (adj = 0, was, now) => Math.max(-2, Math.min(2, Math.round((adj - (STEP[was] ?? 0) + (STEP[now] ?? 0)) * 10) / 10));
 
 export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig', vrij: 'Vrije rit' };
 
@@ -138,6 +147,31 @@ export function beatDrop(acts, today, run = false) {
   return n >= 3 && n <= 5 && b[0].days <= 4 ? -median(b.slice(0, n).map((x) => x.d)) : null;
 }
 
+// Een rustige rit zonder lange blokken: werkte je hart harder dan normaal voor dezelfde watts? 'moe', 'normaal' of null.
+export function beatOn(a, acts) {
+  const date = actDate(a);
+  if (!isSport(a, false) || !isEven(a, false)) return null;
+  const was = acts.filter((b) => isSport(b, false) && b.type === a.type && actDate(b) < date && ago(b, date) <= 84 && isEven(b, false));
+  for (const val of [z2Beat, perBeat]) {
+    const now = val(a, false); const old = was.map((b) => val(b, false)).filter(Boolean);
+    if (now && old.length >= 3) return now / median(old) - 1 <= -0.05 ? 'moe' : 'normaal';
+  }
+  return null;
+}
+
+// De proef in de warming-up: welke hartslag hoort er bij rustig rijden op vaste watts? Uit je eigen rustige ritten van
+// de laatste acht weken, binnen met binnen. max: 5% erboven. null = te weinig ritten om iets te zeggen.
+export function warmTest(acts, today, ftp, indoor) {
+  if (!ftp) return null;
+  const list = acts.filter((a) => isSport(a, false) && /virtual/i.test(a.type) === !!indoor && ago(a, today) > 0 && ago(a, today) <= 56 && isEven(a, false));
+  const pick = (val) => { const v = list.map(val).filter(Boolean); return v.length >= 3 ? median(v) : null; };
+  const easy = (a) => (power(a) / ftp >= 0.55 && power(a) / ftp <= 0.78 ? perBeat(a, false) : null);
+  const beat = pick((a) => z2Beat(a, false)) || pick(easy);
+  if (!beat) return null;
+  const watts = Math.round((ftp * 0.65) / 5) * 5; const hr = Math.round(watts / beat);
+  return hr >= 85 && hr <= 170 ? { watts, hr, max: Math.round(hr * 1.05) } : null; // buiten die grenzen klopt er iets niet
+}
+
 // Kun je een blok met hardere intervallen aan? Nooit op één getal: eerst of je het volhield, dan of je
 // lichaam het bijhoudt. Wat we niet weten, telt niet mee. De grenzen zijn vuistregels.
 // pain: speelt er een blessure op; tired: je bent al een week minder goed hersteld (zie worn).
@@ -176,11 +210,12 @@ export function chargeBand(days, date) {
   return { n: was.length, normal, lo, hi: Math.max(normal, 60) };
 }
 
-export function charge(days, date) {
+// lower: jouw eigen, ruimere grens (LIMITS in check.js).
+export function charge(days, date, lower = 0) {
   const value = battery(days.find((w) => w.id === date));
   if (value == null) return null;
   const { lo, hi, normal } = chargeBand(days, date);
-  return lo ? { value, normal, low: value < lo, good: value >= hi } : null;
+  return lo ? { value, normal, low: value < lo - lower, good: value >= hi } : null;
 }
 
 // Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en

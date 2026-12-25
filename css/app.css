@@ -94,6 +94,7 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 .advice.lv-oranje { border-color: var(--warn); }
 .advice.lv-rood, .advice.lv-stop { border-color: var(--bad); }
 .advice h2 { margin-bottom: 4px; }
+.advice .row.wrap .btn { padding-left: 10px; padding-right: 10px; } /* drie knoppen naast elkaar op een telefoon */
 .swap { list-style: none; padding: 0; margin: 10px 0; }
 .swap li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 3px 0; }
 .swap s { color: var(--slate); }
@@ -335,12 +336,10 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .rug.compact .segb { padding: 7px 10px; }
 .rug.compact .segl { font-size: 16px; }
 .rug.compact .hint { font-size: 13px; }
-/* bij een waarschuwing: voel je dat ook? */
-.feel { margin: 12px 0 16px; }
-.feel p { margin: 0 0 6px; }
-.feel .hint { margin: 8px 0 0; }
-.feel .segl { font-size: 17px; }
 /* hoe je sliep: na je antwoord nog één regel */
+/* een vraag over een meting: het getal erboven, en de knoppen herkenbaar los */
+.slept[class*="ask-"] .hint { margin: 0 0 8px; }
+.slept[class*="ask-"] .seg3 .segb { background: var(--paper); align-items: center; text-align: center; }
 .slept.done { display: flex; align-items: baseline; gap: 12px; margin: 0 0 18px; }
 .slept.done p { margin: 0; }
 .slept.done .linkbtn { white-space: nowrap; }

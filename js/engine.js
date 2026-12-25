@@ -1059,7 +1059,7 @@ export function goalScale(settings) {
   return Math.round(Math.min(1, Math.max(0.65, 0.55 + 0.45 * (demand / ref))) * 100) / 100;
 }
 
-// c: { rug, hrv, hrvBase, sleepH, sleepScore, sleepFelt, charge, tsb, beat }
+// c: { rug, hrv, hrvBase, sleepH, sleepScore, sleepFelt, charge, tsb, beat, limits } limits: je eigen grenzen (check.js)
 export function assess(c) {
   const red = [];
   const amber = [];
@@ -1070,10 +1070,10 @@ export function assess(c) {
   }
   if (c.hrv && c.hrvBase) {
     const drop = 1 - c.hrv / c.hrvBase;
-    if (drop >= 0.15) amber.push(`HRV ${Math.round(drop * 100)}% onder je gemiddelde`);
+    if (drop >= (c.limits?.hrv || 0.15)) amber.push(`HRV ${Math.round(drop * 100)}% onder je gemiddelde`);
   }
   // Zonder HRV (Vivoactive 4) is je rusthartslag het signaal: 5 slagen of meer boven normaal.
-  if (!c.hrv && c.rhr && c.rhrBase && c.rhr - c.rhrBase >= 5) amber.push(`Rusthartslag ${Math.round(c.rhr - c.rhrBase)} slagen hoger dan normaal`);
+  if (!c.hrv && c.rhr && c.rhrBase && c.rhr - c.rhrBase >= (c.limits?.rust || 5)) amber.push(`Rusthartslag ${Math.round(c.rhr - c.rhrBase)} slagen hoger dan normaal`);
   if (c.beat) amber.push(`Hartslag ${Math.round(c.beat * 100)}% hoger dan normaal bij hetzelfde werk`);
   // Je nacht telt als één signaal, ook als hij kort én onrustig was. De score van je horloge gaat voor; zonder
   // score telt wat je zelf invult. Matig telt alleen als je uren of je rusthartslag hetzelfde zeggen.
@@ -1081,7 +1081,7 @@ export function assess(c) {
   if (c.sleepH != null && c.sleepH < 6) amber.push(`Kort geslapen (${c.sleepH.toFixed(1).replace('.', ',')} u)`);
   else if (c.sleepScore != null) { if (c.sleepScore < 60) amber.push(`Onrustig geslapen (slaapscore ${Math.round(c.sleepScore)})`); }
   else if (c.sleepFelt === 'slecht') amber.push('Slecht geslapen');
-  else if (c.sleepFelt === 'matig') { if ((c.sleepH != null && c.sleepH < 6.5) || (rhrUp >= 3 && rhrUp < 5)) amber.push('Matig geslapen'); }
+  else if (c.sleepFelt === 'matig') { if ((c.sleepH != null && c.sleepH < 6.5) || (rhrUp >= 3 && rhrUp < (c.limits?.rust || 5))) amber.push('Matig geslapen'); }
   // Niets ingevuld, wel Body Battery (charge() in analysis.js): laag wakker worden is een slechte nacht.
   else if (!c.sleepFelt && c.charge?.low) amber.push(`Slecht geslapen (Body Battery ${Math.round(c.charge.value)})`);
   if (c.tsb != null) {
