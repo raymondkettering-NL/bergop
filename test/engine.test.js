@@ -13,7 +13,7 @@ import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest } from '../js/analysis.js';
-import { signalOf, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
+import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -1963,6 +1963,17 @@ t('Rustige rit en de proef in de warming-up: uit je eigen ritten, voor elke gebr
   eq(JSON.stringify(warmTest(old, T0, 220, true)), '{"watts":145,"hr":122,"max":128}'); eq(warmTest(old, T0, 220, false), null, 'binnen telt niet voor buiten'); eq(warmTest(old.slice(1), T0, 220, true), null); eq(warmTest(old, T0, null, true), null);
   const other = [7, 14, 21].map((i) => ride(i, 200, 135, { icu_ftp: 300 })); eq(warmTest(other, T0, 300, true).watts, 195); eq(warmTest(other, T0, 300, true).hr, 132);
 });
+t('Niet elke dag een opmerking: lichte waarschuwingen alleen als het ertoe doet, en hooguit om de drie dagen', () => {
+  const lvl = (c) => assess(c); const short = lvl({ sleepH: 5 }); const at = (i) => addDays(T0, -i);
+  eq(speaks({}, T0, lvl({ sleepH: 8 }), true), false); eq(speaks({}, T0, short, true), true); eq(speaks({}, T0, short, false), false, 'rustige dag: niets te veranderen');
+  for (const i of [1, 2, 3]) eq(speaks({ [at(i)]: { shown: true } }, T0, short, true), false); eq(speaks({ [at(4)]: { shown: true } }, T0, short, true), true); eq(speaks({ [at(1)]: { l: 'oranje' } }, T0, short, true), true, 'gisteren gezwegen telt niet');
+  eq(speaks({ [T0]: { shown: true }, [at(1)]: { shown: true } }, T0, short, false), true, 'wat er vandaag staat, blijft staan');
+  // Pijn, wat je zelf zegt en meerdere signalen: altijd.
+  for (const c of [{ rug: 5 }, { sleepFelt: 'slecht' }, { sleepH: 5, tsb: -25 }, { tsb: -35 }]) eq(speaks({ [at(1)]: { shown: true } }, T0, lvl(c), false), true);
+  // Slaap je elke nacht te kort, dan hoor je het hooguit één op de vier dagen.
+  const d = {}; let n = 0; for (let i = 27; i >= 0; i--) { noteDay(d, at(i), short); if (speaks(d, at(i), short, true)) { d[at(i)].shown = true; n++; } } eq(n, 7);
+});
+
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

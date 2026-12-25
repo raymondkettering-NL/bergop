@@ -35,6 +35,7 @@ Jij beslist: **Pas toe** of **Toch zoals gepland**.
 - *De vraag.* Waarschuwt je slaap, dan vraagt de coach of dat klopt; zo niet, dan telt die meting die dag niet mee. Bij een hoge rusthartslag of lage HRV vraagt hij naar de oorzaak. Ziek is rust.
 - *De proef.* Bij één lichte waarschuwing voor een zware rit krijg je watts en een hartslag om in je warming-up na te gaan, uit minstens drie van je eigen rustige ritten.
 - *Het oordeel.* Na de rit vergelijkt hij je blokken vanaf 8 minuten met eerdere blokken van ongeveer dezelfde lengte en watts, uit minstens drie ritten, binnen met binnen. 5% minder watt per hartslag is vermoeid: de volgende van die soort wordt lichter.
+- *Niet elke dag.* Eén lichte waarschuwing noemt de coach alleen als er een zware of lange training staat, en hooguit om de drie dagen. Je plan is dan de standaardkeuze. Pijn, ziekte en meerdere signalen tegelijk noemt hij altijd.
 - *Je eigen stap.* Waarschuwt een meting op minstens 8 dagen vaak te vroeg, dan stelt de coach een ruimere grens voor. Jij beslist, en bij Voortgang zet je hem terug.
 
 **Gemist of geen tijd.** Een gemiste zware training wordt verplaatst naar een dag waar hij past zonder twee zware dagen achter elkaar; anders vervalt hij. Een gemiste rustige rit hoeft niet ingehaald te worden. Per dag kun je een training overslaan, inkorten, rustig maken, verplaatsen of binnen/buiten wisselen.

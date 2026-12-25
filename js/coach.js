@@ -129,7 +129,7 @@ export const onSchedule = (days) => {
 export function easeLine(level, pain, pick) {
   if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
   return level === 'oranje'
-    ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen.', 'Vandaag mag het rustiger. Herstellen hoort bij trainen.', 'Doe het vandaag maar wat rustiger. Morgen heb je daar plezier van.'])
+    ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen.', 'Vandaag mag het rustiger. Herstellen hoort bij trainen.', 'Voelt het vandaag zwaar? Dan mag het best wat rustiger.'])
     : pick(['Vandaag staat er alleen herstel op het programma. Dat helpt je nu het meest.', 'Neem vandaag je rust. Die heb je verdiend.']);
 }
 

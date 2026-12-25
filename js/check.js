@@ -34,6 +34,15 @@ export function noteDay(days, date, verdict) {
   return true;
 }
 
+// Niet elke dag een opmerking. Eén lichte waarschuwing van een meting noemt de coach alleen als hij je training van
+// vandaag zou veranderen (matters), en hooguit om de drie dagen. Wat je zelf zegt, en meerdere signalen tegelijk, altijd.
+const REST = 3;
+export function speaks(days, date, raw, matters) {
+  if (raw.level === 'groen') return false;
+  if (raw.level !== 'oranje' || raw.reasons.some((r) => signalOf(r) === 'zelf') || days[date]?.shown) return true;
+  return matters && !Object.entries(days).some(([d, x]) => x.shown && d < date && d >= addDays(date, -REST));
+}
+
 // ---------------------------------------------------------------- eigen grenzen
 
 // Wanneer is een waarde bij jou opvallend? Uit je eigen dagen van de laatste zes weken: verder van je middelste waarde dan

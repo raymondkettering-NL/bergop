@@ -14,7 +14,7 @@ import { gateUrl, askGate, leaveGate } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel } from './analysis.js';
-import { questions, corrected, SICK, noteDay, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
+import { questions, corrected, SICK, noteDay, speaks, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { wordmark } from './brand.js';
@@ -1425,8 +1425,14 @@ function viewToday() {
   if (!state.demo && data.loadedAt && !data.loading && !data.error && known && !trained(t) && noteDay(state.days, t, raw)) save();
   // Dan wat jij erover zegt.
   const said = state.demo ? {} : state.days[t]?.q || {};
-  const verdict = said.oorzaak === 'ziek' ? SICK : assess(corrected(seen, said));
-  freshToday = verdict.level === 'groen';
+  const real = said.oorzaak === 'ziek' ? SICK : assess(corrected(seen, said));
+  // En niet elke dag een opmerking: het balkje bij je cijfers kleurt wel, maar de coach zwijgt als het er niet toe doet.
+  const rec = state.days[t];
+  const matters = otherPlan() || (!!day && 'ride' in (adapt(day, raw, rug?.value) || {}));
+  const speak = state.demo || speaks(state.days, t, raw, matters && !trained(t));
+  if (speak && !state.demo && rec && !rec.shown) { rec.shown = true; save(); }
+  const verdict = speak ? real : { level: 'groen', title: '', reasons: [] };
+  freshToday = real.level === 'groen';
   const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
   // Voorstel op basis van de dag zoals hij nu is (met eerdere aanpassingen).
@@ -1440,15 +1446,16 @@ function viewToday() {
   const hardRide = day ? materialize(day).find((x) => x.slot === 'ride' && x.sport === 'Ride' && x.kind === 'quality') : null;
   const test = !state.demo && verdict.level === 'oranje' && !(rug?.value >= 4) && hardRide && !trained(t) ? warmTest(data.acts, t, ftp(), hardRide.spec.indoor) : null;
   const adv = otherPlan() ? otherAdvice(verdict) : adviceSection(t, day, verdict, proposal, { declined, strict, test });
-  const ask = state.demo ? null : askSection(t, { sleepH, sleepScore, charged, hrv, base, rhr, rhrBase });
+  const ask = state.demo || !speak || (declined && !strict) ? null : askSection(t, { sleepH, sleepScore, charged, hrv, base, rhr, rhrBase });
 
+  const pend = strict ? proposal : null; // bij een lichte waarschuwing blijft je plan gewoon staan
   const roadbook = otherPlan() ? otherToday(t, day) : day
-    ? h('section', { class: `roadbook${proposal ? ' pending' : ''}` },
+    ? h('section', { class: `roadbook${pend ? ' pending' : ''}` },
       h('h2', { class: 'sr' }, 'Je training van vandaag'),
-      proposal ? h('p', { class: 'planned-l' }, 'Gepland') : shortOption(t, day),
-      (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !proposal })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen mag altijd, matoefeningen ook.'); })(),
-      !proposal && day ? longerBlock(day) : null,
-      !proposal && canRun(day) ? h('div', { class: 'run-swap row wrap' }, lengthBtn(day), effortBtn(day), swapBtns(day)) : null,
+      pend ? h('p', { class: 'planned-l' }, 'Gepland') : shortOption(t, day),
+      (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !pend })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen mag altijd, matoefeningen ook.'); })(),
+      !pend && day ? longerBlock(day) : null,
+      !pend && canRun(day) ? h('div', { class: 'run-swap row wrap' }, lengthBtn(day), effortBtn(day), swapBtns(day)) : null,
       day.skipped?.length ? h('p', { class: 'hint skipped' }, `Overgeslagen: ${day.skipped.map((x) => showName(make(x.spec).name)).join(', ')}`) : null)
     : t < state.settings.planStart ? firstCard() : null;
 
@@ -1486,8 +1493,8 @@ function viewToday() {
 
   const slept = sleptWell({ hours: sleepH, score: sleepScore, felt: sleepFelt || (charged?.good ? 'goed' : null) });
   const sleepQ = sleepScore == null && !state.demo && !data.loading && !ask?.sleep ? sleepSection(t, sleepFelt, charged) : null;
-  out.push(hero(t, { day, verdict, hrv, base, slept, proposal, pain: inj() && rug?.value >= 4 ? inj() : null }));
-  if (verdict.level === 'groen') out.push(timeCard(t)); // op een mindere dag begint de coach hier niet over
+  out.push(hero(t, { day, verdict, hrv, base, slept, proposal: pend, pain: inj() && rug?.value >= 4 ? inj() : null }));
+  if (real.level === 'groen') out.push(timeCard(t)); // op een mindere dag begint de coach hier niet over
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
@@ -1635,10 +1642,11 @@ function sleepSection(t, cur, charged = null) {
     render();
     document.querySelector('.slept button')?.focus({ preventScroll: true });
   };
-  if ((cur || charged) && !sleepOpen) { // Body Battery geeft al antwoord: dan geen vraag, wel de kans om het te verbeteren
-    const line = cur ? `${SLEPT[cur][0]} geslapen.` : charged.low ? `Je werd ${charged.value < charged.normal ? 'minder opgeladen wakker dan normaal' : 'weinig opgeladen wakker'}.` : charged.good ? 'Je werd goed opgeladen wakker.' : 'Je batterij laadde redelijk op.';
+  if (charged && !cur) return null; // je batterij staat al bij je cijfers; bij een lage vraagt de coach het zelf
+  if (cur && !sleepOpen) {
+    const line = `${SLEPT[cur][0]} geslapen.`;
     return h('section', { class: 'sec slept done' }, h('p', {}, line),
-      h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', onclick: () => { sleepOpen = true; render(); (document.querySelector('.slept .on') || document.querySelector('.slept .segb'))?.focus({ preventScroll: true }); } }, cur ? 'Wijzig' : 'Klopt niet?'));
+      h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', onclick: () => { sleepOpen = true; render(); (document.querySelector('.slept .on') || document.querySelector('.slept .segb'))?.focus({ preventScroll: true }); } }, 'Wijzig'));
   }
   return h('section', { class: 'sec rug compact slept' },
     h('h2', { id: 'slept-q' }, 'Hoe heb je geslapen?'),
@@ -1796,18 +1804,23 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
     const decline = () => { state.dismissed[t] = { level: verdict.level }; save(); log('advies', `Advies niet toegepast: ${verdict.reasons.join(', ')}`, t); render(); };
     const tryIt = () => { state.dismissed[t] = { level: verdict.level, test: true }; save(); log('advies', `Eerst de proef in de warming-up: ${testText(test)}`, t); render(); };
     return h('section', { class: `advice lv-${verdict.level}` },
-      h('h2', {}, verdict.title), reasons,
+      h('h2', {}, strict ? verdict.title : 'Liever rustiger vandaag?'), reasons,
       h('ul', { class: 'swap' }, lines),
       effects.length ? h('p', { class: 'effect' }, effects.join(' ')) : null,
       test ? h('p', { class: 'effect' }, h('b', {}, 'Of doe eerst de proef. '), testText(test)) : null,
-      h('div', { class: 'row wrap' },
+      strict ? h('div', { class: 'row' },
         h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, 'Pas toe'),
-        test ? h('button', { class: 'btn', onclick: tryIt }, 'Doe de proef') : null,
-        strict
-          ? h('button', { class: 'linkbtn', onclick: decline }, !('ride' in proposal) || before.some((x) => x.sport === 'Run') ? 'Toch het plan aanhouden' : 'Toch rijden zoals gepland')
-          : h('button', { class: 'btn', onclick: decline }, 'Houd het plan')));
+        h('button', { class: 'btn', onclick: decline }, !('ride' in proposal) || before.some((x) => x.sport === 'Run') ? 'Toch het plan aanhouden' : 'Toch rijden zoals gepland'))
+        : h('div', { class: 'row wrap' }, // je plan is de standaard; niets kiezen is hetzelfde
+          h('button', { class: 'btn primary', onclick: decline }, 'Houd het plan'),
+          test ? h('button', { class: 'btn', onclick: tryIt }, 'Doe de proef') : null,
+          h('button', { class: 'btn', onclick: () => applyProposal(t, proposal, before) }, 'Rustiger')));
   }
 
+  if (declined && !strict && !state.dismissed[t]?.test) {
+    return h('section', { class: 'sec slept done' }, h('p', {}, 'Je houdt vandaag je plan aan.'),
+      h('button', { type: 'button', class: 'linkbtn', onclick: () => { delete state.dismissed[t]; save(); render(); } }, 'Wijzig'));
+  }
   if (declined) {
     return h('section', { class: `advice lv-${verdict.level}` },
       h('h2', {}, state.dismissed[t]?.test ? 'Eerst de proef, dan je blokken' : 'Je houdt vandaag het plan aan'), reasons,
