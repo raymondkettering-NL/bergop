@@ -194,12 +194,31 @@ export function season(settings) {
     const w = weeks.find((x) => x.phase === ph && !x.recovery && !x.mid);
     if (w) w.ftpTest = true;
   }
+  if (!isRunGoal(settings) && settings.planStart >= TRY_FROM) firstTry(weeks);
   extraTests(weeks);
   if (!isRunGoal(settings)) pickDress(weeks.slice(0, n));
   if (isKitz(settings)) pickHornWeeks(weeks.slice(0, n));
   // Reed je kort geleden al voluit, dan hoeft die test niet. De andere tests blijven staan waar ze staan.
-  for (const w of weeks) if (w.ftpTest && !isRunGoal(settings) && settings.noTest?.[w.start]) w.ftpTest = false;
+  // Dat geldt ook voor de oefenrit, en dan voor de test die erop volgt.
+  if (!isRunGoal(settings)) for (const w of weeks) {
+    if (w.ftpTest && (settings.noTest?.[w.start] || settings.noTest?.[w.tryFrom])) w.ftpTest = false;
+    if (w.ftpTry && settings.noTest?.[w.start]) w.ftpTry = false;
+  }
   return weeks;
+}
+
+// De eerste test begint met een oefenrit: dezelfde trapjes, maar niet tot het uiterste. De test zelf komt een week
+// later. Staat er binnen vier weken toch al een test, dan is dat de eerste. Plannen van voor TRY_FROM blijven zoals ze waren.
+const TRY_FROM = '2026-12-28';
+function firstTry(weeks) {
+  const [first, next] = weeks.filter((w) => w.ftpTest);
+  if (!first) return;
+  const soon = next && next.idx - first.idx <= 4;
+  const to = soon ? next : weeks.slice(first.idx + 1, first.idx + 4)
+    .find((w) => w.phase === first.phase && !w.recovery && !w.mid && !(next && next.idx - w.idx < 4));
+  if (!to) return;
+  first.ftpTest = false; first.ftpTry = true; to.ftpTest = true;
+  if (!soon) to.tryFrom = first.start;
 }
 
 // Is een fase lang, dan klopt je FTP aan het eind niet meer. Zitten er meer dan 10 weken tussen
@@ -239,7 +258,7 @@ function pickDress(weeks) {
 export const isKitz = (s) => /kitzb/i.test(`${s.eventName || ''} ${s.eventShort || ''}`);
 function pickHornWeeks(weeks) {
   const last = weeks.length - 1;
-  const ok = (w) => ['opbouw', 'specifiek'].includes(w.phase) && !w.recovery && !w.mid && !w.ftpTest
+  const ok = (w) => ['opbouw', 'specifiek'].includes(w.phase) && !w.recovery && !w.mid && !w.ftpTest && !w.ftpTry
     && !(w.toMid && w.toMid <= 1) && last - w.idx >= 4;
   const op = weeks.filter((w) => w.phase === 'opbouw');
   const sp = weeks.filter((w) => w.phase === 'specifiek');
@@ -634,7 +653,9 @@ export function generateWeek(week, settings, level = 1) {
       add(day, 'ride', { fn: 'runlong', min, indoor: false });
     }
   }
-  const cands = usable.filter((x) => x !== longDay && x !== crossDay && x.avail >= 45).sort((a, b) => b.avail - a.avail || a.d - b.d);
+  // De test liever niet op maandag, met de lange rit van zondag nog in je benen.
+  const tired = (x) => (week.ftpTest && week.start >= TRY_FROM && x.d === 0 && longDay.d === 6 ? 1 : 0);
+  const cands = usable.filter((x) => x !== longDay && x !== crossDay && x.avail >= 45).sort((a, b) => tired(a) - tired(b) || b.avail - a.avail || a.d - b.d);
   const qDays = [];
   for (const item of fns) {
     const q = typeof item === 'string' ? { fn: item } : item;
@@ -650,9 +671,9 @@ export function generateWeek(week, settings, level = 1) {
     add(day, 'ride', { ...q, min, ...(settings.outdoorPower ? {} : { indoor: true }) });
   }
   // FTP-test in de eerste week van basis, opbouw en specifiek, en halverwege een lange fase.
-  if (week.ftpTest && qDays.length) {
+  if ((week.ftpTest || week.ftpTry) && qDays.length) {
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
-    s.spec = { ...s.spec, fn: 'ramptest', indoor: true };
+    s.spec = { ...s.spec, fn: week.ftpTest ? 'ramptest' : 'ramptry', indoor: true };
   }
   // Horn-test op de kwaliteitsdag met de meeste tijd (die staat vooraan).
   if (week.hornTest && qDays.length) {
@@ -676,6 +697,14 @@ export function generateWeek(week, settings, level = 1) {
   if (cross) placeCrossRuns(days, week, settings, key, crossDay, add);
   placeRuns(week, days, settings, key, hard, add);
   easeIn(week, days, settings);
+  // Voor een test: de rustige rit van de dag ervoor (of twee dagen ervoor, met rust ertussen) wordt kort, met een paar
+  // versnellingen. Loop je die dag, dan blijft dat zo.
+  if (week.ftpTest && qDays.length) {
+    const has = (d) => days[d]?.sessions.find((x) => x.slot === 'ride');
+    const at = [qDays[0].d - 1, qDays[0].d - 2].find(has);
+    const s = has(at);
+    if (s?.spec.fn === 'z2' && days[at].avail >= 40) s.spec = { ...s.spec, fn: 'openers', min: 40 };
+  }
   withinHours(days, 'long');
   placeGym(week, days, settings, hard, add);
   return { week, days };

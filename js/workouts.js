@@ -322,6 +322,21 @@ const LIB = {
     });
   },
 
+  // Dezelfde trapjes als de test, twee keer, maar je stopt onder je FTP.
+  ramptry(spec) {
+    const steps = []; for (let p = 45; p <= 93; p += 8) steps.push({ m: 1, p });
+    const rest = Math.min(spec.min || 0, 75) - 39; // tijd over: rustig doorrijden
+    return ride({
+      key: 'ramptry', kind: 'quality', hard: false, indoor: true, spec,
+      name: 'Oefenrit voor de FTP-test', notes: [
+        'Zo voelt de test van volgende keer: elke minuut een stapje zwaarder. Vandaag stop je ruim voordat het echt zwaar wordt.',
+        'Let op je trapritme en je ademhaling, en zet je fiets en ventilator alvast zoals je ze bij de test wilt.',
+        NOTE_POSITION,
+      ],
+      blocks: [WU(10, 45, 60), { title: 'Trapjes', steps }, { title: 'Rustig', steps: [{ m: 5, p: 45 }] }, { title: 'Trapjes', steps }, ...(rest >= 5 ? [{ title: 'Duur Z2', steps: [{ m: rest, p: 65 }] }] : []), CD(10, 45)],
+    });
+  },
+
   ramptest(spec) {
     const steps = [];
     for (let p = 45; p <= 150; p += 8) steps.push({ m: 1, p });
@@ -332,7 +347,7 @@ const LIB = {
         'Je nieuwe FTP is ongeveer 75% van je beste minuut. Zet die in intervals.icu (Settings, Ride, FTP).',
         NOTE_POSITION,
       ],
-      blocks: [WU(10, 45, 60), { title: 'Rustig', steps: [{ m: 3, p: 45 }] }, { title: 'Ramp', steps }, CD(10, 45)],
+      blocks: [WU(10, 45, 60), { title: 'Wakker maken', n: 3, steps: [{ m: 0.5, p: 95 }, { m: 1, p: 50 }] }, { title: 'Rustig', steps: [{ m: 3, p: 45 }] }, { title: 'Ramp', steps }, CD(10, 45)],
     });
   },
 };

@@ -532,13 +532,13 @@ t('FTP-test: extra in een lange fase, na een herstelweek en niet vlak voor een t
   const at = (n, extra = {}) => season({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: addDays('2026-12-28', n * 7 - 1), planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], ...extra });
   const nrs = (weeks) => weeks.filter((w) => w.ftpTest).map((w) => w.number).join();
   const mids = [{ name: 'A', date: '2027-04-17', km: 240, sport: 'Ride' }, { name: 'E', date: '2027-06-06', km: 10, sport: 'Run' }];
-  eq(nrs(at(36, { mids })), '1,9,18,27', '36 weken met tussendoelen');
-  eq(nrs(at(20)), '1,11', 'kort plan blijft gelijk');
+  eq(nrs(at(36, { mids })), '2,9,18,27', '36 weken met tussendoelen');
+  eq(nrs(at(20)), '2,11', 'kort plan');
   for (let n = 4; n <= 80; n++) for (const m of [[], mids]) {
     const weeks = at(n, { mids: m }); const tests = weeks.filter((w) => w.ftpTest);
     tests.forEach((w, i) => {
       ok(!w.recovery && !w.mid, `${n} weken: test in week ${w.number}`);
-      const first = weeks.find((x) => x.phase === w.phase && !x.recovery && !x.mid) === w;
+      const first = !!w.tryFrom || weeks.find((x) => x.phase === w.phase && !x.recovery && !x.mid) === w; // tryFrom: een week later, na de oefenrit
       if (!first) ok(weeks[w.idx - 1].recovery && !(w.toMid <= 2), `${n} weken: extra test in week ${w.number}`);
       if (i && !m.length) ok(w.idx - tests[i - 1].idx <= 10, `${n} weken: te lang voor week ${w.number}`);
       if (i && !first) ok(w.idx - tests[i - 1].idx >= 4, `${n} weken: te kort voor week ${w.number}`);
@@ -548,9 +548,42 @@ t('FTP-test: extra in een lange fase, na een herstelweek en niet vlak voor een t
 
 t('FTP-test in de eerste gewone week van basis, opbouw en specifiek', () => {
   for (const ph of ['basis', 'opbouw', 'specifiek']) {
-    const p = plans.find((x) => x.week.phase === ph && !x.week.recovery && !x.week.mid);
+    const p = plans.filter((x) => x.week.phase === ph && !x.week.recovery && !x.week.mid)[ph === 'basis' ? 1 : 0]; // de eerste na een oefenrit
     ok(p.days.some((d) => d.sessions.some((x) => x.spec.fn === 'ramptest')), ph);
   }
+});
+
+t('Aanloop naar de FTP-test: eerst een oefenrit, en een korte rit vlak voor de test', () => {
+  const mk = (n, extra = {}) => ({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: addDays('2026-12-28', n * 7 - 1), planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], ...extra });
+  const week = (s, i) => generateWeek(season(s)[i], s, 1).days; const fns = (days) => days.map((d) => d.sessions.find((x) => x.slot === 'ride')?.spec.fn || '');
+  const s = mk(36);
+  ok(fns(week(s, 0)).includes('ramptry') && !fns(week(s, 0)).includes('ramptest'), 'week 1 is oefenen'); ok(fns(week(s, 1)).includes('ramptest'), 'week 2 is de test');
+  // Nooit twee oefenritten, en altijd voor de eerste test. Tussen twee tests minstens vier weken.
+  for (let n = 4; n <= 80; n++) {
+    const w = season(mk(n)); const tries = w.filter((x) => x.ftpTry); const tests = w.filter((x) => x.ftpTest);
+    if (n >= 6) eq(tries.length, 1, `${n} weken:`); ok(tries.length <= 1);
+    if (tries.length) ok(tests[0].idx > tries[0].idx && tests[0].idx - tries[0].idx <= 4, `${n} weken: test volgt niet`);
+    if (tries.length) tests.forEach((x, i) => ok(!i || x.idx - tests[i - 1].idx >= 4, `${n} weken: tests te dicht op elkaar`));
+  }
+  // De korte rit komt in plaats van een rustige rit, op een andere dag dan een zware, en alleen in een testweek.
+  let short = 0;
+  for (const av of [[0, 60, 0, 60, 0, 75, 150], [60, 60, 60, 60, 60, 60, 120], [0, 60, 60, 0, 90, 0, 180]]) {
+    const x = mk(36, { avail: { free: av, kids: av } });
+    season(x).filter((w) => ['basis', 'opbouw', 'specifiek'].includes(w.phase)).forEach((w) => {
+      const f = fns(generateWeek(w, x, 1).days); const o = f.indexOf('openers'); if (o < 0) return;
+      short++; ok(w.ftpTest, 'alleen in een testweek'); const at = f.indexOf('ramptest'); ok(at - o === 1 || (at - o === 2 && !f[o + 1]), f.join());
+    });
+  }
+  const same = mk(36, { avail: { free: [60, 60, 60, 60, 60, 60, 120], kids: [60, 60, 60, 60, 60, 60, 120] } });
+  season(same).filter((w) => w.ftpTest).forEach((w) => ok(fns(generateWeek(w, same, 1).days)[0] !== 'ramptest', `week ${w.number}: test op maandag, na de lange rit`));
+  ok(short >= 2, `korte rit komt voor: ${short}`);
+  // Al bezig: niets verschuift. Reed je al voluit: geen oefenrit en geen test erachteraan.
+  const old = season(mk(36, { planStart: '2026-12-21' })); ok(old[0].ftpTest && !old.some((w) => w.ftpTry), 'lopend plan blijft');
+  const known = season(mk(36, { noTest: { '2026-12-28': true } })); ok(!known[0].ftpTry && !known[1].ftpTest && known.some((w) => w.ftpTest), 'al bekend');
+  // De oefenrit blijft onder je FTP, telt niet als zwaar, en de test heeft een warming-up met versnellingen.
+  const top = Math.max(...make({ fn: 'ramptry' }).blocks.flatMap((b) => b.steps.map((x) => x.p || x.to))); ok(top < 100, `${top}%`);
+  ok(!make({ fn: 'ramptry' }).hard && !hardFn('ramptry')); ok(/30s 95%/.test(make({ fn: 'ramptest' }).text));
+  ok(make({ fn: 'ramptry' }).minutes <= 45, 'past op een korte dag');
 });
 
 t('lange rit in vrije specifieke weken groeit naar 6 uur', () => {
@@ -1050,7 +1083,7 @@ t('Hardlopen: vervangt alleen rustige ritten, nooit in taper, eventweek of week 
       n += runs.length;
       ok(runs.length <= runDays.length, `week ${w.number}: te veel loops`);
       if (w.mid || ['taper', 'race'].includes(w.phase)) eq(runs.length, 0, `week ${w.number}`);
-      for (const o of old) if (!['z2', 'recovery'].includes(o.fn)) ok(now.some((x) => x.d === o.d && x.fn === o.fn && (x.min === o.min || (x.fn === 'long' && Math.max(x.more || 0, x.min + 14) >= o.min))), `week ${w.number}: ${o.fn} weg`); // binnen je uren mag de lange rit korter
+      for (const o of old) if (!['z2', 'recovery'].includes(o.fn) && !(o.fn === 'openers' && w.ftpTest)) ok(now.some((x) => x.d === o.d && x.fn === o.fn && (x.min === o.min || (x.fn === 'long' && Math.max(x.more || 0, x.min + 14) >= o.min))), `week ${w.number}: ${o.fn} weg`); // binnen je uren mag de lange rit korter
       for (const r of runs) ok(r.min <= (w.recovery ? 30 : 45), 'te lang');
       for (const d of p.days) ok(d.sessions.filter((x) => x.slot === 'ride').length <= 1, 'twee op een dag');
     });

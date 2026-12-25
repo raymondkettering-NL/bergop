@@ -763,7 +763,7 @@ function updateReady() {
     const w = weekFor(weeks(), from);
     if (w?.phase === 'specifiek' && !!last?.ok !== r.ok && !!now?.ok !== r.ok) log('week', `${readyLine()} Dit geldt vanaf ${dateNice(from)}.`);
   }
-  const test = weeks().find((w) => w.start === from && w.ftpTest);
+  const test = weeks().find((w) => w.start === from && (w.ftpTest || w.ftpTry));
   if (test && !runGoal() && ftpKnown(data.acts, t, ftp())) {
     s.noTest = { ...s.noTest, [from]: true };
     changed = true; cache.key = '';
@@ -1443,7 +1443,7 @@ function viewToday() {
 
   const rugSec = inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
   // Eén lichte waarschuwing voor een zware rit: dan kun je het in je warming-up zelf nagaan.
-  const hardRide = day ? materialize(day).find((x) => x.slot === 'ride' && x.sport === 'Ride' && x.kind === 'quality') : null;
+  const hardRide = day ? materialize(day).find((x) => x.slot === 'ride' && x.sport === 'Ride' && x.kind === 'quality' && x.hard) : null;
   const test = !state.demo && verdict.level === 'oranje' && !(rug?.value >= 4) && hardRide && !trained(t) ? warmTest(data.acts, t, ftp(), hardRide.spec.indoor) : null;
   const adv = otherPlan() ? otherAdvice(verdict) : adviceSection(t, day, verdict, proposal, { declined, strict, test });
   const ask = state.demo || !speak || (declined && !strict) ? null : askSection(t, { sleepH, sleepScore, charged, hrv, base, rhr, rhrBase });
@@ -1919,7 +1919,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
   const goodTxt = freshLine(!!(hrv && base && hrv >= base), !!slept);
   const early = !day && t < s.planStart;
   const next = dayPlan(addDays(t, 1)); const tm = next ? materialize(next).find((x) => x.slot === 'ride') : null;
-  const tmHard = tm?.kind === 'quality' || tm?.kind === 'test';
+  const tmHard = tm?.hard && (tm.kind === 'quality' || tm.kind === 'test');
   const recovery = !!weekFor(weeks(), t)?.recovery;
   let line;
   if (ride?.kind === 'event' && ride.sport === 'Run') {
@@ -1959,6 +1959,10 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
     line = goodTxt + pick([`Lange duurloop, ${roughly(ride.minutes)}. Loop hem langzaam, zo werk je naar ${trainsFor('Run', t)}.`, `${cap(roughly(ride.minutes))} lopen vandaag. Rustig beginnen en genieten.`]);
   } else if (runGoal() && ride.kind !== 'run' && ride.kind !== 'long') {
     line = goodTxt + pick(['Vandaag op de fiets: conditie zonder klappen op je benen.', `${cap(roughly(ride.minutes))} rustig fietsen. Je benen herstellen en je blijft toch bezig.`]);
+  } else if (ride.spec.fn === 'ramptry') {
+    line = goodTxt + 'Vandaag oefen je voor de test. Rustig opbouwen en op tijd stoppen, voluit gaan komt later.';
+  } else if (ride.spec.fn === 'openers') {
+    line = goodTxt + 'Vandaag kort en fris: je benen wakker maken, zonder moe te worden.';
   } else if (ride.kind === 'quality' || ride.kind === 'test') {
     line = goodTxt + pick(['Vandaag mag je knallen. Veel plezier.', 'Vandaag mag het hard. Begin beheerst, dan houd je het tot het eind vol.', `Vandaag mag je diep gaan. ${cap(mainGoal().toWhat)} komt weer een stukje dichterbij.`]);
   } else if (ride.kind === 'long') {
@@ -2664,7 +2668,7 @@ function shortSpec(date, spec) {
   const kind = make(spec).kind;
   if (['runtempo', 'runint', 'runmp', 'runlong'].includes(spec.fn)) return make(spec).minutes > 35 ? { fn: 'runtempo', min: 35, lvl: adjustedLvl('runtempo', spec.lvl ?? 1), phase: spec.phase, indoor: false } : null;
   if (isRunFn(spec.fn)) return spec.fn !== 'runopen' && spec.fn !== 'runtest' && (spec.min || 0) > 30 ? { ...spec, fn: 'run', min: 30 } : null;
-  if (['hiit', 'recovery', 'ramptest', 'horntest', 'openers'].includes(spec.fn)) return null;
+  if (['hiit', 'recovery', 'ramptest', 'ramptry', 'horntest', 'openers'].includes(spec.fn)) return null;
   if (kind === 'quality' || kind === 'long') {
     const k = (parseInt(hash(date), 36) % 3);
     const lvl = adjustedLvl('hiit', spec.lvl ?? w?.lvl ?? 1);
@@ -3208,7 +3212,7 @@ const INFO = {
   ]],
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
-    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test, en in een lange fase komt er halverwege een bij, zodat het getal klopt. Reed je kort ervoor al voluit en klopt dat met je FTP, dan vervalt de test.',
+    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test. Voor de eerste test krijg je een oefenrit, en de test volgt later. In een lange fase komt er halverwege een test bij, zodat het getal klopt. Reed je kort ervoor al voluit en klopt dat met je FTP, dan vervalt de test.',
     'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden op je tochtkaart. Het nieuwste telt: elke keer dat je gewicht in beeld komt of meerekent, kijkt de app of intervals.icu een meting heeft van dezelfde dag of later dan wat je zelf invulde. Zo ja, dan geldt die. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt.',
   ]],
   mids: ['Tussendoelen', [
