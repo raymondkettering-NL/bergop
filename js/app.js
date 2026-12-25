@@ -13,7 +13,7 @@ import { startLogin, finishLogin } from './oauth.js';
 import { gateUrl, askGate, leaveGate } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
-import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, lateBlocks, power, ftpKnown } from './analysis.js';
+import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, lateBlocks, power, ftpKnown } from './analysis.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { wordmark } from './brand.js';
@@ -431,7 +431,7 @@ const wtCheckText = () => {
   const time = new Date(at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   return wtCheck.bad ? `Controleren bij intervals.icu lukte niet (${time}).` : `Gecontroleerd bij intervals.icu om ${time}.`;
 };
-const NIGHT = ['sleepSecs', 'sleepScore', 'hrv', 'restingHR'];
+const NIGHT = ['sleepSecs', 'sleepScore', 'BodyBatteryMax', 'hrv', 'restingHR'];
 async function checkWeight() {
   if (state.demo || !api || !data.loadedAt || data.loading || wtCheck.busy || leaving || signedOut) return;
   // Net gekeken? Dan is het antwoord nog vers. Dit voorkomt ook dat opnieuw tekenen steeds weer een vraag stuurt.
@@ -1362,12 +1362,13 @@ function viewToday() {
   const sleepH = state.demo && demoMem.badDay ? 4.8 : wl.sleepSecs ? wl.sleepSecs / 3600 : null;
   const sleepScore = state.demo && demoMem.badDay ? 48 : wl.sleepScore || null;
   const sleepFelt = sleepScore == null ? checkins()[t]?.sleep || null : null; // de score van je horloge gaat voor
+  const charged = sleepScore == null ? charge(data.wellness, t) : null; // hoe opgeladen je wakker werd; je eigen antwoord gaat voor
   const rhr = wl.restingHR ?? wellBy[addDays(t, -1)]?.restingHR ?? null;
   const rhrBase = rhrBaseline(t);
   // In het hardere blok kijkt de coach voor een zware training ook of je hart niet harder werkt dan normaal.
   const wk = weekFor(weeks(), t); const main = day?.sessions.find((x) => x.slot === 'ride')?.spec.fn;
   const beat = !state.demo && !otherPlan() && wk && hardBlock(state.settings, wk) && QUALITY_FNS.has(main) ? beatDrop(data.acts, t, runGoal()) : null;
-  const verdict = assess({ rug: rug?.value ?? null, label: inj(), hrv, hrvBase: base, rhr, rhrBase, sleepH, sleepScore, sleepFelt, tsb, beat });
+  const verdict = assess({ rug: rug?.value ?? null, label: inj(), hrv, hrvBase: base, rhr, rhrBase, sleepH, sleepScore, sleepFelt, charge: charged, tsb, beat });
   freshToday = verdict.level === 'groen';
   const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
@@ -1403,8 +1404,8 @@ function viewToday() {
         now: hrv, prev: wy.hrv ?? null, lo: base * 0.6, hi: base * 1.4, low: base * 0.85, mid: base })
       : meter({ label: 'Rust-HR', key: 'rhr', value: rhr, sub: !wl.restingHR ? 'van gisteren' : rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis',
         now: rhr, prev: wl.restingHR ? wy.restingHR ?? null : null, ...(rhrBase ? { lo: rhrBase - 12, hi: rhrBase + 12, high: rhrBase + 5, mid: rhrBase } : {}) }),
-    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepScore != null ? `score ${Math.round(sleepScore)}, ${scoreWord(sleepScore)}` : sleepFelt ? `${sleepFelt}, zeg je zelf` : sleepH == null ? 'nog niet binnen' : 'vannacht',
-      bad: sleepScore != null ? sleepScore < 60 : sleepFelt === 'slecht', now: sleepH == null ? null : sleepH * 60, prev: wy.sleepSecs ? wy.sleepSecs / 60 : null, lo: 240, hi: 600, low: 360, minutes: true }));
+    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepScore != null ? `score ${Math.round(sleepScore)}, ${scoreWord(sleepScore)}` : sleepFelt ? `${sleepFelt}, zeg je zelf` : charged ? `batterij ${Math.round(charged.value)}${charged.low ? ', laag' : charged.good ? ', goed' : charged.normal ? ', redelijk' : ''}` : sleepH == null ? 'nog niet binnen' : 'vannacht',
+      bad: sleepScore != null ? sleepScore < 60 : sleepFelt ? sleepFelt === 'slecht' : !!charged?.low, now: sleepH == null ? null : sleepH * 60, prev: wy.sleepSecs ? wy.sleepSecs / 60 : null, lo: 240, hi: 600, low: 360, minutes: true }));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
   const recent = data.wellness.filter((x) => x.id <= t && x.id > addDays(t, -14));
   if (api && !state.demo && recent.length && !recent.some((x) => x.restingHR || x.sleepSecs || x.hrv)) {
@@ -1422,8 +1423,8 @@ function viewToday() {
     }
   }
 
-  const slept = sleptWell({ hours: sleepH, score: sleepScore, felt: sleepFelt });
-  const sleepQ = sleepScore == null && !state.demo && !data.loading ? sleepSection(t, sleepFelt) : null;
+  const slept = sleptWell({ hours: sleepH, score: sleepScore, felt: sleepFelt || (charged?.good ? 'goed' : null) });
+  const sleepQ = sleepScore == null && !state.demo && !data.loading ? sleepSection(t, sleepFelt, charged) : null;
   out.push(hero(t, { day, verdict, hrv, base, slept, proposal, pain: inj() && rug?.value >= 4 ? inj() : null }));
   if (verdict.level === 'groen') out.push(timeCard(t)); // op een mindere dag begint de coach hier niet over
 
@@ -1556,10 +1557,10 @@ function rugSection(t, rug, cur, { compact }) {
     state.demo && compact ? h('p', { class: 'hint' }, 'Voorbeeld: tik op Matig of Slecht en zie wat de coach voorstelt.') : null,
     cur === 'goed' && !state.demo ? h('button', { type: 'button', class: 'linkbtn', onclick: injuryOver }, 'Blessure is over') : null);
 }
-// Geeft je horloge geen slaapscore, dan vraagt de app het zelf: één tik, elke ochtend opnieuw. Niet invullen mag.
+// Geeft je horloge geen slaapscore en geen Body Battery, dan vraagt de app het zelf: één tik, elke ochtend opnieuw. Niet invullen mag.
 const SLEPT = { goed: ['Goed', 'uitgerust wakker'], matig: ['Matig', 'onrustig'], slecht: ['Slecht', 'gebroken'] };
 let sleepOpen = false;
-function sleepSection(t, cur) {
+function sleepSection(t, cur, charged = null) {
   const set = (k) => {
     sleepOpen = false;
     if (cur !== k) {
@@ -1572,9 +1573,10 @@ function sleepSection(t, cur) {
     render();
     document.querySelector('.slept button')?.focus({ preventScroll: true });
   };
-  if (cur && !sleepOpen) {
-    return h('section', { class: 'sec slept done' }, h('p', {}, `${SLEPT[cur][0]} geslapen.`),
-      h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', onclick: () => { sleepOpen = true; render(); document.querySelector('.slept .on')?.focus({ preventScroll: true }); } }, 'Wijzig'));
+  if ((cur || charged) && !sleepOpen) { // Body Battery geeft al antwoord: dan geen vraag, wel de kans om het te verbeteren
+    const line = cur ? `${SLEPT[cur][0]} geslapen.` : charged.low ? `Je werd ${charged.normal ? 'minder opgeladen wakker dan normaal' : 'weinig opgeladen wakker'}.` : charged.good ? 'Je werd goed opgeladen wakker.' : 'Je batterij laadde redelijk op.';
+    return h('section', { class: 'sec slept done' }, h('p', {}, line),
+      h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', onclick: () => { sleepOpen = true; render(); (document.querySelector('.slept .on') || document.querySelector('.slept .segb'))?.focus({ preventScroll: true }); } }, cur ? 'Wijzig' : 'Klopt niet?'));
   }
   return h('section', { class: 'sec rug compact slept' },
     h('h2', { id: 'slept-q' }, 'Hoe heb je geslapen?'),
@@ -3024,6 +3026,11 @@ function importData(e) {
 // Elk onderdeel is een bouwsteen. Het instellingenscherm zet ze in kaarten, de wizard
 // laat ze één voor één zien. Een uitlegknop (i) opent een korte uitleg.
 
+// Body Battery komt pas binnen als je er in intervals.icu zelf twee velden voor maakt.
+const BATTERY_HELP = [
+  'Heb je Garmin, dan kan Bergop ook je Body Battery lezen. De hoogste waarde van de dag laat meestal zien hoe opgeladen je wakker werd. Is die duidelijk lager dan normaal voor jou, dan telt dat als een slechte nacht. Zonder gemeten slaap telt hij niet mee.',
+  'Zo zet je dat één keer aan op intervals.icu: open de agenda en kies rechtsboven Aanpassen, dan Gezondheid en het potloodje. Voeg met het plusje een veld toe met de code BodyBatteryMax, en nog een met BodyBatteryMin. De naam mag je zelf kiezen.',
+];
 const METER_HELP = 'Op het balkje is de dichte stip vandaag en de open stip gisteren. Een streepje is je eigen gemiddelde. In het oranje deel doet de coach het rustiger aan.';
 const INFO = {
   link: ['Koppeling met intervals.icu', [
@@ -3082,14 +3089,16 @@ const INFO = {
     'Dit is je slaap van afgelopen nacht, geen gemiddelde. Je horloge meet hem en Bergop leest hem via intervals.icu.',
     'Staat er "nog niet binnen", dan heeft intervals.icu je nacht nog niet. Synchroniseer je horloge en kom even terug, dan kijkt Bergop opnieuw.',
     'Klopt het getal niet met je horloge? Kijk dan op intervals.icu bij vandaag. Bergop laat precies zien wat daar staat.',
-    'Geeft je horloge een slaapscore, dan staat die eronder: vanaf 90 uitstekend, vanaf 80 goed, vanaf 60 redelijk, daaronder slecht. Je horloge schat je slaap, dus zie het als een aanwijzing. Geeft je horloge geen score, dan vraagt Bergop hoe je sliep.',
+    'Geeft je horloge een slaapscore, dan staat die eronder: vanaf 90 uitstekend, vanaf 80 goed, vanaf 60 redelijk, daaronder slecht. Je horloge schat je slaap, dus zie het als een aanwijzing. Geeft je horloge geen score, dan kijkt Bergop naar je Body Battery. Is die er ook niet, dan vraagt de app hoe je sliep.',
+    BATTERY_HELP[0], BATTERY_HELP[1],
     'Sliep je korter dan 6 uur of is je score lager dan 60, dan doet de coach het rustiger aan. Eén slechte nacht telt één keer.', METER_HELP,
   ]],
   slept: ['Hoe heb je geslapen?', [
-    'Je horloge geeft Bergop geen slaapscore door. Daarom vraagt de app het aan jou. Vul je niets in, dan kijkt de coach alleen naar de cijfers die er wel zijn.',
+    'Je horloge geeft Bergop geen slaapscore door. Daarom kun je het zelf zeggen. Vul je niets in, dan kijkt de coach alleen naar de cijfers die er wel zijn.',
     'Goed: je werd uitgerust wakker. Matig: je sliep onrustig, of je voelt je niet helemaal fit. Slecht: je lag veel wakker, of je voelt je gebroken.',
     'Laat je horloge stress tijdens je slaap zien, kijk dan of die lager of hoger is dan in je gewone nachten. Lage stress betekent meestal dat je lichaam goed tot rust kwam. Twijfel je, dan gaat je gevoel voor.',
     'Bij slecht maakt de coach je training rustiger. Bij matig alleen als je ook kort sliep of je rusthartslag hoger is dan normaal.',
+    ...BATTERY_HELP,
   ]],
   hrv: ['HRV', [
     'HRV is de variatie in de tijd tussen je hartslagen. Je horloge meet die terwijl je slaapt.',

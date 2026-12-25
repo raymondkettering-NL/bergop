@@ -1,3 +1,4 @@
+import { addDays } from './dates.js';
 // Analyse van een gereden training: was hij te licht, goed of te zwaar?
 // Werkt op hartslag (Vivoactive, borstband) en, als die er is, vermogen (trainer,
 // powermeter). Puur rekenwerk, zodat het te testen is.
@@ -155,6 +156,20 @@ export function readiness({ acts = [], today, run = false, pain = false, tired =
   return { ok: !why, why, weeks, body: heart || drift };
 }
 
+// Hoe opgeladen je wakker werd: de hoogste Body Battery van de dag (Garmin, via een eigen veld in intervals.icu).
+// Alleen op dagen met slaapuren: zonder gemeten slaap droeg je je horloge 's nachts niet en zegt de waarde niets.
+// Laag is duidelijk onder je eigen normaal van de laatste vier weken; de grens van 25 punten is een inschatting.
+export function charge(days, date) {
+  const val = (w) => (w?.sleepSecs > 0 && w.BodyBatteryMax > 0 ? w.BodyBatteryMax : null);
+  const value = val(days.find((w) => w.id === date));
+  if (value == null) return null;
+  const from = addDays(date, -28);
+  const was = days.filter((w) => w.id >= from && w.id < date).map(val).filter(Boolean);
+  const normal = was.length >= 7 ? median(was) : null;
+  const low = normal ? value <= normal - 25 : value < 50;
+  return { value, normal, low, good: !low && value >= 75 && (!normal || value >= normal - 5) };
+}
+
 // Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en
 // slaap: het gemiddelde van zeven dagen, want één slechte nacht zegt weinig. Zonder HRV telt je rusthartslag.
 // felt: wat je zelf over je nacht invulde, per datum. Dat telt als je horloge geen slaapscore geeft.
@@ -163,7 +178,8 @@ export function worn(days, today, felt = {}) {
   const [hrv, hrvWas, rhr, rhrWas, sleep] = [part('hrv', 0, 7, 4), part('hrv', 7, 35, 10), part('restingHR', 0, 7, 4), part('restingHR', 7, 35, 10), part('sleepSecs', 0, 7, 4)];
   if (sleep && sleep < 6 * 3600) return true;
   const score = part('sleepScore', 0, 7, 4);
-  if (score ? score < 60 : Object.entries(felt).filter(([d, x]) => x === 'slecht' && ago({ start_date_local: d }, today) >= 0 && ago({ start_date_local: d }, today) < 7).length >= 4) return true;
+  const bad = (i) => { const d = addDays(today, -i); return felt[d] ? felt[d] === 'slecht' : !!charge(days, d)?.low; };
+  if (score ? score < 60 : [0, 1, 2, 3, 4, 5, 6].filter(bad).length >= 4) return true;
   return hrv && hrvWas ? hrv < hrvWas * 0.92 : !!(rhr && rhrWas && rhr - rhrWas >= 4);
 }
 

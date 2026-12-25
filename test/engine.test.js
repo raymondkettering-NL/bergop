@@ -12,7 +12,7 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -1877,6 +1877,21 @@ t('blokken aan het eind van de lange rit', () => {
   const iv = (list) => [{ type: 'WORK', start_time: 0, moving_time: 900, average_watts: 120 }, ...list.map(([w, hr], i) => ({ type: 'WORK', start_time: 9000 + i * 1800, moving_time: 1200, average_watts: w, average_heartrate: hr }))];
   ok(/even sterk/.test(lateBlocks(iv([[200, 150], [198, 153]])))); ok(/10% minder hard/.test(lateBlocks(iv([[200, 150], [180, 153]])))); ok(/hart moest/.test(lateBlocks(iv([[200, 140], [200, 155]]))));
   eq(lateBlocks([]), null); eq(lateBlocks(iv([[200, 150]])), null); eq(lateBlocks(iv([[null, 150], [null, 150]])), null, 'zonder vermogen niets te zeggen');
+});
+
+
+t('Body Battery: laag telt alleen op een nacht met slaapuren', () => {
+  const S = 7 * 3600; const list = (v, sleep = S, was = 80, n = 28) => [{ id: T0, BodyBatteryMax: v, sleepSecs: sleep }, ...[...Array(n)].map((_, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: was, sleepSecs: S }))];
+  eq(charge(list(50), T0).low, true); eq(charge(list(56), T0).low, false); eq(charge(list(80), T0).good, true); eq(charge(list(65), T0).good, false);
+  eq(charge(list(20, null), T0), null, 'geen slaapuren: horloge niet om'); eq(charge(list(null), T0), null); eq(charge([], T0), null);
+  // Nachten zonder slaap tellen ook niet mee voor je normaal, en met weinig nachten geldt een vaste grens.
+  eq(charge([...list(50), ...[...Array(28)].map((_, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: 20 }))], T0).normal, 80);
+  eq(charge(list(49, S, 80, 3), T0).low, true); eq(charge(list(52, S, 80, 3), T0).low, false); eq(charge(list(49, S, 80, 3), T0).normal, null);
+  const low = { value: 40, low: true }; const a = (x) => assess({ sleepH: 8, ...x });
+  eq(a({ charge: low }).level, 'oranje'); eq(plainReason(a({ charge: low }).reasons[0]), 'Je sliep slecht'); eq(a({ charge: { value: 80, low: false } }).level, 'groen');
+  eq(a({ charge: low, sleepH: 5 }).reasons.length, 1, 'kort en laag is één signaal'); eq(a({ charge: low, sleepFelt: 'goed' }).level, 'groen', 'je eigen gevoel gaat voor'); eq(a({ charge: low, sleepFelt: 'matig' }).level, 'groen'); eq(a({ charge: low, sleepScore: 85 }).level, 'groen', 'de slaapscore gaat voor');
+  const wk = (k) => [...list(80), ...[]].map((w) => ({ ...w, BodyBatteryMax: w.id > addDays(T0, -k) ? 40 : 80 })); eq(worn(wk(4), T0), true); eq(worn(wk(3), T0), false);
+  eq(worn(wk(4), T0, { [T0]: 'goed' }), false, 'jouw antwoord telt boven de batterij');
 });
 
 

@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '94';
+export const VERSION = '95';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.

@@ -1059,7 +1059,7 @@ export function goalScale(settings) {
   return Math.round(Math.min(1, Math.max(0.65, 0.55 + 0.45 * (demand / ref))) * 100) / 100;
 }
 
-// c: { rug, hrv, hrvBase, sleepH, sleepScore, sleepFelt, tsb, beat }
+// c: { rug, hrv, hrvBase, sleepH, sleepScore, sleepFelt, charge, tsb, beat }
 export function assess(c) {
   const red = [];
   const amber = [];
@@ -1081,7 +1081,9 @@ export function assess(c) {
   if (c.sleepH != null && c.sleepH < 6) amber.push(`Kort geslapen (${c.sleepH.toFixed(1).replace('.', ',')} u)`);
   else if (c.sleepScore != null) { if (c.sleepScore < 60) amber.push(`Onrustig geslapen (slaapscore ${Math.round(c.sleepScore)})`); }
   else if (c.sleepFelt === 'slecht') amber.push('Slecht geslapen');
-  else if (c.sleepFelt === 'matig' && ((c.sleepH != null && c.sleepH < 6.5) || (rhrUp >= 3 && rhrUp < 5))) amber.push('Matig geslapen');
+  else if (c.sleepFelt === 'matig') { if ((c.sleepH != null && c.sleepH < 6.5) || (rhrUp >= 3 && rhrUp < 5)) amber.push('Matig geslapen'); }
+  // Niets ingevuld, wel Body Battery (charge() in analysis.js): laag wakker worden is een slechte nacht.
+  else if (!c.sleepFelt && c.charge?.low) amber.push(`Slecht geslapen (Body Battery ${Math.round(c.charge.value)})`);
   if (c.tsb != null) {
     if (c.tsb < -30) red.push(`Erg vermoeid (vorm ${Math.round(c.tsb)})`);
     else if (c.tsb < -20) amber.push(`Vermoeid (vorm ${Math.round(c.tsb)})`);

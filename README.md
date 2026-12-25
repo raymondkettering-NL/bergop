@@ -25,7 +25,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 | Rug slecht | Geen rit, hooguit matoefeningen |
 | Rug matig | Intervallen worden rustige Z2, gym wordt matoefeningen |
 | In het hardere blok: drie rustige trainingen op rij meer dan 5% minder watt per hartslag | De zware training van vandaag wordt rustig |
-| HRV 15% onder je gemiddelde, een slechte nacht (minder dan 6 uur, slaapscore onder 60, of zelf slecht ingevuld als je horloge geen score geeft), of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
+| HRV 15% onder je gemiddelde, een slechte nacht (minder dan 6 uur, slaapscore onder 60, een duidelijk lagere Body Battery dan normaal, of zelf slecht ingevuld als je horloge geen score geeft), of vorm onder −20 | Rustiger aan; twee van die signalen of vorm onder −30: herstel |
 
 Jij beslist: **Pas toe** of **Toch zoals gepland**.
 
