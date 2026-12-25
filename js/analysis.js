@@ -158,16 +158,20 @@ export function readiness({ acts = [], today, run = false, pain = false, tired =
 
 // Hoe opgeladen je wakker werd: de hoogste Body Battery van de dag (Garmin, via een eigen veld in intervals.icu).
 // Alleen op dagen met slaapuren: zonder gemeten slaap droeg je je horloge 's nachts niet en zegt de waarde niets.
-// Laag is duidelijk onder je eigen normaal van de laatste vier weken; de grens van 25 punten is een inschatting.
+// Voor iedereen gelijk: onder 60 is slecht (net als bij de slaapscore), vanaf 76 goed (de hoogste groep van Garmin).
+// Wie 25 punten onder het eigen normaal van zes weken zit, sliep ook slecht. Andersom maakt een laag normaal een
+// slechte nacht nooit beter: slaap je al lang slecht, dan blijft de vaste grens gelden. 60 en 25 zijn een inschatting.
+// Eerst veertien nachten meten, dan pas oordelen: een horloge moet je leren kennen. Tot die tijd vraagt de app hoe je sliep.
 export function charge(days, date) {
   const val = (w) => (w?.sleepSecs > 0 && w.BodyBatteryMax > 0 ? w.BodyBatteryMax : null);
   const value = val(days.find((w) => w.id === date));
   if (value == null) return null;
-  const from = addDays(date, -28);
+  const from = addDays(date, -42);
   const was = days.filter((w) => w.id >= from && w.id < date).map(val).filter(Boolean);
-  const normal = was.length >= 7 ? median(was) : null;
-  const low = normal ? value <= normal - 25 : value < 50;
-  return { value, normal, low, good: !low && value >= 75 && (!normal || value >= normal - 5) };
+  if (was.length < 14) return null;
+  const normal = median(was);
+  const low = value < 60 || value <= normal - 25;
+  return { value, normal, low, good: !low && value >= 76 };
 }
 
 // Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en

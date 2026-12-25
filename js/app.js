@@ -1404,7 +1404,7 @@ function viewToday() {
         now: hrv, prev: wy.hrv ?? null, lo: base * 0.6, hi: base * 1.4, low: base * 0.85, mid: base })
       : meter({ label: 'Rust-HR', key: 'rhr', value: rhr, sub: !wl.restingHR ? 'van gisteren' : rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis',
         now: rhr, prev: wl.restingHR ? wy.restingHR ?? null : null, ...(rhrBase ? { lo: rhrBase - 12, hi: rhrBase + 12, high: rhrBase + 5, mid: rhrBase } : {}) }),
-    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepScore != null ? `score ${Math.round(sleepScore)}, ${scoreWord(sleepScore)}` : sleepFelt ? `${sleepFelt}, zeg je zelf` : charged ? `batterij ${Math.round(charged.value)}${charged.low ? ', laag' : charged.good ? ', goed' : charged.normal ? ', redelijk' : ''}` : sleepH == null ? 'nog niet binnen' : 'vannacht',
+    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepScore != null ? `score ${Math.round(sleepScore)}, ${scoreWord(sleepScore)}` : sleepFelt ? `${sleepFelt}, zeg je zelf` : charged ? `batterij ${Math.round(charged.value)}${charged.low ? ', laag' : charged.good ? ', goed' : ', redelijk'}` : sleepH == null ? 'nog niet binnen' : 'vannacht',
       bad: sleepScore != null ? sleepScore < 60 : sleepFelt ? sleepFelt === 'slecht' : !!charged?.low, now: sleepH == null ? null : sleepH * 60, prev: wy.sleepSecs ? wy.sleepSecs / 60 : null, lo: 240, hi: 600, low: 360, minutes: true }));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
   const recent = data.wellness.filter((x) => x.id <= t && x.id > addDays(t, -14));
@@ -1574,7 +1574,7 @@ function sleepSection(t, cur, charged = null) {
     document.querySelector('.slept button')?.focus({ preventScroll: true });
   };
   if ((cur || charged) && !sleepOpen) { // Body Battery geeft al antwoord: dan geen vraag, wel de kans om het te verbeteren
-    const line = cur ? `${SLEPT[cur][0]} geslapen.` : charged.low ? `Je werd ${charged.normal ? 'minder opgeladen wakker dan normaal' : 'weinig opgeladen wakker'}.` : charged.good ? 'Je werd goed opgeladen wakker.' : 'Je batterij laadde redelijk op.';
+    const line = cur ? `${SLEPT[cur][0]} geslapen.` : charged.low ? `Je werd ${charged.value < 60 ? 'weinig opgeladen wakker' : 'minder opgeladen wakker dan normaal'}.` : charged.good ? 'Je werd goed opgeladen wakker.' : 'Je batterij laadde redelijk op.';
     return h('section', { class: 'sec slept done' }, h('p', {}, line),
       h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', onclick: () => { sleepOpen = true; render(); (document.querySelector('.slept .on') || document.querySelector('.slept .segb'))?.focus({ preventScroll: true }); } }, cur ? 'Wijzig' : 'Klopt niet?'));
   }
@@ -3028,7 +3028,7 @@ function importData(e) {
 
 // Body Battery komt pas binnen als je er in intervals.icu zelf twee velden voor maakt.
 const BATTERY_HELP = [
-  'Heb je Garmin, dan kan Bergop ook je Body Battery lezen. De hoogste waarde van de dag laat meestal zien hoe opgeladen je wakker werd. Is die duidelijk lager dan normaal voor jou, dan telt dat als een slechte nacht. Zonder gemeten slaap telt hij niet mee.',
+  'Heb je Garmin, dan kan Bergop ook je Body Battery lezen. De hoogste waarde van de dag laat meestal zien hoe opgeladen je wakker werd. Vanaf 76 is goed, van 60 tot en met 75 redelijk, lager dan 60 slecht. Ook als je 25 punten of meer onder je eigen normaal zit, telt dat als een slechte nacht. Bergop oordeelt pas na 14 gemeten nachten; tot die tijd vraagt de app hoe je sliep. Zonder gemeten slaap telt een nacht niet mee.',
   'Zo zet je dat één keer aan op intervals.icu: open de agenda en kies rechtsboven Aanpassen, dan Gezondheid en het potloodje. Voeg met het plusje een veld toe met de code BodyBatteryMax, en nog een met BodyBatteryMin. De naam mag je zelf kiezen.',
 ];
 const METER_HELP = 'Op het balkje is de dichte stip vandaag en de open stip gisteren. Een streepje is je eigen gemiddelde. In het oranje deel doet de coach het rustiger aan.';

@@ -1882,11 +1882,13 @@ t('blokken aan het eind van de lange rit', () => {
 
 t('Body Battery: laag telt alleen op een nacht met slaapuren', () => {
   const S = 7 * 3600; const list = (v, sleep = S, was = 80, n = 28) => [{ id: T0, BodyBatteryMax: v, sleepSecs: sleep }, ...[...Array(n)].map((_, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: was, sleepSecs: S }))];
-  eq(charge(list(50), T0).low, true); eq(charge(list(56), T0).low, false); eq(charge(list(80), T0).good, true); eq(charge(list(65), T0).good, false);
+  for (const n of [14, 28]) { eq(charge(list(59, S, 80, n), T0).low, true); eq(charge(list(60, S, 80, n), T0).low, false); eq(charge(list(75, S, 80, n), T0).good, false); eq(charge(list(76, S, 80, n), T0).good, true); }
+  // Normaal hoog en ineens veel lager is ook slecht; een laag normaal maakt een slechte nacht nooit beter.
+  eq(charge(list(70, S, 95), T0).low, true); eq(charge(list(71, S, 95), T0).low, false); eq(charge(list(55, S, 50), T0).low, true); eq(charge(list(65, S, 50), T0).good, false);
   eq(charge(list(20, null), T0), null, 'geen slaapuren: horloge niet om'); eq(charge(list(null), T0), null); eq(charge([], T0), null);
-  // Nachten zonder slaap tellen ook niet mee voor je normaal, en met weinig nachten geldt een vaste grens.
+  // Nachten zonder slaap tellen ook niet mee voor je normaal, en de eerste veertien nachten oordeelt de app niet.
   eq(charge([...list(50), ...[...Array(28)].map((_, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: 20 }))], T0).normal, 80);
-  eq(charge(list(49, S, 80, 3), T0).low, true); eq(charge(list(52, S, 80, 3), T0).low, false); eq(charge(list(49, S, 80, 3), T0).normal, null);
+  eq(charge(list(20, S, 80, 13), T0), null, 'eerst veertien nachten meten'); ok(charge(list(20, S, 80, 14), T0).low);
   const low = { value: 40, low: true }; const a = (x) => assess({ sleepH: 8, ...x });
   eq(a({ charge: low }).level, 'oranje'); eq(plainReason(a({ charge: low }).reasons[0]), 'Je sliep slecht'); eq(a({ charge: { value: 80, low: false } }).level, 'groen');
   eq(a({ charge: low, sleepH: 5 }).reasons.length, 1, 'kort en laag is één signaal'); eq(a({ charge: low, sleepFelt: 'goed' }).level, 'groen', 'je eigen gevoel gaat voor'); eq(a({ charge: low, sleepFelt: 'matig' }).level, 'groen'); eq(a({ charge: low, sleepScore: 85 }).level, 'groen', 'de slaapscore gaat voor');
