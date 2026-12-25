@@ -12,7 +12,7 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -1882,9 +1882,16 @@ t('blokken aan het eind van de lange rit', () => {
 
 t('Body Battery: laag telt alleen op een nacht met slaapuren', () => {
   const S = 7 * 3600; const list = (v, sleep = S, was = 80, n = 28) => [{ id: T0, BodyBatteryMax: v, sleepSecs: sleep }, ...[...Array(n)].map((_, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: was, sleepSecs: S }))];
-  for (const n of [14, 28]) { eq(charge(list(59, S, 80, n), T0).low, true); eq(charge(list(60, S, 80, n), T0).low, false); eq(charge(list(75, S, 80, n), T0).good, false); eq(charge(list(76, S, 80, n), T0).good, true); }
-  // Normaal hoog en ineens veel lager is ook slecht; een laag normaal maakt een slechte nacht nooit beter.
-  eq(charge(list(70, S, 95), T0).low, true); eq(charge(list(71, S, 95), T0).low, false); eq(charge(list(55, S, 50), T0).low, true); eq(charge(list(65, S, 50), T0).good, false);
+  // Je eigen bandbreedte: slecht is je zwakste één op de vijf nachten, goed vanaf je middelste nacht.
+  const nights = (vals, now = 70) => [{ id: T0, BodyBatteryMax: now, sleepSecs: S }, ...vals.map((v, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: v, sleepSecs: S }))];
+  const mix = [40, 50, 55, 60, 65, 70, 72, 76, 78, 80, 85, 88, 90, 92, 95]; const b = chargeBand(nights(mix), T0);
+  eq([b.n, b.lo, b.normal, b.hi].join(), '15,59,76,76'); const at = (v) => charge(nights(mix, v), T0);
+  eq(at(58).low, true); eq(at(59).low, false); eq(at(75).good, false); eq(at(76).good, true);
+  // Heel gelijkmatig: pas slecht vanaf 10 punten onder normaal. Een laag normaal: onder 50 blijft slecht, en net erboven is niet goed.
+  eq(charge(list(85, S, 95), T0).low, true); eq(charge(list(86, S, 95), T0).low, false); eq(charge(list(95, S, 95), T0).good, true);
+  eq(charge(list(49, S, 45), T0).low, true); eq(charge(list(50, S, 45), T0).low, false); eq(charge(list(59, S, 45), T0).good, false); eq(charge(list(60, S, 45), T0).good, true);
+  // Alleen de laatste zes weken tellen.
+  eq(chargeBand(list(80, S, 80, 60), T0).n, 42); eq(chargeBand(list(80, S, 80, 13), T0).lo, undefined);
   eq(charge(list(20, null), T0), null, 'geen slaapuren: horloge niet om'); eq(charge(list(null), T0), null); eq(charge([], T0), null);
   // Nachten zonder slaap tellen ook niet mee voor je normaal, en de eerste veertien nachten oordeelt de app niet.
   eq(charge([...list(50), ...[...Array(28)].map((_, i) => ({ id: addDays(T0, -i - 1), BodyBatteryMax: 20 }))], T0).normal, 80);

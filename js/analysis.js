@@ -158,20 +158,29 @@ export function readiness({ acts = [], today, run = false, pain = false, tired =
 
 // Hoe opgeladen je wakker werd: de hoogste Body Battery van de dag (Garmin, via een eigen veld in intervals.icu).
 // Alleen op dagen met slaapuren: zonder gemeten slaap droeg je je horloge 's nachts niet en zegt de waarde niets.
-// Voor iedereen gelijk: onder 60 is slecht (net als bij de slaapscore), vanaf 76 goed (de hoogste groep van Garmin).
-// Wie 25 punten onder het eigen normaal van zes weken zit, sliep ook slecht. Andersom maakt een laag normaal een
-// slechte nacht nooit beter: slaap je al lang slecht, dan blijft de vaste grens gelden. 60 en 25 zijn een inschatting.
-// Eerst veertien nachten meten, dan pas oordelen: een horloge moet je leren kennen. Tot die tijd vraagt de app hoe je sliep.
-export function charge(days, date) {
-  const val = (w) => (w?.sleepSecs > 0 && w.BodyBatteryMax > 0 ? w.BodyBatteryMax : null);
-  const value = val(days.find((w) => w.id === date));
-  if (value == null) return null;
+const battery = (w) => (w?.sleepSecs > 0 && w.BodyBatteryMax > 0 ? w.BodyBatteryMax : null);
+
+// Je eigen bandbreedte, uit je nachten van de laatste zes weken. Eerst veertien nachten meten: tot die tijd alleen n,
+// en vraagt de app hoe je sliep. Slecht is lager dan lo: je zwakste één op de vijf nachten, en minstens 10 punten onder
+// je middelste nacht (wie heel gelijkmatig slaapt, heeft anders om een paar punten al een slechte nacht). Slaap je al
+// lang slecht, dan zakt je band mee; daarom is lager dan 50 voor iedereen slecht. Goed is vanaf hi: je middelste nacht,
+// maar nooit lager dan 60. Eén op de vijf, 50, 60 en 10 zijn een inschatting; Garmin geeft geen grenzen.
+export function chargeBand(days, date) {
   const from = addDays(date, -42);
-  const was = days.filter((w) => w.id >= from && w.id < date).map(val).filter(Boolean);
-  if (was.length < 14) return null;
+  const was = days.filter((w) => w.id >= from && w.id < date).map(battery).filter(Boolean).sort((x, y) => x - y);
+  if (was.length < 14) return { n: was.length };
+  const at = (was.length - 1) / 5; const i = Math.floor(at);
+  const fifth = was[i] + (was[i + 1] - was[i]) * (at - i);
   const normal = median(was);
-  const low = value < 60 || value <= normal - 25;
-  return { value, normal, low, good: !low && value >= 76 };
+  const lo = Math.max(50, Math.min(Math.round(fifth), normal - 9));
+  return { n: was.length, normal, lo, hi: Math.max(normal, 60) };
+}
+
+export function charge(days, date) {
+  const value = battery(days.find((w) => w.id === date));
+  if (value == null) return null;
+  const { lo, hi, normal } = chargeBand(days, date);
+  return lo ? { value, normal, low: value < lo, good: value >= hi } : null;
 }
 
 // Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en

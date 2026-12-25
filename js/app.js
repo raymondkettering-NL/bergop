@@ -13,7 +13,7 @@ import { startLogin, finishLogin } from './oauth.js';
 import { gateUrl, askGate, leaveGate } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
-import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, lateBlocks, power, ftpKnown } from './analysis.js';
+import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown } from './analysis.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { wordmark } from './brand.js';
@@ -1404,7 +1404,7 @@ function viewToday() {
         now: hrv, prev: wy.hrv ?? null, lo: base * 0.6, hi: base * 1.4, low: base * 0.85, mid: base })
       : meter({ label: 'Rust-HR', key: 'rhr', value: rhr, sub: !wl.restingHR ? 'van gisteren' : rhrBase ? `normaal ${Math.round(rhrBase)}` : 'nog geen basis',
         now: rhr, prev: wl.restingHR ? wy.restingHR ?? null : null, ...(rhrBase ? { lo: rhrBase - 12, hi: rhrBase + 12, high: rhrBase + 5, mid: rhrBase } : {}) }),
-    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepScore != null ? `score ${Math.round(sleepScore)}, ${scoreWord(sleepScore)}` : sleepFelt ? `${sleepFelt}, zeg je zelf` : charged ? `batterij ${Math.round(charged.value)}${charged.low ? ', laag' : charged.good ? ', goed' : ', redelijk'}` : sleepH == null ? 'nog niet binnen' : 'vannacht',
+    meter({ label: 'Slaap', key: 'sleep', value: sleepH == null ? '–' : fmtHours(Math.round(sleepH * 60)), sub: sleepScore != null ? `score ${Math.round(sleepScore)}, ${scoreWord(sleepScore)}` : sleepFelt ? `${sleepFelt}, zeg je zelf` : charged ? `batterij ${Math.round(charged.value)}${charged.low ? ', laag' : charged.good ? ', goed' : ', redelijk'} voor jou` : sleepH == null ? 'nog niet binnen' : 'vannacht',
       bad: sleepScore != null ? sleepScore < 60 : sleepFelt ? sleepFelt === 'slecht' : !!charged?.low, now: sleepH == null ? null : sleepH * 60, prev: wy.sleepSecs ? wy.sleepSecs / 60 : null, lo: 240, hi: 600, low: 360, minutes: true }));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
   const recent = data.wellness.filter((x) => x.id <= t && x.id > addDays(t, -14));
@@ -1574,7 +1574,7 @@ function sleepSection(t, cur, charged = null) {
     document.querySelector('.slept button')?.focus({ preventScroll: true });
   };
   if ((cur || charged) && !sleepOpen) { // Body Battery geeft al antwoord: dan geen vraag, wel de kans om het te verbeteren
-    const line = cur ? `${SLEPT[cur][0]} geslapen.` : charged.low ? `Je werd ${charged.value < 60 ? 'weinig opgeladen wakker' : 'minder opgeladen wakker dan normaal'}.` : charged.good ? 'Je werd goed opgeladen wakker.' : 'Je batterij laadde redelijk op.';
+    const line = cur ? `${SLEPT[cur][0]} geslapen.` : charged.low ? `Je werd ${charged.value < charged.normal ? 'minder opgeladen wakker dan normaal' : 'weinig opgeladen wakker'}.` : charged.good ? 'Je werd goed opgeladen wakker.' : 'Je batterij laadde redelijk op.';
     return h('section', { class: 'sec slept done' }, h('p', {}, line),
       h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', onclick: () => { sleepOpen = true; render(); (document.querySelector('.slept .on') || document.querySelector('.slept .segb'))?.focus({ preventScroll: true }); } }, cur ? 'Wijzig' : 'Klopt niet?'));
   }
@@ -3028,7 +3028,12 @@ function importData(e) {
 
 // Body Battery komt pas binnen als je er in intervals.icu zelf twee velden voor maakt.
 const BATTERY_HELP = [
-  'Heb je Garmin, dan kan Bergop ook je Body Battery lezen. De hoogste waarde van de dag laat meestal zien hoe opgeladen je wakker werd. Vanaf 76 is goed, van 60 tot en met 75 redelijk, lager dan 60 slecht. Ook als je 25 punten of meer onder je eigen normaal zit, telt dat als een slechte nacht. Bergop oordeelt pas na 14 gemeten nachten; tot die tijd vraagt de app hoe je sliep. Zonder gemeten slaap telt een nacht niet mee.',
+  'Heb je Garmin, dan kan Bergop ook je Body Battery lezen. De hoogste waarde van de dag laat meestal zien hoe opgeladen je wakker werd. Wat goed of slecht is, verschilt per persoon. Daarom meet Bergop eerst 14 nachten; tot die tijd vraagt de app hoe je sliep. Daarna vergelijkt hij je met je eigen laatste zes weken. Lager dan 50 is voor iedereen slecht, en goed begint nooit onder de 60. Zonder gemeten slaap telt een nacht niet mee.',
+  () => {
+    const b = chargeBand(data.wellness, today());
+    return b.lo ? `Jouw bandbreedte nu, uit ${b.n} nachten: lager dan ${b.lo} is slecht, ${b.lo} tot en met ${b.hi - 1} redelijk, vanaf ${b.hi} goed.`
+      : b.n ? `Bergop leert je nog kennen: ${b.n} van de 14 nachten gemeten.` : null;
+  },
   'Zo zet je dat één keer aan op intervals.icu: open de agenda en kies rechtsboven Aanpassen, dan Gezondheid en het potloodje. Voeg met het plusje een veld toe met de code BodyBatteryMax, en nog een met BodyBatteryMin. De naam mag je zelf kiezen.',
 ];
 const METER_HELP = 'Op het balkje is de dichte stip vandaag en de open stip gisteren. Een streepje is je eigen gemiddelde. In het oranje deel doet de coach het rustiger aan.';
@@ -3090,7 +3095,7 @@ const INFO = {
     'Staat er "nog niet binnen", dan heeft intervals.icu je nacht nog niet. Synchroniseer je horloge en kom even terug, dan kijkt Bergop opnieuw.',
     'Klopt het getal niet met je horloge? Kijk dan op intervals.icu bij vandaag. Bergop laat precies zien wat daar staat.',
     'Geeft je horloge een slaapscore, dan staat die eronder: vanaf 90 uitstekend, vanaf 80 goed, vanaf 60 redelijk, daaronder slecht. Je horloge schat je slaap, dus zie het als een aanwijzing. Geeft je horloge geen score, dan kijkt Bergop naar je Body Battery. Is die er ook niet, dan vraagt de app hoe je sliep.',
-    BATTERY_HELP[0], BATTERY_HELP[1],
+    ...BATTERY_HELP,
     'Sliep je korter dan 6 uur of is je score lager dan 60, dan doet de coach het rustiger aan. Eén slechte nacht telt één keer.', METER_HELP,
   ]],
   slept: ['Hoe heb je geslapen?', [
@@ -3179,7 +3184,7 @@ function infoDialog(key) {
   const [title, paras] = (otherPlan() && INFO_OTHER[key]) || (runGoal() && INFO_RUN[key]) || INFO[key];
   const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'sheet-t' },
     h('h2', { id: 'sheet-t', tabindex: '-1' }, title),
-    paras.map((p) => h('p', {}, p)),
+    paras.map((p) => (typeof p === 'function' ? p() : p)).filter(Boolean).map((p) => h('p', {}, p)),
     h('form', { method: 'dialog' }, h('button', { class: 'btn primary' }, 'Begrepen')));
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
