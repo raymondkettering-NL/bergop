@@ -65,7 +65,7 @@ function planFor(ev, r) {
 
 // Een training in gewone woorden: "Sweet spot 3x10' (binnen)" wordt "Sweet spot 3 × 10 minuten".
 export const plain = (w) => w.name.replace(/ \((binnen|ramp)\)/g, '').replace(/^(FTP-test|Drempeltest)/, 'Test van je niveau').replace(/^Horn-test/, 'Lange klimtest').replace(/^Gym: .*/, 'Krachttraining').replace(/^Openers/, 'Losrijden met korte versnellingen').replace(/^Z2 duur/, 'Rustige duurrit')
-  .replace(/^HIIT .*/, 'Korte, felle intervallen').replace(/(\d+)x(\d+)'/, '$1 × $2 minuten').replace(/ (\d+u\d*|\d+')(?= met|$)/, '');
+  .replace(/^HIIT .*/, 'Korte, felle intervallen').replace(/(\d+)x(\d+)'/, '$1 × $2 minuten').replace(/ (\d+u\d*|\d+')(?= met|,|$)/, '');
 
 // Wat er op een dag in je schema staat. null = de dag van je tocht of loop zelf.
 export function dayLine(plan, date) {

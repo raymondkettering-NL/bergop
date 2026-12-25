@@ -47,6 +47,9 @@ export function plainReason(r) {
   if (/^Rusthartslag/.test(r)) return 'Je hart klopte vannacht wat sneller dan normaal';
   if (/^Hartslag \d+% hoger/.test(r)) return 'Je hart werkt wat harder dan normaal voor hetzelfde werk';
   if (/^Kort geslapen/.test(r)) return 'Je sliep wat kort';
+  if (/^Onrustig geslapen/.test(r)) return 'Je sliep onrustig';
+  if (/^Slecht geslapen/.test(r)) return 'Je sliep slecht';
+  if (/^Matig geslapen/.test(r)) return 'Je sliep niet zo goed';
   if (/^Erg vermoeid/.test(r)) return 'Je hebt de laatste tijd veel gedaan';
   if (/^Vermoeid/.test(r)) return 'Je hebt flink getraind de laatste dagen';
   const pain = r.match(/^(.+) (matig|slecht)$/);
@@ -142,6 +145,11 @@ export function afterHeavy({ kind, eased = false }) {
   if (kind === 'long' || kind === 'event') return 'Begin vandaag extra rustig.';
   return 'Vandaag blijft rustig, dat past.';
 }
+
+// De slaapscore van je horloge in een woord, met de indeling die Garmin gebruikt.
+export const scoreWord = (n) => (n >= 90 ? 'uitstekend' : n >= 80 ? 'goed' : n >= 60 ? 'redelijk' : 'slecht');
+// Mag de coach "Goed geslapen" zeggen? Alleen als je score of jijzelf dat zegt: lang slapen is niet altijd goed slapen.
+export const sleptWell = ({ hours = null, score = null, felt = null }) => (hours == null || hours >= 6) && (score != null ? score >= 80 : felt === 'goed');
 
 // Het verschil met gisteren in woorden. minutes: slaap, in minuten. Een van de twee onbekend: niets zeggen.
 export function versus(now, prev, { minutes = false } = {}) {

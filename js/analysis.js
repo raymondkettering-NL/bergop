@@ -66,6 +66,8 @@ export function analyzeRide(a, planned, history = [], { tired = false } = {}) {
     else if (d < -0.05) { score -= 1; reasons.push(`${pct(-d)} minder watt per hartslag dan de vorige keren. Moe, of te veel achter elkaar.`); }
   }
 
+  if (['easy', 'run'].includes(kind) && a.icu_rpe >= 7) { score -= 1; reasons.push(`Het voelde zwaar voor een rustige ${run ? 'loop' : 'rit'}.`); }
+
   const load = a.icu_training_load ?? a.hr_load ?? null;
   if (planned?.load && load && load / planned.load > 1.3) {
     score -= 1;
@@ -95,14 +97,18 @@ export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig',
 
 // ---------------------------------------------------------------- wat je lichaam aankan
 
-// Hoe het voelde, uit intervals.icu: feel loopt van 1 (sterk) tot 5 (zwak). Vaak leeg.
-export const heavyFeel = (a) => a.feel >= 4;
+// Hoe het voelde, uit intervals.icu: feel loopt van 1 (sterk) tot 5 (zwak), icu_rpe van 1 tot 10 hoe zwaar het was.
+// Vaak leeg. Een hoge rpe zegt alleen iets bij een rustige training: intervallen horen zwaar te voelen.
+const wasEasy = (a) => a.moving_time < 9000 && (power(a) && a.icu_ftp ? power(a) / a.icu_ftp <= 0.75 : !!(a.average_heartrate && a.lthr && a.average_heartrate / a.lthr <= 0.83));
+export const heavyFeel = (a) => a.feel >= 4 || (a.icu_rpe >= 7 && wasEasy(a));
 const actDate = (a) => (a.start_date_local || '').slice(0, 10);
 const ago = (a, today) => Math.round((Date.parse(today) - Date.parse(actDate(a))) / 864e5);
 const isSport = (a, run) => (run ? /run/i : /ride/i).test(a.type || '');
 const isHot = (a) => a.average_temp >= 28; // bij warmte klopt je hart sneller zonder dat je moe bent
 // Werk per hartslag: watt, of bij lopen je snelheid.
 const perBeat = (a, run) => (run ? (a.average_heartrate && a.average_speed ? a.average_speed / a.average_heartrate : null) : efficiency(a));
+// Bij fietsen liever alleen de minuten in zone 2 (intervals.icu rekent die uit): die zijn het best te vergelijken.
+const z2Beat = (a, run) => (!run && a.icu_power_hr_z2 > 0 && a.icu_power_hr_z2_mins >= 20 ? a.icu_power_hr_z2 : null);
 // Alleen rustige, gelijkmatige trainingen zijn met elkaar te vergelijken.
 const isEven = (a, run) => a.moving_time >= 2400 && !isHot(a) && !(a.icu_variability_index > 1.15)
   && !(!run && a.icu_ftp && power(a) / a.icu_ftp > 0.8) && !!perBeat(a, run);
@@ -113,8 +119,13 @@ function beats(acts, today, run, base) {
   const list = acts.filter((a) => isSport(a, run) && ago(a, today) >= 0 && ago(a, today) < 84 && isEven(a, run))
     .sort((a, b) => (a.start_date_local < b.start_date_local ? 1 : -1));
   return list.filter((a) => ago(a, today) < base).map((a) => {
-    const old = list.filter((b) => b.type === a.type && ago(b, today) >= base).map((b) => perBeat(b, run));
-    return old.length >= 3 ? { days: ago(a, today), d: perBeat(a, run) / median(old) - 1 } : null;
+    const was = list.filter((b) => b.type === a.type && ago(b, today) >= base);
+    // Altijd hetzelfde getal met elkaar vergelijken: zone 2 met zone 2, of anders de hele rit met de hele rit.
+    for (const val of [z2Beat, perBeat]) {
+      const now = val(a, run); const old = was.map((b) => val(b, run)).filter(Boolean);
+      if (now && old.length >= 3) return { days: ago(a, today), d: now / median(old) - 1 };
+    }
+    return null;
   }).filter(Boolean);
 }
 
@@ -136,7 +147,7 @@ export function readiness({ acts = [], today, run = false, pain = false, tired =
   const now = beats(acts, today, run, 28).map((x) => x.d);
   const long = mine.filter((a) => a.moving_time >= 5400 && a.decoupling != null && !isHot(a) && ago(a, today) < 56)
     .sort((a, b) => (a.start_date_local < b.start_date_local ? 1 : -1)).slice(0, 3).map((a) => a.decoupling);
-  const felt = mine.filter((a) => a.feel && ago(a, today) < 14);
+  const felt = mine.filter((a) => (a.feel || (a.icu_rpe && wasEasy(a))) && ago(a, today) < 14);
   const heart = now.length >= 3; const drift = long.length >= 2;
   const why = pain ? 'blessure' : weeks < READY_WEEKS ? 'weken'
     : tired ? 'herstel' : felt.length >= 3 && felt.filter(heavyFeel).length > felt.length / 2 ? 'gevoel'
@@ -146,10 +157,13 @@ export function readiness({ acts = [], today, run = false, pain = false, tired =
 
 // Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en
 // slaap: het gemiddelde van zeven dagen, want één slechte nacht zegt weinig. Zonder HRV telt je rusthartslag.
-export function worn(days, today) {
+// felt: wat je zelf over je nacht invulde, per datum. Dat telt als je horloge geen slaapscore geeft.
+export function worn(days, today, felt = {}) {
   const part = (key, lo, hi, n) => { const v = days.filter((w) => w[key] && ago({ start_date_local: w.id }, today) >= lo && ago({ start_date_local: w.id }, today) < hi).map((w) => w[key]); return v.length >= n ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const [hrv, hrvWas, rhr, rhrWas, sleep] = [part('hrv', 0, 7, 4), part('hrv', 7, 35, 10), part('restingHR', 0, 7, 4), part('restingHR', 7, 35, 10), part('sleepSecs', 0, 7, 4)];
   if (sleep && sleep < 6 * 3600) return true;
+  const score = part('sleepScore', 0, 7, 4);
+  if (score ? score < 60 : Object.entries(felt).filter(([d, x]) => x === 'slecht' && ago({ start_date_local: d }, today) >= 0 && ago({ start_date_local: d }, today) < 7).length >= 4) return true;
   return hrv && hrvWas ? hrv < hrvWas * 0.92 : !!(rhr && rhrWas && rhr - rhrWas >= 4);
 }
 
@@ -160,4 +174,26 @@ export function ftpKnown(acts, today, ftp) {
   const est = acts.filter((a) => isSport(a, false) && ago(a, today) >= 0 && ago(a, today) <= 28 && a.icu_pm_ftp && a.icu_pm_ftp_secs >= 480)
     .sort((a, b) => b.icu_pm_ftp - a.icu_pm_ftp)[0];
   return !!(ftp && est && est.icu_pm_ftp >= ftp * 0.97 && est.icu_pm_ftp <= ftp * 1.05);
+}
+
+// Bleven je blokken aan het eind van de lange rit even sterk? list: de blokken uit intervals.icu, met vermogen en
+// hartslag. Vergelijkt de eerste helft van de blokken na halverwege met de laatste. null = niet te zeggen.
+export function lateBlocks(list = []) {
+  const all = list.filter((x) => x.start_time != null && x.moving_time > 0);
+  if (!all.length) return null;
+  const end = Math.max(...all.map((x) => x.start_time + x.moving_time));
+  const late = all.filter((x) => x.type === 'WORK' && x.average_watts > 0 && x.moving_time >= 90 && x.start_time > end * 0.4)
+    .sort((a, b) => a.start_time - b.start_time);
+  const most = Math.max(0, ...late.map((x) => x.moving_time));
+  const same = late.filter((x) => x.moving_time >= most * 0.6); // alleen blokken van ongeveer dezelfde lengte
+  if (same.length < 2) return null;
+  const half = Math.floor(same.length / 2);
+  const mean = (l, k) => { const v = l.map((x) => x[k]).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const [a, b] = [same.slice(0, half), same.slice(-half)];
+  const watts = mean(b, 'average_watts') / mean(a, 'average_watts') - 1;
+  const [h1, h2] = [mean(a, 'average_heartrate'), mean(b, 'average_heartrate')];
+  const heart = h1 && h2 ? h2 / h1 - 1 : 0;
+  if (watts <= -0.08) return `Je laatste blokken gingen ${pct(-watts)} minder hard dan de eerste. Rustiger beginnen en op tijd eten helpt.`;
+  if (heart >= 0.08) return 'Je hield je vermogen vast, maar je hart moest er aan het eind harder voor werken. Dat went met elke lange rit.';
+  return watts > -0.05 ? 'Je blokken aan het eind bleven even sterk, ook met vermoeide benen. Precies wat je op de dag zelf nodig hebt.' : null;
 }

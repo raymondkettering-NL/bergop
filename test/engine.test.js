@@ -1,4 +1,4 @@
-import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -6,13 +6,13 @@ import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { noAddress } from '../js/mountain.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus } from '../js/coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus, scoreWord, sleptWell } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks } from '../js/analysis.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -199,8 +199,8 @@ const yesRes = await talkRun({}, {}, async ({ card, press, st }) => { const firs
 const noRes = await talkRun({}, {}, async ({ card, press, st }) => { const first = card(); await press(/Dit is wat lukt/); return { first, sun: st.settings.avail.free[6], after: card() }; });
 const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 0.4, reasons: [], newLevel: 0.85 }]);
 const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
-// Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt.
-const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6] }, notes: [], act: async ({ doc, w }) => {
+// Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt. Halve uurtjes, dus geen zware dag: dan staat er elke dag kracht, op welke dag je ook test.
+const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6], avail: { free: Array(7).fill(30), kids: Array(7).fill(30) } }, notes: [], act: async ({ doc, w }) => {
   const box = () => doc().querySelector('.tick'); const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const press = async () => { box().querySelector('button').click(); await wait(); };
   const chips = () => [...doc().querySelectorAll('.k-gym .chip, .k-mat .chip')].map((x) => x.textContent).join();
@@ -1801,6 +1801,84 @@ t('lange rit in de laatste weken: klimwerk aan het eind, even lang als eerst', (
     const i = r.blocks.findIndex((b) => /Tempo/.test(b.title)); eq(i, r.blocks.length - 2); ok(r.blocks[i - 1].steps[0].m >= 30);
   }
 });
+
+// ---- schema naar je doel, slaap en de blokken aan het eind
+const landS = (km, hm, x = {}) => ({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventKm: km, eventHm: hm, kidsMode: 'never', ...x });
+const okS = (s) => ({ ...s, ready: [{ from: s.planStart, ok: true, why: null }] });
+const spec1 = (s, w) => generateWeek(w, s).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec);
+t('soort tocht uit hoogtemeters per kilometer', () => {
+  eq(terrain(216, 4400), 'berg'); eq(terrain(240, 2715), 'heuvel'); eq(terrain(100, 300), 'vlak'); eq(terrain(100, ''), null); eq(terrain(0, 500), null);
+  eq(goalLand({ eventSport: 'Run', eventKm: 42.2, eventHm: 900 }), null);
+});
+t('laatste weken naar je doel: bergen om de week klimmen, heuvels om de drie weken', () => {
+  const climbs = (s) => season(s).filter((w) => w.phase === 'specifiek' && !w.recovery && !w.mid).map((w) => hardFns(w, goalLand(s)).some((x) => x.fn === 'climb'));
+  eq(climbs(okS(landS(200, 4000, { mids: [] }))).join(), 'false,true,false,true,false,true');
+  eq(climbs(okS(landS(200, 2200, { mids: [] }))).join(), 'false,false,true,false,false,true');
+  // Zonder hoogtemeters geen soort: alles blijft algemeen.
+  for (const w of season(landS(200, null))) for (const x of spec1(landS(200, null), w)) ok(!x.land || w.toMid, JSON.stringify(x));
+  // Vlak: nergens een klimblok dat klimmen heet, ook niet zonder het hardere blok.
+  const f = landS(150, 400, { mids: [] });
+  for (const s of [f, okS(f)]) for (const w of season(s).filter((x) => x.phase === 'specifiek')) for (const x of spec1(s, w)) ok(!/klim/i.test(make(x).name), make(x).name);
+});
+t('op weg naar een tussentocht lijkt de zware training daarop, even vaak', () => {
+  const mk = (hm, km = 150) => landS(216, 4400, { mids: [{ name: 'Eigen tocht', date: '2027-04-17', km, ...(hm ? { hm } : {}) }] });
+  const Q = ['hiit', 'climb', 'sweetspot', 'threshold', 'tempo', 'vo2'];
+  const get = (s) => season(s).filter((w) => w.toMid && !w.recovery && !w.ftpTest && !w.hornTest && !w.mid).map((w) => spec1(s, w).filter((x) => Q.includes(x.fn)));
+  const none = get(mk(0)); const hill = get(mk(1900)); const berg = get(mk(3000)); const flat = get(mk(500));
+  ok(none.length >= 4); for (const l of [hill, berg, flat]) eq(l.map((x) => x.length).join(), none.map((x) => x.length).join(), 'geen extra zware training');
+  ok(!none.flat().some((x) => x.land)); ok(hill.flat().filter((x) => x.fn === 'hiit').length > none.flat().filter((x) => x.fn === 'hiit').length, 'meer korte klimmetjes');
+  ok(berg.flat().some((x) => x.land === 'berg')); ok(flat.flat().some((x) => x.land === 'vlak'));
+  // Een bekende tocht zonder hoogtemeters in je plan: opgezocht.
+  eq(midGoals({ ...DEFAULT_SETTINGS, mids: [{ name: 'Amstel Gold Race toerversie', date: '2027-04-17', km: 240 }] })[0].hm, 2715);
+  // Valt hij in de laatste weken, dan gaat je einddoel voor.
+  const late = landS(216, 4400, { mids: [{ name: 'Vlak', date: '2027-07-25', km: 150, hm: 300 }] });
+  for (const w of season(late).filter((x) => x.phase === 'specifiek')) for (const x of spec1(late, w)) ok(x.land !== 'vlak');
+});
+t('klimblokken groeien naar een halfuur en passen in je tijd', () => {
+  const c = (min, lvl, land = 'berg') => make({ fn: 'climb', min, lvl, land, phase: 'specifiek' });
+  eq([0, 1, 2, 3].map((l) => c(60, l).name.match(/x(\d+)/)[1]).join(), '15,25,30,30', 'eerst twee van 15, dan steeds langer');
+  for (const land of ['berg', 'vlak', undefined]) for (const min of [45, 60, 75, 90, 120, 150]) for (const lvl of [0, 1, 2, 3]) { const m = c(min, lvl, land).minutes; ok(m <= min + 5, `${land} ${min}/${lvl}: ${m}`); }
+});
+t('lange rit lijkt aan het eind op je doel en blijft even lang', () => {
+  for (const land of ['berg', 'heuvel', 'vlak']) for (const min of [150, 240, 360]) for (const lvl of [0, 1, 2, 3]) {
+    const r = make({ fn: 'long', phase: 'specifiek', min, lvl, land }); const old = make({ fn: 'long', phase: 'specifiek', min, lvl });
+    eq(r.minutes, min, `${land} ${min}/${lvl}`); ok(r.blocks[1].steps[0].m >= 30); ok(Math.abs(r.load / old.load - 1) < 0.08, `${land} ${lvl}: belasting ${r.load} tegen ${old.load}`);
+  }
+  eq(plain(make({ fn: 'long', phase: 'specifiek', min: 180, land: 'berg', dress: true })), 'Lange rit met lange klimblokken, generale repetitie'); eq(plain(make({ fn: 'long', min: 120, dress: true })), 'Lange rit, generale repetitie');
+});
+t('generale repetitie: één lange rit, 3 of 4 weken voor je doel', () => {
+  for (const kidsMode of ['never', 'always', 'alternate']) {
+    const s = landS(216, 4400, { mids: [], kidsMode }); const all = season(s); const d = all.filter((w) => w.dress); eq(d.length, 1, kidsMode);
+    ok([3, 4].includes(all.length - 1 - d[0].idx)); ok(!d[0].recovery); eq(spec1(s, d[0]).filter((x) => x.dress).length, 1);
+    if (kidsMode === 'alternate') ok(!d[0].kids);
+  }
+  eq(season(landS(216, 4400, { mids: [{ name: 'X', date: '2027-08-08', km: 150 }] })).filter((w) => w.dress).length, 0, 'een tocht kort ervoor is je generale');
+  eq(season({ ...DEFAULT_SETTINGS, eventSport: 'Run', eventKm: 42.2 }).filter((w) => w.dress).length, 0);
+});
+t('een nacht telt als één signaal: score, anders wat je zelf zegt', () => {
+  const a = (x) => assess(x); eq(a({ sleepH: 5, sleepScore: 40 }).reasons.length, 1); eq(a({ sleepH: 8, sleepScore: 55 }).level, 'oranje'); eq(a({ sleepH: 8, sleepScore: 60 }).level, 'groen');
+  eq(a({ sleepH: 8, sleepFelt: 'slecht' }).level, 'oranje'); eq(a({ sleepFelt: 'slecht' }).level, 'oranje'); eq(a({ sleepH: 8, sleepScore: 85, sleepFelt: 'slecht' }).level, 'groen', 'de score gaat voor');
+  eq(a({ sleepH: 8, sleepFelt: 'matig' }).level, 'groen'); eq(a({ sleepH: 6.2, sleepFelt: 'matig' }).level, 'oranje'); eq(a({ sleepH: 8, sleepFelt: 'matig', rhr: 54, rhrBase: 50 }).level, 'oranje');
+  eq(a({ sleepH: 8, sleepFelt: 'matig', rhr: 56, rhrBase: 50 }).reasons.length, 1); eq(a({}).level, 'groen', 'niets bekend is geen slecht nieuws');
+  for (const x of [{ sleepScore: 40 }, { sleepFelt: 'slecht' }, { sleepH: 6.2, sleepFelt: 'matig' }]) ok(/^Je sliep/.test(plainReason(a(x).reasons[0])));
+  eq(sleptWell({ hours: 8 }), false); eq(sleptWell({ hours: 8, score: 82 }), true); eq(sleptWell({ hours: 8, score: 70 }), false); eq(sleptWell({ hours: 5, felt: 'goed' }), false); eq(sleptWell({ felt: 'goed' }), true);
+  eq([95, 82, 60, 59].map(scoreWord).join(), 'uitstekend,goed,redelijk,slecht');
+  eq(worn(nights({ sleepScore: 50, sleepSecs: 7 * 3600 }, {}), T0), true); eq(worn(nights({ sleepScore: 75 }, {}), T0), false);
+  const felt = (n) => Object.fromEntries([...Array(n)].map((_, i) => [addDays(T0, -i), 'slecht'])); eq(worn([], T0, felt(4)), true); eq(worn([], T0, felt(3)), false);
+});
+t('zwaar gevoel telt bij rustige trainingen, zone 2 gaat voor op de hele rit', () => {
+  const base = { moving_time: 3600, average_heartrate: 130, icu_weighted_avg_watts: 150, icu_ftp: 240 };
+  eq(heavyFeel({ ...base, icu_rpe: 8 }), true); eq(heavyFeel({ ...base, icu_rpe: 5 }), false); eq(heavyFeel({ ...base, icu_weighted_avg_watts: 215, icu_rpe: 8 }), false, 'intervallen horen zwaar te zijn');
+  const easy = { kind: 'easy', load: 40, minutes: 60 }; eq(analyzeRide({ ...base, lthr: 165, icu_rpe: 8 }, easy).verdict, 'zwaar'); eq(analyzeRide({ ...base, lthr: 165 }, easy).verdict, 'goed');
+  const z = (d) => ({ icu_power_hr_z2: d < 28 ? 1 : 1.2, icu_power_hr_z2_mins: 40 }); eq(readiness({ acts: block(12, z), today: T0 }).why, 'hart');
+  eq(readiness({ acts: block(12, (d) => (d < 28 ? z(d) : {})), today: T0 }).ok, true, 'zone 2 nooit met de hele rit vergelijken');
+});
+t('blokken aan het eind van de lange rit', () => {
+  const iv = (list) => [{ type: 'WORK', start_time: 0, moving_time: 900, average_watts: 120 }, ...list.map(([w, hr], i) => ({ type: 'WORK', start_time: 9000 + i * 1800, moving_time: 1200, average_watts: w, average_heartrate: hr }))];
+  ok(/even sterk/.test(lateBlocks(iv([[200, 150], [198, 153]])))); ok(/10% minder hard/.test(lateBlocks(iv([[200, 150], [180, 153]])))); ok(/hart moest/.test(lateBlocks(iv([[200, 140], [200, 155]]))));
+  eq(lateBlocks([]), null); eq(lateBlocks(iv([[200, 150]])), null); eq(lateBlocks(iv([[null, 150], [null, 150]])), null, 'zonder vermogen niets te zeggen');
+});
+
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

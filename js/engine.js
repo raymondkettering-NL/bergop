@@ -3,6 +3,7 @@
 // opslag, zodat het met tests te controleren is.
 
 import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dates.js';
+import { EVENTS } from './events.js';
 
 export const DEFAULT_SETTINGS = {
   // Blessure waar de coach rekening mee houdt. Uit = geen blessureveld en geen blessureregels.
@@ -83,7 +84,20 @@ const RUN_PHASE_GOAL = {
   na: 'Eerst herstellen: een week niet lopen, alleen rustig fietsen. Dan rustig door naar wat je daarna nog doet.',
 };
 export const isRunGoal = (s) => s?.eventSport === 'Run';
-export const phaseGoal = (p, settings) => (isRunGoal(settings) ? RUN_PHASE_GOAL[p] : PHASES[p].goal);
+
+// Wat voor tocht het is, naar hoogtemeters per kilometer. Leeg als de hoogtemeters niet bekend zijn: dan blijft
+// het schema zoals het altijd was. De grenzen zijn een inschatting: Kitzbühel 20, Amstel 9 tot 13.
+export function terrain(km, hm) {
+  if (!(Number(km) > 0) || !(Number(hm) > 0)) return null;
+  const r = Number(hm) / Number(km);
+  return r >= 16 ? 'berg' : r >= 8 ? 'heuvel' : 'vlak';
+}
+export const goalLand = (s) => (isRunGoal(s) ? null : terrain(s.eventKm, s.eventHm));
+const LAND_GOAL = {
+  heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. In vrije weken groeit de lange rit, zo ver als je weekuren toelaten.',
+  vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. In vrije weken groeit de lange rit, zo ver als je weekuren toelaten.',
+};
+export const phaseGoal = (p, settings) => (isRunGoal(settings) ? RUN_PHASE_GOAL[p] : (p === 'specifiek' && LAND_GOAL[goalLand(settings)]) || PHASES[p].goal);
 export const isRunFn = (fn) => /^run/.test(fn || '');
 const isLongFn = (fn) => fn === 'long' || fn === 'runlong';
 
@@ -158,7 +172,7 @@ export function season(settings) {
       if (!w || w.mid || w.phase === 'race') break;
       if (weeks[mi].midGoal.cross) break; // andere sport: zie hieronder
       if (w.toMid && w.toMid <= k) continue; // een dichterbij tussendoel gaat voor
-      w.toMid = k; w.toMidKm = weeks[mi].midGoal.km;
+      w.toMid = k; w.toMidKm = weeks[mi].midGoal.km; w.toMidHm = weeks[mi].midGoal.hm;
       if (k <= 2 && w.after !== 1) w.recovery = false;
     }
   }
@@ -181,6 +195,7 @@ export function season(settings) {
     if (w) w.ftpTest = true;
   }
   extraTests(weeks);
+  if (!isRunGoal(settings)) pickDress(weeks.slice(0, n));
   if (isKitz(settings)) pickHornWeeks(weeks.slice(0, n));
   // Reed je kort geleden al voluit, dan hoeft die test niet. De andere tests blijven staan waar ze staan.
   for (const w of weeks) if (w.ftpTest && !isRunGoal(settings) && settings.noTest?.[w.start]) w.ftpTest = false;
@@ -204,6 +219,16 @@ function extraTests(weeks) {
       .sort((x, y) => Math.abs(x.idx - a - 8) - Math.abs(y.idx - a - 8))[0];
     if (best) best.ftpTest = true; else full.add(a);
   }
+}
+
+// De generale repetitie: de lange rit van drie weken voor je doel, of vier als dat beter past (geen drukke week,
+// herstelweek of tussendoel). Rijd je in die tijd al een tocht, dan is dat je generale.
+function pickDress(weeks) {
+  const at = (n) => weeks[weeks.length - 1 - n];
+  if ([2, 3, 4, 5].some((n) => at(n)?.mid && at(n).midGoal.sport === 'Ride')) return;
+  const ok = [at(3), at(4)].filter((w) => w?.phase === 'specifiek' && !w.recovery && !w.mid);
+  const w = ok.find((x) => !x.kids) || ok[0];
+  if (w) w.dress = true;
 }
 
 // Horn-test: de slotklim van Kitzbühel (7,1 km, 870 hm) drie keer op de trainer, om te
@@ -239,6 +264,9 @@ export function midPlace(settings, date) {
   return gap < 0 ? 'voor' : gap >= 1 && gap <= 8 ? 'na' : 'niet';
 }
 
+// Hoogtemeters van een bekende tocht, voor een tussendoel waar ze niet bij staan. 0 = onbekend.
+export const knownHm = (name, km) => EVENTS.find((e) => e.name === name)?.routes.find((r) => r.km === Number(km) && r.hm)?.hm || 0;
+
 // De tussendoelen als lijst, gesorteerd op datum. Leest ook de oude losse velden.
 export function midGoals(settings) {
   const list = Array.isArray(settings.mids) ? settings.mids
@@ -248,7 +276,7 @@ export function midGoals(settings) {
   return list.filter((g) => g && g.date)
     .map((g) => {
       const sport = g.sport === 'Run' ? 'Run' : 'Ride';
-      return { name: g.name || 'Tussendoel', date: g.date, km: Number(g.km) || (sport === 'Run' ? 21.1 : 150), sport, cross: sport !== main };
+      return { name: g.name || 'Tussendoel', date: g.date, km: Number(g.km) || (sport === 'Run' ? 21.1 : 150), hm: sport === 'Run' ? 0 : Number(g.hm) || knownHm(g.name, g.km), sport, cross: sport !== main };
     })
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
@@ -445,17 +473,34 @@ export const hiitFor = (week, k = 0) => {
 export const readyAt = (settings, week) => (settings?.ready || []).filter((x) => !week.start || x.from <= week.start).slice(-1)[0] || null;
 export const hardBlock = (settings, week) => ['specifiek', 'taper'].includes(week.phase) && !!readyAt(settings, week)?.ok;
 const HARD_HIIT = ['3030', 'vo2short', '4020'];
-function hardFns(week) {
+export function hardFns(week, land) {
   const h = week.hardIdx; const hiit = { fn: 'hiit', v: HARD_HIIT[week.number % 3] };
   if (week.phase === 'taper') return [hiit]; // minder doen, wel scherp blijven
-  const climb = h % 3 === 2; // om de drie weken het klimblok, voor het gevoel van een lange klim
-  return week.kids ? [hiit, climb ? 'climb' : 'vo2'] : climb ? ['climb', hiit] : ['vo2', hiit];
+  // Bergen: om de week een klimblok, want daar klim je lang net onder je grens. Anders om de drie weken; op het
+  // vlakke is dat blok lang stevig doorrijden. Er is geen onderzoek dat precies dit vergelijkt.
+  const block = land === 'berg' ? h % 2 === 1 : h % 3 === 2;
+  const climb = { fn: 'climb', ...(land ? { land } : {}) };
+  return week.kids ? [hiit, block ? climb : 'vo2'] : block ? [climb, hiit] : ['vo2', hiit];
+}
+
+// Op weg naar een tussentocht lijkt de zware training op die tocht: even vaak als anders, met een andere inhoud.
+const HILL_HIIT = ['pyramid', 'vo2short', 'overunder'];
+function midFns(week, land) {
+  const h = week.hardIdx; const hills = { fn: 'hiit', v: HILL_HIIT[week.number % 3] };
+  const block = { fn: 'climb', land };
+  const one = week.phase === 'basis';
+  if (land === 'heuvel') return one ? [h % 3 === 2 ? 'sweetspot' : hills] : [hills, h % 2 ? 'threshold' : 'sweetspot'];
+  const other = h % 2 ? hiitFor(week) : land === 'berg' ? 'threshold' : 'sweetspot';
+  return one ? [h % 3 === 2 ? hiitFor(week) : block] : [block, other];
 }
 
 // Kwaliteitstrainingen per week. In kidsweken (weinig tijd, binnen) kort en fel: HIIT.
 function qualityFns(week, settings) {
   if (week.recovery) return [];
-  if (hardBlock(settings, week)) return hardFns(week);
+  const land = goalLand(settings);
+  if (hardBlock(settings, week)) return hardFns(week, land);
+  const mid = week.toMid && week.idx > 1 && ['basis', 'opbouw'].includes(week.phase) ? terrain(week.toMidKm, week.toMidHm) : null;
+  if (mid) return midFns(week, mid);
   const h = week.hardIdx;
   if (week.kids) {
     switch (week.phase) {
@@ -469,7 +514,7 @@ function qualityFns(week, settings) {
   switch (week.phase) {
     case 'basis': return [h >= 4 && h % 2 ? 'sweetspot' : h % 3 === 2 ? hiitFor(week) : 'tempo'];
     case 'opbouw': return ['sweetspot', h % 2 ? hiitFor(week) : 'threshold'];
-    case 'specifiek': return ['climb', h % 2 ? hiitFor(week) : 'sweetspot'];
+    case 'specifiek': return [{ fn: 'climb', ...(land ? { land } : {}) }, h % 2 ? hiitFor(week) : 'sweetspot'];
     case 'taper': return ['sweetspot'];
     default: return [];
   }
@@ -565,7 +610,8 @@ export function generateWeek(week, settings, level = 1) {
   const fresh = rideTier(settings, week) === 'starter' && ['basis', 'opbouw'].includes(week.phase);
   if (fresh && !week.toMid) longMin = Math.min(longMin, 90 + 15 * week.idx);
   longMin = Math.max(60, longMin);
-  add(longDay, 'ride', { fn: 'long', min: longMin });
+  const land = week.phase === 'specifiek' ? goalLand(settings) : null; // het eind van de rit lijkt op je doel
+  add(longDay, 'ride', { fn: 'long', min: longMin, ...(land ? { land } : {}), ...(week.dress ? { dress: true } : {}) });
 
   // Is de lange rit langer dan je normale tijd (zomer), dan de rest van de week
   // lichter: één kwaliteitstraining en korte rustige ritten.
@@ -1013,7 +1059,7 @@ export function goalScale(settings) {
   return Math.round(Math.min(1, Math.max(0.65, 0.55 + 0.45 * (demand / ref))) * 100) / 100;
 }
 
-// c: { rug, hrv, hrvBase, sleepH, tsb, beat }
+// c: { rug, hrv, hrvBase, sleepH, sleepScore, sleepFelt, tsb, beat }
 export function assess(c) {
   const red = [];
   const amber = [];
@@ -1029,7 +1075,13 @@ export function assess(c) {
   // Zonder HRV (Vivoactive 4) is je rusthartslag het signaal: 5 slagen of meer boven normaal.
   if (!c.hrv && c.rhr && c.rhrBase && c.rhr - c.rhrBase >= 5) amber.push(`Rusthartslag ${Math.round(c.rhr - c.rhrBase)} slagen hoger dan normaal`);
   if (c.beat) amber.push(`Hartslag ${Math.round(c.beat * 100)}% hoger dan normaal bij hetzelfde werk`);
+  // Je nacht telt als één signaal, ook als hij kort én onrustig was. De score van je horloge gaat voor; zonder
+  // score telt wat je zelf invult. Matig telt alleen als je uren of je rusthartslag hetzelfde zeggen.
+  const rhrUp = !c.hrv && c.rhr && c.rhrBase ? c.rhr - c.rhrBase : 0;
   if (c.sleepH != null && c.sleepH < 6) amber.push(`Kort geslapen (${c.sleepH.toFixed(1).replace('.', ',')} u)`);
+  else if (c.sleepScore != null) { if (c.sleepScore < 60) amber.push(`Onrustig geslapen (slaapscore ${Math.round(c.sleepScore)})`); }
+  else if (c.sleepFelt === 'slecht') amber.push('Slecht geslapen');
+  else if (c.sleepFelt === 'matig' && ((c.sleepH != null && c.sleepH < 6.5) || (rhrUp >= 3 && rhrUp < 5))) amber.push('Matig geslapen');
   if (c.tsb != null) {
     if (c.tsb < -30) red.push(`Erg vermoeid (vorm ${Math.round(c.tsb)})`);
     else if (c.tsb < -20) amber.push(`Vermoeid (vorm ${Math.round(c.tsb)})`);

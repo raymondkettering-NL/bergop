@@ -335,6 +335,9 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .rug.compact .segb { padding: 7px 10px; }
 .rug.compact .segl { font-size: 16px; }
 .rug.compact .hint { font-size: 13px; }
+/* hoe je sliep: na je antwoord nog één regel */
+.slept.done { display: flex; align-items: baseline; gap: 12px; margin: 0 0 18px; }
+.slept.done p { margin: 0; }
 .segh { color: #4d595c; }
 
 /* duur per training in de week, kolomkop in het plan */

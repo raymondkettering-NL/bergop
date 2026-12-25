@@ -3,7 +3,8 @@
 
 import { addDays } from './dates.js';
 
-const BASE = 'https://intervals.icu/api/v1/athlete/';
+const ROOT = 'https://intervals.icu/api/v1';
+const BASE = `${ROOT}/athlete/`;
 
 export class IntervalsApi {
   // token: de toegang van "Inloggen met intervals.icu". 0 is het account dat is ingelogd.
@@ -12,8 +13,8 @@ export class IntervalsApi {
     this.base = `${BASE}0`;
   }
 
-  async req(method, path, { params, body } = {}) {
-    const url = new URL(this.base + path);
+  async req(method, path, { params, body, base = this.base } = {}) {
+    const url = new URL(base + path);
     if (params) for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, v);
     const res = await fetch(url, {
       method,
@@ -36,6 +37,8 @@ export class IntervalsApi {
   athlete() { return this.req('GET', ''); }
   wellness(oldest, newest) { return this.req('GET', '/wellness', { params: { oldest, newest } }); }
   activities(oldest, newest) { return this.req('GET', '/activities', { params: { oldest, newest } }); }
+  // De blokken van één rit, met vermogen en hartslag per blok.
+  blocks(id) { return this.req('GET', `/activity/${encodeURIComponent(id)}/intervals`, { base: ROOT, params: { fields: ['start_time', 'moving_time', 'type', 'average_watts', 'average_heartrate'].map((x) => `icu_intervals.${x}`).join(',') } }); }
   events(oldest, newest) { return this.req('GET', '/events', { params: { oldest, newest } }); }
   createEvent(body) { return this.req('POST', '/events', { body }); }
   updateEvent(id, body) { return this.req('PUT', `/events/${id}`, { body }); }
@@ -122,9 +125,12 @@ export class DemoApi {
         rampRate: Math.round((ctl - prevCtl) * 7 * 10) / 10,
         hrv: Math.round(52 + rand() * 12 - (atl - ctl > 15 ? 8 : 0)),
         sleepSecs: Math.round((6 + rand() * 2.2) * 3600),
+        sleepScore: 0,
         weight: Math.round((78 - days * 0.02 + rand() * 0.6) * 10) / 10,
         restingHR: Math.round(52 + rand() * 5),
       });
+      const night = this.well[this.well.length - 1]; // de score volgt de uren: 6 uur is 64, 8 uur is 90
+      night.sleepScore = Math.round(64 + (night.sleepSecs / 3600 - 6) * 13);
     }
   }
 

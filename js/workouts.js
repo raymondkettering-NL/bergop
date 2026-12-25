@@ -139,6 +139,8 @@ function intervalSession(spec, o) {
 
 // Korte HIIT, 30 tot 40 minuten. Alles zittend: staand sprinten vraagt veel van je rug.
 // Per variant: de opzet per niveau (0 t/m 3), zodat het analyse-niveau het zwaarder of lichter maakt.
+const NOTE_STEADY = 'Zoek een houding die je lang volhoudt en rijd één tempo, ook als het even makkelijk voelt.';
+const NOTE_DRESS = 'Dit is je generale repetitie. Vertrek zo vroeg als op de dag zelf, met hetzelfde ontbijt, dezelfde kleding en schoenen, en eet en drink precies zoals je dan van plan bent. Schrijf na afloop op wat je anders wilt doen.';
 const NOTE_HIIT = 'Blijf zitten, ook in de harde stukken. Hoge cadans (90-100), rustig ademen in de pauzes.';
 export const HIIT = {
   '3030': { label: '30/30', goal: 'VO2max met korte stukken: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.',
@@ -175,6 +177,29 @@ function hiitSession(spec) {
     name: `HIIT ${v.label} ${reps}`, notes: [v.goal, NOTE_HIIT], blocks,
   });
 }
+
+// Hoe lang een lang blok kan zijn: zo lang als je niveau vraagt, korter als er meer werk past met kortere blokken
+// (hooguit vijf minuten korter) of als je te weinig tijd hebt.
+function blockFit(minutes, most, rest) {
+  const min = Math.max(minutes, 40); const room = min - (min <= 70 ? 15 : 25);
+  const total = (w) => Math.min(3, Math.floor(room / (w + rest))) * w;
+  const list = [most, most - 5];
+  const best = list.reduce((b, w) => (total(w) > total(b) ? w : b));
+  return total(best) ? best : Math.max(10, Math.floor((room - rest) / 5) * 5);
+}
+
+// Het laatste stuk van de lange rit in de laatste weken, naar wat voor tocht je doel is. n keer een halfuur.
+const LATE = 'met vermoeide benen. Houd er in het begin dus genoeg over.';
+const LONG_END = {
+  gewoon: { name: 'met tempo', note: `De klimblokken komen aan het eind, ${LATE}`, pose: NOTE_CLIMB,
+    block: (n) => ({ title: 'Tempo, als een col', n, steps: [{ m: 20, p: 80 }, { m: 10, p: 65 }] }) },
+  berg: { name: 'met lange klimblokken', note: `De lange klimblokken komen aan het eind, ${LATE}`, pose: NOTE_CLIMB,
+    block: (n) => ({ title: 'Tempo, als een col', n: Math.min(n, 2), steps: n === 3 ? [{ m: 30, p: 80 }, { m: 15, p: 65 }] : [{ m: 25, p: 80 }, { m: 5, p: 65 }] }) },
+  heuvel: { name: 'met korte klimmetjes', note: `De korte klimmetjes komen aan het eind, ${LATE} Buiten hoeft het niet op de seconde: neem de heuvels zoals ze komen.`, pose: NOTE_CLIMB,
+    block: (n) => ({ title: 'Korte klimmetjes', n: n * 6, steps: [{ m: 2, p: 95 }, { m: 3, p: 65 }] }) },
+  vlak: { name: 'met stevig doorrijden', note: `Aan het eind rijd je lang in één tempo door, ${LATE}`, pose: NOTE_STEADY,
+    block: (n) => ({ title: 'Stevig doorrijden', steps: [{ m: n * 30 - 10, p: 76 }, { m: 10, p: 65 }] }) },
+};
 
 const LIB = {
   hiit: hiitSession,
@@ -221,36 +246,47 @@ const LIB = {
     });
   },
 
+  // land: wat voor tocht je doel is. Voor de bergen groeien de blokken naar een halfuur, op het vlakke is het
+  // lang in één tempo doorrijden. Past zo'n blok niet in je tijd, dan wordt het korter.
   climb(spec) {
-    const lvl = spec.lvl || 0;
-    return intervalSession(spec, {
-      title: 'Klimblok', name: 'Klimsimulatie', work: [15, 15, 20, 20][lvl], rest: 6, pWork: 87 + Math.min(lvl, 3),
-      nMax: 3, note: NOTE_CLIMB,
-    });
+    const lvl = spec.lvl || 0; const { land } = spec;
+    if (land !== 'berg' && land !== 'vlak') {
+      return intervalSession(spec, {
+        title: 'Klimblok', name: 'Klimsimulatie', work: [15, 15, 20, 20][lvl], rest: 6, pWork: 87 + Math.min(lvl, 3),
+        nMax: 3, note: NOTE_CLIMB,
+      });
+    }
+    const flat = land === 'vlak'; const rest = flat ? 5 : 6;
+    const work = blockFit(spec.min, [20, 25, 30, 30][lvl], rest);
+    return intervalSession(spec, { title: flat ? 'Stevig doorrijden' : 'Klimblok', name: flat ? 'Stevig doorrijden' : 'Klimsimulatie', work, rest,
+      pWork: flat ? 83 : 87, nMax: 3, note: flat ? NOTE_STEADY : NOTE_CLIMB });
   },
 
   long(spec) {
     const min = Math.max(spec.min, 60);
     const lvl = spec.lvl || 0;
     const withTempo = spec.phase === 'specifiek' && min >= 150;
-    const notes = ['Lange duurrit. Blijf in Z2; op klimmen rustig zittend omhoog.', NOTE_FUEL, NOTE_POSITION];
+    const notes = [spec.dress ? NOTE_DRESS : null, 'Lange duurrit. Blijf in Z2; op klimmen rustig zittend omhoog.', NOTE_FUEL, NOTE_POSITION].filter(Boolean);
+    const extra = spec.dress ? ', generale repetitie' : '';
     if (!withTempo) {
       return ride({
         key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec,
-        name: `Lange rit ${inName(min)}`, notes,
+        name: `Lange rit ${inName(min)}${extra}`, notes,
         blocks: [WU(15, 50, 65), { title: 'Duur Z2', steps: [{ m: min - 25, p: 65 }] }, CD(10, 50)],
       });
     }
     const n = clamp(1 + lvl, 1, 3);
-    // Het klimwerk komt aan het eind, op vermoeide benen: zo is het op de dag zelf ook.
+    // Het zware werk komt aan het eind, op vermoeide benen: zo is het op de dag zelf ook. Hoe het eruitziet hangt
+    // af van je doel; het hele stuk duurt altijd even lang.
     const a = min - 25 - n * 30;
+    const end = LONG_END[spec.land] || LONG_END.gewoon;
     return ride({
       key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec,
-      name: `Lange rit ${inName(min)} met tempo`, notes: [...notes, 'De klimblokken komen aan het eind, met vermoeide benen. Houd er in het begin dus genoeg over.', NOTE_CLIMB],
+      name: `Lange rit ${inName(min)} ${end.name}${extra}`, notes: [...notes, end.note, end.pose],
       blocks: [
         WU(15, 50, 65),
         { title: 'Duur Z2', steps: [{ m: a, p: 65 }] },
-        { title: 'Tempo, als een col', n, steps: [{ m: 20, p: 80 }, { m: 10, p: 65 }] },
+        end.block(n),
         CD(10, 50),
       ],
     });
