@@ -14,6 +14,7 @@ import { gateUrl, askGate, leaveGate } from './gate.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown } from './analysis.js';
+import { noteDay, asks, tally, checkLines, NEED } from './check.js';
 import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { wordmark } from './brand.js';
@@ -72,6 +73,7 @@ function freshState() {
     ticked: {}, // datum -> true: kracht zelf afgevinkt, omdat er geen training binnenkwam
     handled: {}, // 'datum|slot' -> 'verplaatst' | 'vervallen' | 'genegeerd'
     dismissed: {}, // datum -> true (advies van vandaag genegeerd)
+    days: {}, // datum -> wat de coach 's ochtends zei, en of jij dat ook voelde (zie check.js)
     analysis: {}, // activiteit-id -> { date, fam, name, verdict, reasons }
     adj: {}, // soort training -> bijsturing in niveaus (-2 tot 2), uit de analyse
     sync: {}, // 'kbm-datum-slot' -> { id, fp }
@@ -1370,6 +1372,9 @@ function viewToday() {
   const beat = !state.demo && !otherPlan() && wk && hardBlock(state.settings, wk) && QUALITY_FNS.has(main) ? beatDrop(data.acts, t, runGoal()) : null;
   const verdict = assess({ rug: rug?.value ?? null, label: inj(), hrv, hrvBase: base, rhr, rhrBase, sleepH, sleepScore, sleepFelt, charge: charged, tsb, beat });
   freshToday = verdict.level === 'groen';
+  // Onthoud wat de coach zegt vóór je training; daarna klopt je vorm niet meer met die van vanochtend.
+  const measured = tsb != null || hrv != null || rhr || sleepH != null || sleepScore != null;
+  if (!state.demo && data.loadedAt && !data.loading && !data.error && measured && !trained(t) && noteDay(state.days, t, verdict)) save();
   const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
   // Voorstel op basis van de dag zoals hij nu is (met eerdere aanpassingen).
@@ -1463,7 +1468,7 @@ function actRow(a, { day = false } = {}) {
 function otherAdvice(verdict) {
   if (verdict.level === 'groen') return null;
   return h('section', { class: `advice lv-${verdict.level}` },
-    h('h2', {}, verdict.title), h('p', {}, `${verdict.reasons.map(plainReason).join('. ')}.`),
+    h('h2', {}, verdict.title), h('p', {}, `${verdict.reasons.map(plainReason).join('. ')}.`), feelAsk(today()),
     h('p', { class: 'effect' }, verdict.level === 'oranje'
       ? `Staat er in ${planApp()} iets zwaars, kies dan een lichtere training.`
       : `Staat er in ${planApp()} een training, sla hem dan over of maak er een rustig uurtje van.`));
@@ -1560,6 +1565,14 @@ function rugSection(t, rug, cur, { compact }) {
 // Geeft je horloge geen slaapscore en geen Body Battery, dan vraagt de app het zelf: één tik, elke ochtend opnieuw. Niet invullen mag.
 const SLEPT = { goed: ['Goed', 'uitgerust wakker'], matig: ['Matig', 'onrustig'], slecht: ['Slecht', 'gebroken'] };
 let sleepOpen = false;
+// Waarschuwde alleen je Body Battery en zeg je zelf dat je goed of slecht sliep? Dan gaat jouw antwoord voor, maar telt
+// de waarschuwing wel mee als 'klopte niet' of 'klopte'. Anders zou Bergop juist zijn missers vergeten.
+function batterySaid(t, k) {
+  const d = state.days[t];
+  if (!d || trained(t)) return;
+  if (d.fix) { delete d.fix; delete d.a; }
+  if (k !== 'matig' && d.s.join() === 'batterij') { d.fix = true; d.a = k === 'goed' ? 'goed' : 'moe'; }
+}
 function sleepSection(t, cur, charged = null) {
   const set = (k) => {
     sleepOpen = false;
@@ -1567,6 +1580,7 @@ function sleepSection(t, cur, charged = null) {
       state.checkins[t] = { ...(state.checkins[t] || {}), sleep: k };
       // Alleen de laatste twee maanden bewaren; je blessure blijft staan.
       for (const [d, c] of Object.entries(state.checkins)) if (c?.sleep && daysBetween(d, t) > 60) { delete c.sleep; if (!Object.keys(c).length) delete state.checkins[d]; }
+      batterySaid(t, k);
       delete state.dismissed[t]; // nieuw nieuws: dan mag de coach opnieuw iets voorstellen
       save(); log('slaap', `${SLEPT[k][0]} geslapen`, t);
     }
@@ -1637,9 +1651,36 @@ function injurySheet() {
   d.querySelector('h2').focus();
 }
 
+// Heb je vandaag al getraind?
+const trained = (t) => (actsBy[t] || []).some((a) => isRideAct(a) || isRunAct(a) || isGymAct(a));
+// Bij een waarschuwing: voel je dat zelf ook? Het advies verandert er niet door. Na je training vraagt de app het niet meer.
+const FEELS = { moe: 'Ja, ik ben moe', goed: 'Nee, ik voel me goed' };
+const TIRED = { moe: 'Ja, ik ben moe', goed: 'Nee, niet moe' }; // je zei zelf al dat iets niet goed gaat, zoals pijn
+function feelAsk(t) {
+  const d = state.days[t];
+  if (state.demo || !asks(d) || d.fix || (!d.a && trained(t))) return null;
+  const set = (k) => {
+    if (d.a !== k) { d.a = k; log('advies', k === 'moe' ? 'Je bent ook moe' : 'Je bent niet moe, ondanks de waarschuwing', t); render(); }
+    document.querySelector('.feel .on')?.focus({ preventScroll: true });
+  };
+  const own = d.s.includes('zelf');
+  return h('div', { class: 'feel' },
+    h('p', { id: 'feel-q' }, own ? 'Ben je ook moe?' : 'Voel je dat ook?'),
+    h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'feel-q' }, Object.entries(own ? TIRED : FEELS).map(([k, l]) => h('button', {
+      type: 'button', class: `segb${d.a === k ? ' on' : ''}`, role: 'radio', 'aria-checked': d.a === k ? 'true' : 'false', onclick: () => set(k),
+    }, h('span', { class: 'segl' }, l)))),
+    d.a ? h('p', { class: 'hint' }, 'Genoteerd. Het advies blijft hetzelfde; bij Voortgang zie je later of de coach gelijk had.') : null);
+}
+// Volgde je het advies? Zonder k: weer open.
+function followed(t, k) {
+  const d = state.days[t];
+  if (!d) return;
+  if (k) d.f = k; else delete d.f;
+}
+
 function adviceSection(t, day, verdict, proposal, { declined, strict }) {
   const ov = state.overrides[t];
-  const reasons = verdict.reasons.length ? h('p', { class: 'hint' }, `${verdict.reasons.map(plainReason).join('. ')}.`) : null;
+  const reasons = verdict.reasons.length ? [h('p', { class: 'hint' }, `${verdict.reasons.map(plainReason).join('. ')}.`), feelAsk(t)] : null;
 
   if (proposal) {
     const before = day ? materialize(day) : [];
@@ -1664,13 +1705,13 @@ function adviceSection(t, day, verdict, proposal, { declined, strict }) {
       else if (slot === 'gym' && !neu) effects.push(inj() ? `Geen gym vandaag, zodat je ${inj()} rust krijgt.` : 'Geen gym vandaag.');
       else if (slot === 'gym' && neu) effects.push(`Rustig bewegen in plaats van belasten: dat helpt je ${inj() || 'lijf'} nu meer.`);
     }
-    const decline = () => { state.dismissed[t] = { level: verdict.level }; save(); log('advies', `Advies niet toegepast: ${verdict.reasons.join(', ')}`, t); render(); };
+    const decline = () => { state.dismissed[t] = { level: verdict.level }; followed(t, 'nee'); save(); log('advies', `Advies niet toegepast: ${verdict.reasons.join(', ')}`, t); render(); };
     return h('section', { class: `advice lv-${verdict.level}` },
       h('h2', {}, verdict.title), reasons,
       h('ul', { class: 'swap' }, lines),
       effects.length ? h('p', { class: 'effect' }, effects.join(' ')) : null,
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, 'Pas toe'),
+        h('button', { class: 'btn primary', onclick: () => { followed(t, 'ja'); applyProposal(t, proposal, before); } }, 'Pas toe'),
         strict
           ? h('button', { class: 'linkbtn', onclick: decline }, !('ride' in proposal) || before.some((x) => x.sport === 'Run') ? 'Toch het plan aanhouden' : 'Toch rijden zoals gepland')
           : h('button', { class: 'btn', onclick: decline }, 'Houd het plan')));
@@ -1679,7 +1720,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict }) {
   if (declined) {
     return h('section', { class: `advice lv-${verdict.level}` },
       h('h2', {}, 'Je houdt vandaag het plan aan'), reasons,
-      h('div', { class: 'row' }, h('button', { class: 'linkbtn', onclick: () => { delete state.dismissed[t]; save(); log('advies', 'Toch het advies bekijken', t); render(); } }, 'Toch aanpassen')));
+      h('div', { class: 'row' }, h('button', { class: 'linkbtn', onclick: () => { delete state.dismissed[t]; followed(t); save(); log('advies', 'Toch het advies bekijken', t); render(); } }, 'Toch aanpassen')));
   }
 
   if (ov) {
@@ -1997,6 +2038,7 @@ async function applyProposal(date, proposal, before) {
 async function undoDay(date) {
   delete state.overrides[date];
   delete state.dismissed[date];
+  followed(date);
   save();
   log('aanpassing', 'Terug naar het oorspronkelijke plan', date);
   render();
@@ -2980,9 +3022,20 @@ function viewProgress() {
     const r = state.reviewed[w.start];
     return h('li', {}, h('b', {}, `Week ${w.number}: `), `${r.compliance == null ? '–' : `${Math.round(r.compliance * 100)}%`} gedaan. `, h('span', { class: 'muted' }, plainWeek(r)));
   })) : h('p', { class: 'muted' }, 'Na de eerste week verschijnt hier de terugblik.')));
+  out.push(checkCard());
   // Het logboek hoort bij je voortgang: wat de coach besloot en waarom.
   out.push(...viewLog());
-  return out;
+  return out.filter(Boolean);
+}
+
+// Klopte de coach? Pas een uitkomst na genoeg antwoorden.
+function checkCard() {
+  if (state.demo || !hasLink()) return null;
+  const c = tally(state.days, Object.values(state.analysis)); const lines = checkLines(c);
+  return card('Klopte de coach?', lines ? [h('p', {}, h('b', {}, lines[0])), ...lines.slice(1).map((x) => h('p', {}, x)),
+    h('p', { class: 'hint' }, 'Dit zegt of een waarschuwing past bij hoe jij je voelt, niet of het advies het beste was. Bergop past er niets op aan.')]
+    : [h('p', {}, `Waarschuwt de coach op Vandaag, dan vraagt hij of je dat zelf ook voelt. Na ${NEED} antwoorden zie je hier hoe vaak hij gelijk had.`),
+      h('p', { class: 'hint' }, c.n ? `Nu ${c.n} van de ${NEED}.` : 'Nog geen antwoorden.')]);
 }
 
 // ---------------------------------------------------------------- Logboek

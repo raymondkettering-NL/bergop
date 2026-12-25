@@ -13,6 +13,7 @@ import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand } from '../js/analysis.js';
+import { signalOf, asks, noteDay, tally, checkLines, NEED } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
@@ -1903,6 +1904,41 @@ t('Body Battery: laag telt alleen op een nacht met slaapuren', () => {
   eq(worn(wk(4), T0, { [T0]: 'goed' }), false, 'jouw antwoord telt boven de batterij');
 });
 
+t('Klopte de coach: elke reden van de coach hoort bij een signaal', () => {
+  const sig = (c) => assess(c).reasons.map(signalOf).join();
+  eq(sig({ hrv: 40, hrvBase: 60 }), 'hrv'); eq(sig({ rhr: 60, rhrBase: 50 }), 'rust'); eq(sig({ beat: 0.08 }), 'hart');
+  eq(sig({ sleepH: 5 }), 'slaap'); eq(sig({ sleepH: 8, sleepScore: 40 }), 'slaap'); eq(sig({ sleepH: 8, charge: { value: 40, low: true } }), 'batterij');
+  eq(sig({ tsb: -25 }), 'vorm'); eq(sig({ tsb: -35 }), 'vorm');
+  eq(sig({ rug: 5, label: 'knie' }), 'zelf'); eq(sig({ rug: 7 }), 'zelf'); eq(sig({ sleepFelt: 'slecht' }), 'zelf'); eq(sig({ sleepFelt: 'matig', sleepH: 6.2 }), 'zelf');
+});
+
+t('Klopte de coach: alleen vragen als een meting waarschuwt', () => {
+  const day = (c) => { const d = {}; noteDay(d, T0, assess(c)); return d[T0]; };
+  eq(asks(day({ sleepH: 5 })), true); eq(asks(day({ sleepH: 8 })), false); eq(asks(day({ rug: 7 })), false, 'pijn zei je zelf al');
+  eq(asks(day({ rug: 7, sleepH: 5 })), true); eq(asks(undefined), false);
+});
+
+t('Klopte de coach: een dag bijschrijven bewaart je antwoord en ruimt oude dagen op', () => {
+  const d = { [addDays(T0, -181)]: { l: 'groen', s: [] }, [addDays(T0, -180)]: { l: 'groen', s: [] } }; const bad = assess({ sleepH: 5 });
+  eq(noteDay(d, T0, bad), true); eq(noteDay(d, T0, bad), false, 'niets nieuws: niet opnieuw bewaren'); eq(Object.keys(d).length, 2);
+  d[T0].a = 'moe'; eq(noteDay(d, T0, assess({ sleepH: 5, tsb: -25 })), true); eq([d[T0].l, d[T0].s.join('+'), d[T0].a].join(), 'rood,slaap+vorm,moe');
+  d[T0].fix = true; eq(noteDay(d, T0, assess({ sleepH: 8 })), false, 'je verbeterde de batterij: die dag ligt vast');
+});
+
+t('Klopte de coach: pas een uitkomst na acht antwoorden, en eerlijk geteld', () => {
+  const at = (i) => addDays(T0, -i); const d = {}; const warn = (i, s, a, f) => { d[at(i)] = { l: 'oranje', s, a, f }; };
+  for (let i = 0; i < 7; i++) warn(i, ['rust'], i < 6 ? 'moe' : 'goed');
+  warn(20, ['zelf'], 'moe'); warn(21, ['rust']); // zelf gezegd, en niet beantwoord: tellen niet
+  eq(tally(d).n, 7); eq(checkLines(tally(d)), null);
+  for (let i = 7; i < 11; i++) warn(i, ['batterij'], i === 7 ? 'moe' : 'goed', i < 10 ? 'nee' : 'ja');
+  const c = tally(d, [{ date: at(8), fam: 'z2', verdict: 'zwaar' }, { date: at(7), fam: 'z2', verdict: 'goed' }, { date: at(9), fam: 'z2', verdict: 'goed' }, { date: at(10), fam: 'z2', verdict: 'zwaar' }]);
+  eq([c.n, c.yes].join(), '11,7'); eq([c.kept.n, c.kept.heavy].join(), '3,1');
+  eq(checkLines(c).join('|'), 'Bij 7 van de 11 waarschuwingen was je ook echt moe.|Je rusthartslag klopte meestal (6 van de 7).|Je Body Battery waarschuwde vaak te vroeg (1 van de 4 klopte).|Je hield 3 keer toch het plan aan. Dat viel 1 keer zwaar uit.');
+  // Groene dagen: alleen trainingen uit je plan, en pas vanaf acht.
+  const g = [...Array(8)].map((_, i) => { d[at(30 + i)] = { l: 'groen', s: [] }; return { date: at(30 + i), fam: 'z2', verdict: i ? 'goed' : 'zwaar' }; });
+  eq(tally(d, [...g, { date: at(30), fam: 'vrij', verdict: 'vrij' }]).green.n, 8); ok(checkLines(tally(d, g)).some((x) => x.includes('1 van de 8 keer zwaarder uit')));
+  eq(NEED, 8);
+});
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

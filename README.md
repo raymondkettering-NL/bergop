@@ -29,6 +29,8 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 Jij beslist: **Pas toe** of **Toch zoals gepland**.
 
+**Klopte de coach?** Waarschuwt een meting, dan vraagt de app of je dat zelf ook voelt. Je antwoord verandert het advies niet. Na 8 antwoorden staat bij Voortgang hoe vaak de coach gelijk had, en welk signaal bij jou meestal klopt of juist te vroeg waarschuwt. De grenzen passen zich er niet vanzelf op aan (`js/check.js`).
+
 **Gemist of geen tijd.** Een gemiste zware training wordt verplaatst naar een dag waar hij past zonder twee zware dagen achter elkaar; anders vervalt hij. Een gemiste rustige rit hoeft niet ingehaald te worden. Per dag kun je een training overslaan, inkorten, rustig maken, verplaatsen of binnen/buiten wisselen.
 
 **Elke week.** Na afloop van een week kijkt de app terug en stelt het niveau voor de volgende week bij:
