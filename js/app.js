@@ -4593,7 +4593,7 @@ function partFinale() {
   const map = dayGoals(today()).find((x) => x.date === s.eventDate); const when = map && arrival(map.course, ftp() && dayWeight() ? dayOpts(map.course).o : null);
   out.push(h('dl', { class: 'wiz-facts' },
     f ? [h('dt', {}, runGoal() ? 'Je eerste training' : 'Je eerste rit'), h('dd', {}, h('b', {}, cap(dateFull(f.date))), `${showName(f.sess.name)}, ${fmtHours(f.sess.minutes)}`)] : null,
-    when ? [h('dt', {}, 'De dag zelf'), h('dd', {}, h('b', {}, cap(`${when.time} ${when.where}`)), when.basis)] : null,
+    when ? [h('dt', {}, 'De dag zelf'), h('dd', {}, h('b', {}, cap(`${when.time} ${when.where}`.trim())), when.basis)] : null,
     [h('dt', {}, 'Tot de start'), h('dd', {}, h('b', {}, `${daysBetween(today(), s.eventDate)} dagen`), cap(dateFull(s.eventDate)))]));
   if (!hasLink()) out.push(h('p', { class: 'hint' }, 'Wil je de trainingen op je Garmin of Wahoo? Dat koppel je daarna, op het volgende scherm.'));
   return out;

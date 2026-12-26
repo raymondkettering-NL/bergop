@@ -149,6 +149,6 @@ Elke tocht en loop uit `js/events.js` hangt op de voorpagina als verweerd klimbo
 Voor de Kitzbüheler Radmarathon en alle afstanden van de Amstel Gold Race toerversie rekent Bergop uit hoe laat je ongeveer waar bent, of je de tijdslimieten haalt, welk tempo daarbij hoort en wat je eet. De parcoursen staan in `js/courses.js`, het rekenmodel in `js/dayplan.js`.
 
 - Kitzbühel: route en limieten van echtsteil.at (editie 2027). Amstel: routes van 2025 van de routemaker van de organisatie. Eén keer per jaar nakijken.
-- Per klim staan lengte, gemiddelde helling, de steilste 100 meter uit de GPX en je klimtijd, met een tabel voor 2,5 tot 4 W/kg.
+- Per klim staan lengte, gemiddelde helling, de steilste 100 meter uit de GPX en je klimtijd, met een tabel voor 2 tot 3,5 W/kg.
 - Het model is getoetst aan de uitslag van Kitzbühel 2026 en stelt zichzelf bij op je eigen buitenritten van twee uur en langer, vanaf drie ritten.
 - Eten: 60 tot 90 gram koolhydraten per uur bij lange inspanning (pubmed.ncbi.nlm.nih.gov/24791914). Drinken: 0,4 tot 0,8 liter per uur, naar dorst en weer (ACSM 2007, pubmed.ncbi.nlm.nih.gov/17277604).

@@ -123,7 +123,7 @@ export function dayPlan(course, o) {
 }
 
 // Klimtijden bij een paar niveaus in W/kg, in het tempo van de tocht zelf. Elke klim staat er één keer in.
-export const LEVELS = [2.5, 3, 3.5, 4];
+export const LEVELS = [2, 2.5, 3, 3.5];
 export function climbTable(course, o) {
   const all = [o, ...LEVELS.map((w) => ({ ...o, ftp: w * o.kg, finalShare: null }))].map((x) => dayPlan(course, x).points.filter((p) => p.mins));
   return all[0].map((p, i) => ({ name: p.name, times: all.map((l) => l[i].mins) })).filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i);

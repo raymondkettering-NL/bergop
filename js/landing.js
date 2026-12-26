@@ -81,14 +81,17 @@ export function dayLine(plan, date) {
 
 // Een dagdeel, geen kloktijd: hoe laat je vertrekt weet Bergop hier nog niet.
 export const dayPart = (min) => (min < 720 ? 'in de ochtend' : min < 840 ? 'aan het begin van de middag' : min < 960 ? 'halverwege de middag' : min < 1080 ? 'aan het eind van de middag' : 'in de avond');
-// Hoe laat sta je onderaan de laatste klim? Zonder eigen cijfers: 3 watt per kilo, en dat zeggen we erbij.
+// Het beeld van de dag: jij onderaan de laatste klim. Hoe laat dat is, zeggen we alleen met eigen cijfers;
+// zonder die cijfers doen we geen aanname over hoe sterk iemand is.
 export function arrival(course, own = null) {
-  const p = dayPlan(course, own || { ftp: 225, kg: 75 });
-  const at = p.points.find((x) => x.name === 'Voet van de Horn') || p.points.filter((x) => x.kind === 'k').pop();
-  if (!at) return null;
+  const last = course.pts.find((x) => x[1] === 'Voet van de Horn') || course.pts.filter((x) => x[0] === 'k').pop();
+  if (!last) return null;
+  const where = last[1] === 'Voet van de Horn' ? 'onderaan de Kitzbüheler Horn' : `onderaan de ${last[1]}`;
+  if (!own) return { time: '', where, basis: 'Klaar voor de laatste klim.' };
+  const at = dayPlan(course, own).points.filter((x) => x.name === last[1]).pop();
 
-  return { time: dayPart(at.mid), where: at.name === 'Voet van de Horn' ? 'onderaan de Kitzbüheler Horn' : `onderaan de ${at.name}`,
-    basis: `${own ? 'Geschat met jouw FTP en gewicht' : 'Geschat met 3 watt per kilo'}${course.lastStart ? ', als je vroeg vertrekt' : ''}.` };
+  return { time: dayPart(at.mid), where,
+    basis: `Geschat met jouw FTP en gewicht${course.lastStart ? ', als je vroeg vertrekt' : ''}.` };
 }
 
 // ---------------------------------------------------------------- het klimprofiel
@@ -490,8 +493,8 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
     const c = courseFor(ev.short, r.km); const a = c && arrival(c);
-    when.textContent = a ? `${day} sta je ${a.time} ${a.where}.` : `${day} sta je aan de start.`;
-    basis.textContent = a ? `${a.basis} Straks reken je met jouw cijfers${c.lastStart ? ' en je eigen starttijd' : ''}.` : '';
+    when.textContent = a ? `${day} sta je ${a.where}, klaar voor de laatste klim.` : `${day} sta je aan de start.`;
+    basis.textContent = a ? 'Vul straks je FTP en gewicht in, dan zie je ook hoe laat je daar ongeveer bent.' : '';
     basis.hidden = !a;
   };
 

@@ -1770,9 +1770,9 @@ t('beginnende loper: eerst alleen rustig, geen test in de eerste acht weken, en 
 });
 t('aankomst: een dagdeel in plaats van een kloktijd, en waar je dan staat', () => {
   eq([600, 720, 860, 1000, 1100].map(dayPart).join('|'), 'in de ochtend|aan het begin van de middag|halverwege de middag|aan het eind van de middag|in de avond');
-  const a = arrival(courseFor('Amstel', 240)); eq(a.where, 'onderaan de Cauberg'); ok(/3 watt per kilo/.test(a.basis), a.basis);
+  const a = arrival(courseFor('Amstel', 240)); eq(a.where, 'onderaan de Cauberg'); eq(a.time, '', 'zonder eigen cijfers geen tijd'); ok(!/\d|watt/.test(a.basis), a.basis);
   eq(arrival(courseFor('Kitzbühel', 216)).where, 'onderaan de Kitzbüheler Horn');
-  ok(/jouw FTP/.test(arrival(courseFor('Amstel', 100), { ftp: 250, kg: 75 }).basis), 'eigen cijfers');
+  const e = arrival(courseFor('Amstel', 100), { ftp: 250, kg: 75 }); ok(/jouw FTP/.test(e.basis) && /^(in|aan|halverwege) /.test(e.time), 'eigen cijfers'); eq(e.where, 'onderaan de Cauberg');
 });
 
 t('coach: duur en reden in gewone woorden, zonder precieze cijfers', () => {
