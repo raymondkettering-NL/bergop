@@ -23,3 +23,24 @@ export const VERSION_NOTE = {
   klaar: 'De nieuwe versie is binnen, maar je telefoon toont de oude nog. Sluit Bergop helemaal en open hem opnieuw.',
   kopie: `Je ziet een bewaarde kopie van Bergop (versie ${VERSION}), want de site is nu niet bereikbaar. Er kan een nieuwere versie zijn. Ververs als je weer verbinding hebt.`,
 };
+
+// Wat er nieuw is: één keer na een grote verandering, in hooguit drie punten. Kleine verbeteringen komen er stil in.
+// NEWS ga je alleen ophogen (naar VERSION) als je de punten hieronder vernieuwt.
+export const NEWS = 101;
+// other = je traint met een andere app; linked = er zijn metingen; rouvy = je kunt ritten ruilen.
+export function newsPoints({ other = false, linked = true, rouvy = false } = {}) {
+  const words = linked ? 'Slaap, herstel en vorm in één woord' : null;
+  if (other) {
+    return [
+      words && [words, 'Tik erop voor uitleg. Sliep je slecht of heb je een blessure, dan geeft de coach advies.'],
+      ['Je doelen bij elkaar', 'Tik op het aantal dagen bovenaan.'],
+    ].filter(Boolean);
+  }
+  return [
+    ['Je training zit in de berg', 'Het vak van deze week klapt open tot je training van vandaag.'],
+    [words || 'Advies als het even niet lukt', 'Sliep je slecht of heb je een blessure, dan geeft de coach advies. Jij kiest: je plan houden, het rustiger doen of overslaan.'],
+    ['Iets anders vandaag?', `Korter, rustiger of druk vind je achter "Vandaag anders".${rouvy ? ' Ook ruilen voor een ROUVY-rit doe je daar.' : ''}`],
+  ];
+}
+// seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.
+export const newsDue = (seen, own) => own && !(Number(seen) >= NEWS);

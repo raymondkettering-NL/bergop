@@ -15,6 +15,8 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Vandaag.** De berg toont je hele plan; het vak van deze week klapt open tot je training van vandaag. Daaronder één zin van de coach en twee knoppen: "Bekijk de stappen" en "Vandaag anders" (korter, rustiger, ruilen, druk of een blessure). Slaap, herstel en vorm staan er in één woord, met een balkje en het getal klein eronder. Tik op het aftellen voor je doelen en de tochtkaart.
 
+**Nieuw in Bergop.** Na een grote verandering zie je één keer wat er nieuw is, in hooguit drie punten (`NEWS` in `js/version.js`). Teruglezen kan door onderaan op de versie te tikken.
+
 **Feestdagen.** Met kerst, oud en nieuw en Pasen kleurt de bovenkant van Vandaag mee, met een groet. Uit te zetten bij Instellen.
 
 **De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (krachtrondje en matoefeningen). In de eerste gewone week van basis, opbouw en specifiek een FTP-test (de allereerste een week later, na een aanloop op je eigen dagen: een mixrit, korte prikkels en een oefenrit met dezelfde trapjes tot 93% van je FTP; met te weinig dagen vraagt de app één keer om hooguit twee ritten van 45 minuten extra; staat er een rustige rit vlak voor een test, dan wordt die 40 minuten met korte versnellingen), en een extra als er meer dan 10 weken tussen twee tests zitten. Een test vervalt als een rit van de laatste vier weken (minstens 8 minuten voluit) je FTP al bevestigt. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.

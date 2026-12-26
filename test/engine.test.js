@@ -18,7 +18,7 @@ import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, l
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
-import { VERSION, versionLabel, checkVersion } from '../js/version.js';
+import { VERSION, versionLabel, checkVersion, NEWS, newsPoints, newsDue } from '../js/version.js';
 import { GATE_URL, isBlocked, askGate } from '../js/gate.js';
 import poort from '../worker/poort-worker.js';
 import { cleanList, fits, sortOf } from '../js/rouvy.js';
@@ -39,7 +39,7 @@ async function afterFailedLogin() {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   const back = () => [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
   localStorage.clear(); sessionStorage.clear();
-  localStorage.setItem('kbm.v1', JSON.stringify({ settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', eventKm: 200, eventHm: 3000 } }));
+  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', eventKm: 200, eventHm: 3000 } }));
   sessionStorage.setItem('bergop.landed', '1');
   const f = document.createElement('iframe'); f.src = '../index.html?error=access_denied';
   const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
@@ -57,7 +57,7 @@ const loginError = await afterFailedLogin();
 async function openings() {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
-  localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000 } }));
+  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000 } }));
   const f = document.createElement('iframe');
   const wait = (go) => new Promise((r) => { f.onload = () => setTimeout(r, 200); go(); });
   const seen = () => !!f.contentDocument.getElementById('splash');
@@ -90,7 +90,7 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
-  localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
+  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
   const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
@@ -814,6 +814,12 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
   eq(a.ride.fn, 'recovery');
 });
 
+t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
+  ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
+  const txt = (o) => newsPoints(o).flat().join(' ');
+  for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }]) { const p = newsPoints(o); ok(p.length && p.length <= 3, txt(o)); }
+  ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
+});
 t('aanpassen: bij rood kun je overslaan of kort en rustig', () => {
   const pain = assess({ rug: 7 }); const p = adapt(qDay, pain, 7); const o = otherWay(qDay, pain, p, 7);
   eq([o.ride.fn, o.ride.min, o.ride.indoor, o.gym.fn].join(), 'recovery,30,true,mat'); ok(make(o.ride).minutes <= 30, 'te lang');

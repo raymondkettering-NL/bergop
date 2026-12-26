@@ -17,7 +17,7 @@ import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit,
 import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel } from './analysis.js';
 import { questions, corrected, SICK, noteDay, speaks, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
 import { showLanding, splash, splashSeen, climb, lastClimb } from './landing.js';
-import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
+import { VERSION, VERSION_NOTE, versionLabel, checkVersion, NEWS, newsPoints, newsDue } from './version.js';
 import { wordmark } from './brand.js';
 import { installBar } from './install.js';
 import { goalInfo, drawMountain } from './mountain.js';
@@ -1697,7 +1697,28 @@ function signature() {
     svgEl('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
       svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
     h('p', {}, 'Gemaakt door Ketje, samen met Claude'),
-    h('p', { class: 'sig-v' }, versionLabel(versionState)));
+    h('button', { type: 'button', class: 'sig-v', 'aria-label': `${versionLabel(versionState)}. Bekijk wat er nieuw is`, onclick: newsSheet }, versionLabel(versionState)));
+}
+
+// Nieuw in Bergop: komt één keer vanzelf, en daarna als je onderaan op de versie tikt.
+const NEWS_KEY = 'bergop.news';
+function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
+function newsSheet() {
+  const points = newsPoints({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy() });
+  const d = h('dialog', { class: 'sheet news-sheet', 'aria-labelledby': 'news-t' },
+    h('h2', { id: 'news-t', tabindex: '-1' }, 'Nieuw in Bergop'),
+    h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text)))),
+    h('form', { method: 'dialog' }, h('button', { class: 'btn primary' }, 'Aan de slag')));
+  d.addEventListener('close', () => { newsSeen(); d.remove(); });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+}
+// Alleen als je rustig op Vandaag staat; anders de volgende keer dat je de app opent.
+function newsOnce(own) {
+  let seen = null;
+  try { seen = localStorage.getItem(NEWS_KEY); } catch { return; /* privémodus: dan zou het elke keer komen */ }
+  if (!own) return newsSeen();
+  if (newsDue(seen, own) && !leaving && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet();
 }
 
 function rugSection(t, rug, cur, { compact }) {
@@ -4839,8 +4860,8 @@ function openLanding(ready) {
     onLogin: leaveLanding(openLink),
   });
 }
-if (firstVisit) openLanding(splash({ first: true }));
+if (firstVisit) { openLanding(splash({ first: true })); newsOnce(false); }
 else if (returning) splashSeen(); // terug van het inloggen: geen openingsscherm
-else splash(); // wie al bezig is: kort
+else splash().then(() => newsOnce(ownPlan)); // wie al bezig is: kort
 document.body.classList.remove('boot'); // vanaf hier staat er iets echts
 lookVersion();

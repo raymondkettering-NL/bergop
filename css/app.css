@@ -795,7 +795,14 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 /* Afzender onderaan het voorblad: aanwezig, niet opvallend. */
 .sig { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 28px 0 8px; color: var(--slate); }
 .sig::before { content: ""; width: 48px; border-top: 1px solid var(--rule); margin-bottom: 4px; }
-.sig p { margin: 0; font: 500 12px/1.3 var(--text); letter-spacing: .01em; }
+.sig p, .sig-v { margin: 0; font: 500 12px/1.3 var(--text); letter-spacing: .01em; }
+.sig-v { min-height: 44px; margin: -14px 0; padding: 0 16px; border: 0; background: none; color: inherit; cursor: pointer; }
+.sig-v:focus-visible { outline: 2px solid var(--larch); outline-offset: -6px; border-radius: 12px; }
+.news-sheet h2:focus { outline: none; } /* het venster komt vanzelf: geen rand om de titel */
+.news-sheet ul { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
+.news-sheet li b { display: block; font: 700 18px/1.25 var(--num); }
+.news-sheet li span { display: block; margin-top: 3px; line-height: 1.45; }
+dialog.news-sheet form { margin-top: 22px; }
 
 /* Tocht kiezen in twee stappen: de afstand verschijnt onder de tocht. */
 .pick { display: flex; flex-direction: column; gap: 8px; }
