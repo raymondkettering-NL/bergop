@@ -4,6 +4,7 @@
 // kijkt of iemand geblokkeerd is. De toegang zelf gaat door naar het apparaat en wordt hier niet bewaard.
 // Wie al is ingelogd, meldt zich bij het openen van de app (/check).
 // Wie in de app Alles wissen kiest, gaat van de lijst af (/wis).
+// Wie is ingelogd en ROUVY gebruikt, kan hier de lijst met ROUVY-ritten ophalen (/ritten).
 //
 // Instellen in Cloudflare (deze worker > Settings):
 //   Bindings:               LIJST          KV namespace, bijvoorbeeld "bergop-gebruikers"
@@ -12,6 +13,8 @@
 //
 // In de KV-lijst staat per persoon   gebruiker:i123  {"naam":"...","eerst":"...","laatst":"...","bron":"inlog"}
 // Iemand blokkeren: voeg de sleutel  blok:i123       toe (de waarde maakt niet uit). Weghalen = weer welkom.
+// De ROUVY-ritten staan in één sleutel   ritten:rouvy   [{"naam":"...","soort":"sweetspot","min":60,"tss":55,"id":123}]
+// soort is kort, sweetspot, drempel, heuvels, klimmen of rustig; tss en id mogen weg.
 // bron "inlog" komt van intervals.icu zelf; bron "app" is wat de app van iemand doorgaf.
 
 const CLIENT_ID = '2693';
@@ -82,13 +85,28 @@ async function check(env, data, origin) {
   return reply(200, { ok: true }, origin);
 }
 
-// Alles wissen in de app: haal deze persoon van de lijst. Wie het is, vraagt de Worker met de inlog van die
-// persoon aan intervals.icu; zo kan niemand een ander weghalen. De inlog wordt niet bewaard. Een blokkade blijft staan.
-async function forget(env, data, origin) {
-  if (typeof data.token !== 'string' || !data.token || data.token.length > 4000) return reply(400, { error: 'onvolledig' }, origin);
+// Wie is dit? Dat vraagt de Worker met de inlog van die persoon aan intervals.icu. De inlog wordt niet bewaard.
+async function whoIs(data) {
+  if (typeof data.token !== 'string' || !data.token || data.token.length > 4000) return { status: 400, error: 'onvolledig' };
   const res = await fetch('https://intervals.icu/api/v1/athlete/0', { headers: { Authorization: `Bearer ${data.token}` } });
   const id = String((res.ok ? await res.json().catch(() => null) : null)?.id ?? '');
-  if (!OK_ID.test(id)) return reply(401, { error: 'account onbekend' }, origin);
+  return OK_ID.test(id) ? { id } : { status: 401, error: 'account onbekend' };
+}
+
+// De ROUVY-ritten, alleen voor wie echt is ingelogd en niet is geblokkeerd.
+async function rides(env, data, origin) {
+  const { id, status, error } = await whoIs(data);
+  if (!id) return reply(status, { error }, origin);
+  if (await isBlocked(env, id)) return reply(403, { blocked: true }, origin);
+  const raw = await env.LIJST.get('ritten:rouvy');
+  if (raw == null) return reply(404, { error: 'geen lijst' }, origin);
+  return reply(200, { ritten: JSON.parse(raw) }, origin);
+}
+
+// Alles wissen in de app: haal deze persoon van de lijst. Je kunt alleen jezelf weghalen. Een blokkade blijft staan.
+async function forget(env, data, origin) {
+  const { id, status, error } = await whoIs(data);
+  if (!id) return reply(status, { error }, origin);
   await env.LIJST.delete(`gebruiker:${id}`);
   return reply(200, { ok: true }, origin);
 }
@@ -108,6 +126,7 @@ export default {
       if (path === '/token') return await token(env, data, origin);
       if (path === '/check') return await check(env, data, origin);
       if (path === '/wis') return await forget(env, data, origin);
+      if (path === '/ritten') return await rides(env, data, origin);
       return reply(404, { error: 'onbekend' }, origin);
     } catch {
       return reply(500, { error: 'storing' }, origin);

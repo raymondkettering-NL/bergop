@@ -3,7 +3,7 @@ import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
 } from './engine.js';
-import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
+import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec } from './workouts.js';
 import { courseFor } from './courses.js';
 import { dayPlan as eventPlan, profile as courseProfile, altAt, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, scoreWord, sleptWell, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus, timeTalk } from './coach.js';
@@ -11,6 +11,7 @@ import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
 import { gateUrl, askGate, leaveGate } from './gate.js';
+import { sortOf, fits, rouvyList } from './rouvy.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel } from './analysis.js';
@@ -818,6 +819,7 @@ function fitLine() {
 // ================================================================ kalender bijwerken
 
 const MARK = '#kbm';
+const EXT_MARK = '#kbm-rouvy'; // geruild voor een rit uit ROUVY: zonder blokken in de kalender
 const isMine = (e) => {
   const ext = e.external_id || '';
   if (ext.startsWith('kbm-log')) return false;
@@ -833,9 +835,12 @@ function eventBody(date, sess) {
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
     name: sess.name,
-    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}`,
+    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}${sess.ext ? ` ${EXT_MARK}` : ''}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
+    // ROUVY haalt alleen trainingen op die als binnen zijn aangevinkt.
+    ...(state.settings.trainerApp === 'rouvy' && sess.sport === 'Ride' ? { indoor: !!sess.indoor } : {}),
+    ...(sess.ext ? { icu_training_load: sess.load } : {}),
   };
 }
 
@@ -862,7 +867,10 @@ async function syncRange(from, days) {
   let made = 0; let changed = 0; let removed = 0;
   for (const [ext, body] of desired) {
     const fp = hash(JSON.stringify(body));
-    const ex = byExt.get(ext);
+    let ex = byExt.get(ext);
+    // Geruild voor ROUVY, of juist terug: opnieuw aanmaken, zodat er geen blokken of belasting van de vorige achterblijven.
+    const swapped = (x) => (x.description || '').includes(EXT_MARK);
+    if (ex && swapped(ex) !== swapped(body)) { await api.deleteEvent(ex.id); byExt.delete(ext); delete state.sync[ext]; ex = null; }
     if (ex) {
       byExt.delete(ext);
       // Ook naar de kalender zelf kijken: een ander apparaat kan er iets anders in gezet hebben.
@@ -1276,12 +1284,18 @@ function minutesLabel(m) {
   return s < 60 ? `${s} s` : s % 30 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${num(m, m % 1 ? 1 : 0)} min`;
 }
 
+function rouvyDetail({ ext, notes }) {
+  return h('div', { class: 'text' }, notes.map((n) => h('p', {}, n)),
+    ext.tss ? null : h('p', { class: 'muted' }, 'De belasting is geschat: die van deze workout is nog niet bekend.'),
+    ext.id ? h('a', { class: 'btn', href: `https://riders.rouvy.com/workouts/${Number(ext.id)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Open in ROUVY') : null);
+}
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 function workoutDetail(sess) {
   const isRun = sess.sport === 'Run';
   const f = isRun ? null : ftp();
   const L = isRun ? runLthrFromAthlete(data.athlete) : lthr();
   const hr = !!sess.onHr;
+  if (sess.ext) return rouvyDetail(sess);
   if (!sess.blocks) return sess.key === 'gym' || sess.key === 'mat' ? exerciseSheet(sess.key === 'gym') : h('p', { class: 'text' }, sess.text);
   const split = zoneSplit(sess.blocks);
   const tot = Object.values(split).reduce((a, b) => a + b, 0);
@@ -2445,7 +2459,7 @@ function dayPanel(day, sess) {
       lengthBtn(day), effortBtn(day),
       h('button', { class: 'btn', onclick: () => skipAhead(day.date) }, 'Rit overslaan'),
       h('button', { class: 'btn', onclick: () => shorten(day.date, ride.spec) }, 'Weinig tijd'),
-      h('button', { class: 'btn', onclick: () => change(day.date, { ride: { ...ride.spec, indoor: !ride.spec.indoor } }, `${make(ride.spec).name}: ${ride.spec.indoor ? 'buiten' : 'binnen'} in plaats van ${ride.spec.indoor ? 'binnen' : 'buiten'}`) }, ride.spec.indoor ? 'Toch buiten' : 'Toch binnen'),
+      isSwapped(ride.spec) ? null : h('button', { class: 'btn', onclick: () => change(day.date, { ride: { ...ride.spec, indoor: !ride.spec.indoor } }, `${make(ride.spec).name}: ${ride.spec.indoor ? 'buiten' : 'binnen'} in plaats van ${ride.spec.indoor ? 'binnen' : 'buiten'}`) }, ride.spec.indoor ? 'Toch buiten' : 'Toch binnen'),
 
       ...(canRun(day) ? swapBtns(day) : []),
       moveMenu(day, ride)].filter(Boolean));
@@ -2489,7 +2503,7 @@ function lengthOf(day) {
   return lengthRange(spec, { km: Number(km) || 42.2, calm });
 }
 function lengthBtn(day) {
-  if (!canRun(day)) return null;
+  if (!canRun(day) || isSwapped(rideOf(day).spec)) return null;
   const r = lengthOf(day);
   return r ? h('button', { class: 'btn', onclick: () => lengthSheet(day, r) }, r.max > r.len ? 'Korter of langer' : 'Korter') : null;
 }
@@ -2541,7 +2555,7 @@ function effortBtn(day) {
   const { spec } = rideOf(day);
   if (isRunFn(spec.fn)) return null;
   if (hardFn(spec.fn, spec.phase)) return h('button', { class: 'btn', onclick: () => calmRide(day, spec) }, 'Maak rustig');
-  if (spec.fn !== 'z2' || hurtNow() || (day.date === today() && !freshToday)) return null;
+  if (spec.fn !== 'z2' || isSwapped(spec) || hurtNow() || (day.date === today() && !freshToday)) return null;
   return h('button', { class: 'btn', onclick: () => hiitSheet(day, spec) }, 'Maak er HIIT van');
 }
 function calmRide(day, spec) {
@@ -2590,9 +2604,46 @@ function swapBtns(day) {
   const run = isRunFn(spec.fn);
   const swapped = !runGoal() && state.overrides[day.date]?.ride; // dan staat er "Terug naar het plan"
   return [
+    rouvyBtn(day),
     !run ? runBtn(day) : null,
     run && !swapped ? h('button', { class: 'btn', onclick: () => bikeInstead(day, spec) }, 'Ik wil fietsen') : null,
   ].filter(Boolean);
+}
+// Ruilen voor een workout uit ROUVY: alleen als je ROUVY gebruikt en bent ingelogd.
+function rouvyBtn(day) {
+  const { spec } = rideOf(day);
+  if (state.settings.trainerApp !== 'rouvy' || state.demo || !hasLink() || !gateUrl() || !sortOf(spec)) return null;
+  return h('button', { class: 'btn', onclick: () => rouvySheet(day, spec) }, isSwapped(spec) ? 'Andere ROUVY-rit' : 'Ruil voor ROUVY');
+}
+const ROUVY_FAIL = { leeg: 'Er staat nog geen lijst met ROUVY-ritten klaar.', blocked: 'Dit account heeft geen toegang tot de lijst.', down: 'De lijst ophalen lukte niet. Probeer het straks nog eens.' };
+async function rouvySheet(day, spec) {
+  const old = make(spec);
+  const was = isSwapped(spec) ? spec.ext.was : { sort: sortOf(spec), min: old.minutes, load: old.load };
+  let pick = null;
+  const list = h('div', { class: 'picks', role: 'status' }, h('p', { class: 'muted' }, 'Ritten ophalen…'));
+  const yes = h('button', { class: 'btn primary', value: 'ja', disabled: true }, 'Ruil');
+  const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'rouvy-t' },
+    h('h2', { id: 'rouvy-t', tabindex: '-1' }, 'Ruilen voor een ROUVY-rit?'),
+    h('p', { class: 'muted' }, `In plaats van ${withMin(old)}, belasting ${old.load}. Je start hem zelf in ROUVY.`),
+    list,
+    h('form', { method: 'dialog', class: 'row' }, h('button', { class: 'btn', value: 'nee' }, 'Laat staan'), yes));
+  d.addEventListener('close', () => {
+    d.remove();
+    if (d.returnValue !== 'ja' || !pick) return;
+    const neu = swapSpec(spec, pick, was);
+    change(day.date, { ride: neu }, `${showName(old.name)} wordt ${make(neu).name}, op eigen verzoek`, { noteTitle: 'Coach: geruild voor ROUVY' });
+  });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
+  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  const got = await rouvyList(state.apiToken);
+  if (!d.isConnected) return;
+  const rides = got.error ? [] : fits(got.list.filter((x) => x.name !== spec.ext?.name || !isSwapped(spec)), was);
+  if (!rides.length) { list.replaceChildren(h('p', {}, ROUVY_FAIL[got.error] || 'Er staat geen rit in de lijst die hier goed bij past.')); return; }
+  [pick] = rides; yes.disabled = false;
+  list.removeAttribute('role');
+  list.replaceChildren(h('fieldset', {}, h('legend', { class: 'sr' }, 'Kies een rit'), rides.map((x, i) => h('label', { class: 'rpick' },
+    h('input', { type: 'radio', name: 'rouvy', checked: !i, onchange: () => { pick = x; } }),
+    h('span', {}, h('b', {}, x.name), h('small', {}, `${fmtHours(x.min)}${x.tss ? `, belasting ${x.tss}` : ''}`))))));
 }
 function runSheet(date, spec) {
   const old = make(spec);

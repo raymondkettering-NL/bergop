@@ -593,7 +593,21 @@ const OTHER = {
 export function make(spec) {
   const f = LIB[spec.fn] || OTHER[spec.fn];
   if (!f) throw new Error(`Onbekende workout: ${spec.fn}`);
-  return f(spec);
+  return isSwapped(spec) ? fromRouvy(f(spec), spec) : f(spec);
+}
+
+// Geruild voor een workout uit ROUVY (spec.ext). De soort training blijft die van Bergop, zodat de rest van
+// het schema klopt. Wordt de training daarna korter, rustiger of buiten, dan past de ruil niet meer en
+// is het weer een gewone rit van Bergop.
+export const isSwapped = ({ ext, fn, min, lvl, indoor }) => !!(ext && indoor && ext.fn === fn && ext.min === min && ext.lvl === (lvl ?? 1));
+export const swapSpec = ({ fn, lvl, phase }, ride, was) => ({ fn, lvl: lvl ?? 1, phase, indoor: true, min: ride.min,
+  ext: { name: ride.name, min: ride.min, ...(ride.tss ? { tss: ride.tss } : {}), ...(ride.id ? { id: ride.id } : {}), fn, lvl: lvl ?? 1, was } });
+function fromRouvy(base, spec) {
+  const { ext } = spec;
+  const load = ext.tss || Math.round((base.load / base.minutes) * ext.min); // geen TSS bekend: zoals deze soort meestal is
+  const notes = [`Rijd deze workout in ROUVY zelf. Zoek hem daar bij Workouts op naam: ${ext.name}.`, 'Bergop kan hem niet voor je klaarzetten. Na afloop komt je rit vanzelf terug.'];
+  return { key: 'rouvy', kind: base.kind, hard: base.hard, indoor: true, sport: 'Ride', onHr: false, spec, ext, notes,
+    minutes: ext.min, load, name: `${ext.name} (ROUVY)`, text: notes.join('\n') };
 }
 
 // In namen blijft 45' staan: daaraan herkent je kalender een training.

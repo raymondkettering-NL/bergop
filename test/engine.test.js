@@ -20,6 +20,8 @@ import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../
 import { VERSION, versionLabel, checkVersion } from '../js/version.js';
 import { GATE_URL, isBlocked, askGate } from '../js/gate.js';
 import poort from '../worker/poort-worker.js';
+import { cleanList, fits, sortOf } from '../js/rouvy.js';
+import { isSwapped, swapSpec } from '../js/workouts.js';
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
 // Klopt een controlegetal niet, dan komt geen enkele telefoon meer bij: draai tools/stamp.sh.
@@ -443,11 +445,41 @@ async function runPoort() {
     window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
     kv.set('blok:i8', '');
     r.wis = await call('/wis', { token: 'mijn', id: 'i7' }); r.wisLeft = [...kv.keys()].sort().join(); r.wisAuth = out[0][1].headers.Authorization; r.wisBlocked = await call('/check', { id: 'i8', name: 'X' });
-    who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7'); window.fetch = real2;
+    who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7');
+    // De ROUVY-lijst: niet zonder inlog, niet voor een geblokkeerd account, en netjes leeg als hij er nog niet staat.
+    r.listNo = [await call('/ritten', {}), await call('/ritten', { token: 'nep' })];
+    who = { id: 'i8' }; r.listBlocked = await call('/ritten', { token: 'x' }); who = { id: 'i7' }; r.listEmpty = await call('/ritten', { token: 'x' });
+    kv.set('ritten:rouvy', '[{"naam":"A"}]'); r.list = await call('/ritten', { token: 'x' }); kv.set('ritten:rouvy', '[{'); r.listBad = await call('/ritten', { token: 'x' });
+    window.fetch = real2;
   } finally { window.fetch = real; Headers.prototype.get = get; }
   return r;
 }
 const wk = await runPoort();
+// Ruilen voor ROUVY in de echte app, van knop tot kalender en weer terug.
+const rouvyRun = async (trainerApp, answer) => {
+  const asked = []; const d0 = new Date(); const pad = (n) => String(n).padStart(2, '0');
+  const now = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}`;
+  return inApp({ notes: [], settings: { trainerApp, planStart: now }, extra: { overrides: { [now]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'opbouw', indoor: true } } } },
+    gate: (u, o) => { if (u.endsWith('/ritten')) { asked.push(JSON.parse(o.body)); return answer(); } return new Response('{"ok":true}'); },
+    act: async ({ doc, w, calls }) => {
+      const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+      const btn = (l) => [...doc().querySelectorAll('button')].find((b) => b.textContent === l);
+      const ride = () => w.kbm.state.overrides[now]?.ride;
+      const r = { asked, btn: !!btn('Ruil voor ROUVY') };
+      if (!r.btn) return r;
+      btn('Ruil voor ROUVY').click(); for (let i = 0; i < 60 && /ophalen…/.test(doc().querySelector('dialog.sheet').textContent); i++) await wait(50);
+      r.sheet = doc().querySelector('dialog.sheet').textContent; r.picks = [...doc().querySelectorAll('.rpick b')].map((x) => x.textContent); r.off = btn('Ruil').disabled;
+      if (r.off) return r;
+      const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
+      btn('Ruil').click(); for (let i = 0; i < 100 && !sent(); i++) await wait(50);
+      r.spec = ride(); r.text = doc().querySelector('#main').textContent; r.link = doc().querySelector('a[href*="riders.rouvy"]')?.href;
+      r.event = sent(); r.calls = calls.map(([m, id, b]) => `${m} ${id} ${b?.external_id || ''}`);
+      r.buttons = [...doc().querySelectorAll('#main button')].map((b) => b.textContent);
+      return r;
+    } });
+};
+const rouvyJson = JSON.stringify({ ritten: [{ naam: 'Proefrit', soort: 'sweetspot', min: 62, tss: 58, id: 12 }, { naam: 'Te lang', soort: 'sweetspot', min: 120 }, { naam: 'Rustige rit', soort: 'rustig', min: 60 }, { naam: '<b>x</b>', soort: 'onzin', min: 60 }] });
+const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: await rouvyRun('zwift', () => new Response(rouvyJson)), none: await rouvyRun('rouvy', () => new Response('{}', { status: 404 })) };
 // De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
@@ -1080,6 +1112,32 @@ t('poort: Alles wissen haalt je van de lijst, en alleen jezelf', () => {
   eq([wk.wis, wk.wisBad, wk.wisNone].map((x) => x.status).join(), '200,401,400'); eq(wk.wisLeft, 'blok:i8,gebruiker:i7'); eq(wk.wisAuth, 'Bearer mijn'); ok(wk.wisStill, 'een ander blijft staan'); ok(wk.wisBlocked.status === 403 && wk.wisBlocked.body.blocked, 'geblokkeerd blijft geblokkeerd');
   eq(appLeave.seen.filter((x) => x.token).map((x) => x.token).join(), 'nep'); ok(appLeave.landing, 'gewist');
   ok(!appLeaveNo.landing && /"apiToken":"nep"/.test(appLeaveNo.left) && !appLeaveNo.calls.length && appLeaveNo.asks === 2 && appLeaveNo.button, 'bij een storing kun je nog terug');
+});
+
+t('ROUVY: de lijst komt alleen na inloggen, en een foute regel houdt de rest niet tegen', () => {
+  eq([...wk.listNo, wk.listBlocked, wk.listEmpty, wk.list, wk.listBad].map((x) => x.status).join(), '400,401,403,404,200,500'); ok(wk.listBlocked.body.blocked); eq(wk.list.body.ritten[0].naam, 'A');
+  const l = cleanList([{ naam: ' A\nB ', soort: 'kort', min: '30', tss: 'x' }, null, { naam: 'C', soort: 'kort' }, { naam: 'D', soort: '?', min: 30 }]);
+  eq(JSON.stringify(l), '[{"name":"A B","sort":"kort","min":30,"tss":null,"id":null}]'); eq(cleanList({}).length, 0);
+  ok(!/riders\.rouvy\.com\/workouts\/\d/.test(poort.toString()), 'geen ritten in de code');
+});
+t('ROUVY: voorstellen lijken op je training, en testen en lange ritten ruil je niet', () => {
+  const l = [['ver', 'kort', 45], ['goed', 'drempel', 60, 60], ['zwaar', 'drempel', 60, 120], ['heuvel', 'heuvels', 62], ['anders', 'rustig', 60]].map(([name, sort, min, tss = null]) => ({ name, sort, min, tss }));
+  eq(fits(l, { sort: 'heuvels', min: 60, load: 60 }).map((x) => x.name).join(), 'heuvel,goed'); eq(fits(l, { sort: 'drempel', min: 60, load: 60 })[0].name, 'goed');
+  eq(sortOf({ fn: 'threshold', form: 'heuvel' }), 'heuvels'); for (const fn of ['long', 'ramptest', 'ramptry', 'mix', 'prik', 'event', 'run', 'openers']) eq(sortOf({ fn }), null, fn);
+});
+t('ROUVY: een geruilde rit telt mee, en wordt weer een gewone rit zodra je hem verandert', () => {
+  for (const fn of ['hiit', 'tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'z2', 'recovery']) {
+    const old = make({ fn, min: 60, lvl: 1, phase: 'opbouw' }); const spec = swapSpec({ fn, min: 60, phase: 'opbouw' }, { name: 'X', min: 50, tss: 44 }, {}); const x = make(spec);
+    eq([x.name, x.minutes, x.load, x.kind, x.hard, x.blocks].join(), ['X (ROUVY)', 50, 44, old.kind, old.hard, ''].join(), fn);
+    ok(make({ ...spec, ext: { ...spec.ext, tss: undefined } }).load > 10, 'geschatte belasting'); ok(!/^-/m.test(x.text), 'geen blokken');
+    for (const c of [{ min: 45 }, { lvl: 2 }, { indoor: false }, { fn: fn === 'z2' ? 'tempo' : 'z2' }]) ok(!isSwapped({ ...spec, ...c }) && make({ ...spec, ...c }).blocks, JSON.stringify(c));
+  }
+});
+t('ROUVY: van knop tot kalender', () => {
+  const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');
+  ok(x.event, `niet in de kalender: ${x.calls.join(', ')}`); eq([x.event.name, x.event.indoor, x.event.icu_training_load, x.event.moving_time].join(), 'Proefrit (ROUVY),true,58,3720'); ok(/#kbm-rouvy/.test(x.event.description) && !/^-/m.test(x.event.description), x.event.description);
+  ok(x.buttons.includes('Andere ROUVY-rit') && !x.buttons.some((b) => /^Korter/.test(b)), x.buttons.join('|'));
+  ok(!rv.other.btn && !rv.other.asked.length, 'alleen met ROUVY'); ok(rv.none.off && /nog geen lijst/.test(rv.none.sheet), rv.none.sheet);
 });
 
 t('poort: app, widget en beveiligingsregel noemen hetzelfde adres', () => {
