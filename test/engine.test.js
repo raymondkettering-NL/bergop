@@ -473,8 +473,13 @@ const rouvyRun = async (trainerApp, answer) => {
       const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
       btn('Ruil').click(); for (let i = 0; i < 100 && !sent(); i++) await wait(50);
       r.spec = ride(); r.text = doc().querySelector('#main').textContent; r.link = doc().querySelector('a[href*="riders.rouvy"]')?.href;
-      r.event = sent(); r.calls = calls.map(([m, id, b]) => `${m} ${id} ${b?.external_id || ''}`);
       r.buttons = [...doc().querySelectorAll('#main button')].map((b) => b.textContent);
+      const act = doc().querySelector('.acts'); r.under = !!act && !doc().querySelector('.run-swap');
+      doc().querySelector('#nav [data-tab=week]').click(); await wait(200);
+      const open = async (fn) => { w.kbm.state.overrides[now] = { ride: { fn, min: 50, lvl: 1, phase: 'basis', indoor: true } }; w.kbm.render?.(); doc().querySelector('#nav [data-tab=vandaag]').click(); await wait(200);
+        const a = doc().querySelector('.sess.big .acts'); const tb = doc().querySelector('.sess.big .sched'); return { before: !!(a && tb && a.compareDocumentPosition(tb) & 4), text: a?.textContent || '' }; };
+      r.mix = await open('mix'); r.z2 = await open('z2');
+      r.event = sent(); r.calls = calls.map(([m, id, b]) => `${m} ${id} ${b?.external_id || ''}`);
       return r;
     } });
 };
@@ -1137,6 +1142,7 @@ t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');
   ok(x.event, `niet in de kalender: ${x.calls.join(', ')}`); eq([x.event.name, x.event.indoor, x.event.icu_training_load, x.event.moving_time].join(), 'Proefrit (ROUVY),true,58,3720'); ok(/#kbm-rouvy/.test(x.event.description) && !/^-/m.test(x.event.description), x.event.description);
   ok(x.buttons.includes('Andere ROUVY-rit') && !x.buttons.some((b) => /^Korter/.test(b)), x.buttons.join('|'));
+  ok(x.under && x.mix.before && x.z2.before, 'knoppen voor de tabel'); ok(/aanloop naar je test/.test(x.mix.text) && !/Ruil voor/.test(x.mix.text), x.mix.text); ok(/Ruil voor ROUVY/.test(x.z2.text) && !/ruil je niet/.test(x.z2.text), x.z2.text);
   ok(!rv.other.btn && !rv.other.asked.length, 'alleen met ROUVY'); ok(rv.none.off && /nog geen lijst/.test(rv.none.sheet), rv.none.sheet);
 });
 

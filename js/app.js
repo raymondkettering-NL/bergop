@@ -1290,13 +1290,14 @@ function rouvyDetail({ ext, notes }) {
     ext.id ? h('a', { class: 'btn', href: `https://riders.rouvy.com/workouts/${Number(ext.id)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Open in ROUVY') : null);
 }
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
-function workoutDetail(sess) {
+// acts: de knoppen bij deze training. Ze staan na de uitleg en voor de tabel, zodat je er niet voor hoeft te scrollen.
+function workoutDetail(sess, acts = null) {
   const isRun = sess.sport === 'Run';
   const f = isRun ? null : ftp();
   const L = isRun ? runLthrFromAthlete(data.athlete) : lthr();
   const hr = !!sess.onHr;
-  if (sess.ext) return rouvyDetail(sess);
-  if (!sess.blocks) return sess.key === 'gym' || sess.key === 'mat' ? exerciseSheet(sess.key === 'gym') : h('p', { class: 'text' }, sess.text);
+  if (sess.ext) return [rouvyDetail(sess), acts];
+  if (!sess.blocks) return [sess.key === 'gym' || sess.key === 'mat' ? exerciseSheet(sess.key === 'gym') : h('p', { class: 'text' }, sess.text), acts];
   const split = zoneSplit(sess.blocks);
   const tot = Object.values(split).reduce((a, b) => a + b, 0);
   const used = ZONES.filter((z) => split[z.id]);
@@ -1323,6 +1324,7 @@ function workoutDetail(sess) {
       h('figcaption', { class: 'zlegend' }, used.map((z) => h('span', {},
         h('i', { class: `swatch z${z.id}` }), `${z.name} ${Math.round((split[z.id] / tot) * 100)}%`)))),
     sess.notes?.length ? h('p', { class: 'note' }, sess.notes.join(' ')) : null,
+    acts,
     h('table', { class: 'sched' },
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Zone')), h('th', { scope: 'col', class: 'num' }, 'Duur'),
         hr ? h('th', { scope: 'col', class: 'num' }, `% drempel${L ? ` (${L})` : ''}`)
@@ -1331,7 +1333,7 @@ function workoutDetail(sess) {
       h('tbody', {}, rows)));
 }
 
-function sessionRow(date, sess, { detail = false } = {}) {
+function sessionRow(date, sess, { detail = false, acts = null } = {}) {
   const [st, cls] = statusOf(date, sess);
   const where = sess.sport === 'Ride' && sess.kind !== 'event' ? (sess.indoor ? 'binnen' : 'buiten') : null;
   const isRun = sess.sport === 'Run';
@@ -1346,7 +1348,7 @@ function sessionRow(date, sess, { detail = false } = {}) {
         : h('p', { class: 'sess-dur' }, sess.minutes < 60 ? [h('b', {}, String(sess.minutes)), ' min'] : h('b', {}, fmtHours(sess.minutes)),
           h('small', {}, `belasting ${sess.load}`, detail ? infoBtn('load') : null))),
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true })) : null,
-    detail ? workoutDetail(sess) : null,
+    detail ? workoutDetail(sess, acts) : null,
     tickBox(date, sess),
     detail && sess.spec?.fn === 'horntest' ? hornTimeField(date) : null);
 }
@@ -1469,9 +1471,8 @@ function viewToday() {
     ? h('section', { class: `roadbook${pend ? ' pending' : ''}` },
       h('h2', { class: 'sr' }, 'Je training van vandaag'),
       pend ? h('p', { class: 'planned-l' }, 'Gepland') : shortOption(t, day),
-      (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !pend })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen mag altijd, matoefeningen ook.'); })(),
+      (() => { const sess = materialize(day); return sess.length ? sess.map((x) => sessionRow(t, x, { detail: !pend, acts: !pend && x.slot === 'ride' && canRun(day) ? h('div', { class: 'acts' }, h('div', { class: 'row wrap' }, lengthBtn(day), effortBtn(day), swapBtns(day)), rouvyWhy(day)) : null })) : h('p', { class: 'rest' }, 'Rustdag. Wandelen mag altijd, matoefeningen ook.'); })(),
       !pend && day ? longerBlock(day) : null,
-      !pend && canRun(day) ? h('div', { class: 'run-swap row wrap' }, lengthBtn(day), effortBtn(day), swapBtns(day)) : null,
       day.skipped?.length ? h('p', { class: 'hint skipped' }, `Overgeslagen: ${day.skipped.map((x) => showName(make(x.spec).name)).join(', ')}`) : null)
     : t < state.settings.planStart ? firstCard() : null;
 
@@ -2437,14 +2438,21 @@ function analysisCard() {
 function dayPanel(day, sess) {
   const t = today();
   const panel = h('div', { class: 'day-p' });
-  for (const x of sess) panel.append(sessionRow(day.date, x, { detail: true }));
+  const acts = day.date < t ? {} : dayActs(day);
+  for (const x of sess) panel.append(sessionRow(day.date, x, { detail: true, acts: acts[x.slot] }));
   for (const a of analysisOf(day.date)) panel.append(analysisBlock(a));
   if (day.date < t) return panel;
   const longer = longerBlock(day);
   if (longer) panel.append(longer);
+  if (acts.rest) panel.append(acts.rest);
+  return panel;
+}
+// De knoppen per training: ride en gym horen bij hun eigen training, rest is voor een dag waar de rit is overgeslagen.
+function dayActs(day) {
   const ride = day.sessions.find((x) => x.slot === 'ride');
   const gym = day.sessions.find((x) => x.slot === 'gym');
   const btns = h('div', { class: 'row wrap' });
+  const undo = state.overrides[day.date] ? h('button', { class: 'btn', onclick: () => undoDay(day.date) }, 'Terug naar het plan') : null;
   if (ride && isRunFn(ride.spec.fn)) {
     const hard = hardFn(ride.spec.fn, ride.spec.phase);
     btns.append(...[
@@ -2464,10 +2472,12 @@ function dayPanel(day, sess) {
       ...(canRun(day) ? swapBtns(day) : []),
       moveMenu(day, ride)].filter(Boolean));
   }
-  if (gym) btns.append(h('button', { class: 'btn', onclick: () => change(day.date, { gym: null }, `${make(gym.spec).name} overgeslagen`) }, 'Gym overslaan'));
-  if (state.overrides[day.date]) btns.append(h('button', { class: 'btn', onclick: () => undoDay(day.date) }, 'Terug naar het plan'));
-  panel.append(btns);
-  return panel;
+  if (ride && undo) btns.append(undo);
+  return {
+    ride: ride && btns.childElementCount ? h('div', { class: 'acts' }, btns, rouvyWhy(day)) : null,
+    gym: gym ? h('div', { class: 'acts row wrap' }, h('button', { class: 'btn', onclick: () => change(day.date, { gym: null }, `${make(gym.spec).name} overgeslagen`) }, 'Gym overslaan')) : null,
+    rest: !ride && undo ? h('div', { class: 'row wrap' }, undo) : null,
+  };
 }
 
 // De lange training is ingekort op je weekuren. Komt het een keer uit, dan maak je hem met één
@@ -2610,9 +2620,17 @@ function swapBtns(day) {
   ].filter(Boolean);
 }
 // Ruilen voor een workout uit ROUVY: alleen als je ROUVY gebruikt en bent ingelogd.
+const canRouvy = () => state.settings.trainerApp === 'rouvy' && !state.demo && hasLink() && !!gateUrl();
+// Geen ruilknop: zeg dan waarom, anders ga je hem zoeken.
+const NO_SWAP = { mix: 'Deze rit hoort bij de aanloop naar je test', prik: 'Deze rit hoort bij de aanloop naar je test', ramptry: 'Dit is de oefenrit voor je test', ramptest: 'Dit is je test',
+  horntest: 'Dit is een test', openers: 'Deze rit maakt je benen wakker voor wat komt', long: 'Je lange rit bouwt rustig op naar je doel' };
+function rouvyWhy(day) {
+  const why = canRouvy() && canRun(day) && NO_SWAP[rideOf(day).spec.fn];
+  return why ? h('p', { class: 'hint' }, `${why}. Die ruil je niet voor een ROUVY-rit.`) : null;
+}
 function rouvyBtn(day) {
   const { spec } = rideOf(day);
-  if (state.settings.trainerApp !== 'rouvy' || state.demo || !hasLink() || !gateUrl() || !sortOf(spec)) return null;
+  if (!canRouvy() || !sortOf(spec)) return null;
   return h('button', { class: 'btn', onclick: () => rouvySheet(day, spec) }, isSwapped(spec) ? 'Andere ROUVY-rit' : 'Ruil voor ROUVY');
 }
 const ROUVY_FAIL = { leeg: 'Er staat nog geen lijst met ROUVY-ritten klaar.', blocked: 'Dit account heeft geen toegang tot de lijst.', down: 'De lijst ophalen lukte niet. Probeer het straks nog eens.' };
