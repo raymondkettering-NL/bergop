@@ -130,7 +130,7 @@ Eenmalig instellen in Cloudflare:
 
 Verandert `worker/poort-worker.js`, plak de code dan opnieuw in de Worker en kies Deploy. De instellingen blijven staan.
 
-ROUVY-ritten om voor te ruilen staan niet in deze code. Zet ze in de KV-lijst onder de sleutel `ritten:rouvy`, als `[{"naam":"Voorbeeldrit","soort":"sweetspot","min":60,"tss":55,"id":123}]`. `soort` is kort, sweetspot, drempel, heuvels, klimmen of rustig; `tss` en `id` (het nummer in het adres van de workout) mogen weg. Alleen wie is ingelogd kan de lijst ophalen, en de ruilknop staat er alleen bij wie ROUVY als trainerapp koos.
+ROUVY-ritten om voor te ruilen staan niet in deze code. Zet ze in de KV-lijst onder de sleutel `ritten:rouvy`, als `[{"naam":"Voorbeeldrit","soort":"sweetspot","min":60,"tss":55,"id":123}]`. `soort` is kort, sweetspot, drempel, heuvels, klimmen of rustig; `tss` en `id` (het nummer in het adres van de workout) mogen weg. Alleen wie is ingelogd kan de lijst ophalen, en de ruilknop staat er alleen bij wie ROUVY als trainerapp koos of bij Trainer "Af en toe een rit ruilen voor ROUVY" aanvinkte.
 
 Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe, met een willekeurige waarde. Het kan een minuut duren voor het werkt. Haal de sleutel weg om iemand weer toe te laten.
 

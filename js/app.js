@@ -2619,8 +2619,9 @@ function swapBtns(day) {
     run && !swapped ? h('button', { class: 'btn', onclick: () => bikeInstead(day, spec) }, 'Ik wil fietsen') : null,
   ].filter(Boolean);
 }
-// Ruilen voor een workout uit ROUVY: alleen als je ROUVY gebruikt en bent ingelogd.
-const canRouvy = () => state.settings.trainerApp === 'rouvy' && !state.demo && hasLink() && !!gateUrl();
+// Ruilen voor een workout uit ROUVY: als vaste app of als extra naast een andere, en alleen als je bent ingelogd.
+const hasRouvy = () => state.settings.trainerApp === 'rouvy' || !!state.settings.rouvyToo;
+const canRouvy = () => hasRouvy() && !state.demo && hasLink() && !!gateUrl();
 // Geen ruilknop: zeg dan waarom, anders ga je hem zoeken.
 const NO_SWAP = { mix: 'Deze rit hoort bij de aanloop naar je test', prik: 'Deze rit hoort bij de aanloop naar je test', ramptry: 'Dit is de oefenrit voor je test', ramptest: 'Dit is je test',
   horntest: 'Dit is een test', openers: 'Deze rit maakt je benen wakker voor wat komt', long: 'Je lange rit bouwt rustig op naar je doel' };
@@ -2642,7 +2643,7 @@ async function rouvySheet(day, spec) {
   const yes = h('button', { class: 'btn primary', value: 'ja', disabled: true }, 'Ruil');
   const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'rouvy-t' },
     h('h2', { id: 'rouvy-t', tabindex: '-1' }, 'Ruilen voor een ROUVY-rit?'),
-    h('p', { class: 'muted' }, `In plaats van ${withMin(old)}, belasting ${old.load}. Je start hem zelf in ROUVY.`),
+    h('p', { class: 'muted' }, `In plaats van ${withMin(old)}, belasting ${old.load}. Je start hem zelf in ROUVY${state.settings.trainerApp !== 'rouvy' && TRAINER_APPS[state.settings.trainerApp] ? `, niet in ${TRAINER_APPS[state.settings.trainerApp]}` : ''}.`),
     list,
     h('form', { method: 'dialog', class: 'row' }, h('button', { class: 'btn', value: 'nee' }, 'Laat staan'), yes));
   d.addEventListener('close', () => {
@@ -4074,6 +4075,9 @@ function partTrainer() {
         : s.trainerApp === 'rouvy'
           ? 'Geef Rouvy in intervals.icu toegang tot je kalender. Rouvy haalt de training van vandaag op als je de Rouvy-app opent.'
           : `De trainingen staan alleen in je intervals.icu-kalender en op je ${headName()}.`)),
+    s.trainerApp !== 'rouvy' ? h('div', { class: 'field' },
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.rouvyToo, onchange: (e) => { s.rouvyToo = e.target.checked; settingsChanged(); } }), ' Af en toe een rit ruilen voor ROUVY'),
+      s.rouvyToo ? h('small', { class: 'muted' }, `Bij je ritten staat nu de knop "Ruil voor ROUVY". ${s.trainerApp === 'geen' ? 'Verder verandert er niets.' : `Al je andere trainingen blijven naar ${TRAINER_APPS[s.trainerApp]} gaan.`}`) : null) : null,
     headField(),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.autoSync !== false, onchange: (e) => { s.autoSync = e.target.checked; settingsChanged(); } }), ' Automatisch bijwerken'),
     h('div', { class: 'field' }, h('span', { id: 'pm-q' }, 'Meet je buitenfiets vermogen?'),
@@ -4437,7 +4441,7 @@ const SET_PAGES = {
   week: { title: 'Week en tijd', info: 'week', body: partWeek, sum: weekSum },
   injury: { title: 'Blessure', info: 'injury', body: partInjury, sum: () => Inj() || 'Geen' },
   trainer: { title: 'Trainer, FTP en gewicht', info: 'trainer', body: () => [...partTrainer(), ...partBody()],
-    sum: () => [TRAINER_APPS[state.settings.trainerApp] || 'Geen trainerapp', ftp() ? `FTP ${ftp()} W` : null].filter(Boolean).join(', ') },
+    sum: () => [TRAINER_APPS[state.settings.trainerApp] || 'Geen trainerapp', state.settings.rouvyToo && state.settings.trainerApp !== 'rouvy' ? 'ook ROUVY' : null, ftp() ? `FTP ${ftp()} W` : null].filter(Boolean).join(', ') },
   link: { title: 'Koppeling met intervals.icu', info: 'link', body: partLink, open: true,
     sum: () => (state.demo ? 'Demo staat aan' : hasLink() ? `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}` : state.keyGone ? 'Log opnieuw in' : 'Nog niet gekoppeld') },
   body: { title: 'FTP en gewicht', info: 'ftp', body: partBody, sum: () => (ftp() ? `FTP ${ftp()} W` : 'FTP nog niet bekend') },

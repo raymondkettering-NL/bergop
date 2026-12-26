@@ -456,10 +456,10 @@ async function runPoort() {
 }
 const wk = await runPoort();
 // Ruilen voor ROUVY in de echte app, van knop tot kalender en weer terug.
-const rouvyRun = async (trainerApp, answer) => {
+const rouvyRun = async (trainerApp, answer, more = {}) => {
   const asked = []; const d0 = new Date(); const pad = (n) => String(n).padStart(2, '0');
   const now = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}`;
-  return inApp({ notes: [], settings: { trainerApp, planStart: now }, extra: { overrides: { [now]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'opbouw', indoor: true } } } },
+  return inApp({ notes: [], settings: { trainerApp, planStart: now, ...more }, extra: { overrides: { [now]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'opbouw', indoor: true } } } },
     gate: (u, o) => { if (u.endsWith('/ritten')) { asked.push(JSON.parse(o.body)); return answer(); } return new Response('{"ok":true}'); },
     act: async ({ doc, w, calls }) => {
       const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -484,7 +484,7 @@ const rouvyRun = async (trainerApp, answer) => {
     } });
 };
 const rouvyJson = JSON.stringify({ ritten: [{ naam: 'Proefrit', soort: 'sweetspot', min: 62, tss: 58, id: 12 }, { naam: 'Te lang', soort: 'sweetspot', min: 120 }, { naam: 'Rustige rit', soort: 'rustig', min: 60 }, { naam: '<b>x</b>', soort: 'onzin', min: 60 }] });
-const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: await rouvyRun('zwift', () => new Response(rouvyJson)), none: await rouvyRun('rouvy', () => new Response('{}', { status: 404 })) };
+const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: await rouvyRun('zwift', () => new Response(rouvyJson)), too: await rouvyRun('mywhoosh', () => new Response(rouvyJson), { rouvyToo: true }), none: await rouvyRun('rouvy', () => new Response('{}', { status: 404 })) };
 // De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
@@ -1143,6 +1143,7 @@ t('ROUVY: van knop tot kalender', () => {
   ok(x.event, `niet in de kalender: ${x.calls.join(', ')}`); eq([x.event.name, x.event.indoor, x.event.icu_training_load, x.event.moving_time].join(), 'Proefrit (ROUVY),true,58,3720'); ok(/#kbm-rouvy/.test(x.event.description) && !/^-/m.test(x.event.description), x.event.description);
   ok(x.buttons.includes('Andere ROUVY-rit') && !x.buttons.some((b) => /^Korter/.test(b)), x.buttons.join('|'));
   ok(x.under && x.mix.before && x.z2.before, 'knoppen voor de tabel'); ok(/aanloop naar je test/.test(x.mix.text) && !/Ruil voor/.test(x.mix.text), x.mix.text); ok(/Ruil voor ROUVY/.test(x.z2.text) && !/ruil je niet/.test(x.z2.text), x.z2.text);
+  ok(rv.too.btn && /niet in MyWhoosh/.test(rv.too.sheet) && /Proefrit/.test(rv.too.event?.name), `ROUVY als extra: ${rv.too.sheet}`); ok(!('indoor' in rv.too.event), 'MyWhoosh blijft de vaste app'); ok(!/niet in/.test(x.sheet), x.sheet);
   ok(!rv.other.btn && !rv.other.asked.length, 'alleen met ROUVY'); ok(rv.none.off && /nog geen lijst/.test(rv.none.sheet), rv.none.sheet);
 });
 
