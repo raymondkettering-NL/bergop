@@ -431,7 +431,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .hero-alt { margin: 6px 0 0; font-size: 13px; color: var(--p-mute); }
 .hero-alt b { font: 700 15px var(--num); color: var(--p-accent); }
 /* Feestdagen: alleen de bovenkant, een paar dagen per jaar (js/feest.js). */
-.feest-art { position: absolute; top: 6px; right: 6px; width: 170px; height: 74px; pointer-events: none; }
+.feest-art { position: absolute; top: 6px; right: 6px; width: 170px; height: 100px; pointer-events: none; }
 .hero > :not(.feest-art) { position: relative; }
 .feest-groet { margin: 8px 0 0; font: 700 17px/1.3 var(--text); color: var(--p-accent); }
 .hero.feest-kerst { --p-lens: #f1e2db; --p-paper: #fcf6f3; --p-accent: #a3261c; --p-line: #ead9d3; --p-tile: #f6eae5; }
@@ -1045,8 +1045,6 @@ dialog.sheet .day-head h2 { margin: 0; }
 @media (max-width: 350px) { .goal-b { gap: 7px; } .goals .goal-b .goal-d { width: 68px; font-size: 12px; } .goal-b .goal-k { min-width: 52px; } }
 
 /* ------------------------------------------------------------ eerste kennismaking (83) */
-.first .first-d { margin: 0 0 4px; font: 600 17px var(--text); color: var(--larch); }
-.first .btn { margin-top: 14px; }
 .link-card p { margin: 0 0 12px; }
 .wiz-have { margin: 18px 0 0; color: var(--slate); }
 .wiz-climb { margin: 6px 0 0; }

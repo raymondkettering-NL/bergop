@@ -28,7 +28,7 @@ export function feestOn(date) {
   return null;
 }
 
-// Rechtsboven, in de lege hoek naast de naam. Vaste plekken, zodat het bij elke keer tekenen hetzelfde is.
+// Rechtsboven, boven en onder de datum (die staat op 16 tot 40 hoog, dat blijft leeg). Vaste plekken, zodat het bij elke keer tekenen hetzelfde is.
 const burst = (x, y, r, n, c) => {
   let d = '';
   for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI; const f = i % 2 ? 0.72 : 1;
@@ -40,9 +40,9 @@ const flake = (x, y, r) => { let d = '';
     d += `M${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}L${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}`; }
   return s('path', { class: 'fst-flake', d }); };
 export function corner(kind) {
-  const svg = s('svg', { class: 'feest-art', viewBox: '0 0 170 74', 'aria-hidden': 'true' });
-  if (kind === 'nieuw') svg.append(burst(118, 34, 26, 16, 'a'), burst(66, 25, 15, 12, 'b'), burst(158, 16, 8, 10, 'b'), burst(30, 46, 8, 8, 'a'));
-  if (kind === 'kerst') svg.append(...[[20, 22, 5], [48, 48, 4], [72, 16, 6], [98, 42, 5], [124, 18, 4], [146, 48, 7], [160, 14, 4]].map((p) => flake(...p)));
+  const svg = s('svg', { class: 'feest-art', viewBox: '0 0 170 100', 'aria-hidden': 'true' });
+  if (kind === 'nieuw') svg.append(burst(112, 70, 24, 16, 'a'), burst(60, 58, 13, 12, 'b'), burst(156, 56, 9, 10, 'b'), burst(24, 9, 6, 8, 'a'));
+  if (kind === 'kerst') svg.append(...[[16, 9, 4], [50, 54, 5], [82, 8, 4], [90, 64, 4], [118, 52, 5], [146, 66, 7], [152, 8, 4]].map((p) => flake(...p)));
   return kind === 'pasen' ? null : svg;
 }
 

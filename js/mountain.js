@@ -152,8 +152,9 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     }
     svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.4 }));
   }
-  // Het vak van deze week: een rand eromheen, en twee lijnen naar de hoeken eronder.
-  const now = zoom ? segs.find(({ w }) => w.start <= t && t < addDays(w.start, 7)) : null;
+  // Het vak van deze week: een rand eromheen, en twee lijnen naar de hoeken eronder. zoom mag ook een datum zijn.
+  const on = zoom === true ? t : zoom;
+  const now = on ? segs.find(({ w }) => w.start <= on && on < addDays(w.start, 7)) : null;
   if (now) {
     const a = X(now.a).toFixed(1); const b = X(now.b).toFixed(1); const end = base + 44; const neck = base + 21;
     svg.prepend(svgEl('path', { class: 'mtn-lens', d: `M${a} ${base + 4}V${neck}L0 ${end}H${W}L${b} ${neck}V${base + 4}Z` }),

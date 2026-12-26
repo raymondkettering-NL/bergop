@@ -199,6 +199,11 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   r.hurt = !!box(); return r;
 } });
 // Een rustige rit langer, weer terug, naar HIIT en weer rustig, vanuit de week.
+// Voor je startdag klapt de berg al open naar je eerste rit, ook als je rug opspeelt.
+const leadHero = await inApp({ settings: { planStart: addDays(weekStart(localToday()), 7), eventDate: addDays(weekStart(localToday()), 252), eventKm: 216, eventHm: 4400, mids: [], injury: { on: true, kind: 'rug' } }, extra: { checkins: { [localToday()]: { rug: 8 } } }, notes: [], act: async ({ doc }) => {
+  const r = { lens: doc().querySelector('.lens')?.textContent || '', shape: !!doc().querySelector('.mtn-lens'), advice: !!doc().querySelector('.advice') };
+  byText(doc, /^Bekijk je eerste week$/, '.hero-acts')?.click(); r.week = doc().querySelector('#main').textContent.slice(0, 1500); return r;
+} });
 // De coach over je tijd: ja zeggen, nee zeggen, en twee magere weken.
 const talkRun = (settings, extra, act) => inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 223), eventKm: 216, eventHm: 4400, kidsMode: 'never', mids: [], avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] }, ...settings }, extra, notes: [], act: async ({ doc, w }) => {
   const card = () => doc().querySelector('.talk')?.textContent || '';
@@ -1183,7 +1188,11 @@ t('berg: het vak van deze week klapt open', () => {
   const at = (t, zoom) => drawMountain({ t, plan, s, zoom }); const q = (m, c) => m.svg.querySelectorAll(c).length;
   for (const d of ['2026-12-28', '2027-03-28', '2027-09-05']) { const m = at(d, true); ok(m.zoomed, d); eq([q(m, '.mtn-now'), q(m, '.mtn-lens')].join(), '1,1', d); }
   const before = at('2026-12-20', true); ok(!before.zoomed && !q(before, '.mtn-lens'), 'voor de start');
+  const lead = at('2026-12-20', '2026-12-29'); ok(lead.zoomed && q(lead, '.mtn-lens') === 1, 'voor de start: naar je eerste rit');
   const flat = at('2027-03-28', false); eq(flat.svg.getAttribute('viewBox'), '0 0 360 194'); eq(q(flat, '.mtn-now'), 0);
+});
+t('Vandaag voor de start: de berg toont je eerste rit', () => {
+  ok(leadHero.shape && /Je eerste (rit|loop), /.test(leadHero.lens), leadHero.lens); ok(!leadHero.advice, 'geen advies zonder keuze'); ok(/Week 1/.test(leadHero.week), leadHero.week);
 });
 t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');

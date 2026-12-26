@@ -1407,14 +1407,6 @@ function firstTraining() {
   }
   return null;
 }
-// Voor de start: niet wachten tot het begint, maar laten zien waarmee.
-function firstCard() {
-  const f = firstTraining(); const run = runGoal();
-  return h('section', { class: 'sec first' }, h('h2', {}, run ? 'Je eerste training' : 'Je eerste rit'),
-    f ? [h('p', { class: 'first-d' }, cap(dateFull(f.date))), sessionRow(f.date, f.sess),
-      h('button', { type: 'button', class: 'btn', onclick: () => { viewWeek = f.week.start; openDay = null; tab = 'week'; render(); } }, 'Bekijk je eerste week')] : null,
-    h('p', { class: 'hint' }, `Je plan begint ${dateFull(state.settings.planStart)}. Tot die tijd ${run ? 'een paar keer per week rustig lopen of fietsen' : 'rustig fietsen, zonder schema'}.`));
-}
 const openLink = () => { tab = 'instellingen'; setPage = 'link'; render(); scrollTo(0, 0); };
 // Nog niet gekoppeld: wat het je oplevert, in gewone taal, met de knop erbij.
 function linkCard() {
@@ -1476,13 +1468,15 @@ function viewToday() {
   const adv = otherPlan() ? otherAdvice(verdict) : adviceSection(t, day, verdict, proposal, { declined, strict, test, other: day ? otherWay(day, verdict, proposal, rug?.value) : null });
   const ask = state.demo || !speak || (declined && !strict) ? null : askSection(t, { sleepH, sleepScore, charged, hrv, base, rhr, rhrBase });
 
+  // Voor de start: niet wachten tot het begint, maar je eerste rit al laten zien.
+  const lead = !day && !otherPlan() && t < state.settings.planStart ? firstTraining() : null;
   const pend = strict ? proposal : null; // bij een lichte waarschuwing blijft je plan gewoon staan
   const list = day && !otherPlan() ? materialize(day) : [];
   const first = list.find((x) => x.slot === 'ride') || list[0];
   const open = !!list.length && stepsShown(t, !!first.ext);
   const roadbook = otherPlan() ? otherToday(t, day)
     : open ? h('section', { class: 'roadbook', id: 'stappen' }, h('h2', { class: 'sr' }, 'Je training van vandaag'), list.map((x) => sessionRow(t, x, { detail: true, bare: x === first })))
-    : !day && t < state.settings.planStart ? firstCard() : null;
+    : null;
 
   // Cijfers, zoals de velden op je fietscomputer. Nog niets te meten: dan geen streepjes, maar hoe je ze krijgt.
   const nothing = tsb == null && hrv == null && !rhr && sleepH == null && sleepScore == null;
@@ -1523,8 +1517,8 @@ function viewToday() {
   const light = proposal && !strict; // een lichte waarschuwing: je keuze staat direct onder de coach
   // Blessure melden zit bij "Vandaag anders"; zonder eigen training staat die knop er los.
   const hurtBtn = rugSec || state.demo ? null : injuryBtn();
-  out.push(hero(t, { day, verdict, hrv, base, slept, proposal: pend, pain: inj() && rug?.value >= 4 ? inj() : null, choice: light ? adv : null,
-    acts: todayActs(t, day, { open, asked: !!proposal, extra: hurtBtn }) }));
+  out.push(hero(t, { day, lead, verdict, hrv, base, slept, proposal: pend, pain: inj() && rug?.value >= 4 ? inj() : null, choice: light ? adv : null,
+    acts: lead ? leadActs(lead) : todayActs(t, day, { open, asked: !!proposal, extra: hurtBtn }) }));
   // De laatste week voor een tocht staat je tochtkaart bovenaan.
   const near = dayGoals(t).find((g) => daysBetween(t, g.date) <= 7);
   if (near) out.push(dayCard(near, t));
@@ -1553,20 +1547,24 @@ function sleepWords({ sleepH, sleepScore, sleepFelt, charged }) {
 }
 
 // Je training van vandaag, onder het vak van deze week in je berg: naam, duur en profiel.
-function lens(t, day, asked) {
+// first: het is nog niet zover, dit is je eerste training.
+function lens(t, day, asked, first = false) {
   const list = materialize(day);
   const main = list.find((x) => x.slot === 'ride') || list[0];
   const skipped = day.skipped?.length ? h('p', { class: 'lens-s' }, `Overgeslagen: ${day.skipped.map((x) => showName(make(x.spec).name)).join(', ')}`) : null;
   if (!main) return h('div', { class: 'lens' }, h('div', { class: 'lens-h' }, h('h2', {}, 'Rustdag')), skipped);
   const done = (x) => (statusOf(t, x)[0] === 'gedaan' ? [' ', chip('gedaan', 'ok')] : null);
-  const about = [asked ? 'gepland' : null, main.sport === 'Ride' && main.kind !== 'event' ? (main.indoor ? 'binnen' : 'buiten') : null, main.changed ? 'aangepast' : null].filter(Boolean).join(', ');
+  const about = [first ? `je eerste ${main.sport === 'Run' ? 'loop' : 'rit'}, ${dayLong(t)} ${dateNice(t)}` : null, asked ? 'gepland' : null, main.sport === 'Ride' && main.kind !== 'event' ? (main.indoor ? 'binnen' : 'buiten') : null, main.changed ? 'aangepast' : null].filter(Boolean).join(', ');
   return h('div', { class: 'lens' },
     h('div', { class: 'lens-h' }, h('h2', {}, showName(main.name)),
       h('b', {}, main.kind === 'event' ? `${kmText(main.spec?.km || mainGoal().km)} km` : main.minutes < 60 ? `${main.minutes} min` : fmtHours(main.minutes))),
     about || done(main) ? h('p', { class: 'lens-s' }, cap(about), done(main)) : null,
     main.blocks && main.kind !== 'event' ? profileChart(main.blocks, { run: main.sport === 'Run' }) : null,
-    list.filter((x) => x !== main).map((x) => h('p', { class: 'lens-more' }, 'Ook vandaag: ', h('b', {}, withMin(x)), done(x))), skipped);
+    list.filter((x) => x !== main).map((x) => h('p', { class: 'lens-more' }, first ? 'Ook die dag: ' : 'Ook vandaag: ', h('b', {}, withMin(x)), done(x))), skipped);
 }
+
+const leadActs = (lead) => h('div', { class: 'row hero-acts' },
+  h('button', { type: 'button', class: 'btn primary', onclick: () => { viewWeek = lead.week.start; openDay = lead.date; tab = 'week'; render(); } }, 'Bekijk je eerste week'));
 
 // Twee knoppen onder de coach. Vraagt hij je iets, dan staan ze er stiller bij.
 function todayActs(t, day, { open, asked, extra }) {
@@ -1953,7 +1951,8 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
   if (ov && verdict.level === 'groen') return null;
   if (ov) return h('section', { class: `advice lv-${verdict.level}` }, h('h2', {}, 'Je plan is al aangepast'), reasons);
 
-  if (verdict.level !== 'groen') {
+  // Zonder training valt er niets te kiezen; dat je rust nodig hebt, zegt de coach al. Moet je stoppen, dan staat het er wel.
+  if (verdict.level !== 'groen' && (day || verdict.level === 'stop')) {
     return h('section', { class: `advice lv-${verdict.level}` }, h('h2', {}, verdict.title), reasons,
       day && materialize(day).some((x) => x.slot === 'ride' && x.kind !== 'event') ? h('p', { class: 'effect' }, 'Je training van vandaag is al rustig, dus die blijft staan. Voelt het onderweg niet goed, stop dan.') : null);
   }
@@ -2158,7 +2157,7 @@ function hero(t, ctx) {
     ? ''
     : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : '';
   const inPlan = !!ctx.day && !otherPlan(); // dan klapt het vak van deze week open tot je training
-  const m = all.length ? mountain(t, all, inPlan) : null;
+  const m = all.length ? mountain(t, all, inPlan || ctx.lead?.date) : null;
 
   const run = runGoal();
   const g = mainGoal();
@@ -2205,9 +2204,9 @@ function hero(t, ctx) {
     where ? h('p', { class: 'hero-where' }, where) : null,
     fst ? h('p', { class: 'feest-groet' }, fst.groet) : null,
     h('button', { type: 'button', class: 'hero-count', title: only ? 'Open je tochtkaart' : 'Bekijk je doelen', onclick: showGoals }, count),
-    m ? h('div', { class: 'hero-mtn' }, m.svg, inPlan ? lens(t, ctx.day, !!ctx.proposal) : null) : null,
+    m ? h('div', { class: 'hero-mtn' }, m.svg, inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
-    m && t < s.planStart && (g.alt || m.hours) ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null,
+    m && !ctx.lead && t < s.planStart && (g.alt || m.hours) ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null,
     h('p', { class: 'coach' }, callName() ? `${greeting(clockHour(), callName())}. ` : null, coachLine(t, ctx)),
     ctx.choice || lastRideNote(t, ctx), ctx.acts); // vraagt de coach iets, dan blijft het daarbij
 }
