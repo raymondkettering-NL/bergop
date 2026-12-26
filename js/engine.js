@@ -760,7 +760,7 @@ export function generateWeek(week, settings, level = 1) {
   // De test liever niet op maandag, met de lange rit van zondag nog in je benen.
   const tired = (x) => (week.ftpTest && week.start >= TRY_FROM && x.d === 0 && longDay.d === 6 ? 1 : 0);
   // De oefenrit komt laat in de week, na de mixrit en de prikkels, en liefst voor de lange rit. De eerste test komt
-  // liefst op een dag met Ã©Ã©n of twee dagen ervoor nog een ritje, zodat je benen wakker zijn.
+  // liefst op een dag met één of twee dagen ervoor nog een ritje, zodat je benen wakker zijn.
   const lead = (x) => {
     if (week.ftpTry) return (usable.some((y) => y !== longDay && y.d < x.d) ? 0 : 20) + (x.d === longDay.d + 1 ? 30 : x.d > longDay.d ? 10 : 0) - x.d;
     if (!week.firstTest || !week.ftpTest) return 0;
@@ -809,8 +809,8 @@ export function generateWeek(week, settings, level = 1) {
   if (cross) placeCrossRuns(days, week, settings, key, crossDay, add);
   placeRuns(week, days, settings, key, hard, add);
   easeIn(week, days, settings);
-  // In de week van de oefenrit: eerst een rit met van alles wat, dan korte prikkels. Is er maar Ã©Ã©n dag voor de
-  // oefenrit, dan zit het samen in Ã©Ã©n rit.
+  // In de week van de oefenrit: eerst een rit met van alles wat, dan korte prikkels. Is er maar één dag voor de
+  // oefenrit, dan zit het samen in één rit.
   if (week.ftpTry && qDays.length) {
     const before = days.filter((x) => x.d < qDays[0].d && x.avail >= 40 && x.sessions.some((s) => s.slot === 'ride' && s.spec.fn === 'z2'));
     before.slice(0, 2).forEach((x, i) => {
@@ -1258,7 +1258,7 @@ export function adapt(day, verdict, rug) {
     if (gym) out.gym = null;
     return Object.keys(out).length ? { ...out, reason: `${verdict.title}: ${why}` } : null;
   }
-  if (ride && isRunFn(ride.spec.fn)) {
+  if (ride?.spec.light && verdict.level === 'rood') { /* je koos al de korte versie: die blijft staan */ } else if (ride && isRunFn(ride.spec.fn)) {
     // Lopen geeft meer klappen dan fietsen: bij een zeurende blessure rustig op de fiets, bij rood
     // rust, en anders een korte rustige loop.
     const { min = 30, lvl, phase } = ride.spec;
@@ -1273,12 +1273,23 @@ export function adapt(day, verdict, rug) {
       else if (isHard) out.ride = { ...ride.spec, fn: 'z2', min: Math.min(ride.spec.min, 75) };
     } else if (rug != null && rug >= 6) {
       out.ride = null;
-    } else {
-      out.ride = { ...ride.spec, fn: 'recovery', min: 40 };
+    } else if (ride.spec.fn !== 'recovery' || ride.spec.min > 40) {
+      out.ride = { ...ride.spec, fn: 'recovery', min: Math.min(40, ride.spec.min || 40) };
     }
   }
   if (gym && gym.spec.fn === 'gym') out.gym = { ...gym.spec, fn: 'mat' };
   return Object.keys(out).length ? { ...out, reason: why } : null;
+}
+
+// De andere keuze bij een streng advies: stelt de coach overslaan voor, dan kan het ook kort en rustig, en andersom.
+// Een loop wordt bij pijn een ritje, want lopen geeft klappen. Moet je stoppen, dan is er geen andere keuze.
+export function otherWay(day, verdict, proposal, pain) {
+  if (verdict.level !== 'rood' || !proposal || !('ride' in proposal)) return null;
+  if (proposal.ride) return { ...proposal, ride: null };
+  const { spec } = day.sessions.find((s) => s.slot === 'ride');
+  const { min = 30, lvl, phase } = spec; const run = isRunFn(spec.fn);
+  const ride = run && !(pain >= 4) ? { fn: 'run', min: 20, indoor: false } : { fn: 'recovery', min: Math.min(30, min), indoor: run ? !!day.indoor : spec.indoor };
+  return { ...proposal, ride: { ...ride, lvl, phase, light: true } };
 }
 
 // ---------------------------------------------------------------- wat is er gedaan

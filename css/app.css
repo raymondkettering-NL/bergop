@@ -181,6 +181,13 @@ select.btn { appearance: auto; }
 .f3-l { display: flex; align-items: center; font-size: 13px; color: var(--slate); }
 .f3-v { font: 700 30px/1.1 var(--num); }
 .f3-s { font-size: 12px; color: var(--slate); }
+/* Op Vandaag: slaap, herstel en vorm in één woord. Het balkje laat zien waar je staat, het getal staat er klein onder. */
+section.fields[aria-label=Herstel] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; margin: 0 0 14px; border: 0; }
+.fields .f3-b { padding: 8px 0 10px; border: 0; }
+.fields .f3-b .f3-v { font-size: 23px; line-height: 1.2; }
+.fields .f3-b .f3-s { font-size: 13px; }
+.fields .f3-b .meter { margin: 6px 0 5px; }
+.fields .f3-b:not(.warn) .m-warn { fill-opacity: .35; }
 .f3-b { justify-content: flex-start; text-align: left; background: none; border: 0; border-radius: 0; font: inherit; color: inherit; cursor: pointer; }
 .f3-b:hover { background: #1f2a2c0a; }
 .f3-b:focus-visible { outline: 2px solid var(--larch); outline-offset: -2px; }
@@ -358,27 +365,42 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 
 /* ------------------------------------------------------------ hero: de klim naar de Horn */
 /* Een bladzijde uit een routeboek: gewoon papier, zwarte inkt en alleen kleur in het profiel. */
-.hero, .l-plan {
+.hero, .l-plan, .goals-sheet {
   --p-paper: var(--paper); --p-ink: var(--granite); --p-mute: var(--slate); --p-accent: var(--larch); --p-ok: var(--ok);
-  --p-line: var(--rule); --p-tile: var(--firn);
+  --p-line: var(--rule); --p-tile: var(--firn); --p-lens: #e4eae6;
 }
 /* In het donker blijft het profiel een gedrukte kaart: wit papier, zwarte inkt. */
 @media (prefers-color-scheme: dark) {
-  .hero .hero-mtn { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f2a2c; --p-ok: #2f8a57; background: var(--p-paper); margin-top: 14px; padding: 10px 0 8px; }
+  .hero .hero-mtn { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f2a2c; --p-ok: #2f8a57; --p-lens: #dfe6e2; background: var(--p-paper); margin-top: 12px; padding-top: 8px; }
   .wiz-body .wiz-peak { --p-paper: #fbfbfa; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f2a2c; --p-ok: #2f8a57; }
   .wiz-peak .mtn { background: var(--p-paper); margin-top: 14px; }
 }
 .hero {
-  margin: -4px -18px 22px; padding: 20px 18px 22px; color: var(--p-ink); background: var(--p-paper);
+  margin: -4px -18px 14px; padding: 18px 18px 20px; color: var(--p-ink); background: var(--p-paper);
   position: relative; overflow: hidden;
 }
-.hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.hero-date { margin: 0; font: 700 22px/1.15 var(--num); color: var(--p-ink); overflow-wrap: anywhere; }
+.hero-day { position: absolute !important; top: 24px; right: 18px; margin: 0; font: 400 14px/1.4 var(--text); color: var(--p-mute); }
 .hero-where { margin: 0; font-size: 13px; color: var(--p-mute); }
-.hero-count { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; }
-.hero-count b { font: 700 76px/0.9 var(--num); letter-spacing: -1px; color: var(--p-ink); }
-.hero-count span { font: 600 18px var(--text); color: var(--p-accent); }
-.hero-mtn { margin: 4px -18px 0; }
+.hero-count { display: flex; align-items: baseline; gap: 9px; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hero-count b { font: 700 50px/1 var(--num); letter-spacing: -.5px; color: var(--p-ink); }
+.hero-count span { font: 600 17px var(--text); color: var(--p-accent); }
+.hero-count:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; border-radius: 6px; }
+.hero-mtn { margin: 0 -18px; color: var(--p-ink); }
+/* Het vak van deze week klapt open tot je training van vandaag: één tekening. */
+.mtn-now { fill: none; stroke: var(--p-ink); stroke-width: 1.4; }
+.mtn-lens { fill: var(--p-lens); }
+.mtn-lens-l { fill: none; stroke: var(--p-ink); stroke-width: 1; }
+.lens { padding: 2px 18px 12px; background: var(--p-lens); }
+.lens-h { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.lens-h h2, .lens-h b { margin: 0; font: 700 27px/1.1 var(--num); }
+.lens-h h2 { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.lens-h b { flex: none; }
+.lens-s, .lens-more { margin: 3px 0 0; font-size: 14px; }
+.lens-more { padding-top: 8px; }
+.lens .profile { height: 112px; margin-top: -2px; }
+.lens .profile .ftp, .lens .profile .ftp-l, .lens .profile .guide { display: none; }
+.lens .profile .axis { fill: var(--p-ink); fill-opacity: .8; }
+.lens .chip.ok { background: #1f6b41; color: #fff; }
 .mtn { display: block; width: 100%; height: auto; overflow: visible; }
 .mtn-w { stroke: var(--p-paper); stroke-width: .7; }
 .mtn-w.w1 { fill: #b9dccb; } .mtn-w.w2 { fill: #c9c987; } .mtn-w.w3 { fill: #dba63a; } .mtn-w.w4 { fill: #b5581a; } .mtn-w.w5 { fill: #8a2f1b; }
@@ -412,9 +434,9 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .feest-art { position: absolute; top: 6px; right: 6px; width: 170px; height: 74px; pointer-events: none; }
 .hero > :not(.feest-art) { position: relative; }
 .feest-groet { margin: 8px 0 0; font: 700 17px/1.3 var(--text); color: var(--p-accent); }
-.hero.feest-kerst { --p-paper: #fcf6f3; --p-accent: #a3261c; --p-line: #ead9d3; --p-tile: #f6eae5; }
-.hero.feest-pasen { --p-paper: #fdf8e2; --p-accent: #7a5a00; --p-line: #e9dfb8; --p-tile: #f8efcb; }
-.hero.feest-nieuw, .hero.feest-nieuw .hero-mtn { --p-paper: #14203a; --p-ink: #f5efdf; --p-mute: #b4bccd; --p-accent: #f0c75e; --p-ok: #7fd08a; --p-line: #33415f; --p-tile: #1e2c4a; }
+.hero.feest-kerst { --p-lens: #f1e2db; --p-paper: #fcf6f3; --p-accent: #a3261c; --p-line: #ead9d3; --p-tile: #f6eae5; }
+.hero.feest-pasen { --p-lens: #f3eabf; --p-paper: #fdf8e2; --p-accent: #7a5a00; --p-line: #e9dfb8; --p-tile: #f8efcb; }
+.hero.feest-nieuw, .hero.feest-nieuw .hero-mtn { --p-lens: #26365a; --p-paper: #14203a; --p-ink: #f5efdf; --p-mute: #b4bccd; --p-accent: #f0c75e; --p-ok: #7fd08a; --p-line: #33415f; --p-tile: #1e2c4a; }
 .hero.feest-nieuw .brand-b { fill: #f3c31b; }
 .fst-burst { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke: #f0c75e; } .fst-burst.b { stroke: #e9e4d4; }
 .fst-flake { fill: none; stroke: #b9c7cf; stroke-width: 1.3; stroke-linecap: round; }
@@ -424,7 +446,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   .hero.feest-kerst { --p-paper: #2a1a18; --p-accent: #f2978a; --p-line: #4a322e; --p-tile: #35221f; }
   .hero.feest-pasen { --p-paper: #28240f; --p-accent: #f3c31b; --p-line: #474021; --p-tile: #332e16; }
 }
-.coach { margin: 14px 0 16px; font: 600 21px/1.3 var(--text); color: var(--p-ink); }
+.coach { margin: 14px 0 0; font: 600 19px/1.35 var(--text); color: var(--p-ink); }
 .goals { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--p-line); }
 .goal { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--p-line); font-size: 13px; color: var(--p-mute); white-space: nowrap; }
 .goal-d { flex: none; width: 80px; }
@@ -434,14 +456,27 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .goal-k b { font: 700 17px/1.25 var(--num); color: var(--p-ink); }
 .goal.main .goal-k b { color: var(--p-accent); }
 .goal.past .goal-w { color: var(--p-ok); }
-/* Direct onder de coach: je training van vandaag, tik en je gaat erheen. */
-.today-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 16px; padding: 8px 14px 8px 12px; border: 1px solid var(--p-line); border-radius: 10px; background: var(--p-tile); color: var(--p-mute); font: 13px/1.35 var(--text); text-align: left; cursor: pointer; }
-.today-line .goal-d { width: auto; }
-.today-w { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.today-w b { font: 700 17px/1.25 var(--num); color: var(--p-ink); }
-.today-line::after { content: ''; flex: none; width: 7px; height: 7px; border: solid var(--p-accent); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.today-line:active { background: var(--p-line); }
-.today-line:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
+/* Onder de coach: bekijk de stappen, of doe vandaag iets anders. */
+.hero-acts { margin-top: 14px; }
+.hero-acts .btn { flex: 1; padding: 10px 8px; }
+.hero-acts.quiet { gap: 18px; margin-top: 4px; }
+.hero-acts.quiet .linkbtn { padding-left: 0; }
+.hero .advice { margin: 6px 0 0; padding: 0; border: 0; }
+.hero .advice .effect { margin: 0; }
+.hero .advice .effect + .effect { margin-top: 6px; }
+.hero .advice .row { margin-top: 14px; }
+.hero .advice .btn { flex: 1; }
+.other-sheet .stack > .btn, .other-sheet .stack .longer .btn { width: 100%; }
+.other-sheet .longer, .other-sheet .inj-new { margin: 0; }
+.other-sheet .stack .linkbtn { justify-self: start; }
+.other-sheet .stack .hint { margin: 0; }
+.sess-load { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sess-load p { display: flex; align-items: center; margin: 0; font-size: 14px; color: var(--slate); }
+.next-row { display: flex; align-items: baseline; gap: 16px; width: 100%; min-height: 52px; margin: 0 0 22px; padding: 13px 0; border: solid var(--rule); border-width: 1px 0; background: none; color: inherit; font: 15px/1.4 var(--text); text-align: left; cursor: pointer; }
+.next-row span { flex: none; color: var(--slate); }
+.next-row b { flex: 1; min-width: 0; }
+.next-row::after { content: ''; flex: none; align-self: center; width: 7px; height: 7px; border: solid var(--slate); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.next-row:focus-visible { outline: 2px solid var(--larch); outline-offset: 2px; }
 .advice, .roadbook, .rug { scroll-margin-top: calc(14px + env(safe-area-inset-top)); }
 .climb-n { margin: 0; font: 700 30px/1.1 var(--num); }
 .climb-bar { position: relative; height: 8px; margin: 6px 0 6px; border-radius: 4px; background: var(--rule); overflow: hidden; }
@@ -450,18 +485,10 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 @media (min-width: 640px) { .hero { margin-left: 0; margin-right: 0; border-radius: 14px; } }
 .seg2 { grid-template-columns: 1fr 1fr; }
 
-/* ------------------------------------------------------------ weinig tijd */
-.short { display: flex; align-items: center; gap: 12px; margin: 0 18px 14px; padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--rule); }
-.short > div { flex: 1; }
-.short-t { margin: 0; font: 700 15px var(--text); color: var(--granite); }
-.short-s { margin: 2px 0 0; font-size: 13px; color: var(--slate); }
-.short .btn { flex: none; background: transparent; }
-
 /* ------------------------------------------------------------ analyse */
-.last-ride { margin: -6px 0 16px; padding: 8px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; color: var(--p-ink); background: var(--p-tile); border: 1px solid var(--p-line); }
+.last-ride { margin: 6px 0 0; font-size: 15px; line-height: 1.4; color: var(--p-ink); }
 .last-ride b { color: var(--p-ink); }
 .last-ride small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--p-mute); }
-.last-ride.v-licht { border-color: var(--p-ok); }
 
 .ana { margin: 10px 0 0; }
 .ana-h { margin: 0; font-weight: 600; }
@@ -726,6 +753,7 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
   main[data-tab="vandaag"] > .hero { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: 32px; margin: 0; }
   main[data-tab="vandaag"]:has(> .banner) > .hero { grid-row: 2 / span 30; }
   main[data-tab="vandaag"] > :not(.hero):not(.banner) { grid-column: 2; }
+  main[data-tab="vandaag"] > .hero + * { margin-top: 0; }
 
   main[data-tab="instellingen"] { max-width: 1120px; }
 

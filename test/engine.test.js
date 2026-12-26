@@ -1,3 +1,4 @@
+import { otherWay } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS } from '../js/workouts.js';
@@ -78,6 +79,11 @@ async function openings() {
   return res;
 }
 const splashes = await openings();
+
+// Vandaag laat de stappen pas zien als je ze opent, en wat je kunt veranderen zit achter "Vandaag anders".
+const byText = (doc, re, root = '') => [...doc().querySelectorAll(`${root} button`)].find((b) => re.test(b.textContent));
+const openSteps = (doc) => { if (!doc().querySelector('.roadbook')) byText(doc, /^Bekijk de (stappen|oefeningen|rit)$/, '.hero-acts')?.click(); };
+const openOther = (doc) => byText(doc, /^Vandaag anders$/, '.hero-acts')?.click();
 
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
 async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, act }) {
@@ -205,9 +211,9 @@ const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compl
 const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
 // Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt. Halve uurtjes, dus geen zware dag: dan staat er elke dag kracht, op welke dag je ook test.
 const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6], avail: { free: Array(7).fill(30), kids: Array(7).fill(30) } }, notes: [], act: async ({ doc, w }) => {
-  const box = () => doc().querySelector('.tick'); const wait = () => new Promise((r) => { setTimeout(r, 60); });
+  openSteps(doc); const box = () => doc().querySelector('.tick'); const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const press = async () => { box().querySelector('button').click(); await wait(); };
-  const chips = () => [...doc().querySelectorAll('.k-gym .chip, .k-mat .chip')].map((x) => x.textContent).join();
+  const chips = () => [...doc().querySelectorAll('.lens .chip')].map((x) => x.textContent).join();
   const r = { gym: w.kbm.dayPlan(localToday())?.sessions.some((x) => x.slot === 'gym'), start: box()?.textContent || '' };
   if (!box()) return r;
   await press(); r.done = chips(); r.saved = JSON.stringify(JSON.parse(localStorage.getItem('kbm.v1')).ticked); r.own = box().textContent;
@@ -265,6 +271,7 @@ const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', mids
   const box = (r) => { const n = (k) => Number(r.getAttribute(k)); return { x: n('x'), y: n('y'), w: n('width'), h: n('height') }; };
   const b = [...doc().querySelectorAll('.mtn-sign rect')].map(box); let overlap = 0;
   b.forEach((p, i) => b.slice(i + 1).forEach((q) => { if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) overlap++; }));
+  doc().querySelector('.hero-count').click(); // je doelen staan achter het aftellen
   return { names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ').replace(/\u2060/g, '')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
 } });
 const hero2 = await heroOf([{ name: 'Amstel Gold Race toerversie', date: '2091-04-17', km: 240 }, { name: 'Eiberrun', date: '2091-06-06', km: 21.1, sport: 'Run' }]);
@@ -465,7 +472,7 @@ const rouvyRun = async (trainerApp, answer, more = {}) => {
       const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
       const btn = (l) => [...doc().querySelectorAll('button')].find((b) => b.textContent === l);
       const ride = () => w.kbm.state.overrides[now]?.ride;
-      const r = { asked, btn: !!btn('Ruil voor ROUVY') };
+      openOther(doc); const r = { asked, btn: !!btn('Ruil voor ROUVY') };
       if (!r.btn) return r;
       btn('Ruil voor ROUVY').click(); for (let i = 0; i < 60 && /ophalen…/.test(doc().querySelector('dialog.sheet').textContent); i++) await wait(50);
       r.sheet = doc().querySelector('dialog.sheet').textContent; r.picks = [...doc().querySelectorAll('.rpick b')].map((x) => x.textContent); r.off = btn('Ruil').disabled;
@@ -473,11 +480,10 @@ const rouvyRun = async (trainerApp, answer, more = {}) => {
       const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
       btn('Ruil').click(); for (let i = 0; i < 100 && !sent(); i++) await wait(50);
       r.spec = ride(); r.text = doc().querySelector('#main').textContent; r.link = doc().querySelector('a[href*="riders.rouvy"]')?.href;
-      r.buttons = [...doc().querySelectorAll('#main button')].map((b) => b.textContent);
-      const act = doc().querySelector('.acts'); r.under = !!act && !doc().querySelector('.run-swap');
+      openOther(doc); r.buttons = [...doc().querySelectorAll('.other-sheet button')].map((b) => b.textContent); r.under = !!doc().querySelector('.other-sheet .stack'); doc().querySelector('.other-sheet')?.close();
       doc().querySelector('#nav [data-tab=week]').click(); await wait(200);
       const open = async (fn) => { w.kbm.state.overrides[now] = { ride: { fn, min: 50, lvl: 1, phase: 'basis', indoor: true } }; w.kbm.render?.(); doc().querySelector('#nav [data-tab=vandaag]').click(); await wait(200);
-        const a = doc().querySelector('.sess.big .acts'); const tb = doc().querySelector('.sess.big .sched'); return { before: !!(a && tb && a.compareDocumentPosition(tb) & 4), text: a?.textContent || '' }; };
+        for (const d of doc().querySelectorAll('dialog')) d.remove(); openOther(doc); const a = doc().querySelector('.other-sheet'); const text = a?.textContent || ''; a?.remove(); return { before: !!a, text }; };
       r.mix = await open('mix'); r.z2 = await open('z2');
       r.event = sent(); r.calls = calls.map(([m, id, b]) => `${m} ${id} ${b?.external_id || ''}`);
       return r;
@@ -490,7 +496,7 @@ const watchRun = await (async () => {
     act: async ({ doc, w, calls }) => {
       const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }); const btn = (l) => [...doc().querySelectorAll('button')].find((b) => b.textContent === l);
       const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2]?.description || '';
-      const r = { text: doc().querySelector('#main').textContent, btn: !!btn('Stuur een eenvoudige versie') }; if (!r.btn) return r;
+      openSteps(doc); const r = { text: doc().querySelector('#main').textContent, btn: !!btn('Stuur een eenvoudige versie') }; if (!r.btn) return r;
       await w.kbm.syncRange(now, 1); r.full = sent();
       w.kbm.state.settings.autoSync = false; btn('Stuur een eenvoudige versie').click(); await wait(100); r.on = w.kbm.state.settings.runSimple; r.back = !!btn('Toch alle stapjes');
       await w.kbm.syncRange(now, 1); r.simple = sent();
@@ -656,7 +662,7 @@ t('Aanloop past bij je dagen, en vraagt hooguit twee dagen extra', () => {
   eq(fns(four, 0), '- mix - prik - ramptry long'); eq(fns(four, 1), '- z2 - openers - ramptest long'); eq(leadExtra(four), null);
   const three = mk([0, 60, 0, 60, 0, 0, 150]);
   eq(fns(three, 0), '- mix - ramptry - - long'); eq(fns(three, 1), '- openers - ramptest - - long'); eq(leadExtra(three), null);
-  ok(generateWeek(season(three)[0], three, 1).days[1].sessions.find((x) => x.slot === 'ride').spec.both, 'samen in Ã©Ã©n rit');
+  ok(generateWeek(season(three)[0], three, 1).days[1].sessions.find((x) => x.slot === 'ride').spec.both, 'samen in één rit');
   // Alle combinaties van dagen: nooit meer dan twee, alleen als het iets oplevert, en daarna is er niets meer te vragen of zijn de twee op.
   let asked = 0; const bare = [];
   for (let m = 1; m < 128; m++) {
@@ -808,6 +814,16 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
   eq(a.ride.fn, 'recovery');
 });
 
+t('aanpassen: bij rood kun je overslaan of kort en rustig', () => {
+  const pain = assess({ rug: 7 }); const p = adapt(qDay, pain, 7); const o = otherWay(qDay, pain, p, 7);
+  eq([o.ride.fn, o.ride.min, o.ride.indoor, o.gym.fn].join(), 'recovery,30,true,mat'); ok(make(o.ride).minutes <= 30, 'te lang');
+  eq(adapt({ ...qDay, sessions: [{ slot: 'ride', spec: o.ride }] }, pain, 7), null, 'gekozen blijft staan');
+  const tired = assess({ tsb: -35 }); const q = adapt(qDay, tired, 2); eq(otherWay(qDay, tired, q, 2).ride, null, 'andersom: overslaan');
+  eq(adapt({ ...qDay, sessions: [{ slot: 'ride', spec: q.ride }] }, tired, 2), null, 'niet nog een keer');
+  const run = { date: qDay.date, sessions: [{ slot: 'ride', spec: { fn: 'runlong', min: 80, phase: 'basis' } }] };
+  eq(otherWay(run, tired, adapt(run, tired, 2), 2).ride.fn, 'run'); eq(otherWay(run, pain, adapt(run, pain, 7), 7).ride.fn, 'recovery', 'pijn: niet lopen');
+  const stop = { level: 'stop', title: 'Stop', reasons: [] }; eq(otherWay(qDay, stop, adapt(qDay, stop, 2), 2), null, 'stop is stop');
+});
 t('aanpassen: groen verandert niets, stop schrapt alles', () => {
   eq(adapt(qDay, assess({ rug: 1 }), 1), null);
   const a = adapt(qDay, { level: 'stop', title: 'Stop', reasons: [] }, 2);
@@ -1153,6 +1169,14 @@ t('ROUVY: een geruilde rit telt mee, en wordt weer een gewone rit zodra je hem v
     ok(make({ ...spec, ext: { ...spec.ext, tss: undefined } }).load > 10, 'geschatte belasting'); ok(!/^-/m.test(x.text), 'geen blokken');
     for (const c of [{ min: 45 }, { lvl: 2 }, { indoor: false }, { fn: fn === 'z2' ? 'tempo' : 'z2' }]) ok(!isSwapped({ ...spec, ...c }) && make({ ...spec, ...c }).blocks, JSON.stringify(c));
   }
+});
+// Het vak van deze week klapt open tot je training; zonder zoom blijft de berg zoals hij was.
+t('berg: het vak van deze week klapt open', () => {
+  const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', eventDate: '2027-09-05' }; const plan = season(s).map((w) => ({ ...w, min: 300 }));
+  const at = (t, zoom) => drawMountain({ t, plan, s, zoom }); const q = (m, c) => m.svg.querySelectorAll(c).length;
+  for (const d of ['2026-12-28', '2027-03-28', '2027-09-05']) { const m = at(d, true); ok(m.zoomed, d); eq([q(m, '.mtn-now'), q(m, '.mtn-lens')].join(), '1,1', d); }
+  const before = at('2026-12-20', true); ok(!before.zoomed && !q(before, '.mtn-lens'), 'voor de start');
+  const flat = at('2027-03-28', false); eq(flat.svg.getAttribute('viewBox'), '0 0 360 194'); eq(q(flat, '.mtn-now'), 0);
 });
 t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');

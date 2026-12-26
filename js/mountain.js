@@ -62,8 +62,9 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 // link van, en die is in een tekening onzichtbaar: dan blijft er een leeg bordje over. Onzichtbare tekens
 // rond de cijfers voorkomen dat. De meta-regels in index.html vragen het de browser ook.
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
-// maps: doelen met een tochtkaart.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null }) {
+// maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
+// staat daar je training onder.
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
@@ -151,6 +152,18 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     }
     svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.4 }));
   }
+  // Het vak van deze week: een rand eromheen, en twee lijnen naar de hoeken eronder.
+  const now = zoom ? segs.find(({ w }) => w.start <= t && t < addDays(w.start, 7)) : null;
+  if (now) {
+    const a = X(now.a).toFixed(1); const b = X(now.b).toFixed(1); const end = base + 44; const neck = base + 21;
+    svg.prepend(svgEl('path', { class: 'mtn-lens', d: `M${a} ${base + 4}V${neck}L0 ${end}H${W}L${b} ${neck}V${base + 4}Z` }),
+      svgEl('path', { class: 'mtn-lens-l', d: `M${a} ${base + 4}V${neck}L0 ${end}M${b} ${base + 4}V${neck}L${W} ${end}` }));
+    svg.append(svgEl('path', { class: 'mtn-now', d: `M${a} ${base}V${Y(now.a)}L${b} ${Y(now.b)}V${base}Z` }));
+  }
+  if (zoom) { // geen lege ruimte boven de bordjes en de finish
+    const up = Math.max(0, Math.min(fy - 9, ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
+    svg.setAttribute('viewBox', `0 ${up} ${W} ${(now ? base + 44 : H) - up}`);
+  }
   const at = (f) => `translate(${X(f).toFixed(1)} ${Y(f).toFixed(1)})`;
   svg.append(
     svgEl('text', { class: 'mtn-label', x: sx - 14, y: fy, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
@@ -169,5 +182,5 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Van een plek op het scherm naar een punt op de route.
   const fracAt = (clientX) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, ((clientX - r.left) / r.width * W - L) / (W - L - R))); };
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
-  return { svg, alt, frac: fNow, place, fracAt, hours: !!svg.querySelector('.mtn-hrs') };
+  return { svg, alt, frac: fNow, place, fracAt, zoomed: !!now, hours: !!svg.querySelector('.mtn-hrs') };
 }
