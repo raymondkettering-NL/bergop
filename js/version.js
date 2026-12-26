@@ -27,8 +27,8 @@ export const VERSION_NOTE = {
 // Wat er nieuw is: één keer na een grote verandering, in hooguit drie punten. Kleine verbeteringen komen er stil in.
 // NEWS ga je alleen ophogen (naar VERSION) als je de punten hieronder vernieuwt.
 export const NEWS = 101;
-// other = je traint met een andere app; linked = er zijn metingen; rouvy = je kunt ritten ruilen.
-export function newsPoints({ other = false, linked = true, rouvy = false } = {}) {
+// other = je traint met een andere app; linked = er zijn metingen; rouvy = je kunt ritten ruilen; run = je doel is een loop.
+export function newsPoints({ other = false, linked = true, rouvy = false, run = false } = {}) {
   const words = linked ? 'Slaap, herstel en vorm in één woord' : null;
   if (other) {
     return [
@@ -36,10 +36,12 @@ export function newsPoints({ other = false, linked = true, rouvy = false } = {})
       ['Je doelen bij elkaar', 'Tik op het aantal dagen bovenaan.'],
     ].filter(Boolean);
   }
+  // Alles wat achter "Vandaag anders" kan staan (changes in app.js); welke knoppen je ziet, hangt van je training af.
+  const all = ['korter of langer', ...(run ? ['fietsen in plaats van lopen'] : ['rustig of juist HIIT', 'hardlopen']), rouvy && 'ruilen voor een ROUVY-rit', 'een drukke dag of een blessure'].filter(Boolean);
   return [
     ['Je training zit in de berg', 'Het vak van deze week klapt open tot je training van vandaag.'],
     [words || 'Advies als het even niet lukt', 'Sliep je slecht of heb je een blessure, dan geeft de coach advies. Jij kiest: je plan houden, het rustiger doen of overslaan.'],
-    ['Iets anders vandaag?', `Korter, rustiger of druk vind je achter "Vandaag anders".${rouvy ? ' Ook ruilen voor een ROUVY-rit doe je daar.' : ''}`],
+    ['Iets anders vandaag?', `Tik op "Vandaag anders" en kies: ${all.join(', ')}. Je ziet wat bij je training past.`],
   ];
 }
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

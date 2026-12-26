@@ -1704,7 +1704,7 @@ function signature() {
 const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
 function newsSheet() {
-  const points = newsPoints({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy() });
+  const points = newsPoints({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal() });
   const d = h('dialog', { class: 'sheet news-sheet', 'aria-labelledby': 'news-t' },
     h('h2', { id: 'news-t', tabindex: '-1' }, 'Nieuw in Bergop'),
     h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text)))),
