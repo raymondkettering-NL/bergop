@@ -405,6 +405,22 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .mtn-label.km { fill: var(--p-accent); font-size: 12.5px; }
 .hero-alt { margin: 6px 0 0; font-size: 13px; color: var(--p-mute); }
 .hero-alt b { font: 700 15px var(--num); color: var(--p-accent); }
+/* Feestdagen: alleen de bovenkant, een paar dagen per jaar (js/feest.js). */
+.feest-art { position: absolute; top: 6px; right: 6px; width: 170px; height: 74px; pointer-events: none; }
+.hero > :not(.feest-art) { position: relative; }
+.feest-groet { margin: 8px 0 0; font: 700 17px/1.3 var(--text); color: var(--p-accent); }
+.hero.feest-kerst { --p-paper: #fcf6f3; --p-accent: #a3261c; --p-line: #ead9d3; --p-tile: #f6eae5; }
+.hero.feest-pasen { --p-paper: #fdf8e2; --p-accent: #7a5a00; --p-line: #e9dfb8; --p-tile: #f8efcb; }
+.hero.feest-nieuw, .hero.feest-nieuw .hero-mtn { --p-paper: #14203a; --p-ink: #f5efdf; --p-mute: #b4bccd; --p-accent: #f0c75e; --p-ok: #7fd08a; --p-line: #33415f; --p-tile: #1e2c4a; }
+.hero.feest-nieuw .brand-b { fill: #f3c31b; }
+.fst-burst { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke: #f0c75e; } .fst-burst.b { stroke: #e9e4d4; }
+.fst-flake { fill: none; stroke: #b9c7cf; stroke-width: 1.3; stroke-linecap: round; }
+.fst-snow { fill: #fff; stroke: #b9c7cf; stroke-width: .5; stroke-linejoin: round; }
+.fst-egg path { fill: #8fc6d8; stroke: #1c1c1c; stroke-width: .8; } .fst-egg.e1 path { fill: #f0a7a0; } .fst-egg.e2 path { fill: #b9a5dc; } .fst-egg .fst-band { fill: none; stroke: #fff; stroke-width: 1.3; }
+@media (prefers-color-scheme: dark) {
+  .hero.feest-kerst { --p-paper: #2a1a18; --p-accent: #f2978a; --p-line: #4a322e; --p-tile: #35221f; }
+  .hero.feest-pasen { --p-paper: #28240f; --p-accent: #f3c31b; --p-line: #474021; --p-tile: #332e16; }
+}
 .coach { margin: 14px 0 16px; font: 600 21px/1.3 var(--text); color: var(--p-ink); }
 .goals { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--p-line); }
 .goal { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--p-line); font-size: 13px; color: var(--p-mute); white-space: nowrap; }

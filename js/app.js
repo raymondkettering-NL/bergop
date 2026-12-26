@@ -20,6 +20,7 @@ import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js'
 import { wordmark } from './brand.js';
 import { installBar } from './install.js';
 import { goalInfo, drawMountain } from './mountain.js';
+import { feestOn, corner } from './feest.js';
 
 // ================================================================ opslag
 
@@ -1874,7 +1875,8 @@ function meter({ label, key, value, sub, now, prev, lo, hi, low = null, high = n
 const mainGoal = () => goalInfo(state.settings);
 // Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
 const rideMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.slot === 'ride' && x.kind !== 'event' ? x.minutes || 0 : 0), 0);
-const mountain = (t, plan) => drawMountain({ t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: rideMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort });
+const mountain = (t, plan) => drawMountain({ t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: rideMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
+const feest = (t) => (state.settings.feest === false ? null : feestOn(t));
 
 // Hoogtemeters uit je ritten.
 function climbed(from, to) {
@@ -2083,12 +2085,15 @@ function hero(t, ctx) {
     if (ago < 1600) { el.setAttribute('pathLength', '1'); el.classList.add('draw'); el.style.animationDelay = `-${ago}ms`; }
   }
 
-  return h('header', { class: 'hero' },
+  const fst = feest(t);
+  return h('header', { class: `hero${fst ? ` feest-${fst.kind}` : ''}` },
+    fst ? corner(fst.kind) : null,
     h('p', { class: 'hero-brand' }, wordmark()),
     h('div', { class: 'hero-top' },
       h('h1', { class: 'hero-date' }, greeting(clockHour(), callName())),
       h('p', { class: 'hero-where' }, cap(`${dayLong(t)} ${dateNice(t)}`))),
     where ? h('p', { class: 'hero-where' }, where) : null,
+    fst ? h('p', { class: 'feest-groet' }, fst.groet) : null,
     h('div', { class: 'hero-count' },
       toEvent >= 0
         ? [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
@@ -4348,6 +4353,11 @@ const weekSum = () => {
   const total = (type) => fmtHours(s.avail[type].reduce((a, b) => a + (Number(b) || 0), 0));
   return s.kidsMode === 'always' ? `${total('kids')} per week` : `Vrije week ${total('free')}, drukke week ${total('kids')}`;
 };
+function partFeest() {
+  const s = state.settings;
+  return [h('p', {}, 'Met kerst, oud en nieuw en Pasen krijgt de bovenkant van Vandaag een feestelijke tint en een groet. Je training verandert er niet door.'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.feest !== false, onchange: (e) => { s.feest = e.target.checked; settingsChanged(); } }), ' Kleur mee met feestdagen')];
+}
 const SET_PAGES = {
   planner: { title: 'Wie maakt je trainingen', body: partPlanner, sum: () => (otherPlan() ? cap(planApp()) : 'Bergop') },
   goal: { title: 'Doel', info: 'goal', body: partGoal,
@@ -4362,6 +4372,7 @@ const SET_PAGES = {
     sum: () => (state.demo ? 'Demo staat aan' : hasLink() ? `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}` : state.keyGone ? 'Log opnieuw in' : 'Nog niet gekoppeld') },
   body: { title: 'FTP en gewicht', info: 'ftp', body: partBody, sum: () => (ftp() ? `FTP ${ftp()} W` : 'FTP nog niet bekend') },
   name: { title: 'Hoe de coach je noemt', body: partName, sum: () => callName() || 'Nog geen naam' },
+  feest: { title: 'Feestdagen', body: partFeest, sum: () => (state.settings.feest === false ? 'Uit' : 'Bergop kleurt mee') },
   widget: { title: 'Widget op je telefoon', info: 'widget', body: partWidget, sum: () => 'Je training op je beginscherm' },
   rules: { title: 'Regels van de coach', body: partRules, open: true, sum: () => 'Zo past de coach je plan aan' },
   wipe: { title: 'Alles wissen', body: partWipe, sum: () => 'Opnieuw beginnen' },
@@ -4401,7 +4412,7 @@ function viewSettings() {
   return [
     setGroup('Je plan', row('planner'), row('goal'), row('mids'), otherPlan() ? null : row('week'), row('injury'), row(otherPlan() ? 'body' : 'trainer'),
       state.demo ? null : setRow('Alles stap voor stap', 'Korte stappen, met uitleg', { onclick: openWizard })),
-    setGroup('App en account', row('link'), row('name'), otherPlan() ? null : [row('widget'), row('rules')], state.demo ? null : row('wipe')),
+    setGroup('App en account', row('link'), row('name'), row('feest'), otherPlan() ? null : [row('widget'), row('rules')], state.demo ? null : row('wipe')),
     inst ? card('Op je beginscherm', inst) : null,
     state.demo ? card('Demo', sField('Doe alsof het vandaag is', h('input', { type: 'date', value: state.demoToday, onchange: (e) => { state.demoToday = e.target.value; save(); loadData(); } }))) : null,
     h('p', { class: 'muted small center' }, data.loadedAt ? `Bijgewerkt ${data.loadedAt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}` : ''),

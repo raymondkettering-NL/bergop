@@ -5,6 +5,7 @@
 import { addDays, daysBetween } from './dates.js';
 import { MAIN_KM, MAIN_HM, isRunGoal, midGoals } from './engine.js';
 import { s as svgEl } from './ui.js';
+import { onMountain } from './feest.js';
 
 const kmText = (km) => Number(km).toLocaleString('nl-NL');
 
@@ -62,7 +63,7 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 // rond de cijfers voorkomen dat. De meta-regels in index.html vragen het de browser ook.
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
@@ -116,6 +117,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     from = next; dark = !dark;
   }
   svg.append(svgEl('path', { class: 'mtn-ahead', d: line(corners) }), svgEl('path', { class: 'mtn-done', d: upTo(fNow) }));
+  if (feest) svg.append(...onMountain(feest, { X, Y, busy: [fNow, ...mids.map((m) => fx(m.date))] }));
 
   // Start en finish: een zwart rondje op een paal.
   const post = (x, y) => svgEl('line', { class: 'mtn-post', x1: x, x2: x, y1: y, y2: base });

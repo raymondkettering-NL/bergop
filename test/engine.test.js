@@ -5,7 +5,8 @@ import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
-import { noAddress } from '../js/mountain.js';
+import { noAddress, drawMountain } from '../js/mountain.js';
+import { easter, feestOn } from '../js/feest.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus, scoreWord, sleptWell } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
@@ -584,6 +585,15 @@ t('Aanloop naar de FTP-test: eerst een oefenrit, en een korte rit vlak voor de t
   const top = Math.max(...make({ fn: 'ramptry' }).blocks.flatMap((b) => b.steps.map((x) => x.p || x.to))); ok(top < 100, `${top}%`);
   ok(!make({ fn: 'ramptry' }).hard && !hardFn('ramptry')); ok(/30s 95%/.test(make({ fn: 'ramptest' }).text));
   ok(make({ fn: 'ramptry' }).minutes <= 45, 'past op een korte dag');
+});
+
+t('Feestdagen: op de goede dagen, en de berg blijft verder hetzelfde', () => {
+  for (const d of ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2028-04-16', '2029-04-01', '2030-04-21', '2038-04-25']) eq(easter(Number(d.slice(0, 4))), d);
+  const on = (y) => { const list = []; for (let d = `${y}-01-01`; d < `${y + 1}-01-01`; d = addDays(d, 1)) { const f = feestOn(d); if (f) { ok(f.groet, d); list.push(`${d.slice(5)} ${f.kind}`); } } return list.join(', '); };
+  eq(on(2027), '01-01 nieuw, 03-26 pasen, 03-27 pasen, 03-28 pasen, 03-29 pasen, 12-24 kerst, 12-25 kerst, 12-26 kerst, 12-31 nieuw');
+  const s = { ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', planStart: '2026-12-28' }; const plan = season(s);
+  const parts = (feest) => { const { svg } = drawMountain({ t: '2027-03-28', plan, s, feest }); const extra = svg.querySelectorAll('.fst-snow, .fst-egg').length; svg.querySelectorAll('.fst-snow, .fst-egg').forEach((x) => x.remove()); return [extra, svg.outerHTML]; };
+  const plain = parts(null); eq(plain[0], 0); for (const k of ['kerst', 'pasen', 'nieuw']) eq(parts(k)[1], plain[1], k); ok(parts('kerst')[0] === 1 && parts('pasen')[0] >= 4 && parts('nieuw')[0] === 0);
 });
 
 t('Aanloop past bij je dagen, en vraagt hooguit twee dagen extra', () => {
@@ -1635,7 +1645,7 @@ t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.today.includes('Je training staat in JOIN'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
   ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Niveau/.test(otherRes.week), otherRes.week);
   ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
-  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,name,wipe');
+  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,name,feest,wipe');
 });
 t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Tussendoelen|Blessure|FTP en gewicht|Je dashboard staat klaar');
@@ -1644,7 +1654,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Je week|Tussendoelen|Blessure|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 11); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 12); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
