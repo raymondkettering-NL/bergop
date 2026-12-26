@@ -420,7 +420,7 @@ async function lookFurther() {
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
 const lthr = () => lthrFromAthlete(data.athlete);
 // Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
-const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug' });
+const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug', soft: ['rug', 'knie'].includes(inj()) });
 
 // Het gewicht waarmee de app rekent (zie pickWeight in dayplan.js).
 const pickedWeight = () => pickWeight({
@@ -663,8 +663,8 @@ function detectedHead() {
 const headUnit = () => { const h0 = state.settings.headUnit; return h0 && h0 !== 'auto' ? h0 : detectedHead(); };
 const headName = () => HEADS.find(([k]) => k === headUnit())?.[1] || 'fietscomputer';
 
-// MyWhoosh en Wahoo nemen oplopende blokken (ramps) niet goed over. Daarom maken we
-// er voor MyWhoosh (binnen) en voor een Wahoo (altijd) drie trapjes van.
+// MyWhoosh, Rouvy en Wahoo nemen oplopende blokken (ramps) niet goed over. Daarom maken we
+// er voor MyWhoosh en Rouvy (binnen) en voor een Wahoo (altijd) drie trapjes van.
 function stepRamps(text) {
   return text.replace(/^- (\d+)m ramp (\d+)-(\d+)%$/gm, (_, m, a, b) => {
     const secs = Math.round((Number(m) * 60) / 3);
@@ -833,7 +833,7 @@ function eventBody(date, sess) {
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
     name: sess.name,
-    description: `${(state.settings.trainerApp === 'mywhoosh' && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}`,
+    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
   };
@@ -1272,7 +1272,8 @@ const showName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/,
 const withMin = (x) => `${showName(x.name)}, ${fmtHours(x.minutes)}`;
 
 function minutesLabel(m) {
-  return m < 1 ? `${Math.round(m * 60)} s` : `${num(m, m % 1 ? 1 : 0)} min`;
+  const s = Math.round(m * 60);
+  return s < 60 ? `${s} s` : s % 30 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${num(m, m % 1 ? 1 : 0)} min`;
 }
 
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
@@ -1294,7 +1295,7 @@ function workoutDetail(sess) {
       const [lo, hi] = hrBand(mid);
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
         h('td', { class: 'sw' }, h('span', { class: `swatch z${z.id}`, title: z.name })),
-        h('td', { class: 'num' }, minutesLabel(st.m)),
+        h('td', { class: 'num' }, minutesLabel(st.m), st.c ? h('small', { class: 'cad' }, `${st.c} rpm`) : null),
         hr ? h('td', { class: 'num' }, `${lo} tot ${hi}%`)
           : h('td', { class: 'num' }, st.from != null ? `${st.from} tot ${st.to}%` : `${st.p}%`),
         hr ? h('td', { class: 'num w' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '')

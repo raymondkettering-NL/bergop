@@ -830,6 +830,38 @@ t('HIIT: elke variant en elk niveau duurt 25 tot 45 minuten', () => {
   }
 });
 
+const varied = { ...S, eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, planStart: '2026-12-28', mids: [{ name: 'Heuvels', date: '2027-04-17', km: 240, hm: 2600 }] };
+const variedWeeks = season(varied).map((w) => ({ w, rides: generateWeek(w, varied, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') }));
+t('Vormen: even lang en even zwaar als het vlakke blok, zonder kapotte stappen', () => {
+  setRideContext({ outdoorPower: true });
+  const sets = { z2: ['golf', 'snel', 'trap', 'zon', 'peper'], tempo: ['op', 'prik'], sweetspot: ['op', 'prik', 'kracht'], threshold: ['op'], climb: ['op', 'kracht'], long: ['snel'] };
+  for (const [fn, forms] of Object.entries(sets)) for (const form of forms) for (const min of [30, 45, 60, 75, 95, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
+    const a = make({ fn, min, lvl, indoor: true, phase: 'opbouw', land: 'berg' }); const b = make({ fn, form, min, lvl, indoor: true, phase: 'opbouw', land: 'berg' });
+    eq(b.minutes, a.minutes, `${fn} ${form} ${min}`); ok(Math.abs(b.load - a.load) <= Math.max(2, a.load * 0.05), `${fn} ${form} ${min}: ${b.load} tegen ${a.load}`);
+    ok(b.blocks.every((x) => x.steps.every((s) => s.m > 0 && (s.p > 0 || s.from > 0))) && !/undefined|NaN/.test(b.text), b.text);
+    if (fn === 'z2') ok(!b.hard && b.blocks.every((x) => x.steps.every((s) => (s.p || s.to) <= 76)), `${form} blijft rustig`);
+  }
+  setRideContext({ outdoorPower: false });
+  ok(/^Z2 duur/.test(make({ fn: 'z2', form: 'golf', min: 60 }).name), 'buiten op hartslag geen golven');
+  for (const part of [1, 2, 3]) for (const min of [45, 60, 90]) { const x = make({ fn: 'threshold', form: 'heuvel', part, min, indoor: true }); ok(Math.abs(x.minutes - min) <= 1, `${part} ${min}: ${x.minutes}`); ok(x.name.startsWith(`Heuvelronde deel ${part}`)); }
+});
+t('Cadans: één vast getal per stap, ook in woorden, en niet zwaar trappen met een knie of rug', () => {
+  const x = make({ fn: 'climb', form: 'kracht', land: 'berg', min: 75, lvl: 2, indoor: true });
+  ok(/^- \d+m 87% 65rpm$/m.test(x.text), x.text); ok(!/\d-\d+rpm/.test(x.text), 'geen bandbreedte'); ok(/Cadans als richtlijn\. Klimblok: rond 65 en 85/.test(x.text), x.text);
+  ok(/LTHR 80rpm$/m.test(make({ fn: 'climb', min: 75, lvl: 1 }).text), 'ook op hartslag');
+  setRideContext({ soft: true }); const y = make({ fn: 'climb', form: 'kracht', land: 'berg', min: 75, lvl: 2, indoor: true }); setRideContext({ soft: false });
+  ok(!/ (5|6|7)\drpm/.test(y.text) && !/zwaar/.test(y.name), y.text);
+  for (const { rides } of variedWeeks) ok(rides.filter((r) => r.spec.form === 'kracht').length <= 1, 'zwaar trappen hooguit één keer per week');
+});
+t('Afwisseling: de Heuvelronde groeit naar de tocht, en rustige ritten zijn niet steeds hetzelfde', () => {
+  eq(variedWeeks.filter(({ w }) => w.hill).map(({ w }) => w.hill).join(), '1,2,3');
+  eq(variedWeeks.flatMap(({ rides }) => rides).filter((x) => x.spec.form === 'heuvel').map((x) => x.spec.part).join(), '1,2,3');
+  ok(variedWeeks.filter(({ w }) => w.hill).every(({ w }) => w.toMid >= 2 && !w.recovery), 'niet in de laatste week');
+  ok(variedWeeks.some(({ rides }) => rides.some((x) => x.spec.form === 'kracht')), 'klimblokken voor de bergen');
+  for (const { w, rides } of variedWeeks) { const z = rides.filter((x) => x.spec.fn === 'z2').map((x) => x.spec.form || ''); ok(z.every((f, i) => !i || f !== z[i - 1]), `week ${w.number}: ${z}`); }
+  ok(new Set(variedWeeks.flatMap(({ rides }) => rides).filter((x) => x.spec.fn === 'z2').map((x) => x.spec.form)).size >= 5);
+});
+
 t('HIIT: kidsweken hebben HIIT, en niet elke week dezelfde', () => {
   const kids = plans.filter((p) => p.week.kids && !p.week.recovery && !p.week.mid && p.week.phase === 'opbouw');
   const vs = kids.flatMap((p) => p.days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'hiit').map((x) => x.spec.v));

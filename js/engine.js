@@ -198,6 +198,16 @@ export function season(settings) {
     if (w) w.ftpTest = true;
   }
   if (!isRunGoal(settings) && settings.planStart >= TRY_FROM) firstTry(weeks);
+  // Op weg naar een heuveltocht komt de Heuvelronde terug als deel 1, 2 en 3, liefst om de week en niet in de week
+  // voor de tocht zelf.
+  for (const mi of midIdx) {
+    const can = [6, 5, 4, 3, 2].map((k) => weeks[mi - k])
+      .filter((w, i) => w && w.toMid === 6 - i && !w.recovery && !w.ftpTest && !w.ftpTry && w.idx > 1 && ['basis', 'opbouw'].includes(w.phase));
+    const pick = new Set();
+    for (const w of [...can].reverse()) if (pick.size < 3 && !pick.has(weeks[w.idx + 1])) pick.add(w);
+    for (const w of can) if (pick.size < 3) pick.add(w); // te weinig weken ertussen: dan ook twee weken achter elkaar
+    can.filter((w) => pick.has(w)).forEach((w, i) => { w.hill = i + 1; });
+  }
   extraTests(weeks);
   if (!isRunGoal(settings)) pickDress(weeks.slice(0, n));
   if (isKitz(settings)) pickHornWeeks(weeks.slice(0, n));
@@ -518,9 +528,9 @@ function longTarget(week, settings) {
 
 // Welke HIIT past bij welke fase. De app wisselt per week, zodat het niet steeds hetzelfde is.
 export const HIIT_BY_PHASE = {
-  basis: ['4020', '3030', 'tabata'],
-  opbouw: ['3030', 'overunder', 'vo2short', 'pyramid', '4020'],
-  specifiek: ['overunder', 'pyramid', '3030', 'vo2short'],
+  basis: ['4020', 'raket', '3030', 'pingpong', 'tabata'],
+  opbouw: ['3030', 'overunder', 'raket', 'vo2short', 'pingpong', 'pyramid', 'dubbel', '4020'],
+  specifiek: ['overunder', 'pyramid', 'prikken', '3030', 'dubbel', 'vo2short', 'raket'],
   taper: ['3030'],
 };
 export const hiitFor = (week, k = 0) => {
@@ -545,11 +555,12 @@ export function hardFns(week, land) {
 }
 
 // Op weg naar een tussentocht lijkt de zware training op die tocht: even vaak als anders, met een andere inhoud.
-const HILL_HIIT = ['pyramid', 'vo2short', 'overunder'];
+const HILL_HIIT = ['pyramid', 'dubbel', 'prikken', 'vo2short', 'overunder'];
 function midFns(week, land) {
-  const h = week.hardIdx; const hills = { fn: 'hiit', v: HILL_HIIT[week.number % 3] };
+  const h = week.hardIdx; const hills = { fn: 'hiit', v: HILL_HIIT[week.number % HILL_HIIT.length] };
   const block = { fn: 'climb', land };
   const one = week.phase === 'basis';
+  if (land === 'heuvel' && week.hill) { const ronde = { fn: 'threshold', form: 'heuvel', part: week.hill }; return one ? [ronde] : [ronde, hills]; }
   if (land === 'heuvel') return one ? [h % 3 === 2 ? 'sweetspot' : hills] : [hills, h % 2 ? 'threshold' : 'sweetspot'];
   const other = h % 2 ? hiitFor(week) : land === 'berg' ? 'threshold' : 'sweetspot';
   return one ? [h % 3 === 2 ? hiitFor(week) : block] : [block, other];
@@ -578,6 +589,34 @@ function qualityFns(week, settings) {
     case 'specifiek': return [{ fn: 'climb', ...(land ? { land } : {}) }, h % 2 ? hiitFor(week) : 'sweetspot'];
     case 'taper': return ['sweetspot'];
     default: return [];
+  }
+}
+
+// Afwisseling: elke rustige rit een andere vorm, en ook de blokken van de zware training wisselen. De belasting blijft
+// ongeveer gelijk. Buiten zonder vermogensmeter rijd je op hartslag: dan alleen vlak of met snelle benen. In een korte
+// rit passen de meeste vormen niet.
+const EASY_TURN = ['golf', 'snel', 'trap', '', 'peper', 'zon'];
+const easyTurn = (spec, settings) => (!spec.indoor && !settings.outdoorPower ? ['snel', ''] : spec.min < 40 ? ['snel', 'zon', ''] : EASY_TURN);
+const BLOCK_TURN = {
+  tempo: ['op', '', 'prik'], sweetspot: ['', 'prik', 'op'], threshold: ['op', ''],
+  climb: ['', 'op'],
+  berg: ['kracht', 'op', 'kracht', ''], // zwaar verzet voor de bergen: hooguit één keer per week
+};
+function shapeRides(week, days, settings) {
+  let i = 0; let last = null;
+  const mountains = goalLand(settings) === 'berg' && ['opbouw', 'specifiek'].includes(week.phase);
+  const starter = rideTier(settings, week) === 'starter';
+  for (const day of days) for (const x of day.sessions) {
+    const { spec } = x; if (x.slot !== 'ride' || spec.form) continue;
+    let form = '';
+    if (spec.fn === 'z2') { const list = easyTurn(spec, settings); form = list[(week.number * 5 + i) % list.length]; if (form === last) form = list[(week.number * 5 + i + 1) % list.length]; last = form; i++; }
+    else if (spec.fn === 'long') form = week.number % 2 ? 'snel' : '';
+    else {
+      const turn = BLOCK_TURN[mountains && (spec.fn === 'climb' || (spec.fn === 'sweetspot' && week.phase === 'opbouw')) ? 'berg' : spec.fn];
+      form = turn ? turn[week.hardIdx % turn.length] : '';
+      if (form === 'kracht' && starter) form = ''; // zwaar trappen pas als je langer fietst
+    }
+    if (form) x.spec = { ...spec, form };
   }
 }
 
@@ -767,6 +806,7 @@ export function generateWeek(week, settings, level = 1) {
     if (s?.spec.fn === 'z2' && days[at].avail >= 40) s.spec = { ...s.spec, fn: 'openers', min: 40 };
   }
   withinHours(days, 'long');
+  shapeRides(week, days, settings);
   placeGym(week, days, settings, hard, add);
   return { week, days };
 }

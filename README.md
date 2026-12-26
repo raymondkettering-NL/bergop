@@ -11,6 +11,8 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Drukke weken (korter, binnen op de trainer) kun je om de week laten terugkomen of per week zelf aanwijzen. De tijd per dag stel je zelf in.
 
+**Afwisseling en cadans.** Rustige ritten hebben wisselende vormen, zware blokken ook, met ongeveer dezelfde belasting. Naar een heuveltocht toe komt de Heuvelronde terug als deel 1, 2 en 3; voor de bergen zijn er klimblokken met een zwaar verzet. Een blok kan een cadans hebben (`90rpm`), altijd als één getal en ook in woorden.
+
 **Feestdagen.** Met kerst, oud en nieuw en Pasen kleurt de bovenkant van Vandaag mee, met een groet. Uit te zetten bij Instellen.
 
 **De week.** Per week een lange rit in het weekend, één of twee kwaliteitstrainingen en rustige ritten op de overige dagen. Twee keer gym (krachtrondje en matoefeningen). In de eerste gewone week van basis, opbouw en specifiek een FTP-test (de allereerste een week later, na een aanloop op je eigen dagen: een mixrit, korte prikkels en een oefenrit met dezelfde trapjes tot 93% van je FTP; met te weinig dagen vraagt de app Ã©Ã©n keer om hooguit twee ritten van 45 minuten extra; staat er een rustige rit vlak voor een test, dan wordt die 40 minuten met korte versnellingen), en een extra als er meer dan 10 weken tussen twee tests zitten. Een test vervalt als een rit van de laatste vier weken (minstens 8 minuten voluit) je FTP al bevestigt. In de zomer groeit de lange rit in vrije weken naar 6 uur; in zo'n week blijft er maar één intervaltraining over.
