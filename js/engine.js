@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   // Tussendoelen: toertochten onderweg. De lange ritten groeien ernaartoe, de week erna is herstel.
   mids: [{ name: 'Amstel Gold Race', date: '2027-04-17', km: 150 }],
   trainerApp: 'mywhoosh', // mywhoosh | zwift | rouvy | geen
+  runSimple: false, // je horloge toont de stapjes van een loop niet goed: stuur een eenvoudige versie
   rouvyToo: false, // ROUVY als extra: alleen de ruilknop, je trainingen blijven naar trainerApp gaan
   headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
@@ -621,6 +622,25 @@ function shapeRides(week, days, settings) {
   }
 }
 
+// Afwisseling in het lopen. Alleen voor wie al gewend is aan lopen: meer tempowisselingen zijn meer klappen voor pezen
+// en kuiten. Weten we het niet, dan alleen bij een loopdoel waar je zei dat je elke week loopt (of niets zei).
+const RUN_TURN = { run: ['paal', '', 'zon'], runlong: ['', 'slot'], runtempo: ['', 'trap', 'af'], runint: ['ladder', 'kort', '', 'heuvel'] };
+export function runForm(fn, settings, week, i = 0) {
+  if (!RUN_TURN[fn] || week.recovery || ['taper', 'race'].includes(week.phase)) return '';
+  const tier = runTier(settings, week); const base = runBase(settings, week);
+  if (tier === 'starter' || (base && week.idx < base.noTest) || (!tier && !isRunGoal(settings))) return '';
+  const turn = RUN_TURN[fn];
+  return turn[(fn === 'run' ? week.number * 2 + i : fn === 'runlong' ? week.number : Math.floor(week.hardIdx / 2)) % turn.length];
+}
+function shapeRuns(week, days, settings) {
+  let i = 0;
+  for (const day of days) for (const x of day.sessions) {
+    if (x.slot !== 'ride' || !isRunFn(x.spec.fn) || x.spec.form || x.spec.walk) continue;
+    const form = runForm(x.spec.fn, settings, week, x.spec.fn === 'run' ? i++ : 0);
+    if (form) x.spec = { ...x.spec, form };
+  }
+}
+
 // De week direct na je einddoel: niet lopen en niets zwaars, hooguit een paar korte, rustige
 // ritjes vanaf woensdag. Staat er die week nog een tocht, dan is dit alles wat ervoor komt.
 function afterWeek(week, days, settings, add) {
@@ -808,6 +828,7 @@ export function generateWeek(week, settings, level = 1) {
   }
   withinHours(days, 'long');
   shapeRides(week, days, settings);
+  shapeRuns(week, days, settings);
   placeGym(week, days, settings, hard, add);
   return { week, days };
 }
@@ -1002,6 +1023,7 @@ function generateRunWeek(week, settings, level) {
   }
   easeIn(week, days, settings);
   withinHours(days, 'runlong');
+  shapeRuns(week, days, settings);
   placeGym(week, days, settings, hard, add);
   return { week, days };
 }
@@ -1120,7 +1142,7 @@ export const weekEnough = (planned, now) => (now > planned * 1.1 ? 'meer' : now 
 
 // Hardlopen in plaats van een rit: dezelfde plek in het schema, rustig, hooguit een uur.
 export const RUN_MINS = [30, 45, 60];
-export const runSpec = (spec, min) => ({ fn: 'run', min: clamp(min, 20, 60), lvl: spec.lvl, phase: spec.phase, indoor: false });
+export const runSpec = (spec, min, form = '') => ({ fn: 'run', min: clamp(min, 20, 60), lvl: spec.lvl, phase: spec.phase, indoor: false, ...(form ? { form } : {}) });
 export const suggestRunMin = (rideMin) => (rideMin > 45 ? 45 : 30);
 
 // De week van de tussentocht: vroeg in de week nog één keer kort scherp,

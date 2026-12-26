@@ -1,6 +1,6 @@
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
+import { make, HIIT, setRideContext, fmtHours, RUN_FORMS } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday } from '../js/dates.js';
@@ -483,6 +483,21 @@ const rouvyRun = async (trainerApp, answer, more = {}) => {
       return r;
     } });
 };
+// De eenvoudige horlogeversie, van de knop bij de loop tot in de kalender.
+const watchRun = await (async () => {
+  const d0 = new Date(); const pad = (n) => String(n).padStart(2, '0'); const now = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}`;
+  return inApp({ notes: [], settings: { planStart: now }, extra: { overrides: { [now]: { ride: { fn: 'run', form: 'paal', min: 45, lvl: 1, phase: 'basis', indoor: false } } } },
+    act: async ({ doc, w, calls }) => {
+      const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }); const btn = (l) => [...doc().querySelectorAll('button')].find((b) => b.textContent === l);
+      const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2]?.description || '';
+      const r = { text: doc().querySelector('#main').textContent, btn: !!btn('Stuur een eenvoudige versie') }; if (!r.btn) return r;
+      await w.kbm.syncRange(now, 1); r.full = sent();
+      w.kbm.state.settings.autoSync = false; btn('Stuur een eenvoudige versie').click(); await wait(100); r.on = w.kbm.state.settings.runSimple; r.back = !!btn('Toch alle stapjes');
+      await w.kbm.syncRange(now, 1); r.simple = sent();
+      btn('Toch alle stapjes').click(); await wait(100); r.off = w.kbm.state.settings.runSimple;
+      return r;
+    } });
+})();
 const rouvyJson = JSON.stringify({ ritten: [{ naam: 'Proefrit', soort: 'sweetspot', min: 62, tss: 58, id: 12 }, { naam: 'Te lang', soort: 'sweetspot', min: 120 }, { naam: 'Rustige rit', soort: 'rustig', min: 60 }, { naam: '<b>x</b>', soort: 'onzin', min: 60 }] });
 const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: await rouvyRun('zwift', () => new Response(rouvyJson)), too: await rouvyRun('mywhoosh', () => new Response(rouvyJson), { rouvyToo: true }), none: await rouvyRun('rouvy', () => new Response('{}', { status: 404 })) };
 // De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
@@ -1293,6 +1308,51 @@ t('fietsen bij een loopdoel: niet, op vaste dagen, of de app kiest', () => {
 const runPlans = (s2) => season(s2).map((w) => generateWeek(w, s2, 1));
 const slotRides = (p) => p.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, ...x.spec })));
 
+const RUN_SETS = { run: ['zon', 'paal'], runtempo: ['trap', 'af'], runint: ['ladder', 'kort', 'heuvel'], runlong: ['slot'] };
+t('Loopvormen: even lang en ongeveer even zwaar, met uitleg in woorden', () => {
+  for (const [fn, forms] of Object.entries(RUN_SETS)) for (const form of forms) for (const min of [30, 40, 45, 50, 60, 75, 90]) for (let lvl = 0; lvl <= 3; lvl++) {
+    const a = make({ fn, min, lvl }); const b = make({ fn, form, min, lvl }); const at = `${fn} ${form} ${min} ${lvl}`;
+    eq(b.minutes, a.minutes, at); ok(b.load <= a.load * 1.06 + 1 && b.load >= a.load * 0.8 - 1, `${at}: ${b.load} tegen ${a.load}`);
+    ok(b.blocks.every((x) => x.steps.every((s) => s.m > 0 && s.p > 0)) && !/undefined|NaN|\.\d{3}/.test(b.text + b.name + (b.simple || '')), `${at} ${b.text}`);
+    if (fn !== 'runlong' && b.name !== a.name) ok(/Zo loop je hem: /.test(b.text), b.text);
+    if (fn === 'run') ok(!b.hard && /^Hardlopen/.test(b.name), 'de widget herkent een rustige loop aan zijn naam');
+  }
+  eq(Object.keys(RUN_FORMS).sort().join(), 'paal,zon');
+  eq(make({ fn: 'runint', form: 'ladder', min: 45, lvl: 3 }).name, 'Intervallen ladder 1-2-3-3-3-3-2-1');
+  eq(make({ fn: 'runtempo', form: 'af', min: 45, lvl: 1 }).name, "Tempoloop aflopend 10-8-6");
+});
+t('Loopvormen: bij een blessure of een korte loop blijft het de gewone training', () => {
+  setRideContext({ hurt: true });
+  for (const [fn, forms] of Object.entries(RUN_SETS)) for (const form of forms) eq(make({ fn, form, min: 60, lvl: 1 }).name, make({ fn, min: 60, lvl: 1 }).name);
+  setRideContext({ hurt: false });
+  eq(make({ fn: 'run', form: 'paal', min: 25 }).name, "Hardlopen 25'");
+  ok(!/slot/.test(make({ fn: 'runlong', form: 'slot', min: 90, mp: 20 }).name), 'niet samen met wedstrijdtempo');
+});
+t('Eenvoudige horlogeversie: drie stappen, even lang, en de wissels in woorden', () => {
+  const mins = (x) => [...x.matchAll(/^- (?:(\d+)m)?(?:(\d+)s)? /gm)].reduce((n, k) => n + Number(k[1] || 0) + Number(k[2] || 0) / 60, 0);
+  for (const [fn, forms] of Object.entries({ ...RUN_SETS, runint: [...RUN_SETS.runint, ''], runstrides: [''] })) for (const form of forms) {
+    const x = make({ fn, form, min: 60, lvl: 1 }); if (fn === 'runlong') { eq(x.simple, null); continue; }
+    eq((x.simple.match(/^- /gm) || []).length, 3, `${fn} ${form}`); ok(!/^\d+x$/m.test(x.simple), 'geen herhaling'); eq(Math.round(mins(x.simple)), x.minutes, `${fn} ${form}`);
+    ok(/Zo loop je hem: /.test(x.simple) && /één blok/.test(x.simple), x.simple);
+  }
+  eq(make({ fn: 'run', min: 45 }).simple ?? null, null, 'een gewone loop heeft het niet nodig');
+});
+t('Loopvormen in het schema: wel bij een loper, niet bij een beginner, en niet twee keer achter elkaar', () => {
+  const runs = (extra) => season(runGoal(42.2, extra)).map((w) => ({ w, x: generateWeek(w, runGoal(42.2, extra), 1).days.flatMap((d) => d.sessions).filter((y) => /^run/.test(y.spec.fn)).map((y) => y.spec) }));
+  const all = runs({ runBase: 'weekly' }); const seen = new Set(all.flatMap(({ x }) => x).map((s) => s.form).filter(Boolean));
+  for (const k of ['zon', 'paal', 'slot']) ok(seen.has(k), `${k} komt voor: ${[...seen]}`);
+  ok(['trap', 'af', 'ladder', 'kort', 'heuvel'].filter((k) => seen.has(k)).length >= 2, `zware vormen: ${[...seen]}`);
+  for (const { w, x } of all) if (w.recovery || ['taper', 'race'].includes(w.phase)) ok(x.every((s) => !s.form), `week ${w.number} blijft gewoon`);
+  const easy = all.flatMap(({ x }) => x).filter((s) => s.fn === 'run').map((s) => s.form || ''); ok(easy.every((s, i) => !i || !s || s !== easy[i - 1]), easy.join());
+  ok(runs({ runBase: 'new' }).filter(({ w }) => w.idx < 8).every(({ x }) => x.every((s) => !s.form)), 'eerst wennen');
+  const bike = { ...varied, runOn: true, runDays: [2], runMin: 40 };
+  ok(season(bike).every((w) => generateWeek(w, bike, 1).days.every((d) => d.sessions.every((s) => s.spec.fn !== 'run' || !s.spec.form))), 'een fietser van wie we niet weten of die loopt, loopt gewoon rustig');
+});
+
+t('Eenvoudige horlogeversie: één tik, en weer terug', () => {
+  const x = watchRun; ok(x.btn, x.text); ok(/^8x$/m.test(x.full) && /20s/.test(x.full), x.full); eq(x.on, true); ok(x.back);
+  ok(!/^8x$/m.test(x.simple) && (x.simple.match(/^- /gm) || []).length === 3 && /8 keer/.test(x.simple), x.simple); eq(x.off, false);
+});
 t('Marathon: lopen eerst, fietsen tweede', () => {
   for (const km of [42.2, 21.1, 10]) for (const kidsMode of ['never', 'always']) {
     for (const p of runPlans(runGoal(km, { kidsMode }))) {

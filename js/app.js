@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -421,7 +421,7 @@ async function lookFurther() {
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
 const lthr = () => lthrFromAthlete(data.athlete);
 // Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
-const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug', soft: ['rug', 'knie'].includes(inj()) });
+const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug', soft: ['rug', 'knie'].includes(inj()), hurt: !!inj() });
 
 // Het gewicht waarmee de app rekent (zie pickWeight in dayplan.js).
 const pickedWeight = () => pickWeight({
@@ -830,12 +830,13 @@ const isMine = (e) => {
 function eventBody(date, sess) {
   const why = sess.changed ? state.overrides[date]?.why : sess.adj ? `Op basis van je laatste activiteiten iets ${sess.adj}.` : '';
   const st = sess.changed ? ' #kbm-st:aangepast' : sess.adj ? ` #kbm-st:${sess.adj}` : '';
+  const plain = state.settings.runSimple && sess.simple ? sess.simple : sess.text;
   return {
     category: 'WORKOUT',
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
     name: sess.name,
-    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(sess.text) : sess.text}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}${sess.ext ? ` ${EXT_MARK}` : ''}`,
+    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(plain) : plain}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}${sess.ext ? ` ${EXT_MARK}` : ''}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
     // ROUVY haalt alleen trainingen op die als binnen zijn aangevinkt.
@@ -1307,7 +1308,7 @@ function workoutDetail(sess, acts = null) {
     for (const st of b.steps) {
       const mid = st.from != null ? (st.from + st.to) / 2 : st.p;
       const z = zoneOf(mid);
-      const [lo, hi] = hrBand(mid);
+      const [lo, hi] = st.hr || hrBand(mid);
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
         h('td', { class: 'sw' }, h('span', { class: `swatch z${z.id}`, title: z.name })),
         h('td', { class: 'num' }, minutesLabel(st.m), st.c ? h('small', { class: 'cad' }, `${st.c} rpm`) : null),
@@ -1330,7 +1331,15 @@ function workoutDetail(sess, acts = null) {
         hr ? h('th', { scope: 'col', class: 'num' }, `% drempel${L ? ` (${L})` : ''}`)
           : h('th', { scope: 'col', class: 'num' }, `% FTP${f ? ` (${f} W)` : ''}`),
         h('th', { scope: 'col', class: 'num w' }, hr ? 'Hartslag' : 'Vermogen'))),
-      h('tbody', {}, rows)));
+      h('tbody', {}, rows)),
+    sess.simple && hasLink() && !state.demo ? watchSteps() : null);
+}
+// Bergop hoort niet terug of je horloge de stapjes goed toont. Doet hij dat niet, dan kies je hier de eenvoudige versie.
+function watchSteps() {
+  const s = state.settings; const on = !!s.runSimple;
+  return h('p', { class: 'hint watch' }, on ? 'Je horloge krijgt je lopen nu als één blok, met de uitleg in woorden. ' : 'Toont je horloge deze stapjes niet goed? ',
+    h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.runSimple = !on; settingsChanged(); lastAutoSync = 0; autoSync(); toast(on ? 'Je lopen krijgen weer alle stapjes' : 'Je lopen gaan voortaan als één blok naar je horloge'); } },
+      on ? 'Toch alle stapjes' : 'Stuur een eenvoudige versie'));
 }
 
 function sessionRow(date, sess, { detail = false, acts = null } = {}) {
@@ -2690,7 +2699,7 @@ function runSheet(date, spec) {
   d.addEventListener('close', () => {
     d.remove();
     if (d.returnValue !== 'ja') return;
-    const neu = runSpec(spec, min);
+    const neu = runSpec(spec, min, runForm('run', state.settings, weekFor(weeks(), date), 1));
     change(date, { ride: neu }, `${old.name} wordt ${make(neu).name}, op eigen verzoek`, { noteTitle: 'Coach: hardlopen in plaats van fietsen' });
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });

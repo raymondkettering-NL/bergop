@@ -11,7 +11,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, taper en de eventweek. Elke 4e week is een herstelweek. Drukke weken (korter, binnen op de trainer) kun je om de week laten terugkomen of per week zelf aanwijzen. De tijd per dag stel je zelf in.
 
-**Afwisseling en cadans.** Rustige ritten hebben wisselende vormen, zware blokken ook, met ongeveer dezelfde belasting. Naar een heuveltocht toe komt de Heuvelronde terug als deel 1, 2 en 3; voor de bergen zijn er klimblokken met een zwaar verzet. Een blok kan een cadans hebben (`90rpm`), altijd als één getal en ook in woorden.
+**Afwisseling en cadans.** Rustige ritten hebben wisselende vormen, zware blokken ook, met ongeveer dezelfde belasting. Naar een heuveltocht toe komt de Heuvelronde terug als deel 1, 2 en 3; voor de bergen zijn er klimblokken met een zwaar verzet. Een blok kan een cadans hebben (`90rpm`), altijd als één getal en ook in woorden. Ook lopen heeft vormen (rustig, tempo, intervallen, lange duurloop), alleen voor wie al gewend is aan lopen en zonder blessure. Toont je horloge de stapjes niet goed, dan stuur je met één tik een eenvoudige versie: één blok, met de wissels in woorden.
 
 **Feestdagen.** Met kerst, oud en nieuw en Pasen kleurt de bovenkant van Vandaag mee, met een groet. Uit te zetten bij Instellen.
 
