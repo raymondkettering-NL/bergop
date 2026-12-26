@@ -10,7 +10,7 @@ import { easter, feestOn } from '../js/feest.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus, scoreWord, sleptWell } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
-import { dayPart, arrival, plain, dayLine } from '../js/landing.js';
+import { lastClimb, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest } from '../js/analysis.js';
@@ -486,6 +486,7 @@ const rouvyRun = async (trainerApp, answer, more = {}) => {
 const rouvyJson = JSON.stringify({ ritten: [{ naam: 'Proefrit', soort: 'sweetspot', min: 62, tss: 58, id: 12 }, { naam: 'Te lang', soort: 'sweetspot', min: 120 }, { naam: 'Rustige rit', soort: 'rustig', min: 60 }, { naam: '<b>x</b>', soort: 'onzin', min: 60 }] });
 const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: await rouvyRun('zwift', () => new Response(rouvyJson)), too: await rouvyRun('mywhoosh', () => new Response(rouvyJson), { rouvyToo: true }), none: await rouvyRun('rouvy', () => new Response('{}', { status: 404 })) };
 // De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
+const landingText = await (await fetch('../js/landing.js', { cache: 'no-store' })).text();
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
 const appLine = (await (await fetch('../js/app.js', { cache: 'no-store' })).text()).match(/WIDGET_LINE = "(.*)";/)[1];
@@ -1768,11 +1769,9 @@ t('beginnende loper: eerst alleen rustig, geen test in de eerste acht weken, en 
   ok(fns(plan('weekly').slice(0, 4)).includes('runtest'), 'wekelijks begint met de test');
   eq(JSON.stringify(plan(null)), JSON.stringify(plan('weekly')));
 });
-t('aankomst: een dagdeel in plaats van een kloktijd, en waar je dan staat', () => {
-  eq([600, 720, 860, 1000, 1100].map(dayPart).join('|'), 'in de ochtend|aan het begin van de middag|halverwege de middag|aan het eind van de middag|in de avond');
-  const a = arrival(courseFor('Amstel', 240)); eq(a.where, 'onderaan de Cauberg'); eq(a.time, '', 'zonder eigen cijfers geen tijd'); ok(!/\d|watt/.test(a.basis), a.basis);
-  eq(arrival(courseFor('Kitzbühel', 216)).where, 'onderaan de Kitzbüheler Horn');
-  const e = arrival(courseFor('Amstel', 100), { ftp: 250, kg: 75 }); ok(/jouw FTP/.test(e.basis) && /^(in|aan|halverwege) /.test(e.time), 'eigen cijfers'); eq(e.where, 'onderaan de Cauberg');
+t('het beeld van de dag: onderaan de laatste klim, zonder tijd of aanname', () => {
+  for (const c of COURSES) eq(lastClimb(c), c.short === 'Kitzbühel' ? 'onderaan de Kitzbüheler Horn' : 'onderaan de Cauberg', `${c.short} ${c.km}`);
+  ok(!/watt per kilo|Geschat met jouw|l-basis/.test(landingText), 'geen aanname op de startpagina');
 });
 
 t('coach: duur en reden in gewone woorden, zonder precieze cijfers', () => {

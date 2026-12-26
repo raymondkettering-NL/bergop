@@ -16,7 +16,7 @@ import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel } from './analysis.js';
 import { questions, corrected, SICK, noteDay, speaks, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
-import { showLanding, splash, splashSeen, climb, arrival } from './landing.js';
+import { showLanding, splash, splashSeen, climb, lastClimb } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion } from './version.js';
 import { wordmark } from './brand.js';
 import { installBar } from './install.js';
@@ -4590,10 +4590,10 @@ function partFinale() {
     out.push(stage);
   }
   const f = otherPlan() ? null : firstTraining();
-  const map = dayGoals(today()).find((x) => x.date === s.eventDate); const when = map && arrival(map.course, ftp() && dayWeight() ? dayOpts(map.course).o : null);
+  const map = dayGoals(today()).find((x) => x.date === s.eventDate); const where = map && lastClimb(map.course);
   out.push(h('dl', { class: 'wiz-facts' },
     f ? [h('dt', {}, runGoal() ? 'Je eerste training' : 'Je eerste rit'), h('dd', {}, h('b', {}, cap(dateFull(f.date))), `${showName(f.sess.name)}, ${fmtHours(f.sess.minutes)}`)] : null,
-    when ? [h('dt', {}, 'De dag zelf'), h('dd', {}, h('b', {}, cap(`${when.time} ${when.where}`.trim())), when.basis)] : null,
+    where ? [h('dt', {}, 'De dag zelf'), h('dd', {}, h('b', {}, cap(where)), 'Klaar voor de laatste klim')] : null,
     [h('dt', {}, 'Tot de start'), h('dd', {}, h('b', {}, `${daysBetween(today(), s.eventDate)} dagen`), cap(dateFull(s.eventDate)))]));
   if (!hasLink()) out.push(h('p', { class: 'hint' }, 'Wil je de trainingen op je Garmin of Wahoo? Dat koppel je daarna, op het volgende scherm.'));
   return out;

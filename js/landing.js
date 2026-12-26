@@ -10,7 +10,6 @@ import { EVENTS } from './events.js';
 import { h, s as svg, profileChart } from './ui.js';
 import { versionLabel } from './version.js';
 import { drawMountain } from './mountain.js';
-import { dayPlan } from './dayplan.js';
 import { courseFor } from './courses.js';
 import { goalSign, ownSign } from './signs.js';
 import { wordmark, brandB } from './brand.js';
@@ -79,19 +78,11 @@ export function dayLine(plan, date) {
 
 // ---------------------------------------------------------------- de dag zelf
 
-// Een dagdeel, geen kloktijd: hoe laat je vertrekt weet Bergop hier nog niet.
-export const dayPart = (min) => (min < 720 ? 'in de ochtend' : min < 840 ? 'aan het begin van de middag' : min < 960 ? 'halverwege de middag' : min < 1080 ? 'aan het eind van de middag' : 'in de avond');
-// Het beeld van de dag: jij onderaan de laatste klim. Hoe laat dat is, zeggen we alleen met eigen cijfers;
-// zonder die cijfers doen we geen aanname over hoe sterk iemand is.
-export function arrival(course, own = null) {
+// Het beeld van de dag: jij onderaan de laatste klim. Geen tijd erbij: hoe laat iemand start, pauzeert of hoe hard
+// iemand rijdt, weet Bergop hier niet.
+export function lastClimb(course) {
   const last = course.pts.find((x) => x[1] === 'Voet van de Horn') || course.pts.filter((x) => x[0] === 'k').pop();
-  if (!last) return null;
-  const where = last[1] === 'Voet van de Horn' ? 'onderaan de Kitzbüheler Horn' : `onderaan de ${last[1]}`;
-  if (!own) return { time: '', where, basis: 'Klaar voor de laatste klim.' };
-  const at = dayPlan(course, own).points.filter((x) => x.name === last[1]).pop();
-
-  return { time: dayPart(at.mid), where,
-    basis: `Geschat met jouw FTP en gewicht${course.lastStart ? ', als je vroeg vertrekt' : ''}.` };
+  return !last ? null : last[1] === 'Voet van de Horn' ? 'onderaan de Kitzbüheler Horn' : `onderaan de ${last[1]}`;
 }
 
 // ---------------------------------------------------------------- het klimprofiel
@@ -387,7 +378,6 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   const peak = h('div', { class: 'l-peak' });
   const count = h('p', { class: 'l-count' });
   const when = h('p', { class: 'l-when' });
-  const basis = h('p', { class: 'l-basis' });
   // Je seizoen in je vinger: sleep langs de berg en zie elke dag van het schema. Met het toetsenbord via dezelfde schuif.
   const slide = h('input', { type: 'range', class: 'l-slide', min: 0, max: 1, step: 1, value: 0, 'aria-label': 'Loop door je schema, dag voor dag' });
   const dayW = h('p', { class: 'l-dw' }); const dayN = h('p', { class: 'l-dn' });
@@ -492,10 +482,8 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     slide.max = daysBetween(plan[0].start, ev.date);
     showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
-    const c = courseFor(ev.short, r.km); const a = c && arrival(c);
-    when.textContent = a ? `${day} sta je ${a.where}, klaar voor de laatste klim.` : `${day} sta je aan de start.`;
-    basis.textContent = a ? 'Vul straks je FTP en gewicht in, dan zie je ook hoe laat je daar ongeveer bent.' : '';
-    basis.hidden = !a;
+    const c = courseFor(ev.short, r.km); const at = c && lastClimb(c);
+    when.textContent = at ? `${day} sta je ${at}, klaar voor de laatste klim.` : `${day} sta je aan de start.`;
   };
 
   const update = (animate) => {
@@ -549,7 +537,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     peak,
     h('div', { class: 'l-day-t' }, count, nowBox, hint),
     h('div', { class: 'l-plan-t' },
-      h('div', { class: 'l-goal' }, when, basis),
+      h('div', { class: 'l-goal' }, when),
       h('div', {},
         sum,
         h('p', { class: 'l-note' }, 'Dit is het echte schema voor dit doel, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.'),

@@ -146,7 +146,6 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-count span { font: 600 17px/1.2 var(--text); color: var(--larch); }
 .l-goal { margin-top: 30px; }
 .l-when { margin: 0; font: 800 34px/1.05 var(--disp); }
-.l-basis { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--slate); }
 /* De hele berg is een schuif: de echte schuifregelaar ligt er onzichtbaar onder, voor het toetsenbord. */
 .l-peak { position: relative; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .l-peak:active { cursor: grabbing; }
