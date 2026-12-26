@@ -1,4 +1,4 @@
-import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -586,6 +586,41 @@ t('Aanloop naar de FTP-test: eerst een oefenrit, en een korte rit vlak voor de t
   ok(make({ fn: 'ramptry' }).minutes <= 45, 'past op een korte dag');
 });
 
+t('Aanloop past bij je dagen, en vraagt hooguit twee dagen extra', () => {
+  const mk = (av, extra = {}) => ({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], avail: { free: av, kids: av }, ...extra });
+  const fns = (s, i) => generateWeek(season(s)[i], s, 1).days.map((d) => d.sessions.find((x) => x.slot === 'ride')?.spec.fn || '-').join(' ');
+  const four = mk([0, 60, 0, 60, 0, 75, 150]);
+  eq(fns(four, 0), '- mix - prik - ramptry long'); eq(fns(four, 1), '- z2 - openers - ramptest long'); eq(leadExtra(four), null);
+  const three = mk([0, 60, 0, 60, 0, 0, 150]);
+  eq(fns(three, 0), '- mix - ramptry - - long'); eq(fns(three, 1), '- openers - ramptest - - long'); eq(leadExtra(three), null);
+  ok(generateWeek(season(three)[0], three, 1).days[1].sessions.find((x) => x.slot === 'ride').spec.both, 'samen in Ã©Ã©n rit');
+  // Alle combinaties van dagen: nooit meer dan twee, alleen als het iets oplevert, en daarna is er niets meer te vragen of zijn de twee op.
+  let asked = 0; const bare = [];
+  for (let m = 1; m < 128; m++) {
+    const av = [...Array(7)].map((_, d) => (m >> d & 1 ? (d === 6 ? 120 : 60) : 0)); const s = mk(av); const n = av.filter(Boolean).length;
+    const x = leadExtra(s); const name = av.join();
+    if (!x) { ok(n >= 3, `${name}: te weinig dagen, en geen vraag`); continue; }
+    asked++; ok(x.days.length <= 2, name); eq(x.start, '2026-12-28');
+    x.days.forEach((d) => { ok(d.options.includes(d.date), name); d.options.forEach((o) => ok(!av[(new Date(`${o}T12:00`).getDay() + 6) % 7], `${name}: ${o} had al tijd`)); });
+    const s2 = { ...s, extraDays: Object.fromEntries(x.days.map((d) => [d.date, 45])) };
+    if (n >= 2) { ok(/ramptry/.test(fns(s2, 0)) && /mix/.test(fns(s2, 0)), `${name}: ${fns(s2, 0)}`); ok(/ramptest/.test(fns(s2, 1)), `${name}: ${fns(s2, 1)}`); if (!/openers/.test(fns(s2, 1))) bare.push(name); eq(leadExtra(s2), null, name); }
+    else ok(/ramptry/.test(fns(s2, 0)) && /ramptest/.test(fns(s2, 1)), name);
+    // De lange rit blijft op je eigen dag, en na de aanloop is alles weer gewoon.
+    const long = (q, i) => fns(q, i).split(' ').indexOf('long'); [0, 1].forEach((i) => ok(av[long(s2, i)], `${name}: lange rit op een extra dag`));
+    eq(fns(s2, 2), fns(s, 2), name);
+  }
+  ok(asked > 20, `gevraagd: ${asked}`); ok(bare.length <= 1, `zonder rit voor de test: ${bare.join(' | ')}`); // alleen maandag en dinsdag
+  ok(leadExtra(mk([0, 0, 0, 0, 0, 0, 150])).days.every((d) => !['2026-12-28', '2027-01-04'].includes(d.date)), 'niet op maandag na de lange rit');
+  // Vaste loopdagen: de test blijft op dezelfde dag, en een loop ervoor telt als losmaken.
+  const runner = mk([0, 60, 0, 60, 0, 75, 150], { runOn: true, runDays: [3], runMin: 30 }); eq(fns(runner, 1), '- z2 - run - ramptest long'); eq(leadExtra(runner), null);
+  // Een dag die te kort is, mag langer. Voorbij is voorbij. Bij een loopdoel of een al bekende FTP geen vraag.
+  const short = leadExtra(mk([0, 30, 0, 60, 0, 0, 150])); ok(short.days.every((d) => d.date === '2026-12-29' || d.date === '2027-01-05'), JSON.stringify(short));
+  ok((leadExtra(mk([0, 0, 0, 60, 0, 0, 150]), '2027-01-04')?.days || []).every((d) => d.date >= '2027-01-04'));
+  eq(leadExtra(mk([0, 0, 0, 60, 0, 0, 150], { noTest: { '2026-12-28': true } })), null); eq(leadExtra(mk([0, 0, 0, 60, 0, 0, 150], { eventSport: 'Run', eventKm: 42.2 })), null);
+  // De nieuwe ritten zijn licht, en zo lang als gepland.
+  for (const min of [40, 45, 50, 60]) for (const spec of [{ fn: 'mix' }, { fn: 'mix', both: true }, { fn: 'prik' }]) { const w = make({ ...spec, min }); eq(w.minutes, min, spec.fn); ok(!w.hard && !hardFn(spec.fn)); }
+});
+
 t('lange rit in vrije specifieke weken groeit naar 6 uur', () => {
   const longs = plans.filter((p) => p.week.phase === 'specifiek' && !p.week.kids && !p.week.recovery)
     .map((p) => p.days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long').spec).map((x) => x.more || x.min);
@@ -1083,7 +1118,7 @@ t('Hardlopen: vervangt alleen rustige ritten, nooit in taper, eventweek of week 
       n += runs.length;
       ok(runs.length <= runDays.length, `week ${w.number}: te veel loops`);
       if (w.mid || ['taper', 'race'].includes(w.phase)) eq(runs.length, 0, `week ${w.number}`);
-      for (const o of old) if (!['z2', 'recovery'].includes(o.fn) && !(o.fn === 'openers' && w.ftpTest)) ok(now.some((x) => x.d === o.d && x.fn === o.fn && (x.min === o.min || (x.fn === 'long' && Math.max(x.more || 0, x.min + 14) >= o.min))), `week ${w.number}: ${o.fn} weg`); // binnen je uren mag de lange rit korter
+      for (const o of old) if (!['z2', 'recovery'].includes(o.fn) && !(o.fn === 'openers' && w.ftpTest) && !(['mix', 'prik'].includes(o.fn) && w.ftpTry)) ok(now.some((x) => x.d === o.d && x.fn === o.fn && (x.min === o.min || (x.fn === 'long' && Math.max(x.more || 0, x.min + 14) >= o.min))), `week ${w.number}: ${o.fn} weg`); // binnen je uren mag de lange rit korter
       for (const r of runs) ok(r.min <= (w.recovery ? 30 : 45), 'te lang');
       for (const d of p.days) ok(d.sessions.filter((x) => x.slot === 'ride').length <= 1, 'twee op een dag');
     });

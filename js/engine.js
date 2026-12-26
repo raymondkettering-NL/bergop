@@ -55,6 +55,8 @@ export const DEFAULT_SETTINGS = {
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
   ready: [], // [{ from, ok, why }]: kan je lichaam het hardere blok aan, per maandag (zie readiness)
+  extraDays: {}, // 'YYYY-MM-DD' -> minuten: extra tijd in de aanloop naar de eerste test (zie leadExtra)
+  leadAsked: '', // de week van de oefenrit waarvoor we al om extra tijd vroegen
   noTest: {}, // weekstart -> true: FTP-test niet nodig, een rit bevestigde je FTP al
   // Wat je al kunt, uit je activiteiten: [{ from: weekstart, run, ride }] in minuten. Zie fitFrom.
   fit: [],
@@ -217,8 +219,47 @@ function firstTry(weeks) {
   const to = soon ? next : weeks.slice(first.idx + 1, first.idx + 4)
     .find((w) => w.phase === first.phase && !w.recovery && !w.mid && !(next && next.idx - w.idx < 4));
   if (!to) return;
-  first.ftpTest = false; first.ftpTry = true; to.ftpTest = true;
+  first.ftpTest = false; first.ftpTry = true; to.ftpTest = true; to.firstTest = true;
   if (!soon) to.tryFrom = first.start;
+}
+
+// De week van de oefenrit en de week van de eerste test.
+const isLead = (w) => !!(w.ftpTry || (w.firstTest && w.ftpTest));
+
+// Komt de aanloop met je eigen dagen niet uit? Dan zoeken we hooguit twee dagen die het meest helpen, en vraagt de app
+// of dat kan. Eerst telt of de test en de oefenrit er zijn, dan de korte rit vlak voor de test, dan de mixrit.
+export const LEAD_MIN = 45;
+export function leadExtra(settings, from = '') {
+  if (isRunGoal(settings)) return null;
+  const weeks = season(settings).filter(isLead);
+  if (!weeks[0]?.ftpTry) return null;
+  const withDays = (list) => ({ ...settings, extraDays: { ...settings.extraDays, ...Object.fromEntries(list.map((d) => [d, LEAD_MIN])) } });
+  const worth = (list) => { const s = withDays(list);
+    return weeks.reduce((n, w) => {
+      const f = generateWeek(w, s, 1).days.map((d) => d.sessions.find((x) => x.slot === 'ride')?.spec.fn || '');
+      const test = f.indexOf('ramptest'); const tried = f.indexOf('ramptry');
+      // Een rustige loop vlak ervoor maakt je benen ook los: dan hoeft er geen rit bij.
+      const loose = f.includes('openers') || (test > 0 && f.slice(Math.max(0, test - 2), test).includes('run'));
+      const mixed = f.includes('mix') || (tried > 0 && f.slice(0, tried).includes('run'));
+      return n + (test >= 0 ? 8 : 0) + (tried >= 0 ? 4 : 0) + (loose && test >= 0 ? 2 : 0) + (mixed ? 1 : 0);
+    }, 0); };
+  const time = (w, d) => Math.max(settings.avail[w.kids ? 'kids' : 'free'][d] || 0, settings.extraDays?.[addDays(w.start, d)] || 0);
+  const free = weeks.flatMap((w) => [0, 1, 2, 3, 4, 5, 6].map((d) => ({ w, d, date: addDays(w.start, d), now: time(w, d) })))
+    .filter((x) => x.date >= from && x.now < LEAD_MIN && !(settings.runOn && (settings.runDays || []).includes(x.d)));
+  const out = []; let base = worth([]);
+  while (out.length < 2) {
+    const got = out.map((x) => x.date);
+    const near = (x) => [(x.d + 6) % 7, (x.d + 1) % 7].filter((d) => time(x.w, d) >= 30).length; // zondag en maandag liggen ook naast elkaar
+    // Bij gelijke winst: een dag die je al had maar te kort is, dan met rust ertussen, dan dezelfde weekdag als de vorige.
+    const score = (x) => (x.now >= 30 ? 0 : 4) + near(x) + (out.length && dow(out[0].date) !== x.d ? 0.5 : 0) + x.d / 100;
+    const all = free.filter((x) => !got.includes(x.date)).map((x) => ({ ...x, win: worth([...got, x.date]) - base })).filter((x) => x.win > 0);
+    if (!all.length) break;
+    const top = Math.max(...all.map((x) => x.win)); const same = all.filter((x) => x.win === top).sort((a, b) => score(a) - score(b));
+    const best = same[0];
+    out.push({ date: best.date, now: best.now, options: same.filter((x) => x.w === best.w).map((x) => x.date).sort() });
+    base += top;
+  }
+  return out.length ? { start: weeks[0].start, days: out.sort((a, b) => (a.date < b.date ? -1 : 1)) } : null;
 }
 
 // Is een fase lang, dan klopt je FTP aan het eind niet meer. Zitten er meer dan 10 weken tussen
@@ -589,7 +630,7 @@ export function generateWeek(week, settings, level = 1) {
     const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
     return {
       date, d,
-      avail: settings.avail[type][d] || 0,
+      avail: Math.max(settings.avail[type][d] || 0, isLead(week) ? settings.extraDays?.[date] || 0 : 0),
       indoor: week.kids || (d < 5 && winter),
       sessions: [],
     };
@@ -615,8 +656,10 @@ export function generateWeek(week, settings, level = 1) {
   if (!usable.length) return { week, days };
 
   // Lange rit: het weekenddag met de meeste tijd (bij gelijk de zondag).
-  const weekend = usable.filter((x) => x.d >= 5);
-  const pool = weekend.length ? weekend : usable;
+  // Een extra dag in de aanloop wordt nooit de lange rit.
+  const own = usable.filter((x) => (settings.avail[type][x.d] || 0) >= 30);
+  const weekend = own.filter((x) => x.d >= 5);
+  const pool = weekend.length ? weekend : own.length ? own : usable;
   const longDay = pool.reduce((a, b) => (b.avail >= a.avail ? b : a));
   let longMin = r5(longDay.avail * f);
   const target = longTarget(week, settings);
@@ -640,7 +683,7 @@ export function generateWeek(week, settings, level = 1) {
   const hard = new Set(hardFn('long', week.phase) ? [longDay.d] : []);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
-  const fns = bigLong || longCross || fresh ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
+  const fns = bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;
@@ -655,7 +698,15 @@ export function generateWeek(week, settings, level = 1) {
   }
   // De test liever niet op maandag, met de lange rit van zondag nog in je benen.
   const tired = (x) => (week.ftpTest && week.start >= TRY_FROM && x.d === 0 && longDay.d === 6 ? 1 : 0);
-  const cands = usable.filter((x) => x !== longDay && x !== crossDay && x.avail >= 45).sort((a, b) => tired(a) - tired(b) || b.avail - a.avail || a.d - b.d);
+  // De oefenrit komt laat in de week, na de mixrit en de prikkels, en liefst voor de lange rit. De eerste test komt
+  // liefst op een dag met Ã©Ã©n of twee dagen ervoor nog een ritje, zodat je benen wakker zijn.
+  const lead = (x) => {
+    if (week.ftpTry) return (usable.some((y) => y !== longDay && y.d < x.d) ? 0 : 20) + (x.d === longDay.d + 1 ? 30 : x.d > longDay.d ? 10 : 0) - x.d;
+    if (!week.firstTest || !week.ftpTest) return 0;
+    const wake = usable.some((y) => y !== longDay && y.avail >= 40 && (y.d === x.d - 1 || y.d === x.d - 2));
+    return (wake ? 0 : 1) + (longDay.d === x.d - 1 ? 2 : 0);
+  };
+  const cands = usable.filter((x) => x !== longDay && x !== crossDay && x.avail >= 45).sort((a, b) => lead(a) - lead(b) || tired(a) - tired(b) || b.avail - a.avail || a.d - b.d);
   const qDays = [];
   for (const item of fns) {
     const q = typeof item === 'string' ? { fn: item } : item;
@@ -697,6 +748,15 @@ export function generateWeek(week, settings, level = 1) {
   if (cross) placeCrossRuns(days, week, settings, key, crossDay, add);
   placeRuns(week, days, settings, key, hard, add);
   easeIn(week, days, settings);
+  // In de week van de oefenrit: eerst een rit met van alles wat, dan korte prikkels. Is er maar Ã©Ã©n dag voor de
+  // oefenrit, dan zit het samen in Ã©Ã©n rit.
+  if (week.ftpTry && qDays.length) {
+    const before = days.filter((x) => x.d < qDays[0].d && x.avail >= 40 && x.sessions.some((s) => s.slot === 'ride' && s.spec.fn === 'z2'));
+    before.slice(0, 2).forEach((x, i) => {
+      const s = x.sessions.find((y) => y.slot === 'ride');
+      s.spec = { ...s.spec, fn: i ? 'prik' : 'mix', min: clamp(x.avail, 40, 50), ...(before.length === 1 ? { both: true } : {}), ...(settings.outdoorPower ? {} : { indoor: true }) };
+    });
+  }
   // Voor een test: de rustige rit van de dag ervoor (of twee dagen ervoor, met rust ertussen) wordt kort, met een paar
   // versnellingen. Loop je die dag, dan blijft dat zo.
   if (week.ftpTest && qDays.length) {

@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -1494,7 +1494,8 @@ function viewToday() {
   const slept = sleptWell({ hours: sleepH, score: sleepScore, felt: sleepFelt || (charged?.good ? 'goed' : null) });
   const sleepQ = sleepScore == null && !state.demo && !data.loading && !ask?.sleep ? sleepSection(t, sleepFelt, charged) : null;
   out.push(hero(t, { day, verdict, hrv, base, slept, proposal: pend, pain: inj() && rug?.value >= 4 ? inj() : null }));
-  if (real.level === 'groen') out.push(timeCard(t)); // op een mindere dag begint de coach hier niet over
+  const lead = real.level === 'groen' ? leadCard(t) : null;
+  if (real.level === 'groen') out.push(lead || timeCard(t)); // op een mindere dag begint de coach hier niet over
 
   // Eerst hoe het met je gaat (de cijfers, altijd op dezelfde plek). Rug goed: dan de
   // training, de rug klein onderaan. Anders gaan rug en advies voor de training.
@@ -1961,6 +1962,10 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
     line = goodTxt + pick(['Vandaag op de fiets: conditie zonder klappen op je benen.', `${cap(roughly(ride.minutes))} rustig fietsen. Je benen herstellen en je blijft toch bezig.`]);
   } else if (ride.spec.fn === 'ramptry') {
     line = goodTxt + 'Vandaag oefen je voor de test. Rustig opbouwen en op tijd stoppen, voluit gaan komt later.';
+  } else if (ride.spec.fn === 'mix') {
+    line = goodTxt + 'Vandaag van elk tempo een stukje. Rijd op gevoel, het hoeft nergens zwaar te worden.';
+  } else if (ride.spec.fn === 'prik') {
+    line = goodTxt + 'Vandaag korte prikkels: even snel, en meteen weer rustig. Je houdt energie over.';
   } else if (ride.spec.fn === 'openers') {
     line = goodTxt + 'Vandaag kort en fris: je benen wakker maken, zonder moe te worden.';
   } else if (ride.kind === 'quality' || ride.kind === 'test') {
@@ -2668,7 +2673,7 @@ function shortSpec(date, spec) {
   const kind = make(spec).kind;
   if (['runtempo', 'runint', 'runmp', 'runlong'].includes(spec.fn)) return make(spec).minutes > 35 ? { fn: 'runtempo', min: 35, lvl: adjustedLvl('runtempo', spec.lvl ?? 1), phase: spec.phase, indoor: false } : null;
   if (isRunFn(spec.fn)) return spec.fn !== 'runopen' && spec.fn !== 'runtest' && (spec.min || 0) > 30 ? { ...spec, fn: 'run', min: 30 } : null;
-  if (['hiit', 'recovery', 'ramptest', 'ramptry', 'horntest', 'openers'].includes(spec.fn)) return null;
+  if (['hiit', 'recovery', 'ramptest', 'ramptry', 'mix', 'prik', 'horntest', 'openers'].includes(spec.fn)) return null;
   if (kind === 'quality' || kind === 'long') {
     const k = (parseInt(hash(date), 36) % 3);
     const lvl = adjustedLvl('hiit', spec.lvl ?? w?.lvl ?? 1);
@@ -2749,6 +2754,29 @@ function timeCard(t) {
         answered(x); save(); render();
         toast(x.kind === 'less' ? 'Goed, we laten het zo.' : 'Prima. We halen alles uit de tijd die je hebt.');
       } }, x.no)));
+}
+// De aanloop naar je eerste test volgt je eigen dagen. Komt die daarmee niet uit, dan vraagt de coach Ã©Ã©n keer om
+// hooguit twee dagen extra. Die gelden alleen in die weken; je vaste uren blijven zoals ze zijn.
+function leadCard(t) {
+  const s = state.settings;
+  if (state.demo || state.setup || otherPlan() || !hasGoal() || s.example || hurtNow()) return null;
+  const x = leadExtra(s, t);
+  if (!x || s.leadAsked === x.start || daysBetween(t, x.start) > 14) return null;
+  const pick = x.days.map((d) => d.date); const one = pick.length === 1;
+  const label = (d) => cap(`${dayLong(d)} ${dateNice(d)}`);
+  const done = (days) => {
+    s.leadAsked = x.start;
+    if (days) s.extraDays = { ...s.extraDays, ...Object.fromEntries(days.map((d) => [d, LEAD_MIN])) };
+    settingsChanged(); toast(days ? 'Staat in je schema. Daarna gelden je eigen dagen weer.' : 'Prima. We houden je eigen dagen aan.');
+  };
+  return h('section', { class: 'talk lead', 'aria-labelledby': 'lead-t' },
+    h('h2', { id: 'lead-t' }, one ? 'Kun je Ã©Ã©n keer extra fietsen?' : 'Kun je twee keer extra fietsen?'),
+    h('p', {}, `Dan kom je beter voorbereid aan je eerste test. Het is ${one ? 'Ã©Ã©n rit' : 'twee keer een rit'} van ${LEAD_MIN} minuten, alleen in de aanloop. Een andere dag kiezen mag.`),
+    x.days.map((d, i) => h('label', { class: 'lead-day' }, h('span', { class: 'sr' }, `Extra rit ${i + 1}`),
+      h('select', { onchange: (e) => { pick[i] = e.target.value; } }, d.options.map((o) => h('option', { value: o, ...(o === d.date ? { selected: true } : {}) }, label(o)))))),
+    h('div', { class: 'row wrap' },
+      h('button', { type: 'button', class: 'btn primary', onclick: () => done(pick) }, 'Ja, voeg toe'),
+      h('button', { type: 'button', class: 'btn', onclick: () => done(null) }, 'Nee, dit zijn mijn dagen')));
 }
 // Hetzelfde bij het kiezen van je tijd: genoeg, of een voorstel met één knop.
 function timeNote() {
@@ -3212,7 +3240,7 @@ const INFO = {
   ]],
   ftp: ['FTP en gewicht', [
     'FTP is het vermogen dat je ongeveer een uur kunt volhouden. Alle intervallen staan in procenten daarvan.',
-    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test. Voor de eerste test krijg je een oefenrit, en de test volgt later. In een lange fase komt er halverwege een test bij, zodat het getal klopt. Reed je kort ervoor al voluit en klopt dat met je FTP, dan vervalt de test.',
+    'Heeft intervals.icu een FTP, dan gebruikt de app die. Dit veld is alleen voor als die er niet is. Elke fase begint met een FTP-test. Voor de eerste test krijg je een aanloop met een mixrit, korte prikkels en een oefenrit, zoveel als er in je dagen past. De test volgt later. In een lange fase komt er halverwege een test bij, zodat het getal klopt. Reed je kort ervoor al voluit en klopt dat met je FTP, dan vervalt de test.',
     'Gewicht gebruikt de app voor watt per kilo bij Voortgang en voor de tijden op je tochtkaart. Het nieuwste telt: elke keer dat je gewicht in beeld komt of meerekent, kijkt de app of intervals.icu een meting heeft van dezelfde dag of later dan wat je zelf invulde. Zo ja, dan geldt die. Is je laatste meting ouder dan 30 dagen, dan rekent de app daarmee door en vraagt of het nog klopt.',
   ]],
   mids: ['Tussendoelen', [

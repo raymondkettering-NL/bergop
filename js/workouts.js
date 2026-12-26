@@ -322,6 +322,35 @@ const LIB = {
     });
   },
 
+  // De eerste ritten van het plan: van elk tempo een stukje, en korte prikkels. Licht, want je FTP is dan nog een schatting.
+  mix(spec) {
+    const min = clamp(spec.min || 0, 40, 60); const n = spec.both ? 1 : 2; const quick = spec.both ? 8 : 0;
+    const rest = min - 15 - n * 11 - quick;
+    return ride({
+      key: 'mix', kind: 'quality', hard: false, indoor: spec.indoor, spec,
+      name: `Mixrit ${min}'`, notes: [
+        `Van elk tempo een stukje, zodat je weer voelt hoe het zit.${spec.both ? ' Aan het eind vier korte prikkels: trap die sneller rond dan je gewend bent.' : ''}`,
+        'Klopt je FTP nog niet, ga dan op gevoel. Het mag nergens echt zwaar worden.', NOTE_POSITION],
+      blocks: [WU(10, 50, 65),
+        { title: 'Van rustig naar stevig', n, steps: [{ m: 3, p: 65 }, { m: 2, p: 75 }, { m: 2, p: 85 }, { m: 1, p: 95 }, { m: 3, p: 55 }] },
+        ...(quick ? [{ title: 'Korte prikkels', n: 4, steps: [{ m: 0.5, p: 100 }, { m: 1.5, p: 55 }] }] : []),
+        ...(rest > 0 ? [{ title: 'Duur Z2', steps: [{ m: rest, p: 65 }] }] : []), CD(5)],
+    });
+  },
+
+  prik(spec) {
+    const min = clamp(spec.min || 0, 40, 60);
+    return ride({
+      key: 'prik', kind: 'quality', hard: false, indoor: spec.indoor, spec,
+      name: `Korte prikkels ${min}'`, notes: ['Korte, lichte intervallen. Trap in de snelle stukjes sneller rond dan je gewend bent, rond 100 omwentelingen.',
+        'Je stopt terwijl je nog wel even door kunt. Zo blijven je benen fris voor de oefenrit.', NOTE_POSITION],
+      blocks: [WU(10, 50, 65),
+        { title: 'Snelle benen', n: 5, steps: [{ m: 1, p: 80 }, { m: 1, p: 60 }] },
+        { title: 'Korte prikkels', n: 6, steps: [{ m: 0.5, p: 105 }, { m: 1.5, p: 55 }] },
+        ...(min > 37 ? [{ title: 'Duur Z2', steps: [{ m: min - 37, p: 65 }] }] : []), CD(5)],
+    });
+  },
+
   // Dezelfde trapjes als de test, twee keer, maar je stopt onder je FTP.
   ramptry(spec) {
     const steps = []; for (let p = 45; p <= 93; p += 8) steps.push({ m: 1, p });
