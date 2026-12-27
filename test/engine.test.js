@@ -490,6 +490,28 @@ const wMix = wEv(2, "Mixrit 50' (binnen)"); const wZ2 = wEv(0, "Z2 duur 50'"); c
 const wLook = { rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
   short: await wDay([wZ2], [{ ...wMtb, moving_time: 600 }]), ebike: await wDay([wZ2], [{ ...wMtb, type: 'EBikeRide' }]), both: await wDay([wZ2], [wMtb, { ...wMtb, id: 'm2', type: 'Run', name: 'Lunchloop', moving_time: 1900 }]),
   gym: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining')], [wMtb]), lock: await wDay([wMix], [wMtb], 'accessoryRectangular'), large: await wDay([wMix], [wMtb], 'large'), empty: await wDay([], [{ type: 'Ride' }]) };
+// Gymdag, na je training, zonder internet en de dag van je doel.
+const wStep = { gym: wEv(0, 'Gym: krachtrondje', 'WeightTraining') };
+const wGoalDay = (settings, extra = {}) => ({ json: [{ description: JSON.stringify({ updatedAt: 9, settings, ...extra }) }] });
+const wGoal = { eventDate: '2091-01-01', summitName: 'Horn' };
+const wDay2 = async ({ events = [], acts = [], family = 'medium', settings = wGoal, extra, store = {}, down = false }) => {
+  const w = await runWidget({ inWidget: true, family, store: { 'bergop.intervals.token': 't', ...store }, reply: (u) => {
+    if (down) throw new Error('offline');
+    return /oldest=2000-01-01/.test(u) ? wGoalDay(settings, extra) : { json: /activities/.test(u) ? acts : /\/events/.test(u) ? events : {} };
+  } });
+  return { text: w.texts.join('|'), store: w.store };
+};
+const wRace = { eventDate: localToday(), eventName: 'Radmarathon', summitName: 'Horn', eventKm: 216, eventHm: 4400 };
+const wNew = { gym: await wDay2({ events: [wStep.gym, wMix] }), gymSmall: await wDay2({ events: [wStep.gym, wMix], family: 'small' }),
+  both: await wDay2({ events: [wZ2, wStep.gym, wMix] }), rode: await wDay2({ events: [wZ2, wStep.gym, wMix], acts: [wMtb] }),
+  ticked: await wDay2({ events: [wZ2, wStep.gym, wMix], acts: [wMtb], extra: { ticked: { [localToday()]: true } } }),
+  small: await wDay2({ events: [wZ2, wMix], acts: [wMtb], family: 'small' }), race: await wDay2({ settings: wRace }), raceSmall: await wDay2({ settings: wRace, family: 'small' }),
+  raceLock: await wDay2({ settings: wRace, family: 'accessoryRectangular' }), raced: await wDay2({ settings: wRace, events: [wZ2], acts: [wMtb] }),
+  mid: await wDay2({ settings: { ...wGoal, mids: [{ name: 'Heuvelrit', date: localToday(), km: 150, hm: 1500 }] } }) };
+const wKeep = wNew.both.store['bergop.last']; const wAged = (ms) => ({ 'bergop.last': JSON.stringify({ ...JSON.parse(wKeep), at: Date.now() - ms }) });
+wNew.off = await wDay2({ down: true, store: { ...wNew.both.store } });
+wNew.old = await wDay2({ down: true, store: wAged(8 * 864e5) });
+wNew.offRode = await wDay2({ down: true, store: { 'bergop.last': JSON.stringify({ ...JSON.parse(wNew.rode.store['bergop.last']), at: Date.now() - 864e5 }) } });
 wG.later = await runWidget({ gate: G, inWidget: true, store: { ...wG.no.store }, reply: wGate(true) });
 async function gateApp(answer) {
   const seen = [];
@@ -1958,11 +1980,21 @@ t('tocht kiezen: daarna gaan de lijsten dicht, en Wijzig opent ze weer', () => {
 t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je volgende training', () => {
   ok(/Rustdag.*\|[A-Z][a-z] \d+ [a-z]+\|Mixrit\|50 min/.test(wLook.rest), wLook.rest);
   ok(/Rondje bos\|1u32\|Z2 duur, 28,3 km, 240 hm\|gedaan\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(wLook.extra) && !/Rustdag/.test(wLook.extra), wLook.extra);
-  ok(/Rondje bos/.test(wLook.extraSmall) && !/Mixrit/.test(wLook.extraSmall), wLook.extraSmall);
-  ok(/Z2 duur\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Z2 duur\|50 min\|Buiten\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
+  ok(/Rondje bos/.test(wLook.extraSmall) && /Mixrit/.test(wLook.extraSmall), wLook.extraSmall);
+  ok(/Z2 duur\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Z2 duur\|1u32\|28,3 km, 240 hm\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
   ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Z2 duur\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Z2 duur\|gedaan/.test(wLook.both), wLook.both);
   ok(/Rondje bos.*gedaan\|Gym: krachtrondje\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Mixrit/.test(wLook.large), wLook.large);
   ok(/^iVBOR/.test(wIn1.logo) && !wIn1.texts.includes('B') && wIn1.texts.includes('ergop'), 'het logo staat in de kop');
+  const T = Object.fromEntries(Object.entries(wNew).map(([k, v]) => [k, v.text]));
+  ok(/Gym: krachtrondje\|50 min\|Vandaag\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(T.gym), T.gym); ok(/Gym: krachtrondje\|Vandaag, 50 min.*Mixrit/.test(T.gymSmall), T.gymSmall);
+  ok(/Z2 duur\|50 min\|Buiten, en gym/.test(T.both), T.both); ok(/Z2 duur\|1u32\|28,3 km, 240 hm\|gedaan\|Vandaag\|Gym: krachtrondje/.test(T.rode) && !/Mixrit/.test(T.rode), T.rode);
+  ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/Z2 duur\|1u32\|gedaan\|.*Mixrit/.test(T.small), T.small);
+  ok(/Radmarathon\|216\|km\|4\.400\|hm/.test(T.race) && !/Rustdag/.test(T.race), T.race); ok(/216\|km\|4\.400\|hm/.test(T.raceSmall), T.raceSmall);
+  ok(/Radmarathon\|216 km, 4\.400 hm/.test(T.raceLock), T.raceLock); ok(/gedaan/.test(T.raced) && !/216/.test(T.raced), T.raced); ok(/Heuvelrit\|150\|km\|1\.500\|hm/.test(T.mid), T.mid);
+  ok(/Stand van \d+:\d\d\|Z2 duur\|50 min/.test(T.off), T.off); ok(/intervals\.icu is niet bereikbaar/.test(T.old), T.old);
+  ok(/Stand van gisteren\|Z2 duur/.test(T.offRode) && !/gedaan/.test(T.offRode), T.offRode);
+  ok(!('bergop.last' in wG.no.store), 'zonder toegang blijft er niets staan');
+  for (const [k, v] of Object.entries(T)) ok(!/undefined|NaN|null/.test(v), `${k}: ${v}`);
   for (const [k, v] of Object.entries(wLook)) ok(!/undefined|NaN|null|vorm|rust-hs/.test(v), `${k}: ${v}`);
 });
 t('widget: altijd dezelfde zwarte lijst, licht of donker', () => ok(!/Color\.dynamic/.test(widgetText) && /paper: new Color\('#1e1e1e'\)/.test(widgetText), 'kleuren wisselen mee'));

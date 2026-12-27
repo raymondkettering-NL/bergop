@@ -22,7 +22,8 @@ const SCOPE = 'ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ';
 const REDIRECT = 'https://bergop.cc/widget/';
 const TOKEN = 'bergop.intervals.token';
 const PENDING = 'bergop.intervals.login'; // { state, verifier } tijdens het inloggen
-const GOAL = 'bergop.goal'; // { date, name }, voor als er geen internet is
+const GOAL = 'bergop.goal'; // { date, name, days, ticked }, voor als er geen internet is
+const LAST = 'bergop.last'; // je trainingen van de laatste keer dat het lukte, voor als er geen internet is
 // De inlogpoort, gelijk aan GATE_URL in js/gate.js. Leeg = geen poort.
 const GATE = 'https://bergop-poort.raymondkettering.workers.dev';
 const ACCOUNT = 'bergop.account'; // { id, name } van intervals.icu, voor de poort
@@ -63,6 +64,7 @@ const whenNice = (iso) => {
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, '0')}`);
+const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // Zonder "(binnen)" en zonder de duur in de naam, want die staat er al naast (showName in js/app.js).
 const showName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
@@ -97,10 +99,10 @@ function effortOf(a) {
   return avg <= (run ? 0.72 : 0.685) ? 'herstel' : 'duur';
 }
 // main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
-function didToday(acts, main) {
+function didToday(acts, main, ticked = false) {
   const all = (acts || []).filter((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
   let own = null; let done = false;
-  if (main && !main.ride) done = (acts || []).some(isGymAct);
+  if (main && !main.ride) done = ticked || (acts || []).some(isGymAct);
   else if (main) {
     const mustRun = main.run && !/^Hardlopen/.test(main.name); // een lange of pittige loop moet je lopen
     const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.name); // een loop telt ook voor een rustige rit
@@ -109,14 +111,16 @@ function didToday(acts, main) {
     done = !!own || (acts || []).some(fits);
   }
   const x = all.find((a) => a !== own);
-  if (!x) return { done, extra: null };
-  const eff = EFFORTS[effortOf(x)]; const hm = Math.round(x.total_elevation_gain || 0);
-  return { done, extra: {
+  const facts = (a) => [a.distance ? `${(a.distance / 1000).toFixed(1).replace('.', ',')} km` : null, !isRunAct(a) && Math.round(a.total_elevation_gain || 0) ? `${Math.round(a.total_elevation_gain)} hm` : null];
+  const ridden = own ? { min: Math.round((own.moving_time || 0) / 60), facts: facts(own).filter(Boolean) } : null; // je training zoals je hem deed
+  if (!x) return { done, ridden, extra: null };
+  const eff = EFFORTS[effortOf(x)];
+  return { done, ridden, extra: {
     name: x.name || (isRunAct(x) ? 'Loop' : /mountain/i.test(x.type) ? 'MTB-rit' : 'Rit'), min: Math.round((x.moving_time || 0) / 60),
-    color: eff ? new Color(ZONES[eff[1] - 1][1]) : null,
-    facts: [eff ? eff[0] : null, x.distance ? `${(x.distance / 1000).toFixed(1).replace('.', ',')} km` : null, !isRunAct(x) && hm ? `${hm} hm` : null].filter(Boolean),
+    color: eff ? new Color(ZONES[eff[1] - 1][1]) : null, facts: [eff ? eff[0] : null, ...facts(x)].filter(Boolean),
   } };
 }
+
 
 // ---- inloggen -----------------------------------------------------------------
 // SHA-256, want Scriptable heeft geen crypto. Alleen voor gewone tekens (de code hieronder is hex).
@@ -202,7 +206,7 @@ async function finishLogin() {
     }
     if (!j || !j.access_token) return GATE ? 'Inloggen lukt nu even niet. Probeer het later nog een keer.' : 'intervals.icu gaf geen toegang.';
     Keychain.set(TOKEN, j.access_token);
-    for (const k of [ACCOUNT, CHECKED, BLOCKED]) if (Keychain.contains(k)) Keychain.remove(k); // misschien een ander account
+    for (const k of [ACCOUNT, CHECKED, BLOCKED, LAST]) if (Keychain.contains(k)) Keychain.remove(k); // misschien een ander account
     if (Keychain.contains(OLD_KEY)) Keychain.remove(OLD_KEY); // de oude sleutel is niet meer nodig
     return null;
   } catch (e) {
@@ -233,7 +237,7 @@ async function mayUse(key) {
     const g = await askGate('/check', JSON.parse(Keychain.get(ACCOUNT)));
     if (!g.blocked) { if (g.json && g.json.ok) Keychain.set(CHECKED, String(Date.now())); return true; }
   } catch (e) { return true; }
-  for (const k of [TOKEN, GOAL, ACCOUNT, CHECKED]) if (Keychain.contains(k)) Keychain.remove(k);
+  for (const k of [TOKEN, GOAL, LAST, ACCOUNT, CHECKED]) if (Keychain.contains(k)) Keychain.remove(k);
   Keychain.set(BLOCKED, '1');
   return false;
 }
@@ -249,6 +253,13 @@ async function get(path, key) {
 }
 
 // Je tocht uit je Bergop-plan: de app bewaart dat als notitie op 1 januari 2000 (zie js/app.js).
+// Je einddoel en tussendoelen, voor het beeld op de dag zelf.
+function goalDays(s) {
+  const mids = Array.isArray(s.mids) ? s.mids : s.midDate ? [{ name: s.midName, date: s.midDate, km: s.midKm }] : [];
+  return [{ date: s.eventDate, name: s.eventName || s.eventShort || 'De tocht', km: s.eventKm, hm: s.eventSport === 'Run' ? 0 : s.eventHm },
+    ...mids.map((m) => ({ date: m && m.date, name: (m && m.name) || 'Tussendoel', km: m && m.km, hm: m && m.sport !== 'Run' ? m.hm : 0 }))]
+    .filter((x) => x.date && Number(x.km)).map((x) => ({ ...x, km: Number(x.km), hm: Number(x.hm) || 0 }));
+}
 async function loadGoal(key) {
   let g = null;
   try {
@@ -260,12 +271,14 @@ async function loadGoal(key) {
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (notes.length) {
       const s = notes[0].settings;
-      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht' };
+      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s),
+        ticked: Object.keys(notes[0].ticked || {}).filter((d) => notes[0].ticked[d]).slice(-14) }; // gym die je in de app zelf afvinkte
       Keychain.set(GOAL, JSON.stringify(g));
     } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
   } catch (e) { /* dan de vorige keer */ }
   if (!g && Keychain.contains(GOAL)) g = JSON.parse(Keychain.get(GOAL));
   if (g) { CONFIG.eventDate = g.date; CONFIG.countdownTo = g.name; }
+  return g || {};
 }
 
 // ---- workouttekst naar blokken -------------------------------------------------
@@ -334,33 +347,53 @@ function session(e) {
     why: ((desc.match(/^Coach: (.+)$/m) || [])[1] || '').trim(),
     ride: /Ride|Run/.test(e.type || ''), // een loop staat op de plek van de rit
     run: /Run/.test(e.type || ''),
+    gym: /^Gym/.test(e.name || ''),
   };
 }
 
 const NEED_LOGIN = { error: 'Tik hier om in te loggen met intervals.icu.', login: true };
 
+function asOf(at) {
+  const d = new Date(at); const n = -daysTo(ymd(d));
+  return n === 0 ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : n === 1 ? 'gisteren' : `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
 async function load() {
   const key = Keychain.contains(TOKEN) ? Keychain.get(TOKEN) : null;
   const blocked = { error: NO_ACCESS, login: true, blocked: true };
   if (!key) return Keychain.contains(BLOCKED) ? blocked : NEED_LOGIN;
   if (!await mayUse(key)) return blocked;
-  await loadGoal(key);
+  const goal = await loadGoal(key);
   const now = new Date();
   const from = ymd(now);
+  let raw;
   try {
     const events = await get(`events?oldest=${from}&newest=${ymd(addDays(now, 21))}`, key);
     const acts = await get(`activities?oldest=${from}&newest=${from}`, key);
-    const work = (events || []).filter((e) => e.category === 'WORKOUT').map(session)
-      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : Number(b.ride) - Number(a.ride)));
-    const todays = work.filter((s) => s.date === from);
-    const ride = todays.find((s) => s.ride) || todays[0] || null;
-    const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
-    return { ride, others: todays.filter((s) => s !== ride), next, ...didToday(acts, ride) };
+    raw = { at: Date.now(), acts: acts || [], events: (events || []).filter((e) => e.category === 'WORKOUT')
+      .map((e) => ({ start_date_local: e.start_date_local, name: e.name, type: e.type, moving_time: e.moving_time, description: e.description })) };
+    Keychain.set(LAST, JSON.stringify(raw));
   } catch (e) {
-    if (!e.login) return { error: 'intervals.icu is niet bereikbaar.' };
-    CONFIG.eventDate = ''; if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // uitgelogd: niet meer aftellen
-    return NEED_LOGIN;
+    if (e.login) {
+      CONFIG.eventDate = ''; for (const k of [GOAL, LAST]) if (Keychain.contains(k)) Keychain.remove(k); // uitgelogd: niet meer aftellen
+      return NEED_LOGIN;
+    }
+    // Geen internet: je plan van de laatste keer, met erbij van wanneer het is. Na een week is het te oud.
+    try { raw = JSON.parse(Keychain.get(LAST)); } catch (x) { raw = null; }
+    if (!raw || Date.now() - raw.at > 7 * 864e5) return { error: 'intervals.icu is niet bereikbaar.' };
+    raw.stale = true;
   }
+  const work = raw.events.map(session).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : Number(b.ride) - Number(a.ride)));
+  const acts = ymd(new Date(raw.at)) === from ? raw.acts : []; // wat je gisteren deed, is niet van vandaag
+  const todays = work.filter((s) => s.date === from);
+  const ride = todays.find((s) => s.ride) || todays[0] || null;
+  const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
+  const others = todays.filter((s) => s !== ride);
+  const ticked = (goal.ticked || []).includes(from);
+  const did = didToday(acts, ride, ticked);
+  // Je rit is klaar, maar je gym van vandaag nog niet.
+  const gymLeft = did.done && !ticked && !acts.some(isGymAct) ? others.find((s) => s.gym) || null : null;
+  const race = !did.done && !did.extra ? (goal.days || []).find((g) => g.date === from) || null : null;
+  return { ride, others, next, ...did, gymLeft, race, asOf: raw.stale ? asOf(raw.at) : '' };
 }
 
 // ---- bouwstenen -----------------------------------------------------------------
@@ -419,8 +452,14 @@ function plate(row, label, color, size, radius) {
 const doneChip = (row) => { row.addSpacer(6); plate(row, 'gedaan', C.chip, 11, 5); };
 
 // Buiten je schema gereden of gelopen, met de soort op je hartslag.
-function didPanel(w, x, small, room) {
-  const s = panel(w, C.done, small ? 7 : 5, small ? 8 : 6);
+function didPanel(w, x, small, room, more = false) {
+  const s = panel(w, C.done, small && !more ? 7 : 5, small && !more ? 8 : 6);
+  if (small && more) {
+    text(s, x.name, 15, C.ink, 'title');
+    const row = s.addStack(); row.centerAlignContent();
+    text(row, mins(x.min), 12, C.inkSoft, 'semibold'); doneChip(row); row.addSpacer();
+    return;
+  }
   if (small) {
     const size = room < 158 ? 15 : 17;
     text(s, x.name, size, C.ink, 'title', 2);
@@ -436,11 +475,12 @@ function didPanel(w, x, small, room) {
 }
 
 // Je training in één regel met het profiel eronder. when: hij is niet vandaag, dan staat de dag op een zwart bordje.
-function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false, room }) {
-  const s = panel(w, done ? C.done : C.lens, 6, 8);
+function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false, room, lines = 2 }) {
+  const s = panel(w, done ? C.done : C.lens, 6, small && room < 158 ? 5 : 8);
   if (small) {
     if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); text(top, mins(n.min), 12, C.inkSoft, 'semibold'); s.addSpacer(3); }
-    titleRow(s, n.name, '', 15, room < 158 ? 1 : 2);
+    const one = lines === 1 || room < 158;
+    titleRow(s, one ? n.name.replace(/ \d+ x \d.*$/, '') : n.name, '', 15, one ? 1 : 2); // op één regel is er geen plek voor "3 x 12 min"
     if (!when) text(s, mins(n.min), 12, C.inkSoft, 'semibold');
     s.addSpacer();
     return;
@@ -476,6 +516,26 @@ function contentWidth(fam) {
 }
 
 // ---- beginscherm ------------------------------------------------------------------
+const hms = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+const kms = (n) => String(n).replace('.', ',');
+// De dag waar je voor traint: geen training, maar een bordje in het geel met je kilometers en hoogtemeters.
+function racePanel(w, g, r, { small, large, room }) {
+  const s = panel(w, C.accent, small ? 7 : 8, 8);
+  const tight = room < 158;
+  text(s, g.name, small ? (tight ? 15 : 17) : 22, C.ink, 'title', small ? 2 : 1);
+  s.addSpacer();
+  const row = s.addStack(); row.bottomAlignContent();
+  const big = small ? (tight ? 22 : 26) : tight ? 36 : 44;
+  const num = (n, unit) => { text(row, n, big, C.ink, 'title'); row.addSpacer(small ? 2 : 4); const u = row.addStack(); u.setPadding(0, 0, Math.round(big * 0.2), 0); text(u, unit, small ? 12 : 17, C.ink, 'semibold'); }; // op dezelfde regel als het getal
+  num(kms(g.km), 'km');
+  if (g.hm) { row.addSpacer(small ? 6 : 18); num(hms(g.hm), 'hm'); }
+  row.addSpacer();
+  if (!large) return;
+  s.addSpacer(12);
+  const note = r ? noteOf(r) : '';
+  if (note) text(s, note, 15, C.ink, 'regular', 5);
+  s.addSpacer();
+}
 function home(d, fam) {
   const small = fam === 'small'; const large = fam === 'large';
   const width = contentWidth(fam);
@@ -492,7 +552,8 @@ function home(d, fam) {
   wordmark(head);
   head.addSpacer();
   const left = daysTo(CONFIG.eventDate);
-  if (left === 0) text(head, small ? 'Vandaag' : `Vandaag ${CONFIG.countdownTo}`, 13, C.accent, 'semibold');
+  if (d.asOf) text(head, small ? `van ${d.asOf}` : `Stand van ${d.asOf}`, 12, C.soft, 'semibold');
+  else if (left === 0) text(head, small ? 'Vandaag' : `Vandaag ${CONFIG.countdownTo}`, 13, C.accent, 'semibold');
   else if (left > 0) {
     text(head, `${left}`, 17, C.text, 'title'); head.addSpacer(4);
     const unit = left === 1 ? 'dag' : 'dagen';
@@ -506,36 +567,58 @@ function home(d, fam) {
     return w;
   }
 
-  const r = d.ride;
-  let box = d.extra || r ? frame(w) : null;
-  if (d.extra) didPanel(box, d.extra, small, room);
-  if (d.extra && small) return w; // klein heeft plek voor één ding: wat je vandaag deed
+  if (d.race) { racePanel(frame(w), d.race, d.ride, { small, large, room }); return w; }
 
-  // Geen training vandaag, of je deed er al iets naast: eerst je dag, dan het vak met je training.
-  if (d.extra || !r) {
-    if (!d.extra) {
-      const s = panel(w, null, 1, 6);
+  const r = d.ride;
+  const mine = r && d.done ? { name: r.name, min: r.min, facts: r.ride && !r.run ? [r.indoor ? 'Binnen' : 'Buiten'] : [], ...d.ridden } : null;
+  // Wat er nog komt: je training of gym van vandaag, en anders je eerstvolgende training.
+  const todo = r && !d.done ? r : d.gymLeft;
+  const n = todo || d.next;
+  const when = !todo ? n && whenNice(n.date) : todo === r ? null : 'vandaag';
+  const line = 14 + 16 * TITLE;
+
+  // Je hebt vandaag al iets gedaan: dat staat groen bovenaan, met eronder wat er nog komt.
+  if (d.extra || mine) {
+    const box = frame(w);
+    didPanel(box, d.extra || mine, small, room, !!n);
+    const used = 11 + 18 * TITLE + 11 * SYS + 2 + line;
+    if (d.extra && mine && !small) {
+      if (!large) { nextPanel(box, r, { done: true, width, ph: forProfile(used), room }); return w; } // middel is dan vol
+      didPanel(box, mine, small, room);
+    }
+    if (n) nextPanel(box, n, { when, width, ph: large ? 96 : forProfile(used), small, large, room, lines: 1 });
+    return w;
+  }
+
+  // Rustdag of gymdag: eerst je dag, dan het vak met je eerstvolgende training.
+  if (!r || (!r.ride && d.next)) {
+    const s = panel(w, null, 1, 6);
+    if (r) {
+      const row = s.addStack(); row.centerAlignContent();
+      text(row, r.name, small ? 17 : 20, C.text, 'title'); row.addSpacer();
+      if (!small) { row.addSpacer(8); text(row, mins(r.min), 20, C.text, 'title'); }
+      text(s, small ? `Vandaag, ${mins(r.min)}` : ['Vandaag', ...d.others.map((o) => `ook ${lower(o.name)}`)].join(', '), 13, C.soft);
+    } else {
       text(s, 'Rustdag', small ? 18 : 20, C.text, 'title');
       if (!small) text(s, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
       else if (!d.next) text(s, 'Vroeg naar bed.', 13, C.soft);
     }
-    const n = r || d.next;
-    if (n && !box) box = frame(w); // op een rustdag staat je dag boven de lijst
-    if (n) nextPanel(box, n, { when: r ? null : whenNice(n.date), done: !!r && d.done, width, ph: large ? 96 : forProfile((d.extra ? 11 + 18 * TITLE + 11 * SYS + 2 : 7 + 20 * TITLE + 13 * SYS) + 14 + 16 * TITLE), small, large, room });
+    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + 20 * TITLE + 13 * SYS + line), small, large, room, lines: r ? 1 : 2 });
     else w.addSpacer();
     return w;
   }
 
-  // Je training van vandaag: naam en duur, waar, en het profiel. Groen als hij gedaan is.
-  const s = panel(box, d.done ? C.done : C.lens, small ? 7 : 8, small ? 8 : 10);
+  // Je training van vandaag: naam en duur, waar, en het profiel.
+  const s = panel(frame(w), C.lens, small ? 7 : 8, small ? 8 : 10);
   if (small) {
     titleRow(s, r.name, '', 17, 2);
   } else titleRow(s, r.name, mins(r.min), 24);
   const meta = s.addStack(); meta.centerAlignContent();
-  const about = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
+  const gym = d.others.some((o) => o.gym);
+  const where = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
+  const about = !gym ? where : where ? `${where}, en gym` : 'Ook gym';
   if (about) text(meta, about, 13, C.inkSoft, 'semibold');
-  if (d.done) { if (about) doneChip(meta); else plate(meta, 'gedaan', C.chip, 11, 5); }
-  else if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
+  if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
   if (large) s.addSpacer(12); else s.addSpacer();
   profile(s, r, width, large ? 96 : forProfile(small ? 15 + 2 * 17 * TITLE + 13 * SYS : 18 + 24 * TITLE + 13 * SYS));
@@ -576,8 +659,8 @@ function lock(d, fam) {
 
   if (fam === 'accessoryCircular') {
     w.addAccessoryWidgetBackground = true;
-    const big = r ? `${r.min}` : CONFIG.eventDate ? `${Math.max(0, daysTo(CONFIG.eventDate))}` : '–';
-    const unit = r ? (d.done ? 'klaar' : 'min') : 'dagen';
+    const big = d.race ? kms(d.race.km) : r ? `${r.min}` : CONFIG.eventDate ? `${Math.max(0, daysTo(CONFIG.eventDate))}` : '–';
+    const unit = d.race ? 'km' : r ? (d.done ? 'klaar' : 'min') : 'dagen';
     const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
     const a = text(s, big, 20, white, 'bold'); a.centerAlignText();
     const b = text(s, unit, 10, white, 'semibold'); b.centerAlignText();
@@ -585,7 +668,13 @@ function lock(d, fam) {
   }
 
   // accessoryRectangular
+  const old = d.asOf ? `Stand van ${d.asOf}` : '';
   if (d.error) { text(w, CONFIG.appName, 13, white, 'bold'); text(w, d.error, 12, white, 'regular', 2); return w; }
+  if (d.race) {
+    text(w, d.race.name, 14, white, 'bold');
+    text(w, `${kms(d.race.km)} km${d.race.hm ? `, ${hms(d.race.hm)} hm` : ''}`, 12, white, 'semibold');
+    return w;
+  }
   if (x && !r) {
     text(w, x.name, 14, white, 'bold');
     text(w, `${fmtMin(x.min)}, gedaan`, 12, white, 'semibold');
@@ -594,7 +683,7 @@ function lock(d, fam) {
     text(w, r.name, 14, white, 'bold');
     text(w, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}${d.done ? ', gedaan' : ''}`, 12, white, 'semibold');
     const left = daysTo(CONFIG.eventDate);
-    const extra = r.status ? r.status.label : left > 0 ? `${left} ${left === 1 ? 'dag' : 'dagen'} tot ${CONFIG.countdownTo}` : '';
+    const extra = old || (d.done && d.next ? `${whenNice(d.next.date)}: ${d.next.name}` : '') || (r.status ? r.status.label : left > 0 ? `${left} ${left === 1 ? 'dag' : 'dagen'} tot ${CONFIG.countdownTo}` : '');
     if (extra) text(w, extra, 12, white);
   } else {
     text(w, 'Rustdag', 14, white, 'bold');
