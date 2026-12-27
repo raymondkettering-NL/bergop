@@ -1950,6 +1950,7 @@ t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je vo
   ok(/Rondje bos.*gedaan\|Gym: krachtrondje\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Mixrit/.test(wLook.large), wLook.large);
   for (const [k, v] of Object.entries(wLook)) ok(!/undefined|NaN|null|vorm|rust-hs/.test(v), `${k}: ${v}`);
 });
+t('widget: altijd dezelfde zwarte lijst, licht of donker', () => ok(!/Color\.dynamic/.test(widgetText) && /paper: new Color\('#1e1e1e'\)/.test(widgetText), 'kleuren wisselen mee'));
 t('widget: de soort rit rekent precies zoals de app', () => {
   ok(widgetText.includes(effortOf.toString()), 'effortOf'); eq(JSON.stringify(new Function(`${widgetText.match(/const EFFORTS = .*;/)[0]} return EFFORTS;`)()), JSON.stringify(EFFORTS));
 });

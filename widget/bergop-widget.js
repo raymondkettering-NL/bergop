@@ -31,12 +31,9 @@ const BLOCKED = 'bergop.blocked';
 const NO_ACCESS = 'Dit account heeft geen toegang tot Bergop.';
 const OLD_KEY = 'bergop.intervals.key'; // API-sleutel van oudere versies
 // Dezelfde stijl als de app: wit papier met donkere inkt, en neutraal donkergrijs als je iPhone donker staat.
-const duo = (light, dark) => Color.dynamic(new Color(light), new Color(dark));
 const C = {
-  paper: duo('#fbfbfa', '#1e1e1e'),
-  text: duo('#1c1c1c', '#ededeb'), soft: duo('#5c5c5c', '#a8a8a5'),
-  accent: duo('#1f2a2c', '#f3c31b'),
-  // De vakken zijn net als in de app een gedrukte kaart: ook in het donker licht papier met donkere inkt.
+  // De lijst is altijd zwart, ook in de lichte modus. De vakken zijn net als in de app een gedrukte kaart: licht papier met donkere inkt.
+  paper: new Color('#1e1e1e'), text: new Color('#ededeb'), soft: new Color('#a8a8a5'), accent: new Color('#f3c31b'),
   lens: new Color('#dfe6e2'), done: new Color('#cfe5d6'), ink: new Color('#1f2a2c'), inkSoft: new Color('#46524f'),
   sign: new Color('#1c1c1c'), white: new Color('#ffffff'), chip: new Color('#1f6b41'),
 };
@@ -384,11 +381,14 @@ function profile(w, s, pw, ph) {
   const im = w.addImage(img); im.imageSize = new Size(pw, ph); im.resizable = true;
 }
 
+const EDGE = 7; // de zwarte rand om de vakken
+// De vakken samen in één lijst met ronde hoeken.
+function frame(w) { const b = w.addStack(); b.layoutVertically(); b.cornerRadius = 16; return b; }
 // Een vak over de volle breedte. De rij met een lege ruimte erin duwt het vak tot aan beide randen.
 function panel(w, color, top, bottom) {
   const s = w.addStack(); s.layoutVertically();
   if (color) s.backgroundColor = color;
-  s.setPadding(top, 16, bottom, 16);
+  s.setPadding(top, 16 - EDGE, bottom, 16 - EDGE);
   return s;
 }
 const mins = (m) => (m ? fmtMin(m) : '');
@@ -407,7 +407,7 @@ const doneChip = (row) => { row.addSpacer(6); plate(row, 'gedaan', C.chip, 11, 5
 
 // Buiten je schema gereden of gelopen, met de soort op je hartslag.
 function didPanel(w, x, small) {
-  const s = panel(w, C.done, small ? 9 : 6, small ? 12 : 7);
+  const s = panel(w, C.done, small ? 9 : 6, small ? 8 : 7);
   if (small) {
     text(s, x.name, 19, C.ink, 'title', 2);
     text(s, mins(x.min), 19, C.ink, 'title');
@@ -423,7 +423,7 @@ function didPanel(w, x, small) {
 
 // Je training in één regel met het profiel eronder. when: hij is niet vandaag, dan staat de dag op een zwart bordje.
 function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false }) {
-  const s = panel(w, done ? C.done : C.lens, 7, 12);
+  const s = panel(w, done ? C.done : C.lens, 7, 8);
   if (small) {
     if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); s.addSpacer(3); }
     titleRow(s, n.name, '', 15, 2);
@@ -451,7 +451,7 @@ const noteOf = (r) => r.desc.split('\n').map((x) => x.trim())
 // even breed is als de tekst erboven. Maten van Apple per schermformaat; onbekend: geschat.
 const SIZES = [ // [schermbreedte, schermhoogte, klein, middel]
   [440, 956, 170, 364], [430, 932, 170, 364], [428, 926, 170, 364], [414, 896, 169, 360],
-  [414, 736, 159, 348], [402, 874, 164, 344], [393, 852, 158, 338], [390, 844, 158, 338],
+  [414, 736, 159, 348], [402, 874, 164, 349], [393, 852, 158, 338], [390, 844, 158, 338],
   [375, 812, 155, 329], [360, 780, 155, 329], [375, 667, 148, 321], [320, 568, 141, 292],
 ];
 function contentWidth(fam) {
@@ -468,12 +468,12 @@ function home(d, fam) {
   const spare = contentWidth('small') + 32 - 158; // de hoogte van klein en middel verschilt per iPhone
   const w = new ListWidget();
   w.backgroundColor = C.paper;
-  w.setPadding(0, 0, 0, 0); // de vakken lopen door tot de rand
+  w.setPadding(0, EDGE, EDGE, EDGE);
   w.url = CONFIG.appUrl;
   w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
 
   // Kop: het woordmerk en het aftellen, met het getal groot zoals in de app.
-  const head = w.addStack(); head.setPadding(11, 16, 5, 16); head.centerAlignContent();
+  const head = w.addStack(); head.setPadding(11, 16 - EDGE, 5, 16 - EDGE); head.centerAlignContent();
   text(head, CONFIG.appName.slice(0, 1), 17, C.accent, 'title');
   text(head, CONFIG.appName.slice(1), 17, C.text, 'title');
   head.addSpacer();
@@ -493,7 +493,8 @@ function home(d, fam) {
   }
 
   const r = d.ride;
-  if (d.extra) didPanel(w, d.extra, small);
+  let box = d.extra || r ? frame(w) : null;
+  if (d.extra) didPanel(box, d.extra, small);
   if (d.extra && small) return w; // klein heeft plek voor één ding: wat je vandaag deed
 
   // Geen training vandaag, of je deed er al iets naast: eerst je dag, dan het vak met je training.
@@ -505,13 +506,14 @@ function home(d, fam) {
       else if (!d.next) text(s, 'Vroeg naar bed.', 13, C.soft);
     }
     const n = r || d.next;
-    if (n) nextPanel(w, n, { when: r ? null : whenNice(n.date), done: !!r && d.done, width, ph: large ? 96 : 24 + spare, small, large });
+    if (n && !box) box = frame(w); // op een rustdag staat je dag boven de lijst
+    if (n) nextPanel(box, n, { when: r ? null : whenNice(n.date), done: !!r && d.done, width, ph: large ? 96 : 24 + spare, small, large });
     else w.addSpacer();
     return w;
   }
 
   // Je training van vandaag: naam en duur, waar, en het profiel. Groen als hij gedaan is.
-  const s = panel(w, d.done ? C.done : C.lens, small ? 7 : 8, small ? 12 : 14);
+  const s = panel(box, d.done ? C.done : C.lens, small ? 7 : 8, small ? 8 : 10);
   if (small) {
     titleRow(s, r.name, '', 17, 2);
   } else titleRow(s, r.name, mins(r.min), 24);
