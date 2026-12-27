@@ -1113,8 +1113,12 @@ details.tips { margin-top: 0; }
 @media (prefers-color-scheme: dark) { .rugcell.rug-goed, .legend i.rug-goed { background: #2f5a40; } }
 .plan-mtn + p { margin-top: 14px; } .plan-mtn + p + .btn { margin-top: 8px; }
 
-/* Buiten je schema gereden of gelopen: ook gedaan, dus ook groen. */
-.lens.did { padding-top: 12px; background: #cfe5d6; color: #1f2a2c; }
-.lens + .lens.did, .lens.did + .lens.did { border-top: 2px solid var(--p-paper); }
-.is-done > .mtn + .lens.did { padding-top: 2px; }
+/* Buiten je schema gereden of gelopen: ook gedaan, dus ook groen. Staat boven de berg, want in de berg staat je plan. */
+.hero .coach-top { margin: 6px 0 0; }
+.hero-did { margin: 12px -18px; }
+.hero-did + .hero-mtn { margin-top: -12px; }
+.lens.did { padding: 11px 18px 12px; background: #cfe5d6; color: #1f2a2c; }
+.lens.did + .lens.did { border-top: 2px solid var(--p-paper); }
+/* Het blokje heeft de kleur die dit werk ook in je trainingsprofiel heeft. */
+.eff { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 1px; }
 .banner.bad > p { margin: 0 0 10px; }

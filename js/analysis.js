@@ -17,6 +17,31 @@ const EXPECT = { easy: [0, 0.82], run: [0, 0.85], long: [0, 0.85], quality: [0.8
 export const power = (a) => a.icu_weighted_avg_watts || a.icu_average_watts || a.average_watts || null;
 export const efficiency = (a) => (power(a) && a.average_heartrate ? power(a) / a.average_heartrate : null);
 
+// Wat voor rit of loop was het, alleen op hartslag? Zelfde grenzen als de trainingen in je plan (HR_BANDS in workouts.js);
+// bij hardlopen ligt je hartslag iets hoger. Korte blokken zie je niet terug in je hartslag, dus sweet spot, drempel en
+// VO2max heten hier samen Hard. Zonder hartslag of drempel: null, dan gokt Bergop niet.
+export const EFFORTS = { herstel: ['Herstel', 1], duur: ['Z2 duur', 2], tempo: ['Tempo', 3], hard: ['Hard', 5] }; // naam, en de kleur in je trainingsprofiel
+export function effortOf(a) {
+  const hr = a.average_heartrate; const l = a.lthr || (a.athlete_max_hr ? a.athlete_max_hr * 0.9 : null);
+  if (!hr || !l) return null;
+  const run = /run/i.test(a.type || ''); const calm = run ? 0.86 : 0.835; const firm = 0.945; const avg = hr / l;
+  // Hoelang je boven een grens zat. Je zones in intervals.icu liggen soms net anders: een zone die de grens kruist, telt naar rato mee.
+  const tops = a.icu_hr_zones || []; const secs = a.icu_hr_zone_times || []; const all = secs.reduce((x, y) => x + (y || 0), 0);
+  if (tops.length && secs.length && all >= 300) {
+    const above = (lim) => secs.reduce((sum, sec, i) => {
+      const lo = i ? tops[i - 1] : 0; const hi = tops[i] || Infinity; const c = lim * l;
+      if (!sec || lo == null || hi <= c) return sum;
+      return sum + (lo >= c || hi === Infinity ? sec : i ? (sec * (hi - c)) / (hi - lo) : 0);
+    }, 0) / all;
+    if (above(firm) >= 0.15) return 'hard';
+    if (above(calm) >= 0.4) return 'tempo';
+  } else {
+    if (avg > firm) return 'hard';
+    if (avg > calm) return 'tempo';
+  }
+  return avg <= (run ? 0.72 : 0.685) ? 'herstel' : 'duur';
+}
+
 // a: activiteit uit intervals.icu. planned: uitgewerkte geplande sessie of null.
 // history: eerdere activiteiten van dezelfde soort (voor vermogen per hartslag).
 // blocks: het oordeel over je lange blokken (judgeBlocks in check.js). Dat is preciezer dan de hele rit, en gaat dus voor.

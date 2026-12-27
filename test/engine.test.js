@@ -14,7 +14,7 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf } from '../js/analysis.js';
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
@@ -239,10 +239,11 @@ const rode = (x) => inApp({ settings: { planStart: addDays(weekStart(localToday(
 const rodeAll = await rode({ type: 'Ride', moving_time: 25000, distance: 160000 }); const rodeStart = await rode({ type: 'Ride', moving_time: 600, distance: 3000 });
 const didAt = (planStart, avail, x = {}) => inApp({ settings: { planStart, eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [], ...(avail ? { avail: { free: avail, kids: avail }, gymDays: [], gym: 'none' } : {}) }, notes: [], acts: [{ ...mtb, ...x }], act: async ({ doc }) => {
   doc().querySelector('#nav [data-tab=vandaag]').click(); const q = (x) => doc().querySelector(x);
-  const out = { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length };
+  const out = { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length, above: !!doc().querySelector('.hero-did + .hero-mtn'), first: !!doc().querySelector('.hero-count + .coach'), colour: q('.eff')?.className || '' };
   q('#nav [data-tab=week]').click(); return { ...out, week: q('.day.today')?.textContent || '' };
 } });
 const didEarly = await didAt(addDays(weekStart(localToday()), 7));
+const didHr = await didAt(weekStart(localToday()), Array(7).fill(0), { average_heartrate: 122, lthr: 160 });
 const didShort = await didAt(addDays(weekStart(localToday()), 7), null, { moving_time: 600 });
 const didEbike = await didAt(weekStart(localToday()), Array(7).fill(90), { type: 'EBikeRide', name: 'E-bike' });
 // Zes lange ritten in vier weken: op de fiets bepalen ze je niveau, op de e-bike niet.
@@ -1332,8 +1333,18 @@ t('De coach weet dat je tocht morgen is, net geweest is, of al lang voorbij', ()
 t('Je tocht gereden: de coach viert het, een ritje naar de start telt niet als je tocht', () => {
   ok(/^✓/.test(rodeAll.count) && /Wat een dag/.test(rodeAll.coach), JSON.stringify(rodeAll)); ok(/^Vandaag/.test(rodeStart.count) && !/Wat een dag/.test(rodeStart.coach), JSON.stringify(rodeStart));
 });
+t('Soort rit op hartslag: zelfde grenzen als je plan, en geen hartslag is geen soort', () => {
+  const e = (hr, x = {}) => effortOf({ type: 'Ride', lthr: 160, average_heartrate: hr, ...x });
+  eq([e(100), e(125), e(133), e(140), e(155)].join(), 'herstel,duur,duur,tempo,hard');
+  eq([e(null), effortOf({ type: 'Ride', average_heartrate: 130 })].join(), ','); eq(effortOf({ type: 'Ride', athlete_max_hr: 180, average_heartrate: 125 }), 'duur');
+  const z = { icu_hr_zones: [109, 133, 151, 168, 185] }; const by = (secs, hr = 130, x = {}) => e(hr, { ...z, icu_hr_zone_times: secs, ...x });
+  eq(by([600, 4200, 300, 200, 0]), 'duur', 'een paar klimmetjes maken het nog geen harde rit'); eq(by([600, 1500, 600, 900, 300]), 'hard', 'rustig gemiddelde, maar veel hard gereden');
+  eq(by([300, 1500, 2400, 60, 0]), 'tempo'); eq(by([5000, 300, 0, 0, 0], 100), 'herstel'); eq(by([0, 0, 0, 0, 0], 155), 'hard', 'lege zones: dan het gemiddelde');
+  eq(e(136, { type: 'Run' }), 'duur', 'bij hardlopen ligt je hartslag hoger'); eq(e(136), 'tempo');
+});
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
-  ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach);
+  ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach); ok(didEarly.above && didRest.above, 'boven de berg'); ok(didEarly.first && didRest.first && !didShort.first, 'na je training begint het met de coach'); ok(!didEarly.colour, 'zonder hartslag geen soort');
+  ok(/Z2 duur, 28,3 km/.test(didHr.did) && /z2/.test(didHr.colour) && /gedaan, Z2 duur/.test(didHr.week), JSON.stringify(didHr));
   ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest)); ok(/Rondje bos.*gedaan/.test(didRest.week) && !/rust/.test(didRest.week), didRest.week);
 });
 t('ROUVY: van knop tot kalender', () => {
