@@ -1212,7 +1212,7 @@ function banner() {
   } else if (VERSION_NOTE[versionState]) items.push(h('p', { class: 'banner', role: 'status' }, VERSION_NOTE[versionState]));
   if (state.demo) {
     items.push(h('div', { class: 'banner demo demo-bar' },
-      h('p', {}, `Demo met verzonnen ritten. Vandaag is ${dateFull(state.demoToday)}.`),
+      h('p', {}, `Demo met verzonnen ritten. Het is ${dateFull(state.demoToday)}.`),
       h('div', { class: 'row wrap' },
         !otherPlan() && tab === 'vandaag' ? h('button', { class: 'btn', 'aria-pressed': String(!!demoMem.badDay), onclick: () => { demoMem.badDay = !demoMem.badDay; render(); jumpTo('.hero'); } }, demoMem.badDay ? 'Weer een goede dag' : 'Geen goede dag?') : null,
         h('button', { class: 'btn primary', onclick: stopDemo }, 'Start je eigen plan'))));
@@ -2009,7 +2009,7 @@ function meter({ label, key, word, sub, now, prev, lo, hi, low = null, high = nu
 const mainGoal = () => goalInfo(state.settings);
 // Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
 const rideMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.slot === 'ride' && x.kind !== 'event' ? x.minutes || 0 : 0), 0);
-const mountain = (t, plan, zoom = false) => drawMountain({ zoom, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: rideMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
+const mountain = (t, plan, zoom = false, trim = !!zoom) => drawMountain({ zoom, trim, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: rideMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
 const feest = (t) => (state.settings.feest === false ? null : feestOn(t));
 
 // Hoogtemeters uit je ritten.
@@ -2151,6 +2151,23 @@ function recentCard(t) {
     h('p', { class: 'recent-s' }, [hours > 1 ? `${hours} uur onderweg` : null, km ? `${kmText(km)} km` : null, hm && !runGoal() ? `${hm.toLocaleString('nl-NL')} meter omhoog` : null].filter(Boolean).join(', ')));
 }
 
+// Wat je klom, getekend als klim: één keer je tocht is één berg. Wat je nog niet deed, blijft grijs.
+const CLIMB = [[0, 0], [0.3, 0.12], [0.55, 0.4], [0.78, 0.62], [1, 1]];
+function climbs(times, label) {
+  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 64; const gap = 4; const w = (W - gap * (n - 1)) / n;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'climbs', role: 'img', 'aria-label': label });
+  for (let k = 0; k < n; k++) {
+    const part = Math.min(1, Math.max(0, times - k)); const X = (f) => (k * (w + gap) + f * w).toFixed(1); const Y = (f) => (H - 4 - f * (H - 8)).toFixed(1);
+    CLIMB.slice(1).forEach(([x1, y1], i) => {
+      const [x0, y0] = CLIMB[i]; const box = (a, ya, b, yb, c) => svg.append(svgEl('path', { class: c, d: `M${X(a)} ${H}V${Y(ya)}L${X(b)} ${Y(yb)}V${H}Z` }));
+      box(x0, y0, x1, y1, 'todo');
+      if (part <= y0) return;
+      const f = Math.min(1, (part - y0) / (y1 - y0)); box(x0, y0, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, `w${i + 2}`);
+    });
+  }
+  return svg;
+}
+
 // Bij Voortgang: hoeveel je deze maand klom (of liep), naast wat je doel vraagt.
 function monthCard(t) {
   const from = `${t.slice(0, 8)}01`; const g = mainGoal();
@@ -2160,9 +2177,7 @@ function monthCard(t) {
   }
   const hm = climbed(from, t); const pct = g.hm ? Math.round((hm / g.hm) * 100) : 0;
   return card('Geklommen deze maand', h('p', { class: 'climb-n' }, `${hm.toLocaleString('nl-NL')} m`),
-    g.hm ? h('div', { class: 'climb-bar', role: 'img', 'aria-label': `${pct} procent van de hoogtemeters van ${g.short}` },
-      h('span', { style: `width:${Math.min(100, pct)}%` }),
-      pct > 100 ? h('span', { class: 'climb-over', style: `width:${Math.min(100, pct - 100)}%` }) : null) : null,
+    g.hm ? climbs(hm / g.hm, `${pct} procent van de hoogtemeters van ${g.short}`) : null,
     g.hm ? h('p', { class: 'hint' }, pct >= 100 ? `Dat is ${num(hm / g.hm, 1)} keer ${g.short}. Knap.` : `${pct}% van de ${g.hm.toLocaleString('nl-NL')} hoogtemeters van ${g.short}.`) : null);
 }
 
@@ -2416,7 +2431,7 @@ function viewWeekTab() {
     for (const f of fixes) out.push(fixCard(f));
   }
 
-  const list = h('div', { class: 'days' });
+  const list = h('div', { class: `days${w.end >= t ? ' has-skips' : ''}` });
   for (const day of plan.days) {
     const sess = materialize(day);
     const isOpen = openDay === day.date;
@@ -2433,7 +2448,7 @@ function viewWeekTab() {
         h('span', { class: 'day-d' }, dayShort(day.date), h('small', {}, dateNice(day.date))),
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
           const [st, cls] = statusOf(day.date, x);
-          return h('span', { class: `day-item k-${x.kind}` }, h('span', { class: 'dn' }, showName(x.name)), x.minutes ? h('span', { class: 'dmin' }, fmtHours(x.minutes)) : null, st === 'gedaan' || st === 'gemist' ? chip(st, cls) : null);
+          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, showName(x.name)), x.minutes ? h('span', { class: 'dmin' }, fmtHours(x.minutes)) : null, st === 'gedaan' || st === 'gemist' ? h('span', { class: `dst ${cls}` }, st) : null);
         }) : h('span', { class: 'muted' }, day.skipped?.length ? 'overgeslagen' : day.free ? `vrij, ${day.free.name}` : 'rust')),
         h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true }) : null; })()))),
       isOpen ? dayPanel(day, sess) : null);
@@ -3089,30 +3104,41 @@ function viewPlan() {
   const t = today();
   const out = [];
   const s = state.settings;
+  // Dezelfde berg als op Vandaag, met daaronder elke week als balk in de kleur van zijn vak.
+  const m = mountain(t, all, false, true);
   out.push(card(`Naar ${s.eventName}`,
     h('p', {}, `${all.length} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
     fitLine() ? h('p', { class: 'small muted' }, fitLine()) : null,
     landLine() ? h('p', { class: 'small muted' }, landLine()) : null,
     readyLine() ? h('p', { class: 'small muted' }, readyLine()) : null,
-    h('div', { class: 'phasebar' }, Object.keys(PHASES).map((p) => {
-      const n = all.filter((w) => w.phase === p).length;
-      return n ? h('div', { class: `ph ph-${p}`, style: `flex:${n}`, title: PHASES[p].name, 'aria-hidden': 'true' }) : null;
-    })),
-    h('dl', { class: 'phases' }, Object.entries(PHASES).filter(([k]) => all.some((w) => w.phase === k)).map(([k, v]) => [h('dt', { class: `pht-${k}` }, v.name, h('span', { class: 'ph-n' }, `${all.filter((x) => x.phase === k).length} ${all.filter((x) => x.phase === k).length === 1 ? 'week' : 'weken'}`)), h('dd', {}, phaseGoal(k, s))]))));
-  const list = h('div', { class: 'weeks' }); const past = h('div', { class: 'weeks' });
-  for (const w of all) {
+    h('div', { class: 'plan-mtn' }, m.svg)));
+  const rows = all.map((w) => {
     let min = 0; let goal = null;
     for (const day of weekPlan(w).days) for (const x of materialize(day)) if (x.kind === 'event') goal = x; else min += x.minutes;
+    return { w, min, goal };
+  });
+  const most = Math.max(1, ...rows.map((x) => x.min));
+  const row = ({ w, min, goal }) => {
     const cur = w.start <= t && t <= w.end;
-    (w.end < t ? past : list).append(h('button', { class: `wk ph-${w.phase}-b${cur ? ' cur' : ''}${w.end < t ? ' past' : ''}`, onclick: () => { viewWeek = w.start; openDay = null; tab = 'week'; render(); } },
+    const note = [cur ? 'deze week' : null, w.mid ? midShort(w.midGoal?.name) : w.recovery ? 'herstel' : null, w.kids ? 'druk' : null].filter(Boolean).join(', ');
+    return h('button', { type: 'button', class: `wk${cur ? ' cur' : ''}`, 'aria-label': `Week ${w.number}, ${dateNice(w.start)}, ${fmtHours(min)}${goal ? (goal.sport === 'Run' ? ' en je loop' : ' en je tocht') : ''}${note ? `, ${note}` : ''}`, onclick: () => { viewWeek = w.start; openDay = null; tab = 'week'; render(); } },
       h('span', { class: 'wk-n' }, String(w.number)),
       h('span', { class: 'wk-d' }, dateNice(w.start)),
-      h('span', { class: 'wk-p' }, PHASES[w.phase].name, w.mid ? `, ${midShort(w.midGoal?.name)}` : w.recovery ? ', herstel' : '', w.kids ? ', druk' : ''),
-      h('span', { class: 'wk-h' }, fmtHours(min), goal ? h('small', {}, goal.sport === 'Run' ? ' + loop' : ' + tocht') : null)));
+      h('span', { class: 'wk-b' }, h('i', { class: `w${m.heat(rideMin(w))}`, style: `width:${Math.max(3, Math.round((min / most) * 100))}%` }), note ? h('small', {}, note) : null),
+      h('span', { class: 'wk-h' }, fmtHours(min), goal ? h('small', {}, goal.sport === 'Run' ? '+ loop' : '+ tocht') : null));
+  };
+  const past = rows.filter((x) => x.w.end < t); const groups = []; const told = new Set();
+  for (const x of rows.filter((y) => y.w.end >= t)) {
+    if (groups[groups.length - 1]?.phase !== x.w.phase) groups.push({ phase: x.w.phase, list: [] });
+    groups[groups.length - 1].list.push(x);
   }
-  out.push(card('Alle weken', h('p', { class: 'muted small' }, 'Tik op een week om hem te openen. Rechts je trainingstijd, met gym en zonder de tocht zelf.'),
-    past.children.length ? h('details', { class: 'more' }, h('summary', {}, past.children.length === 1 ? 'De week die voorbij is' : `De ${past.children.length} weken die voorbij zijn`), past) : null,
-    (list.prepend(h('div', { class: 'wk wk-head', 'aria-hidden': 'true' }, h('span', {}, 'Wk'), h('span', {}, 'Start'), h('span', {}, 'Fase'), h('span', { class: 'wk-h' }, 'Tijd'))), list)));
+  out.push(card('Alle weken', h('p', { class: 'muted small' }, 'Hoe langer de balk, hoe meer uren, met gym en zonder de tocht zelf. De kleur is die van de week op je berg. Tik op een week om hem te openen.'),
+    past.length ? h('details', { class: 'more' }, h('summary', {}, past.length === 1 ? 'De week die voorbij is' : `De ${past.length} weken die voorbij zijn`), h('div', { class: 'weeks' }, past.map(row))) : null,
+    groups.map(({ phase, list }) => {
+      const n = list.length; const first = !told.has(phase); told.add(phase);
+      return h('section', { class: 'phase' }, h('h3', {}, PHASES[phase].name, h('small', {}, `${past.some((x) => x.w.phase === phase) ? 'nog ' : ''}${n} ${n === 1 ? 'week' : 'weken'}`)),
+        first ? h('p', { class: 'small muted' }, phaseGoal(phase, s)) : null, h('div', { class: 'weeks' }, list.map(row)));
+    })));
   return out;
 }
 
@@ -3335,8 +3361,6 @@ function viewProgress() {
   const ctl = days.map((d) => wellBy[d]?.ctl ?? null);
   const atl = days.map((d) => wellBy[d]?.atl ?? null);
   const tsb = days.map((d, i) => (ctl[i] != null && atl[i] != null ? ctl[i] - atl[i] : null));
-  out.push(card('Fitheid en vermoeidheid (90 dagen)',
-    lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#c98a00', values: tsb, width: 1.5 }], { labels: lab, zeroLine: true, name: 'Fitheid, vermoeidheid en vorm' })));
   out.push(monthCard(t), analysisCard(), ...dayGoals(t).map((g) => dayCard(g, t)));
 
   const all = weeks();
@@ -3358,7 +3382,11 @@ function viewProgress() {
   if (horn) out.push(horn);
 
   const wts = days.map((d) => wellBy[d]?.weight ?? null);
-  if (wts.some((x) => x != null)) out.push(card('Gewicht', lineChart([{ name: 'kg', color: '#2f8a57', values: wts }], { labels: lab, dec: 1, name: 'Gewicht' })));
+  if (wts.some((x) => x != null)) {
+    // Eén meting zegt weinig, de lijn door een week wel.
+    const avg = wts.map((v, i) => { const near = wts.slice(Math.max(0, i - 6), i + 1).filter((x) => x != null); return v == null ? null : near.reduce((a, b) => a + b, 0) / near.length; });
+    out.push(card('Gewicht', lineChart([{ name: 'per dag', color: 'var(--z1)', values: wts, width: 1 }, { name: 'gemiddeld over een week, in kg', color: '#2f8a57', values: avg, width: 3 }], { labels: lab, dec: 1, name: 'Gewicht' })));
+  }
 
   if (inj()) {
   const rugDays = [...Array(42)].map((_, i) => addDays(weekStart(t), i - 35));
@@ -3373,11 +3401,14 @@ function viewProgress() {
     : h('p', { class: 'muted' }, `Geef op Vandaag aan hoe je ${inj()} is.`)));
   }
 
+  out.push(card('Fitheid en vermoeidheid (90 dagen)',
+    lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#c98a00', values: tsb, width: 1.5 }], { labels: lab, zeroLine: true, name: 'Fitheid, vermoeidheid en vorm' })));
+
   const reviews = all.filter((w) => state.reviewed[w.start] && !state.reviewed[w.start].skipped).slice(-8).reverse();
-  if (!otherPlan()) out.push(card('Terugblik per week', reviews.length ? h('ul', { class: 'loglist' }, reviews.map((w) => {
+  if (!otherPlan()) out.push(card('Terugblik per week', reviews.length ? fold(reviews, 3, (w) => {
     const r = state.reviewed[w.start];
     return h('li', {}, h('b', {}, `Week ${w.number}: `), `${r.compliance == null ? '–' : `${Math.round(r.compliance * 100)}%`} gedaan. `, h('span', { class: 'muted' }, plainWeek(r)));
-  })) : h('p', { class: 'muted' }, 'Na de eerste week verschijnt hier de terugblik.')));
+  }) : h('p', { class: 'muted' }, 'Na de eerste week verschijnt hier de terugblik.')));
   out.push(limitCard(t));
   // Het logboek hoort bij je voortgang: wat de coach besloot en waarom.
   out.push(...viewLog());
@@ -3386,18 +3417,22 @@ function viewProgress() {
 
 // ---------------------------------------------------------------- Logboek
 
+// Een lijst met de nieuwste bovenaan; de rest klapt open.
+const fold = (items, max, li, n = items.length === max + 1 ? max + 1 : max) => [h('ul', { class: 'loglist' }, items.slice(0, n).map(li)),
+  items.length > n ? h('details', { class: 'more' }, h('summary', {}, `Toon er nog ${items.length - n}`), h('ul', { class: 'loglist' }, items.slice(n).map(li))) : null];
+
 function viewLog() {
-  const out = [];
-  out.push(card('Logboek',
-    h('p', { class: 'small muted' }, 'Alles wat de app besluit of wat jij aanpast, met de reden. Aanpassingen staan ook als notitie in je intervals.icu-kalender.'),
-    h('div', { class: 'row wrap' },
-      h('button', { class: 'btn', onclick: exportData }, 'Exporteer alles (JSON)'),
-      h('button', { type: 'button', class: 'btn', onclick: (e) => e.currentTarget.nextElementSibling.click() }, 'Importeer'),
-      h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: importData }))));
   const entries = state.log.filter((e) => !!e.demo === !!state.demo);
-  out.push(card(null, entries.length ? h('ul', { class: 'loglist' }, entries.map((e) => h('li', {},
-    h('div', { class: 'muted small' }, `${cap(dateFull(e.date))}, ${e.type}`), h('div', {}, e.text)))) : h('p', { class: 'muted' }, 'Nog niets gebeurd.')));
-  return out;
+  return [card('Logboek',
+    h('p', { class: 'small muted' }, 'Alles wat de app besluit of wat jij aanpast, met de reden. Aanpassingen staan ook als notitie in je intervals.icu-kalender.'),
+    entries.length ? fold(entries, 3, (e) => h('li', {},
+      h('div', { class: 'muted small' }, `${cap(dateFull(e.date))}, ${e.type}`), h('div', {}, e.text.replace(/ → /g, ' naar ')))) : h('p', { class: 'muted' }, 'Nog niets gebeurd.')),
+  card('Kopie van je gegevens',
+    h('p', { class: 'small muted' }, 'Je plan, je instellingen en je logboek in één bestand. Handig als je van telefoon wisselt.'),
+    h('div', { class: 'row wrap' },
+      h('button', { type: 'button', class: 'btn', onclick: exportData }, 'Bewaar een kopie'),
+      h('button', { type: 'button', class: 'btn', onclick: (e) => e.currentTarget.nextElementSibling.click() }, 'Zet een kopie terug'),
+      h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: importData })))];
 }
 
 function exportData() {
@@ -3415,8 +3450,8 @@ function importData(e) {
     if (!confirm('Je huidige gegevens in deze app worden vervangen. Doorgaan?')) return;
     delete obj.apiKey;
     state = { ...freshState(), ...obj, apiToken: state.apiToken, keyGone: state.keyGone };
-    save(); cache.key = ''; log('systeem', 'Gegevens geïmporteerd'); loadData();
-  }).catch((err) => toast(`Importeren mislukt: ${err.message}`, true));
+    save(); cache.key = ''; log('systeem', 'Kopie teruggezet'); loadData();
+  }).catch((err) => toast(`Kopie terugzetten lukte niet: ${err.message}`, true));
 }
 
 // ---------------------------------------------------------------- Instellingen

@@ -199,6 +199,14 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   r.hurt = !!box(); return r;
 } });
 // Een rustige rit langer, weer terug, naar HIIT en weer rustig, vanuit de week.
+const planRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -21), eventDate: addDays(weekStart(localToday()), 90), eventKm: 160, eventHm: 2000, mids: [] }, notes: [], act: async ({ doc, w }) => {
+  const r = {}; const tab = (k) => doc().querySelector(`#nav [data-tab=${k}]`).click(); tab('plan');
+  const all = (q) => [...doc().querySelectorAll(q)]; const cls = (x) => x.getAttribute('class').match(/\bw\d/)[0];
+  const n = w.kbm.weeks().filter((x) => x.phase !== 'na').length;
+  r.weeks = w.kbm.weeks().length; r.rows = all('.wk').length; r.cur = all('.wk.cur').length; r.bars = all('.wk-b i').slice(0, n).map(cls); r.mtn = all('.plan-mtn .mtn-w').map(cls);
+  r.phases = all('.phase h3').length; r.labels = all('.wk').map((x) => x.getAttribute('aria-label'));
+  all('.wk.cur')[0].click(); r.opened = !!doc().querySelector('.weeknav'); tab('voortgang'); r.progress = doc().querySelector('#main').textContent; return r;
+} });
 // Feestdagen vrij: de vraag, de dag zelf in Week, en een extra rit met Pasen die je met één tik toevoegt.
 const nextEaster = [0, 1].map((i) => easter(Number(localToday().slice(0, 4)) + i)).find((d) => d > addDays(localToday(), 14));
 const holi = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(nextEaster), 111), eventKm: 216, eventHm: 4400, mids: [], holidays: true, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 75, 150], kids: [60, 60, 60, 60, 60, 75, 150] } }, notes: [], act: async ({ doc, w }) => {
@@ -1247,6 +1255,11 @@ t('Feestdagen: overal waar "vrij" staat, staat ook welke dag', () => {
 t('Feestdagen in de app: vrij in je week, een extra rit met één tik, en één keer de vraag', () => {
   ok(/vrij, eerste paasdag/.test(holi.row), JSON.stringify(holi)); ok(/Er hoeft niets/.test(holi.panel) && /Extra rit toevoegen/.test(holi.panel), holi.panel);
   ok(holi.spec?.min >= 45, JSON.stringify(holi.spec)); ok(!holi.after && holi.undo, 'staat in je week en kan weer terug'); eq(holi.ask, holi.due, 'de vraag'); if (holi.ask) ok(holi.on === true && holi.gone);
+});
+t('Plan: elke week op de berg en als balk in dezelfde kleur, per fase, en je klimmeters als klim', () => {
+  const m = planRes; eq(m.rows, m.weeks, 'elke week een rij'); eq(m.cur, 1); eq(m.bars.join(), m.mtn.join(), 'balk en berg hebben dezelfde kleur');
+  ok(m.phases >= 2 && m.labels.every((x) => /^Week \d+, .*\d/.test(x)), m.labels[0]); ok(m.opened, 'tik opent de week');
+  ok(/Bewaar een kopie/.test(m.progress) && !/JSON/.test(m.progress));
 });
 t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');

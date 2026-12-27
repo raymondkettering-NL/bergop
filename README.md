@@ -65,7 +65,7 @@ Het niveau blijft tussen 0,75 en 1,15.
 
 ## Bijhouden wat de app doet
 
-1. **Logboek in de app.** Elke beslissing en elke aanpassing, met de reden. Exporteer alles als JSON (tab Logboek).
+1. **Logboek in de app.** Elke beslissing en elke aanpassing, met de reden. Een kopie van al je gegevens bewaar je onderaan Voortgang.
 2. **Notities in intervals.icu.** Elke aanpassing komt ook als notitie in je kalender, zodat je (en Claude bij een check-in) het later terugziet.
 3. **Tab Voortgang.** Fitheid, vermoeidheid en vorm, uren gepland tegenover gedaan, FTP, gewicht, W/kg, rugscore en de terugblik per week.
 4. **CHANGELOG.md.** Wijzigingen aan de app zelf.

@@ -64,7 +64,7 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
@@ -161,7 +161,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
       svgEl('path', { class: 'mtn-lens-l', d: `M${a} ${base + 4}V${neck}L0 ${end}M${b} ${base + 4}V${neck}L${W} ${end}` }));
     svg.append(svgEl('path', { class: 'mtn-now', d: `M${a} ${base}V${Y(now.a)}L${b} ${Y(now.b)}V${base}Z` }));
   }
-  if (zoom) { // geen lege ruimte boven de bordjes en de finish
+  if (trim) { // geen lege ruimte boven de bordjes en de finish
     const up = Math.max(0, Math.min(fy - 9, ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
     svg.setAttribute('viewBox', `0 ${up} ${W} ${(now ? base + 44 : H) - up}`);
   }
@@ -183,5 +183,5 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Van een plek op het scherm naar een punt op de route.
   const fracAt = (clientX) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, ((clientX - r.left) / r.width * W - L) / (W - L - R))); };
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
-  return { svg, alt, frac: fNow, place, fracAt, zoomed: !!now, hours: !!svg.querySelector('.mtn-hrs') };
+  return { svg, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, hours: !!svg.querySelector('.mtn-hrs') };
 }
