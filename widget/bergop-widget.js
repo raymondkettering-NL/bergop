@@ -107,7 +107,7 @@ function effortOf(a) {
   return avg <= (run ? 0.72 : 0.685) ? 'herstel' : 'duur';
 }
 // main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
-function didToday(acts, main, ticked = false) {
+function didToday(acts, main, ticked = false, tickedRide = false) {
   const all = (acts || []).filter((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
   let own = null; let done = false;
   if (main && !main.ride) done = ticked || (acts || []).some(isGymAct);
@@ -116,7 +116,7 @@ function didToday(acts, main, ticked = false) {
     const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.raw); // een loop telt ook voor een rustige rit
     const fits = (a) => (!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a));
     own = all.find((a) => fits(a) && (main.run ? isRunAct(a) : isTrainRide(a))) || all.find(fits) || null;
-    done = !!own || (acts || []).some(fits);
+    done = !!own || (acts || []).some(fits) || tickedRide; // of zelf afgevinkt in de app
   }
   const x = all.find((a) => a !== own);
   const facts = (a) => [a.distance ? `${(a.distance / 1000).toFixed(1).replace('.', ',')} km` : null, !isRunAct(a) && Math.round(a.total_elevation_gain || 0) ? `${Math.round(a.total_elevation_gain)} hm` : null];
@@ -294,7 +294,8 @@ async function loadGoal(key) {
     if (notes.length) {
       const s = notes[0].settings;
       g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s), free: s.holidays === true,
-        ticked: Object.keys(notes[0].ticked || {}).filter((d) => notes[0].ticked[d]).slice(-14) }; // gym die je in de app zelf afvinkte
+        ticked: Object.keys(notes[0].ticked || {}).filter((d) => notes[0].ticked[d]).slice(-14),
+        tickedRide: Object.keys(notes[0].tickedRide || {}).filter((d) => notes[0].tickedRide[d]).slice(-14) }; // gym die je in de app zelf afvinkte
       Keychain.set(GOAL, JSON.stringify(g));
     } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
   } catch (e) { /* dan de vorige keer */ }
@@ -411,7 +412,7 @@ async function load() {
   const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
   const others = todays.filter((s) => s !== ride);
   const ticked = (goal.ticked || []).includes(from);
-  const did = didToday(acts, ride, ticked);
+  const did = didToday(acts, ride, ticked, (goal.tickedRide || []).includes(from));
   // Je rit is klaar, maar je gym van vandaag nog niet.
   const gymLeft = did.done && !ticked && !acts.some(isGymAct) ? others.find((s) => s.gym) || null : null;
   const race = (did.done ? did.ridden : !did.extra) ? (goal.days || []).find((g) => g.date === from) || null : null;

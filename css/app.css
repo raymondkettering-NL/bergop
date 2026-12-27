@@ -385,7 +385,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .mtn { display: block; width: 100%; height: auto; overflow: visible; }
 .mtn-w { stroke: var(--p-paper); stroke-width: .7; }
 .mtn-w.w1 { fill: #b9dccb; } .mtn-w.w2 { fill: #c9c987; } .mtn-w.w3 { fill: #dba63a; } .mtn-w.w4 { fill: #b5581a; } .mtn-w.w5 { fill: #8a2f1b; }
-.mtn-hrs { fill: #1f2a2c; font: 700 9.5px var(--num); } .mtn-hrs.w4, .mtn-hrs.w5 { fill: #fff; }
+.mtn-hrs { fill: #1f2a2c; font: 700 12px var(--num); } .mtn-hrs.w4, .mtn-hrs.w5 { fill: #fff; }
 .mtn-rule { fill: var(--p-paper); stroke: var(--p-ink); stroke-width: .8; } .mtn-rule.on { fill: var(--p-ink); }
 .mtn-mon { fill: var(--p-ink); font: 600 12px var(--num); }
 .mtn-post { stroke: var(--p-ink); stroke-width: 1.2; }
@@ -1175,3 +1175,15 @@ details.tips { margin-top: 0; }
 /* Wat de coach voorstelt staat groot, wat er gepland stond klein erboven. */
 .lens-adv .swap-old { flex: 1 0 100%; font-size: 14px; }
 .lens-adv .swap b { font: 700 24px/1.15 var(--num); }
+@media (max-width: 350px) {
+  .mtn-hrs, .mtn-mon { font-size: 13.5px; }
+  .profile .axis, .course .axis { font-size: 14px; }
+  .lens-adv .row .btn { flex: 1 0 100%; } /* drie knoppen onder elkaar in plaats van vier regels tekst */
+}
+/* Stappen op gevoel, voor wie zijn FTP of drempel nog niet kent. */
+.sched td.feel { white-space: normal; }
+/* Alle zeven gymdagen passen naast elkaar. */
+.row.wrap:has(> .check:nth-child(7)) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+.row.wrap:has(> .check:nth-child(7)) .check { flex-direction: column; gap: 4px; }
+.day-p details.acts > .row { margin-top: 10px; }
+.hint a, .small a { color: inherit; }

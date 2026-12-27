@@ -98,24 +98,32 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
   const heat = (min) => { const r = min / most; return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
-  for (const { w, a, b } of segs) {
+  // Overal een "u" achter het getal, of nergens. Bij een lang plan staat het om de week, zodat het leesbaar blijft.
+  const wide = (hrs) => (hrs > 9 ? 19 : 14); const hrsOf = (w) => Math.round((w.min || 0) / 60);
+  const unit = segs.every((x) => X(x.b) - X(x.a) >= wide(hrsOf(x.w)) || x === segs[segs.length - 1]);
+  const slim = segs.length > 1 && X(segs[1].b) - X(segs[1].a) < (segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8);
+  for (const [i, { w, a, b }] of segs.entries()) {
     const x0 = X(a); const x1 = X(b); const n = heat(w.min || 0); const hrs = Math.round((w.min || 0) / 60);
     svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
-    if (known && hrs && x1 - x0 >= (hrs > 9 ? 11 : 6.2)) {
+    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : 6.2) && !(slim && i % 2)) {
       // Met "u" erachter als het past, bij een korter plan.
-      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${x1 - x0 >= (hrs > 9 ? 19 : 14) ? 'u' : ''}`));
-      svg.lastChild.style.fontSize = `${x1 - x0 >= (hrs > 9 ? 13 : 7) ? 12 : 9.5}px`;
+      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${unit && x1 - x0 >= wide(hrs) ? 'u' : ''}`));
     }
   }
   // De meetlat: om en om zwart en wit, een stuk per maand.
+  const open = zoom ? segs.find(({ w }) => w.start <= (zoom === true ? t : zoom) && (zoom === true ? t : zoom) < addDays(w.start, 7)) : null;
+  const lines = open ? [X(open.a), X(open.b)] : [];
   let from = first; let dark = true;
   while (from < last) {
     const [y, m] = from.split('-').map(Number);
     const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
     const a = X(fx(from)); const b = X(fx(next < last ? next : last));
     svg.append(svgEl('rect', { class: `mtn-rule${dark ? ' on' : ''}`, x: a, y: base, width: b - a, height: 4 }));
-    if (b - a > 20) svg.append(svgEl('text', { class: 'mtn-mon', x: (a + b) / 2, y: base + 16, 'text-anchor': 'middle' }, MONTHS[m - 1]));
+    // De lijnen naar je training van deze week gaan niet door de naam van een maand.
+    let mx = (a + b) / 2; const near = lines.find((x) => Math.abs(x - mx) < 13);
+    if (near != null) { const l = near - 13; const r = near + 13; const ok = (x) => x - 10 >= a && x + 10 <= b && lines.every((y) => Math.abs(y - x) >= 12.9); mx = ok(l) ? l : ok(r) ? r : null; }
+    if (b - a > 20 && mx != null) svg.append(svgEl('text', { class: 'mtn-mon', x: mx, y: base + 16, 'text-anchor': 'middle' }, MONTHS[m - 1]));
     from = next; dark = !dark;
   }
   svg.append(svgEl('path', { class: 'mtn-ahead', d: line(corners) }), svgEl('path', { class: 'mtn-done', d: upTo(fNow) }));

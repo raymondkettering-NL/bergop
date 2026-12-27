@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS = {
   noTest: {}, // weekstart -> true: FTP-test niet nodig, een rit bevestigde je FTP al
   // Wat je al kunt, uit je activiteiten: [{ from: weekstart, run, ride }] in minuten. Zie fitFrom.
   fit: [],
-  // Een schema dat met je meegroeit: vanaf deze maandag volgt de lange rit wat je echt deed (zie longGrown). Leeg = de oude opbouw.
+  // Een schema dat stap voor stap opbouwt: vanaf deze maandag volgt de lange rit wat je echt deed (zie longGrown). Leeg = de oude opbouw.
   grow: '',
   rideNow: null, // je langste rit van de laatste zes weken in minuten, zelf gekozen
   paused: null, // lag je er bij de start net een tijd uit? true, false, of null als je niets koos
@@ -76,8 +76,8 @@ export const MAIN_KM = 216;
 export const MAIN_HM = 4400;
 
 export const PHASES = {
-  basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één rustige kwaliteitstraining per week.' },
-  opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Een of twee kwaliteitstrainingen per week.' },
+  basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één zwaardere training per week, nog zonder haast.' },
+  opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Een of twee zwaardere trainingen per week.' },
   specifiek: { name: 'Specifiek', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.' },
   taper: { name: 'Afbouw', goal: 'Minder uren, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },
@@ -518,7 +518,7 @@ const lvlFor = (week, settings) => {
   return clamp(week.lvl + (tier === 'strong' ? 1 : tier === 'starter' ? -1 : 0), 0, 3);
 };
 
-// ---------------------------------------------------------------- meegroeien
+// ---------------------------------------------------------------- stap voor stap opbouwen
 // Je lichaam gaat voor het doel. De lange rit groeit vanaf je langste rit van de laatste zes weken: een kwartier per
 // week, en om de week een halfuur (de oprek) als de vorige goed ging en je hersteld bent. Na een pauze begin je lager.
 // De stappen zijn vuistregels.
@@ -1042,6 +1042,10 @@ export function longRunMin(week, settings, level = 1) {
   else if (week.recovery) m *= 0.7;
   else if (week.idx > peak) m *= 0.75;
   m *= easeNow(settings, week);
+  // Je lichaam gaat voor het doel: hooguit twaalf minuten langer dan je langste loop van de laatste zes weken, en
+  // daarna elke week twaalf erbij. Loop je minder dan je schema vroeg, dan springt de lange loop dus niet vooruit.
+  const f = week.start && !settings.runOwn ? fitAt(settings, week) : null; const did = f ? f.runBest || (f.run ? f.run / 0.85 : 0) : 0;
+  if (did) m = Math.min(m, did + 12 * (1 + Math.max(0, weeksBetween(f.from, week.start))));
   return clamp(r5(m), base?.low ?? 40, cap);
 }
 
@@ -1310,6 +1314,7 @@ export function applyOverrides(weekPlan, overrides = {}) {
       if (ov[slot] === null) { if (had) skipped.push(had); }
       else sessions.push({ slot, spec: ov[slot], changed: !ov.frozen }); // frozen: vastgelegd, niet aangepast
     }
+    sessions.sort((a, b) => (a.slot === 'gym') - (b.slot === 'gym')); // je rit of loop eerst, ook na een aanpassing
     return { ...day, sessions, skipped };
   });
   return { ...weekPlan, days };

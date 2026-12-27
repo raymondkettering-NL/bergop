@@ -284,15 +284,25 @@ const noRes = await talkRun({}, {}, async ({ card, press, st }) => { const first
 const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 0.4, reasons: [], newLevel: 0.85 }]);
 const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
 // Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt. Halve uurtjes, dus geen zware dag: dan staat er elke dag kracht, op welke dag je ook test.
-const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6], avail: { free: Array(7).fill(30), kids: Array(7).fill(30) } }, notes: [], act: async ({ doc, w }) => {
-  openSteps(doc); const box = () => doc().querySelector('.tick'); const wait = () => new Promise((r) => { setTimeout(r, 60); });
+const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6], avail: { free: Array(7).fill(30), kids: Array(7).fill(30) } }, extra: { overrides: { [localToday()]: { ride: { fn: 'z2', min: 45, lvl: 1, phase: 'basis', indoor: false } } } }, notes: [], act: async ({ doc, w }) => {
+  openSteps(doc); const box = () => [...doc().querySelectorAll('.tick')].pop(); const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const press = async () => { box().querySelector('button').click(); await wait(); };
   const chips = () => [...doc().querySelectorAll('.lens .chip')].map((x) => x.textContent).join();
   const r = { gym: w.kbm.dayPlan(localToday())?.sessions.some((x) => x.slot === 'gym'), start: box()?.textContent || '' };
   if (!box()) return r;
   await press(); r.done = chips(); r.saved = JSON.stringify(JSON.parse(localStorage.getItem('kbm.v1')).ticked); r.own = box().textContent;
-  await press(); r.undone = chips(); r.again = box().textContent; return r;
+  await press(); r.undone = chips(); r.again = box().textContent;
+  const first = () => doc().querySelector('.tick'); first().querySelector('button').click(); await wait(); r.ride = chips(); r.rideSaved = Object.keys(JSON.parse(localStorage.getItem('kbm.v1')).tickedRide).join();
+  first().querySelector('button').click(); await wait(); r.rideOff = chips(); return r;
 } });
+const planOpen = [];
+for (const avail of [[0, 45, 0, 45, 0, 0, 90], [0, 90, 60, 90, 0, 150, 210]]) {
+  const start = addDays(weekStart(localToday()), -28);
+  const acts = [2, 6, 9, 13, 16, 20, 23, 27].map((n) => ({ ...mtb, id: `p${n}`, type: 'Ride', start_date_local: `${addDays(localToday(), -n)}T10:00:00`, moving_time: (n === 6 ? 190 : 90) * 60, distance: 40000 }));
+  planOpen.push(await inApp({ settings: { planStart: start, grow: start, rideNow: 135, eventDate: addDays(start, 146), eventKm: 240, kidsMode: 'never', mids: [], avail: { free: avail, kids: avail } }, notes: [], acts, act: async ({ doc }) => {
+    doc().querySelector('#nav [data-tab=plan]').click(); await new Promise((r) => { setTimeout(r, 60); }); return { text: doc().querySelector('main').textContent };
+  } }));
+}
 const lenRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 139), kidsMode: 'never', mids: [] }, notes: [], act: async ({ doc, w }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const wk = w.kbm.weeks().find((x) => x.number > 1 && !x.recovery && w.kbm.weekPlan(x).days.some((d) => d.sessions.some((y) => y.spec.fn === 'z2')));
@@ -509,6 +519,7 @@ const wRace = { eventDate: localToday(), eventName: 'Radmarathon', summitName: '
 const wNew = { gym: await wDay2({ events: [wStep.gym, wMix] }), gymSmall: await wDay2({ events: [wStep.gym, wMix], family: 'small' }),
   both: await wDay2({ events: [wZ2, wStep.gym, wMix] }), rode: await wDay2({ events: [wZ2, wStep.gym, wMix], acts: [wMtb] }),
   ticked: await wDay2({ events: [wZ2, wStep.gym, wMix], acts: [wMtb], extra: { ticked: { [localToday()]: true } } }),
+  own: await wDay2({ events: [wZ2, wMix], extra: { tickedRide: { [localToday()]: true } } }), open: await wDay2({ events: [wZ2, wMix] }),
   small: await wDay2({ events: [wZ2, wMix], acts: [wMtb], family: 'small' }), race: await wDay2({ settings: wRace }), raceSmall: await wDay2({ settings: wRace, family: 'small' }),
   raceLock: await wDay2({ settings: wRace, family: 'accessoryRectangular' }), raced: await wDay2({ settings: wRace, events: [wZ2], acts: [wMtb] }),
   mid: await wDay2({ settings: { ...wGoal, mids: [{ name: 'Heuvelrit', date: localToday(), km: 150, hm: 1500 }] } }) };
@@ -1728,11 +1739,13 @@ t('Conditie: al een halve marathon gelopen', () => {
   for (const runKm of [15, 21, 30]) eq(Math.max(...long({ runBase: 'weekly', runKm })), 165, 'de piek blijft gelijk');
   eq(long({ runBase: 'some', runKm: 21 })[0], 60, 'af en toe: hooguit een uur'); eq(long({ runBase: 'new', runKm: 21 })[0], long({ runBase: 'new' })[0], 'loopt nu niet');
   const met = (min, x) => long({ fit: fit(min), ran: { km: 21.3 }, ...x })[0];
-  eq(met(100, { runBase: 'some' }), 90, 'gegevens gaan voor een oud antwoord'); eq(met(100, { runBase: 'some', runOwn: true }) < 60, true, 'zelf lager gezet');
+  eq(met(100, { runBase: 'some' }), 60, 'ooit een halve, maar nu hooguit 47 min: niet meteen anderhalf uur'); eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: [{ ...fit(100)[0], run: 80, runBest: 95 }] })[0], 90, 'gegevens gaan voor een oud antwoord'); eq(met(100, { runBase: 'some', runOwn: true }) < 60, true, 'zelf lager gezet');
   eq(met(40, { runBase: 'weekly' }), 60); eq(met(40, { runBase: 'weekly', runOwn: true }), 90, 'zelf hoger gezet');
   eq([4, 5, 9.4, 9.8, 14.9, 20.9, 25, 42.2].map(kmStep).join(), '0,5,5,10,15,21,21,30', 'uit je activiteiten');
   eq(long({ runBase: 'weekly', runKm: 10, ran: { km: 21.3 }, fit: fit(100) })[0], 60, 'je eigen keuze gaat voor');
-  eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: fit(100) })[0], 90, 'uit je activiteiten');
+  eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: fit(100) })[0], 60, 'je langste loop van nu gaat voor');
+  const grow = long({ runBase: 'weekly', ran: { km: 21.3 }, fit: [{ ...fit(100)[0], runBest: 45 }] }).filter((m) => m > 0);
+  ok(grow[0] <= 57 && grow.every((m, i) => m <= 45 + 12 * (i + 1) + 5), `nooit een sprong: ${grow}`); eq(Math.max(...grow), 165, 'en de piek blijft haalbaar');
   eq(long({ runBase: 'weekly', ran: { km: 21.3 } })[0], 90, 'ingevuld uit je activiteiten'); eq(long({ ran: { km: 21.3 } })[0], 60, 'nu niet bekend'); eq(long({ runBase: 'weekly', runKm: 21, fit: fit(40) })[0], 60, 'uit vorm');
   eq(long({ runBase: 'weekly', ran: { km: 12 }, fit: fit(100) })[0], 60);
   eq(ranRes.km, 21.3, 'verder terug gevonden'); ok(/21,3 km/.test(ranRes.text), ranRes.text); eq(ranRes.asked, 1, 'één keer per maand');
@@ -1857,6 +1870,7 @@ t('Kracht zelf afvinken als achtervang', () => {
   eq(tickRes.gym, true, 'er staat vandaag kracht'); ok(/horloge.*Gedaan$/.test(tickRes.start), tickRes.start);
   eq(tickRes.done, 'gedaan'); eq(tickRes.saved, `{"${localToday()}":true}`); ok(/Zelf afgevinkt/.test(tickRes.own), tickRes.own);
   eq(tickRes.undone, ''); ok(/Gedaan$/.test(tickRes.again));
+  eq(tickRes.ride, 'gedaan', 'ook je rit of loop'); eq(tickRes.rideSaved, localToday()); eq(tickRes.rideOff, '');
 });
 t('Korter, langer en HIIT in de app', () => {
   eq(lenRes.start, lenRes.back, 'terug naar het plan'); eq(lenRes.after, lenRes.start + 10); ok(/op schema|meer dan gepland/.test(lenRes.say), lenRes.say); eq(lenRes.cleared, true, 'geen aanpassing over');
@@ -2050,7 +2064,7 @@ t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je vo
   const T = Object.fromEntries(Object.entries(wNew).map(([k, v]) => [k, v.text]));
   ok(/Krachttraining\|50 min\|Vandaag\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.gym), T.gym); ok(/Krachttraining\|Vandaag, 50 min.*Gevarieerde rit/.test(T.gymSmall), T.gymSmall);
   ok(/Rustige rit\|50 min\|Buiten, en gym/.test(T.both), T.both); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan\|Vandaag\|Krachttraining/.test(T.rode) && /Gevarieerde rit/.test(T.rode), T.rode);
-  ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/Rustige rit\|1u32\|gedaan\|.*Gevarieerde rit/.test(T.small), T.small);
+  ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/gedaan/.test(T.own) && !/gedaan/.test(T.open), `zelf afgevinkte rit: ${T.own} / ${T.open}`); ok(/Rustige rit\|1u32\|gedaan\|.*Gevarieerde rit/.test(T.small), T.small);
   ok(/Radmarathon\|216\|km\|4\.400\|hm/.test(T.race) && !/Rustdag/.test(T.race), T.race); ok(/216\|km\|4\.400\|hm/.test(T.raceSmall), T.raceSmall);
   ok(/Radmarathon\|216 km, 4\.400 hm/.test(T.raceLock), T.raceLock); ok(/Radmarathon\|1u32\|gedaan\|28\|km\|240\|hm/.test(T.raced) && !/216/.test(T.raced), T.raced); ok(/Heuvelrit\|150\|km\|1\.500\|hm/.test(T.mid), T.mid);
   ok(/Stand van \d+:\d\d\|Rustige rit\|50 min/.test(T.off), T.off); ok(/intervals\.icu is niet bereikbaar/.test(T.old), T.old);
@@ -2560,6 +2574,10 @@ t('versie 109: rustig begin met lopen, generale repetitie buiten vrije weekenden
   eq(midGoals({ ...a, mids: [{ draft: true, name: '', date: '2027-02-21', km: 150 }] }).length, 0); eq(midGoals({ ...a, mids: [{ name: '', date: '2027-02-21', km: 150 }] }).length, 1);
 });
 
+t('Plan opent ook als je je langste rit zelf koos, met weinig en met veel uren', () => {
+  for (const x of planOpen) { ok(/Alle weken/.test(x.text), x.text.slice(0, 200)); ok(/Je langste rit van de laatste weken duurde 3u10/.test(x.text), x.text.slice(0, 400)); ok(/Je koos zelf 2 tot 3 uur/.test(x.text), x.text.slice(0, 400)); }
+  ok(!/wordt stap voor stap langer/.test(planOpen[0].text), 'geen groei beloven die niet past'); ok(!/undefined|NaN/.test(planOpen.map((x) => x.text).join()), 'geen losse eindjes');
+});
 t('gewone woorden: app en widget gebruiken dezelfde namen, en de vakterm blijft in de kalender', () => {
   const lijst = (s) => s.match(/const PLAIN = \[[\s\S]*?\n\];/)?.[0]; ok(lijst(workoutsText) && lijst(workoutsText) === lijst(widgetText), 'lijst in widget wijkt af');
   eq(plainName('Sweet spot met peper 2 x 15 min'), 'Stevige blokken'); eq(plainName('Drempeltest'), 'Test van je niveau'); eq(plainName('Drempel 3 x 8 min'), 'Zware blokken'); eq(plainName('Lange rit met tempo'), 'Lange rit met tempo');

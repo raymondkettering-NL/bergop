@@ -23,7 +23,7 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   if (verdict === 'zwaar') {
     const hard = said(/Te hard|Dat was zwaar|Belasting/);
     return { head: hard ? pick([`Stevig gewerkt ${when}.`, `Flink doorgetrokken ${when}.`]) : `Je hebt doorgezet ${when}.`,
-      text: next ? `Knap volgehouden. De volgende ${next} maken we wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Nu lekker herstellen.' : 'Het ging niet vanzelf, zulke dagen horen erbij.', small };
+      text: next ? `Knap volgehouden. De volgende ${next} maken we wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Het ging niet vanzelf, zulke dagen horen erbij.', small };
   }
   return null;
 }
@@ -99,11 +99,11 @@ export function proudLine({ week, word = ['rit', 'ritten'], streak = 0, climbs =
 // De coach begint zelf over je tijd. kind: 'short' (je doel vraagt meer), 'more' (je traint al meer dan je
 // schema) of 'less' (het lukt de laatste weken niet). Eén voorstel, en nee is een goed antwoord.
 // span: '3 tot 4 uur'; extra: 'anderhalf uur'; day: 'zondag', leeg als er geen dag is waar tijd bij kan.
-export function timeTalk({ kind, goal, run, span, extra, day, free, does, phase }) {
+export function timeTalk({ kind, tight = false, goal, run, span, extra, day, free, does, phase }) {
   const verb = run ? 'loop' : 'fiets';
   if (kind === 'less') return { head: 'Zullen we het wat passender maken?', text: 'De laatste twee weken kwam er vaak iets tussen. Dat gebeurt iedereen. Met wat kortere trainingen lukt het vaker, en regelmaat brengt je het verst.' };
   if (kind === 'more') return { head: 'Je doet al meer dan je schema', text: `Je ${run ? 'loopt' : 'fietst'} nu ${does} per week en houdt dat goed vol. Je schema rekent met ${span}.${day ? ` Zal ik ${extra} erbij zetten op ${day}${free}?` : ''}` };
-  return { head: phase === 'basis' ? `${goal}, een mooi groot doel` : `Je bent goed op weg naar ${goal}`,
+  return { head: tight ? 'Je doel is nu nog krap' : phase === 'basis' ? `${goal}, een mooi groot doel` : `Je bent goed op weg naar ${goal}`,
     text: `Met de tijd die je nu invult, ${verb} je straks ${span} per week. Daar word je sterker van. ${day ? `Met ${extra} extra op ${day}${free} ${run ? 'bouw je meer kilometers op' : 'worden je lange ritten langer'} en sta je met meer vertrouwen aan de start. Lukt dat?` : `Heb je een keer meer tijd, maak dan je lange ${run ? 'loop' : 'rit'} langer. Daar heb je op de dag zelf het meest aan.`}` };
 }
 

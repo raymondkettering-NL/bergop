@@ -39,22 +39,22 @@ function settingsFor(ev, r) {
     ...structuredClone(DEFAULT_SETTINGS),
     eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
     summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
-    mids: [], planStart: start, kidsAnchor: start, injury: { on: false, kind: 'rug', name: '' },
+    mids: [], planStart: start, kidsAnchor: start, holidays: true, grow: start, // net als een nieuw schema uit de wizard
+    injury: { on: false, kind: 'rug', name: '' },
   };
 }
 
 function planFor(ev, r) {
   const st = settingsFor(ev, r);
   return season(st).map((w) => {
-    let min = 0; const { days } = generateWeek(w, st, 1);
+    let min = 0; let gym = 0; const { days } = generateWeek(w, st, 1);
     for (const d of days) {
       for (const x of d.sessions) {
-        if (x.slot !== 'ride') continue;
-        const m = make(x.spec);
-        if (m.kind !== 'event') min += m.minutes || 0;
+        const m = make(x.spec); if (m.kind === 'event') continue;
+        if (x.slot === 'ride') min += m.minutes || 0; else gym += m.minutes || 0;
       }
     }
-    return { ...w, min, days };
+    return { ...w, min: min + gym, sport: min, days }; // op de berg telt gym mee, net als in de app
   });
 }
 
@@ -406,7 +406,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     cancelAnimationFrame(ride); nowBox.classList.remove('going');
     mt = drawMountain({ t: localToday(), plan, s: settingsFor(ev, r) });
     peak.replaceChildren(mt.svg, slide);
-    hint.textContent = `Sleep over het profiel en bekijk elke dag van dit schema.${mt.hours ? ' De cijfers zijn je trainingsuren per week.' : ''}`;
+    hint.textContent = `Sleep over het profiel en bekijk elke dag van dit schema.${mt.hours ? ' De cijfers zijn je trainingsuren per week, met gym erbij.' : ''}`;
     slide.max = daysBetween(plan[0].start, ev.date);
     showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
@@ -422,10 +422,10 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${nl(r.km)} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
-    const hard = Math.max(...plan.map((w) => w.min));
+    const hard = Math.max(...plan.map((w) => w.sport));
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
     const nTrain = plan.filter((w) => w.phase !== 'race').length || 1;
-    const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.min, 0) / nTrain;
+    const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.sport, 0) / nTrain;
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
     sum.textContent = `${plan.length} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week ${ev.sport === 'Run' ? 'lopen en rustig fietsen' : 'op de fiets'}, in de zwaarste week ${halfHours(hard)}.`;
     waiting = true;

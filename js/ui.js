@@ -121,13 +121,13 @@ export function barChart(items, { height = 160, unit = '', planned = true, name 
 // ---------------------------------------------------------------- zones en vermogensprofiel
 
 export const ZONES = [
-  { id: 1, name: 'Herstel', max: 55 },
-  { id: 2, name: 'Duur', max: 75 },
-  { id: 3, name: 'Tempo', max: 87 },
-  { id: 4, name: 'Sweet spot', max: 94 },
-  { id: 5, name: 'Drempel', max: 105 },
-  { id: 6, name: 'VO2max', max: 120 },
-  { id: 7, name: 'Anaeroob', max: Infinity },
+  { id: 1, name: 'Heel rustig', max: 55 },
+  { id: 2, name: 'Rustig', max: 75 },
+  { id: 3, name: 'Vlot', max: 87 },
+  { id: 4, name: 'Stevig', max: 94 },
+  { id: 5, name: 'Zwaar', max: 105 },
+  { id: 6, name: 'Heel zwaar', max: 120 },
+  { id: 7, name: 'Voluit', max: Infinity },
 ];
 
 export const zoneOf = (p) => ZONES.find((z) => p <= z.max);
