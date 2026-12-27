@@ -435,7 +435,7 @@ async function runWidget({ store = {}, query = {}, inWidget = false, family = 'm
     config: { runsInWidget: inWidget, runsInApp: !inWidget, widgetFamily: inWidget ? family : undefined },
     args: { queryParameters: query, widgetParameter: param },
     UUID: { string: () => crypto.randomUUID().toUpperCase() },
-    Data: { fromString: (s) => ({ toBase64String: () => b64(new TextEncoder().encode(s)) }), fromBytes: (a) => ({ toBase64String: () => b64(a) }) },
+    Data: { fromString: (s) => ({ toBase64String: () => b64(new TextEncoder().encode(s)) }), fromBytes: (a) => ({ toBase64String: () => b64(a) }), fromBase64String: (s) => { seen.logo = s; return {}; } }, Image: { fromData: (x) => x },
     Alert: class { addAction() {} addCancelAction() {} async present() { seen.alerts.push(`${this.title}: ${this.message}`); return choose; } },
     Safari: { open: (u) => { seen.opened.push(u); } },
     Request: class { constructor(u) { this.url = u; } async loadJSON() { seen.calls.push(this); const r = reply(this.url, this); this.response = { statusCode: r.status || 200 }; return r.json; } },
@@ -466,6 +466,7 @@ const wRevoked = await runWidget({ inWidget: true, store: { 'bergop.intervals.to
 const wDown = await runWidget({ inWidget: true, store: { 'bergop.intervals.token': 't', 'bergop.goal': '{"date":"2091-01-01","name":"de Horn"}' }, reply: () => { throw new Error('offline'); } });
 const wIn = { inWidget: true, store: { 'bergop.intervals.token': 't' }, reply: wReply };
 const wTap = [await runWidget(wIn), await runWidget({ ...wIn, param: ' Mijn Bergop ' }), await runWidget({ ...wIn, param: 'Bergop', family: 'accessoryRectangular' }), await runWidget({ inWidget: true, param: 'app' }), await runWidget({ ...wIn, param: 'Web ' })].map((w) => w.url);
+const wIn1 = await runWidget(wIn);
 const wOld = { eventDate: '2091-05-05', countdownTo: 'de Vaste' };
 const wFixed = [
   await runWidget({ inWidget: true, opts: wOld }), await runWidget({ ...wIn, opts: wOld, reply: () => ({ json: [] }) }),
@@ -1961,6 +1962,7 @@ t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je vo
   ok(/Z2 duur\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Z2 duur\|50 min\|Buiten\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
   ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Z2 duur\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Z2 duur\|gedaan/.test(wLook.both), wLook.both);
   ok(/Rondje bos.*gedaan\|Gym: krachtrondje\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Mixrit/.test(wLook.large), wLook.large);
+  ok(/^iVBOR/.test(wIn1.logo) && !wIn1.texts.includes('B') && wIn1.texts.includes('ergop'), 'het logo staat in de kop');
   for (const [k, v] of Object.entries(wLook)) ok(!/undefined|NaN|null|vorm|rust-hs/.test(v), `${k}: ${v}`);
 });
 t('widget: altijd dezelfde zwarte lijst, licht of donker', () => ok(!/Color\.dynamic/.test(widgetText) && /paper: new Color\('#1e1e1e'\)/.test(widgetText), 'kleuren wisselen mee'));

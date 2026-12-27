@@ -381,6 +381,15 @@ function profile(w, s, pw, ph) {
   const im = w.addImage(img); im.imageSize = new Size(pw, ph); im.resizable = true;
 }
 
+// De B uit het logo, met het weggetje (de vorm staat in js/brand.js), als plaatje van 10,5 bij 19,25 punten: vier
+// pixels per punt, met onder de B lege ruimte zodat hij op dezelfde regel staat als "ergop".
+const LOGO_B = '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';
+function wordmark(row) {
+  let logo = null;
+  if (CONFIG.appName === 'Bergop') try { logo = Image.fromData(Data.fromBase64String(LOGO_B)); } catch { /* dan gewoon de letter */ }
+  if (logo) { const im = row.addImage(logo); im.imageSize = new Size(10.5, 19.25); row.addSpacer(1); } else text(row, CONFIG.appName.slice(0, 1), 17, C.accent, 'title');
+  text(row, CONFIG.appName.slice(1), 17, C.text, 'title');
+}
 const EDGE = 7; // de zwarte rand om de vakken
 // Past de inhoud niet, dan snijdt iOS boven en onder een stuk af, en dan is de rand weg. Daarom krijgt het
 // profiel precies de hoogte die overblijft. Regelhoogtes zoals op de iPhone, met wat speling.
@@ -480,8 +489,7 @@ function home(d, fam) {
 
   // Kop: het woordmerk en het aftellen, met het getal groot zoals in de app.
   const head = w.addStack(); head.setPadding(9, 16 - EDGE, 4, 16 - EDGE); head.centerAlignContent();
-  text(head, CONFIG.appName.slice(0, 1), 17, C.accent, 'title');
-  text(head, CONFIG.appName.slice(1), 17, C.text, 'title');
+  wordmark(head);
   head.addSpacer();
   const left = daysTo(CONFIG.eventDate);
   if (left === 0) text(head, small ? 'Vandaag' : `Vandaag ${CONFIG.countdownTo}`, 13, C.accent, 'semibold');
