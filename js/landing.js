@@ -24,10 +24,6 @@ const longDate = (d) => `${dayShort(d)} ${dateNice(d)} ${year(d)}`;
 // Op de knoppen de herkenbare naam, zonder toevoegingen als "Cyclo" of "toerversie".
 const chipName = (e) => e.name.replace(/ (Cyclo|Challenge|toerversie|Granfondo Alpes)$/, '');
 const nl = (n) => n.toLocaleString('nl-NL');
-const hoursText = (min) => {
-  const hh = Math.floor(min / 60); const mm = Math.round((min % 60) / 5) * 5;
-  return mm ? `${hh} uur ${mm}` : `${hh} uur`;
-};
 
 // ---------------------------------------------------------------- het schema
 
@@ -83,74 +79,6 @@ export function dayLine(plan, date) {
 export function lastClimb(course) {
   const last = course.pts.find((x) => x[1] === 'Voet van de Horn') || course.pts.filter((x) => x[0] === 'k').pop();
   return !last ? null : last[1] === 'Voet van de Horn' ? 'onderaan de Kitzbüheler Horn' : `onderaan de ${last[1]}`;
-}
-
-// ---------------------------------------------------------------- het klimprofiel
-
-const PH_SHORT = { basis: 'Basis', opbouw: 'Opbouw', specifiek: 'Specifiek', taper: 'Afbouw', race: '' };
-
-export function climb(weeks, ev, host) {
-  const W = host.clientWidth || 300;
-  const small = W < 640;
-  const H = small ? 236 : 360;
-  const depth = small ? 7 : 11;
-  const padL = 2; const padR = depth + 4;
-  const top = small ? 58 : 74; const base = H - (small ? 40 : 46);
-  const n = weeks.length;
-  const total = weeks.reduce((t, w) => t + w.min, 0) || 1;
-  const segW = (W - padL - padR) / n;
-  const X = (i) => padL + i * segW;
-  let acc = 0;
-  const cum = [0, ...weeks.map((w) => (acc += w.min))];
-  const Y = (c) => base - (c / total) * (base - top);
-
-  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'climb', role: 'img',
-    'aria-label': `Je schema als klim: ${n} weken, samen ${hoursText(total)} ${ev.sport === 'Run' ? 'trainen' : 'fietsen'}, naar ${ev.name} op ${longDate(ev.date)}.` });
-  const g = svg('g', { class: 'climb-draw' });
-  root.append(g);
-
-  // Grondlijn en weekstreepjes.
-  g.append(svg('line', { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, class: 'climb-ground' }));
-  for (let i = 0; i < n; i++) {
-    const w = weeks[i];
-    const x0 = X(i); const x1 = X(i + 1);
-    const y0 = Y(cum[i]); const y1 = Y(cum[i + 1]);
-    const ph = `ph-${w.phase}${w.recovery ? ' rest' : ''}`;
-    // Voorkant: de week, in de kleur van zijn fase.
-    g.append(svg('path', { d: `M${x0},${base}L${x0},${y0}L${x1},${y1}L${x1},${base}Z`, class: `cf ${ph}` }));
-    // Bovenkant: de weg, iets lichter, schuin naar achteren.
-    g.append(svg('path', { d: `M${x0},${y0}L${x1},${y1}L${x1 + depth},${y1 - depth}L${x0 + depth},${y0 - depth}Z`, class: `ct ${ph}` }));
-    // Uren per week in het segment, als er plek is (zoals de procenten op een klimprofiel).
-    if (segW >= 21 && w.min >= 60) {
-      const tx = x0 + segW / 2 + 3; const ty = base - 8;
-      g.append(svg('text', { x: tx, y: ty, class: 'cw', transform: `rotate(-90 ${tx} ${ty})` }, fmtHours(w.min)));
-    }
-  }
-  // Rechterzijkant van de top.
-  const yEnd = Y(total);
-  g.append(svg('path', { d: `M${X(n)},${base}L${X(n)},${yEnd}L${X(n) + depth},${yEnd - depth}L${X(n) + depth},${base - depth}Z`, class: 'cs' }));
-
-  // Fasen onder de grond.
-  let i0 = 0;
-  for (let i = 1; i <= n; i++) {
-    if (i < n && weeks[i].phase === weeks[i0].phase) continue;
-    const p = weeks[i0].phase; const span = (i - i0) * segW;
-    if (PH_SHORT[p] && span > (small ? 34 : 44)) {
-      g.append(svg('text', { x: X(i0) + 1, y: base + (small ? 17 : 20), class: 'cp' }, PH_SHORT[p]));
-      g.append(svg('text', { x: X(i0) + 1, y: base + (small ? 31 : 36), class: 'cpn' }, `${i - i0} wk`));
-    }
-    i0 = i;
-  }
-  // Start en top.
-  const fx = X(n) + depth / 2; const fy = yEnd - depth / 2;
-  const flag = svg('g', { class: 'climb-flag' },
-    svg('line', { x1: fx, x2: fx, y1: fy, y2: fy - (small ? 40 : 52), class: 'pole' }),
-    svg('path', { d: `M${fx},${fy - (small ? 40 : 52)}l15,6l-15,6z`, class: 'pen' }),
-    svg('text', { x: fx - 8, y: fy - (small ? 30 : 38), class: 'fl', 'text-anchor': 'end' }, ev.finish || ev.summit?.name || ev.short),
-    svg('text', { x: fx - 8, y: fy - (small ? 16 : 20), class: 'fd', 'text-anchor': 'end' }, `${dayShort(ev.date)} ${dateNice(ev.date)}`));
-  root.append(flag);
-
-  return { root };
 }
 
 // ---------------------------------------------------------------- de pagina

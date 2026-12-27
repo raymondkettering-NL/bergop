@@ -131,7 +131,7 @@ async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes,
 }
 const note = (st, id = 9) => ({ id, category: 'NOTE', external_id: 'kbm-state', description: `x\n\n${JSON.stringify(st)}` });
 const plan = { updatedAt: 1000, settings: { eventDate: '2091-09-05', eventShort: 'Test' } };
-const after = ({ doc, calls }) => ({ calls, landing: !!doc().querySelector('.landing'), left: localStorage.getItem('kbm.v1') });
+const after = ({ doc, calls }) => ({ calls, landing: !!doc().querySelector('.landing'), full: /20\d\d, [\d.]+ km/.test(doc().querySelector('.landing')?.textContent || ''), left: localStorage.getItem('kbm.v1') });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
 const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
 const appWipeFail = await inApp({ notes: [note(plan)], fail: true, act: async (x) => { await x.click('Alles wissen'); return { ...after(x), toast: x.doc().querySelector('.toast.bad')?.textContent }; } });
@@ -2010,7 +2010,7 @@ t('widget: tikken opent de browser, of met een Parameter een opdracht', () => {
 t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {
   // Hooguit de laatste wijziging wordt nog bewaard: het hele plan, zonder inlog.
   ok(appLogout.calls.every((c) => c[0] === 'PUT' && c[1] === '9' && c[2].description.includes('2091-09-05') && !c[2].description.includes('nep')), JSON.stringify(appLogout.calls));
-  ok(appLogout.landing, 'landing'); ok(!/nep|2091/.test(appLogout.left || ''), 'niets bewaard');
+  ok(appLogout.landing, 'landing'); ok(appLogout.full, 'de voorpagina is helemaal opgebouwd, met datum en afstand'); ok(!/nep|2091/.test(appLogout.left || ''), 'niets bewaard');
 });
 
 t('wissen: alleen eigen trainingen weg, notitie wordt markering, uitgelogd', () => {

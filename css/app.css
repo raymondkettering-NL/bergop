@@ -77,7 +77,7 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); background: #dfe4e1; border-radius: 12px; padding: 3px; gap: 3px; }
 .segb {
   --c: var(--signal);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
   border: 0; background: transparent; color: var(--granite); border-radius: 9px; min-height: 44px; justify-content: center; padding: 10px 11px 11px;
   font: inherit; cursor: pointer; position: relative;
 }
@@ -174,21 +174,18 @@ select.btn { appearance: auto; }
 .chip.hard { background: #e07b2420; color: #a3530f; }
 
 /* ------------------------------------------------------------ velden zoals op een fietscomputer */
-.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); margin: 0 0 22px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-.f3 { display: flex; flex-direction: column; padding: 10px 12px; }
-.f3 + .f3 { border-left: 1px solid var(--rule); }
+/* Drie cijfers naast elkaar: drie vakken in een bak, net als bij je blessure (.seg3). Op elk scherm hetzelfde. */
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; margin: 0 0 20px; border-radius: 12px; background: #dfe4e1; }
+.f3 { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; padding: 10px 7px 11px; border-radius: 9px; background: var(--paper); }
 .f3-l { display: flex; align-items: center; font-size: 13px; color: var(--slate); }
 .f3-v { font: 700 30px/1.1 var(--num); }
 .f3-s { font-size: 12px; color: var(--slate); }
-/* Op Vandaag: slaap, herstel en vorm in één woord. Het balkje laat zien waar je staat, het getal staat er klein onder. Drie vakken in een bak, net als bij je blessure (.seg3). */
-section.fields[aria-label=Herstel] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; margin: 0 0 20px; border: 0; border-radius: 12px; background: #dfe4e1; }
-.fields .f3-b { align-items: center; text-align: center; min-width: 0; padding: 10px 7px 11px; border: 0; border-radius: 9px; background: var(--paper); }
-.fields .f3-b .f3-v { font-size: 23px; line-height: 1.2; }
-@media (max-width: 359px) { .fields .f3-b { padding-inline: 5px; } .fields .f3-b .f3-v { font-size: 19px; } }
-.fields .f3-b .f3-s { font-size: 12px; line-height: 1.3; text-wrap: balance; }
+.fields .f3-v { font-size: 23px; line-height: 1.2; white-space: nowrap; }
+@media (max-width: 359px) { .fields .f3 { padding-inline: 5px; } .fields .f3-v { font-size: 19px; } }
+.fields .f3-s { font-size: 12px; line-height: 1.3; text-wrap: balance; }
 .fields .f3-b .meter { margin: 6px 0 5px; }
 .fields .f3-b:not(.warn) .m-warn { fill-opacity: .35; }
-.f3-b { justify-content: flex-start; text-align: left; background: none; border: 0; border-radius: 0; font: inherit; color: inherit; cursor: pointer; }
+.f3-b { justify-content: flex-start; border: 0; font: inherit; color: inherit; cursor: pointer; }
 .fields .f3-b:is(:hover, :active) { background: #ffffff99; }
 .f3-b:focus-visible { outline: 2px solid var(--larch); outline-offset: -2px; }
 .meter { display: block; width: 100%; height: auto; margin: 5px 0 4px; }
@@ -504,7 +501,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
     --bad: #ec6a58;
     --z1: #868686;
   }
-  .seg3, section.fields[aria-label=Herstel] { background: #292929; }
+  .seg3, .fields { background: #292929; }
   .segb.on { box-shadow: 0 1px 2px #0008, inset 0 -3px 0 var(--c); }
   .segb:active, .btn:active, .fields .f3-b:is(:hover, :active) { background: #2b2b2b; }
   .segh { color: #bcbcb9; }
@@ -652,7 +649,7 @@ dialog.wizard:not([open]) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   dialog[open].sheet { animation: none; }
 }
-.seg2.busy { margin: 12px 0 4px; }
+.seg2.busy { margin: 12px 0; }
 
 /* koppelen met intervals.icu */
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--granite); }
@@ -1013,7 +1010,7 @@ dialog.sheet .day-head h2 { margin: 0; }
 /* ------------------------------------------------------------ eerste kennismaking (83) */
 .link-card p { margin: 0 0 12px; }
 .wiz-have { margin: 18px 0 0; color: var(--slate); }
-.wiz-climb { margin: 6px 0 0; }
+@media (prefers-reduced-motion: no-preference) { .wiz-peak.go .mtn { animation: l-reveal 1.25s cubic-bezier(.16, 1, .3, 1) both; } }
 .wiz-facts { margin: 18px 0 0; display: grid; gap: 0; }
 .wiz-facts dt { padding-top: 12px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--slate); }
 .wiz-facts dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.4; }
@@ -1086,7 +1083,6 @@ dialog.sheet .day-head h2 { margin: 0; }
 input, textarea { caret-color: var(--larch); }
 h1, h2, h3 { text-wrap: balance; }
 .btn, .linkbtn, nav button, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.f3:first-child:not(.f3-b) { padding-left: 0; }
 .adj { margin-bottom: 14px; }
 .weeknav .btn { display: grid; place-items: center; }
 

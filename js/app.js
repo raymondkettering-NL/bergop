@@ -16,7 +16,7 @@ import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit, zoneOf, ZONES } from './ui.js';
 import { analyzeRide, effortOf, EFFORTS, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel } from './analysis.js';
 import { questions, corrected, SICK, noteDay, speaks, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
-import { showLanding, splash, splashSeen, climb, lastClimb } from './landing.js';
+import { showLanding, splash, splashSeen, lastClimb } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion, NEWS, newsLog, newsDue } from './version.js';
 import { wordmark } from './brand.js';
 import { installBar } from './install.js';
@@ -4140,10 +4140,11 @@ function wizardSport(v) {
 const fixedEvent = (name, date, km) => (wiz ? EVENTS.find((e) => e.name === name && e.date === date && e.routes.some((r) => r.km === Number(km))) : null);
 
 // Je schema als berg, dezelfde als op de voorpagina. Verandert mee met je tocht, afstand en startdatum.
-function goalPeak() {
+function goalPeak({ finale = false } = {}) {
   const s = state.settings;
   if (otherPlan() || !hasGoal() || !s.planStart || s.eventDate <= s.planStart || !weeks().length) return null;
   const mt = drawMountain({ t: today(), plan: weeks().map((w) => ({ ...w, min: rideMin(w) })), s, midShort });
+  if (finale) return h('div', { class: `wiz-peak${wiz?.drawn ? '' : ' go'}` }, mt.svg);
   return h('div', { class: 'wiz-peak' }, mt.svg, mt.hours ? h('p', { class: 'hint' }, 'De cijfers zijn je trainingsuren per week. Hoeveel tijd je hebt, kies je straks.') : null);
 }
 
@@ -4849,20 +4850,14 @@ function toLogin() {
 function finaleLead() {
   if (otherPlan()) return `Bergop telt af naar ${mainGoal().short} en houdt je ritten en lopen bij.`;
   const ws = weeks(); const n = ws.length;
-  return n ? `${n} weken, vanaf ${dateFull(ws[0].start)}. Elke streep omhoog is een week training.` : '';
+  return n ? `${n} weken, vanaf ${dateFull(ws[0].start)}. Elk vak is een week training.` : '';
 }
 // Het slot van de wizard: je seizoen tekent zich als klim, met waar je mee begint.
 function partFinale() {
   if (!hasGoal()) return [];
-  const s = state.settings; const g = mainGoal(); const out = [];
-  if (!otherPlan() && weeks().length) {
-    const stage = h('div', { class: 'l-stage wiz-climb' });
-    const plan = weeks().filter((w) => w.phase !== 'na').map((w) => ({ ...w, min: weekPlan(w).days.reduce((a, d) => a + materialize(d).reduce((b, x) => b + (x.slot === 'ride' && x.kind !== 'event' ? x.minutes : 0), 0), 0) }));
-    const ev = { ...(EVENTS.find((e) => e.name === s.eventName) || {}), name: s.eventName || g.short, short: g.short, date: s.eventDate, sport: s.eventSport };
-    // Tekenen kan pas als de breedte bekend is.
-    requestAnimationFrame(() => { if (!stage.isConnected) return; stage.replaceChildren(climb(plan, ev, stage).root); if (!wiz?.drawn) { stage.classList.add('go'); if (wiz) wiz.drawn = true; } });
-    out.push(stage);
-  }
+  const s = state.settings; const out = [];
+  const peak = goalPeak({ finale: true }); // dezelfde berg als in stap 1 en op Vandaag
+  if (peak) { out.push(peak); if (wiz) wiz.drawn = true; }
   const f = otherPlan() ? null : firstTraining();
   const map = dayGoals(today()).find((x) => x.date === s.eventDate); const where = map && lastClimb(map.course);
   out.push(h('dl', { class: 'wiz-facts' },

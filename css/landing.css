@@ -67,7 +67,7 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
 .brand-b.run { overflow: visible; pointer-events: none; }
 .landing :is(h1, h2) { text-wrap: balance; }
 .l-lead { font-size: 17px; line-height: 1.4; margin: 12px 0 14px; max-width: 80ch; }
-.l-own { padding: 6px 0; margin: -6px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--geel); text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; }
+.l-own { padding: 11px 0; margin: -11px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--geel); text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; }
 .l-own:hover { color: var(--geel); }
 @media (max-width: 500px) and (max-height: 720px) { .l-head { padding-top: 0; } .l-head .l-h1 { font-size: 12.5vw; } .l-lead { margin: 7px 0 2px; font-size: 16px; } .l-row { padding: 8px 20px 11px; } }
 .l-row-t { max-width: 1160px; margin: 12px auto -3px; padding: 0 20px; font: 900 34px/.9 var(--disp); }
@@ -159,36 +159,8 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 .l-sum { margin: 24px 0 0; font-size: 17px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .l-note { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--slate); }
 .l-demo { min-height: 46px; margin: 14px 0 0; padding: 8px 0; border: 0; background: none; font: 600 16px var(--text); color: var(--larch); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer; }
-.l-stage { margin: 10px -4px 0; min-height: 236px; touch-action: pan-y; } /* de klim in de wizard */
 
-/* het klimprofiel */
-.climb { display: block; overflow: visible; }
-.climb .cf { stroke: var(--paper); stroke-width: .75; }
-.climb .ct { stroke: var(--paper); stroke-width: .5; }
-.climb .cf.ph-basis { fill: var(--z2); }       .climb .ct.ph-basis { fill: color-mix(in srgb, var(--z2) 45%, #fff); }
-.climb .cf.ph-opbouw { fill: var(--z3); }      .climb .ct.ph-opbouw { fill: color-mix(in srgb, var(--z3) 45%, #fff); }
-.climb .cf.ph-specifiek { fill: var(--z5); }   .climb .ct.ph-specifiek { fill: color-mix(in srgb, var(--z5) 45%, #fff); }
-.climb .cf.ph-taper { fill: var(--z1); }       .climb .ct.ph-taper { fill: color-mix(in srgb, var(--z1) 45%, #fff); }
-.climb .cf.ph-race { fill: var(--granite); }   .climb .ct.ph-race { fill: color-mix(in srgb, var(--granite) 45%, #fff); }
-.climb .cf.rest { fill-opacity: .62; }
-.climb .cs { fill: color-mix(in srgb, var(--granite) 80%, #000); }
-.climb .climb-ground { stroke: var(--granite); stroke-width: 1; }
-.climb .cw { fill: #fff; font: 700 12px var(--text); font-variant-numeric: tabular-nums; }
-.climb .cp { fill: var(--granite); font: 800 15px var(--disp); letter-spacing: .01em; }
-.climb .cpn { fill: var(--slate); font: 500 12px var(--text); }
-.climb .pole { stroke: var(--granite); stroke-width: 1.5; }
-.climb .pen { fill: var(--signal); }
-.climb .fl { fill: var(--granite); font: 800 21px var(--disp); }
-.climb .fd { fill: var(--slate); font: 600 12px var(--text); }
-@media (min-width: 640px) {
-  .climb .cp { font-size: 18px; }
-  .climb .fl { font-size: 26px; }
-  .l-stage { min-height: 360px; }
-}
-.l-stage.go .climb-draw { animation: l-reveal 1.25s var(--ease) both; }
-.l-stage.go .climb-flag { animation: l-flag .55s .9s var(--ease) both; }
 @keyframes l-reveal { from { clip-path: inset(-20px 100% -40px 0); } to { clip-path: inset(-20px -20px -40px 0); } }
-@keyframes l-flag { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* knoppen */
 /* Twee knoppen, altijd even breed: onder elkaar op de telefoon, naast elkaar als er ruimte is. */
@@ -343,10 +315,9 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 @keyframes sp-drift { from { transform: none; } to { transform: translateX(calc(var(--h) * -1.6)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash, .sp-row, .sp-c, .sp-sub, .l-stage.go .climb-draw, .l-stage.go .climb-flag, .l-try-prof.go { animation: none; transition: none; }
+  .splash, .sp-row, .sp-c, .sp-sub, .l-try-prof.go { animation: none; transition: none; }
   .sg, .l-go, .l-btn, .l-try-b { transition: none; }
 }
-.l-stage.wait .climb-draw, .l-stage.wait .climb-flag { visibility: hidden; }
 .l-foot .l-by { display: flex; align-items: center; gap: 8px; }
 .l-by svg { flex: none; }
 .l-copy .l-fine { font-size: 14px; line-height: 1.45; color: #b9c4c0; }
