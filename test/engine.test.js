@@ -214,11 +214,13 @@ const bigDay = await inApp({ settings: { planStart: addDays(weekStart(localToday
 } });
 // Een MTB-rit de dag voor je plan begint, en een op een rustdag.
 const mtb = { id: 'm1', type: 'MountainBikeRide', name: 'Rondje bos', start_date_local: `${localToday()}T10:00:00`, moving_time: 5520, distance: 28300, total_elevation_gain: 240, icu_training_load: 70 };
-const didAt = (planStart, avail) => inApp({ settings: { planStart, eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [], ...(avail ? { avail: { free: avail, kids: avail }, gymDays: [], gym: 'none' } : {}) }, notes: [], acts: [mtb], act: async ({ doc }) => {
+const didAt = (planStart, avail, x = {}) => inApp({ settings: { planStart, eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [], ...(avail ? { avail: { free: avail, kids: avail }, gymDays: [], gym: 'none' } : {}) }, notes: [], acts: [{ ...mtb, ...x }], act: async ({ doc }) => {
   doc().querySelector('#nav [data-tab=vandaag]').click(); const q = (x) => doc().querySelector(x);
   return { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length };
 } });
 const didEarly = await didAt(addDays(weekStart(localToday()), 7));
+const didShort = await didAt(addDays(weekStart(localToday()), 7), null, { moving_time: 600 });
+const didEbike = await didAt(weekStart(localToday()), Array(7).fill(90), { type: 'EBikeRide', name: 'E-bike' });
 const didRest = await didAt(weekStart(localToday()), [0, 0, 0, 0, 0, 0, 0]);
 // Feestdagen vrij: de vraag, de dag zelf in Week, en een extra rit met Pasen die je met één tik toevoegt.
 const nextEaster = [0, 1].map((i) => easter(Number(localToday().slice(0, 4)) + i)).find((d) => d > addDays(localToday(), 14));
@@ -1277,10 +1279,16 @@ t('Plan: elke week op de berg en als balk in dezelfde kleur, per fase, en je kli
 t('Dag van je tocht: "Vandaag" in plaats van 0 dagen, het vak kleurt geel, en geen vraag over je gewicht', () => {
   ok(/^Vandaag/.test(bigDay.count), bigDay.count); ok(bigDay.goal, 'geel vak'); ok(!/Klopt je gewicht|Rustiger aan vandaag/.test(bigDay.text), bigDay.text.slice(0, 300));
 });
-t('Elke soort rit en loop van intervals.icu telt mee, wandelen en zwemmen niet', () => {
+t('Elke soort rit en loop telt als training, een e-bike, wandelen en zwemmen niet', () => {
   const z2 = { slot: 'ride', spec: { fn: 'z2' } };
-  for (const type of ['Ride', 'GravelRide', 'MountainBikeRide', 'Cyclocross', 'TrackRide', 'VirtualRide', 'EBikeRide', 'EMountainBikeRide', 'Velomobile', 'Run', 'TrailRun', 'VirtualRun']) ok(sessionDone(z2, [{ type }]), type);
-  for (const type of ['Walk', 'Hike', 'Swim', 'Rowing', 'Other']) ok(!sessionDone(z2, [{ type }]), type);
+  for (const type of ['Ride', 'GravelRide', 'MountainBikeRide', 'Cyclocross', 'TrackRide', 'VirtualRide', 'Run', 'TrailRun', 'VirtualRun']) ok(sessionDone(z2, [{ type }]), type);
+  for (const type of ['EBikeRide', 'EMountainBikeRide', 'Velomobile', 'Walk', 'Hike', 'Swim', 'Rowing', 'Other']) ok(!sessionDone(z2, [{ type }]), type);
+});
+t('Een ritje korter dan 20 minuten vinkt niets af, een korte loop en een kort geplande rit wel', () => {
+  const at = (min, type, m) => sessionDone({ slot: 'ride', spec: { fn: 'z2', min } }, [{ type, moving_time: m * 60 }]);
+  ok(!at(60, 'Ride', 19)); ok(at(60, 'Ride', 20)); ok(at(20, 'Ride', 18), 'kort gepland'); ok(at(20, 'Run', 18), 'korte loop');
+  ok(!didShort.did, JSON.stringify(didShort)); ok(!/Lekker gedaan/.test(didShort.coach), didShort.coach);
+  ok(/E-bike.*gedaan/.test(didEbike.did) && didEbike.bands === 2, JSON.stringify(didEbike));
 });
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
   ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach);

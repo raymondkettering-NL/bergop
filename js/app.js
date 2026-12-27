@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow, freeDay } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -523,7 +523,7 @@ function runAnalysis() {
   const t = today();
   const st = anaStore();
   const key = (a) => a.start_date_local || '';
-  const rides = data.acts.filter((a) => isRideAct(a) || isRunAct(a)).sort((a, b) => key(a).localeCompare(key(b)));
+  const rides = data.acts.filter((a) => isTrainRide(a) || isRunAct(a)).sort((a, b) => key(a).localeCompare(key(b)));
   let changed = false;
   for (const a of rides) {
     if (st.analysis[a.id]?.v === 2) continue;
@@ -1566,10 +1566,10 @@ function sleepWords({ sleepH, sleepScore, sleepFelt, charged }) {
 // first: het is nog niet zover, dit is je eerste training.
 // Gereden of gelopen buiten je schema om: ook dat is gedaan. De rit die bij je training van vandaag hoort, staat al in het vak.
 function besides(t, day) {
-  const acts = (actsBy[t] || []).filter((a) => isRideAct(a) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
+  const acts = (actsBy[t] || []).filter((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
   const main = day ? materialize(day).find((x) => x.slot === 'ride') : null;
   if (!main || !rideDone(t, main.spec)) return acts;
-  const own = acts.find((a) => (main.sport === 'Run' ? isRunAct(a) : isRideAct(a))) || acts[0];
+  const own = acts.find((a) => (main.sport === 'Run' ? isRunAct(a) : isTrainRide(a))) || acts.find((a) => isTrainRide(a) || isRunAct(a));
   return acts.filter((a) => a !== own);
 }
 function didRow(a, sub) {
@@ -1598,7 +1598,7 @@ function lens(t, day, asked, first = false) {
 // Een vrije feestdag. Met Pasen en Pinksteren staat er een rit klaar voor als je zin hebt; die komt pas in je
 // schema en je kalender als je hem toevoegt.
 const extraName = (day) => { const x = make(day.extra); return `${showName(x.name)}, ${fmtHours(x.minutes)}`; };
-const canExtra = (day) => !!day.extra && day.date >= today() && !day.sessions.some((x) => x.slot === 'ride') && !(actsBy[day.date] || []).some((a) => isRideAct(a) || isRunAct(a));
+const canExtra = (day) => !!day.extra && day.date >= today() && !day.sessions.some((x) => x.slot === 'ride') && !(actsBy[day.date] || []).some((a) => isTrainRide(a) || isRunAct(a));
 function extraText(day) {
   if (canExtra(day)) return `Er hoeft niets. Heb je zin, dan is dit een mooie: ${extraName(day)}.`;
   return 'Er hoeft niets. Ga je toch, dan is dat mooi meegenomen.';
@@ -1868,7 +1868,7 @@ function injurySheet() {
 }
 
 // Heb je vandaag al getraind?
-const trained = (t) => (actsBy[t] || []).some((a) => isRideAct(a) || isRunAct(a) || isGymAct(a));
+const trained = (t) => (actsBy[t] || []).some((a) => isTrainRide(a) || isRunAct(a) || isGymAct(a));
 
 // Waarschuwt een meting, dan vraagt de coach naar die waarde zelf. Je antwoord telt meteen mee in het advies.
 const CAUSE = { alcohol: ['Alcohol', 'door alcohol'], warmte: ['Warmte', 'door de warmte'], ziek: ['Ziek', 'je voelt je ziek'], geen: ['Geen idee', ''] };
@@ -2077,7 +2077,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
   const sess = day ? materialize(day) : [];
   const ride = sess.find((x) => x.slot === 'ride');
   const pick = pickFor(t);
-  const doneToday = ride ? rideDone(t, ride.spec) : (actsBy[t] || []).some((a) => isRideAct(a) || isRunAct(a));
+  const doneToday = ride ? rideDone(t, ride.spec) : besides(t, day).length > 0;
   const nextMid = midGoals(s).find((g) => g.date > t);
   const toMid = nextMid ? daysBetween(t, nextMid.date) : -1;
   const goodTxt = freshLine(!!(hrv && base && hrv >= base), !!slept);
@@ -2561,7 +2561,7 @@ function lastRideNote(t, { day, verdict, pain }) {
   const note = (x, { cls = 'goed', flow } = {}) => h('p', { class: `last-ride v-${cls}` }, x ? h('b', {}, `${x.head} `) : null, x?.text || null,
     flow ? (x ? ` ${flow}` : h('b', {}, flow)) : null); // de cijfers erachter staan bij Voortgang
   if (otherPlan()) { // Bergop kent dat plan niet, dus wel een compliment maar geen oordeel
-    return !pain && (actsBy[yest] || []).some((a) => isRideAct(a) || isRunAct(a)) ? note({ head: pick(['Lekker bezig geweest gisteren!', 'Goed gedaan gisteren!']) }) : null;
+    return !pain && (actsBy[yest] || []).some((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)) ? note({ head: pick(['Lekker bezig geweest gisteren!', 'Goed gedaan gisteren!']) }) : null;
   }
   // De laatste zeven dagen: wat stond er, en is het gedaan?
   const week = [...Array(7)].map((_, i) => addDays(t, -1 - i)).map((date) => {

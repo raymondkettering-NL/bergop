@@ -1323,8 +1323,13 @@ export function otherWay(day, verdict, proposal, pain) {
 
 // ---------------------------------------------------------------- wat is er gedaan
 
-// Elke fietssoort van intervals.icu: weg, gravel, MTB, baan, e-bike en virtueel eindigen op Ride; veldrijden en velomobiel niet.
-export const isRideAct = (a) => /ride|cyclocross|velomobile/i.test(a.type || '');
+// Elke fietssoort van intervals.icu: weg, gravel, MTB, baan, e-bike en virtueel eindigen op Ride; veldrijden niet.
+export const isRideAct = (a) => /ride|cyclocross/i.test(a.type || '');
+// Een ritje naar de winkel is geen training. De grens is 20 minuten, of driekwart van een geplande rit die zelf al kort is.
+export const isShortRide = (a, min = 0) => isRideAct(a) && a.moving_time > 0 && a.moving_time < Math.min(1200, min > 0 ? min * 45 : 1200);
+// Een e-bike staat wel op Vandaag, maar vinkt je training niet af.
+export const isEbike = (a) => /^e(mountain)?bike/i.test(a.type || '');
+export const isTrainRide = (a, min) => isRideAct(a) && !isEbike(a) && !isShortRide(a, min);
 export const isRunAct = (a) => /run/i.test(a.type || '');
 export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
 
@@ -1334,7 +1339,7 @@ export function sessionDone(session, acts) {
   // Een loop telt voor een geplande loop of een rustige rit, niet voor een zware of lange rit.
   // Een lange of pittige loop is pas gedaan als je gelopen hebt.
   if (isRunFn(session.spec.fn) && session.spec.fn !== 'run') return acts.some(isRunAct);
-  return acts.some(isRideAct) || (['run', 'z2', 'recovery'].includes(session.spec.fn) && acts.some(isRunAct));
+  return acts.some((a) => isTrainRide(a, session.spec.min)) || (['run', 'z2', 'recovery'].includes(session.spec.fn) && acts.some(isRunAct));
 }
 
 // Voorstellen voor gemiste trainingen deze week.
@@ -1363,7 +1368,7 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
       const target = days.find((x) => {
         if (x.date < today || x.avail < 45) return false;
         const acts = actsBy[x.date] || [];
-        if (x.date === today && acts.some((a) => isRideAct(a) || isRunAct(a))) return false;
+        if (x.date === today && acts.some((a) => isTrainRide(a) || isRunAct(a))) return false;
         const cur = x.sessions.find((y) => y.slot === 'ride');
         if (cur && hardFn(cur.spec.fn, cur.spec.phase)) return false;
         return !hardOn(addDays(x.date, -1)) && !hardOn(addDays(x.date, 1));
