@@ -18,7 +18,7 @@ import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, l
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
-import { VERSION, versionLabel, checkVersion, NEWS, newsPoints, newsDue } from '../js/version.js';
+import { VERSION, versionLabel, checkVersion, NEWS, newsLog, newsDue } from '../js/version.js';
 import { GATE_URL, isBlocked, askGate } from '../js/gate.js';
 import poort from '../worker/poort-worker.js';
 import { cleanList, fits, sortOf } from '../js/rouvy.js';
@@ -939,8 +939,10 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
 
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
-  const txt = (o) => newsPoints(o).flat().join(' ');
-  for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }]) { const p = newsPoints(o); ok(p.length && p.length <= 3, txt(o)); }
+  const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
+  for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 3), txt(o)); }
+  const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
+  eq(seen({ hurt: true }, null), '107:3,101:3', 'niets gezien'); eq(seen({ hurt: true }, '101'), '107:3', 'vorige gezien'); eq(seen({}, '101'), '107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });

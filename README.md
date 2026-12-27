@@ -15,7 +15,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Vandaag.** De berg toont je hele plan; het vak van deze week klapt open tot je training van vandaag. Daaronder één zin van de coach en twee knoppen: "Bekijk de stappen" en "Vandaag anders" (korter, rustiger, ruilen, druk of een blessure). Slaap, herstel en vorm staan er in één woord, met een balkje en het getal klein eronder. Tik op het aftellen voor je doelen en de tochtkaart.
 
-**Nieuw in Bergop.** Na een grote verandering zie je één keer wat er nieuw is, in hooguit drie punten (`NEWS` in `js/version.js`). Teruglezen kan door onderaan op de versie te tikken.
+**Nieuw in Bergop.** Na een grote verandering zie je één keer wat er nieuw is, in hooguit drie punten (`LOG` in `js/version.js`). Miste je een eerdere keer, dan staat dat eronder. Teruglezen kan door onderaan op de versie te tikken.
 
 **Feestdagen.** Met kerst, oud en nieuw en Pasen kleurt de bovenkant van Vandaag mee, met een groet. Je schema houdt feestdagen vrij: kerst, van oudjaar tot en met 2 januari, Goede Vrijdag, Pasen, Koningsdag, Hemelvaart en de dag erna, en Pinksteren. De belangrijkste training schuift zo mogelijk naar een andere dag, de rest vervalt. Met Pasen en Pinksteren kun je zelf een extra rit of loop toevoegen. Wie al een schema had, krijgt eerst de vraag. Allebei uit te zetten bij Instellen.
 

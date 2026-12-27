@@ -25,10 +25,10 @@ export const VERSION_NOTE = {
 };
 
 // Wat er nieuw is: één keer na een grote verandering, in hooguit drie punten. Kleine verbeteringen komen er stil in.
-// NEWS ga je alleen ophogen (naar VERSION) als je de punten hieronder vernieuwt.
-export const NEWS = 101;
+// Iets nieuws melden: zet een regel boven in LOG, met de versie en hooguit drie punten. Iedereen ziet alleen wat hij nog niet zag.
+export const NEWS = 107;
 // other = je traint met een andere app; linked = er zijn metingen; rouvy = je kunt ritten ruilen; run = je doel is een loop.
-export function newsPoints({ other = false, linked = true, rouvy = false, run = false } = {}) {
+function points101({ other = false, linked = true, rouvy = false, run = false }) {
   const words = linked ? 'Slaap, herstel en vorm in één woord' : null;
   if (other) {
     return [
@@ -44,5 +44,16 @@ export function newsPoints({ other = false, linked = true, rouvy = false, run = 
     ['Iets anders vandaag?', `Tik op "Vandaag anders" en kies: ${all.join(', ')}. Je ziet wat bij je training past.`],
   ];
 }
+// hurt = je hebt een blessure aanstaan; alleen dan is de schakelaar er.
+function points107({ other = false, hurt = false }) {
+  return [
+    hurt && ['Blessure over? Zet hem uit', 'Met de schakelaar op Vandaag. Gaat het vijf dagen goed, dan vraagt Bergop er zelf naar.'],
+    !other && ['Alles wat je doet telt mee', 'Reed of liep je iets buiten je schema? Dan staat het in het groen boven de berg, met erbij hoe zwaar het was.'],
+    !other && ['Vrij met feestdagen', 'Je schema houdt ze vrij als je dat wilt, en je hoeft niets in te halen. Kies het bij Instellen, onder Feestdagen.'],
+  ].filter(Boolean);
+}
+const LOG = [[NEWS, points107], [101, points101]];
+// Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
+export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.
 export const newsDue = (seen, own) => own && !(Number(seen) >= NEWS);

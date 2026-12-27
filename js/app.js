@@ -17,7 +17,7 @@ import { h, s as svgEl, num, lineChart, barChart, hash, profileChart, zoneSplit,
 import { analyzeRide, effortOf, EFFORTS, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel } from './analysis.js';
 import { questions, corrected, SICK, noteDay, speaks, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
 import { showLanding, splash, splashSeen, climb, lastClimb } from './landing.js';
-import { VERSION, VERSION_NOTE, versionLabel, checkVersion, NEWS, newsPoints, newsDue } from './version.js';
+import { VERSION, VERSION_NOTE, versionLabel, checkVersion, NEWS, newsLog, newsDue } from './version.js';
 import { wordmark } from './brand.js';
 import { installBar } from './install.js';
 import { goalInfo, drawMountain } from './mountain.js';
@@ -1754,17 +1754,20 @@ function signature() {
     svgEl('svg', { viewBox: '0 0 24 12', width: 24, height: 12, 'aria-hidden': 'true' },
       svgEl('path', { d: 'M1 11 L8 3 L12 7 L16 1 L23 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })),
     h('p', {}, 'Gemaakt door Ketje, samen met Claude'),
-    h('button', { type: 'button', class: 'sig-v', 'aria-label': `${versionLabel(versionState)}. Bekijk wat er nieuw is`, onclick: newsSheet }, versionLabel(versionState)));
+    h('button', { type: 'button', class: 'sig-v', 'aria-label': `${versionLabel(versionState)}. Bekijk wat er nieuw is`, onclick: () => newsSheet() }, versionLabel(versionState)));
 }
 
 // Nieuw in Bergop: komt één keer vanzelf, en daarna als je onderaan op de versie tikt.
 const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
-function newsSheet() {
-  const points = newsPoints({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal() });
+// seen: wat je al zag. Tik je zelf op de versie, dan zie je alles.
+function newsSheet(seen = 0) {
+  const log = newsLog({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal(), hurt: !!inj() && !state.demo }, seen);
+  if (!log.length) return newsSeen(); // niets wat jou aangaat
+  const list = (points) => h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text))));
   const d = h('dialog', { class: 'sheet news-sheet', 'aria-labelledby': 'news-t' },
     h('h2', { id: 'news-t', tabindex: '-1' }, 'Nieuw in Bergop'),
-    h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text)))),
+    list(log[0][1]), log.slice(1).map(([, points]) => [h('h3', {}, 'Eerder nieuw'), list(points)]),
     h('form', { method: 'dialog' }, h('button', { class: 'btn primary' }, 'Aan de slag')));
   d.addEventListener('close', () => { newsSeen(); d.remove(); });
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
@@ -1775,7 +1778,7 @@ function newsOnce(own) {
   let seen = null;
   try { seen = localStorage.getItem(NEWS_KEY); } catch { return; /* privémodus: dan zou het elke keer komen */ }
   if (!own) return newsSeen();
-  if (newsDue(seen, own) && !leaving && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet();
+  if (newsDue(seen, own) && !leaving && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet(seen);
 }
 
 function rugSection(t, rug, cur, { compact }) {
