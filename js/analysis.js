@@ -113,7 +113,7 @@ const wasEasy = (a) => a.moving_time < 9000 && (power(a) && a.icu_ftp ? power(a)
 export const heavyFeel = (a) => a.feel >= 4 || (a.icu_rpe >= 7 && wasEasy(a));
 const actDate = (a) => (a.start_date_local || '').slice(0, 10);
 const ago = (a, today) => Math.round((Date.parse(today) - Date.parse(actDate(a))) / 864e5);
-const isSport = (a, run) => (run ? /run/i : /ride|cyclocross/i).test(a.type || '');
+const isSport = (a, run) => (run ? /run/i : /^(?!e(mountain)?bike).*(ride|cyclocross)/i).test(a.type || '');
 const isHot = (a) => a.average_temp >= 28; // bij warmte klopt je hart sneller zonder dat je moe bent
 // Werk per hartslag: watt, of bij lopen je snelheid.
 const perBeat = (a, run) => (run ? (a.average_heartrate && a.average_speed ? a.average_speed / a.average_heartrate : null) : efficiency(a));

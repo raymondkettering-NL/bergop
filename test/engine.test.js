@@ -221,6 +221,11 @@ const didAt = (planStart, avail, x = {}) => inApp({ settings: { planStart, event
 const didEarly = await didAt(addDays(weekStart(localToday()), 7));
 const didShort = await didAt(addDays(weekStart(localToday()), 7), null, { moving_time: 600 });
 const didEbike = await didAt(weekStart(localToday()), Array(7).fill(90), { type: 'EBikeRide', name: 'E-bike' });
+// Zes lange ritten in vier weken: op de fiets bepalen ze je niveau, op de e-bike niet.
+const levelOf = (type) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [] }, notes: [],
+  acts: [2, 6, 10, 14, 18, 22].map((n) => ({ ...mtb, id: `n${n}`, type, start_date_local: `${addDays(localToday(), -n)}T10:00:00`, moving_time: 10800, distance: 80000 })),
+  act: async ({ w }) => { await new Promise((r) => { setTimeout(r, 600); }); const s = w.kbm.state.settings; return { ride: (s.fit || []).slice(-1)[0]?.ride || 0, far: s.rode?.real || 0 }; } });
+const levelBike = await levelOf('Ride'); const levelEbike = await levelOf('EBikeRide');
 const didRest = await didAt(weekStart(localToday()), [0, 0, 0, 0, 0, 0, 0]);
 // Feestdagen vrij: de vraag, de dag zelf in Week, en een extra rit met Pasen die je met één tik toevoegt.
 const nextEaster = [0, 1].map((i) => easter(Number(localToday().slice(0, 4)) + i)).find((d) => d > addDays(localToday(), 14));
@@ -1289,6 +1294,9 @@ t('Een ritje korter dan 20 minuten vinkt niets af, een korte loop en een kort ge
   ok(!at(60, 'Ride', 19)); ok(at(60, 'Ride', 20)); ok(at(20, 'Ride', 18), 'kort gepland'); ok(at(20, 'Run', 18), 'korte loop');
   ok(!didShort.did, JSON.stringify(didShort)); ok(!/Lekker gedaan/.test(didShort.coach), didShort.coach);
   ok(/E-bike.*gedaan/.test(didEbike.did) && didEbike.bands === 2, JSON.stringify(didEbike));
+});
+t('Een e-bike telt niet mee voor je niveau, een gewone fiets wel', () => {
+  ok(levelBike.ride > 100 && levelBike.far === 80, JSON.stringify(levelBike)); ok(!levelEbike.ride && !levelEbike.far, JSON.stringify(levelEbike));
 });
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
   ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach);
