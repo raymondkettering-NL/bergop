@@ -39,6 +39,10 @@ export class IntervalsApi {
   activities(oldest, newest) { return this.req('GET', '/activities', { params: { oldest, newest } }); }
   // De blokken van één rit, met vermogen en hartslag per blok.
   blocks(id) { return this.req('GET', `/activity/${encodeURIComponent(id)}/intervals`, { base: ROOT, params: { fields: ['start_time', 'moving_time', 'type', 'average_watts', 'average_heartrate'].map((x) => `icu_intervals.${x}`).join(',') } }); }
+  // Welke horloges, fietscomputers en apps gekoppeld zijn: { garmin_health_connected, wahoo_connected, ... }.
+  connections() { return this.req('GET', '/connections'); }
+  // Welke horloges, fietscomputers en apps gekoppeld zijn: { garmin_health_connected, wahoo_connected, ... }.
+  connections() { return this.req('GET', '/connections'); }
   events(oldest, newest) { return this.req('GET', '/events', { params: { oldest, newest } }); }
   createEvent(body) { return this.req('POST', '/events', { body }); }
   updateEvent(id, body) { return this.req('PUT', `/events/${id}`, { body }); }

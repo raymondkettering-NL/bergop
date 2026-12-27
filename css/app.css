@@ -1139,3 +1139,21 @@ details.tips { margin-top: 0; }
 /* Het blokje heeft de kleur die dit werk ook in je trainingsprofiel heeft. */
 .eff { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 1px; }
 .banner.bad > p { margin: 0 0 10px; }
+
+/* ------------------------------------------------------------ hoe fit ben je nu (108) */
+.fit-link { display: grid; gap: 12px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.fit-link p { margin: 0; }
+.fit-link .btn { justify-self: start; }
+.fit-facts { margin: 4px 0 12px; }
+.wiz-body h3 { margin: 0 0 12px; }
+.old-rides { margin: 18px 0 22px; padding: 16px; border: 1px solid var(--rule); border-radius: 12px; }
+.old-rides > p { margin: 0 0 10px; }
+.old-rides .hint { margin: 12px 0 0; }
+.old-pic { display: grid; gap: 4px; margin: 0 0 14px; padding: 12px 14px; border-radius: 8px; background: #fff; color: #444; font-size: 14px; }
+.old-pic b { justify-self: start; padding: 4px 8px; border: 2px solid var(--signal); border-radius: 6px; color: #1f5fbf; font-size: 13px; }
+.reach { margin: 16px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); }
+.reach h3 { margin: 0 0 6px; }
+.reach p { margin: 0 0 6px; }
+.reach p:last-child { margin: 0; }
+.grow-on { margin: 14px 0; }
+.field > .q-hint { margin: -2px 0 8px; }

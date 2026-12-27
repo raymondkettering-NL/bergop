@@ -64,6 +64,10 @@ export const DEFAULT_SETTINGS = {
   noTest: {}, // weekstart -> true: FTP-test niet nodig, een rit bevestigde je FTP al
   // Wat je al kunt, uit je activiteiten: [{ from: weekstart, run, ride }] in minuten. Zie fitFrom.
   fit: [],
+  // Een schema dat met je meegroeit: vanaf deze maandag volgt de lange rit wat je echt deed (zie longGrown). Leeg = de oude opbouw.
+  grow: '',
+  rideNow: null, // je langste rit van de laatste zes weken in minuten, zelf gekozen
+  paused: null, // lag je er bij de start net een tijd uit? true, false, of null als je niets koos
 };
 
 // Hoe lang je onderweg bent op een toertocht, grof: 25 km/u inclusief stops.
@@ -211,6 +215,9 @@ export function season(settings) {
     for (const w of can) if (pick.size < 3) pick.add(w); // te weinig weken ertussen: dan ook twee weken achter elkaar
     can.filter((w) => pick.has(w)).forEach((w, i) => { w.hill = i + 1; });
   }
+  // Weken waarin de lange rit niet groeit: herstel en de week van een tocht. Eén lijst voor alle weken.
+  const still = weeks.filter((w) => w.recovery || w.mid).map((w) => w.start);
+  for (const w of weeks) w.still = still;
   extraTests(weeks);
   if (!isRunGoal(settings)) pickDress(weeks.slice(0, n));
   if (isKitz(settings)) pickHornWeeks(weeks.slice(0, n));
@@ -435,7 +442,9 @@ export function runTier(settings, week) {
 // Hetzelfde voor fietsen: 'starter' onder twee uur per week, 'strong' vanaf zes uur en in zes van de laatste
 // acht weken minstens twee ritten. Zonder gegevens telt wat je zelf koos. Leeg: niet bekend.
 export function rideTier(settings, week) {
-  const f = fitAt(settings, week) || {}; const v = f.rideWeek ?? f.week;
+  const f = fitAt(settings, week) || {};
+  // Groeit het schema mee, dan tellen al je sporturen: lopen en gym maken je ook fit. Ervaren blijf je pas met genoeg ritten.
+  const v = settings.grow && f.sport != null ? f.sport : f.rideWeek ?? f.week;
   const tier = !v ? '' : v < 120 ? 'starter' : v >= 360 && (f.rideSteady || 0) >= 6 ? 'strong' : 'regular';
   return tier && !settings.rideOwn ? tier : settings.rideBase || tier;
 }
@@ -499,7 +508,95 @@ export function goalReady(settings, week) {
   if (isRunGoal(settings)) return f.run >= RUN_DIST(Number(settings.eventKm) || 42.2).cap * 0.8;
   return f.ride >= (week.toMid ? eventMinutes(week.toMidKm || 150) * 0.75 : longCap(settings.eventKm || MAIN_KM)) * 0.8;
 }
-const lvlFor = (week, settings) => (goalReady(settings, week) ? Math.min(3, week.lvl + 1) : week.lvl);
+// Groeit het schema met je mee, dan begint een beginner een stap lager met de intervallen en een ervaren fietser een stap hoger.
+const lvlFor = (week, settings) => {
+  if (goalReady(settings, week)) return Math.min(3, week.lvl + 1);
+  const tier = growsAt(settings, week) && !isRunGoal(settings) ? rideTier(settings, week) : '';
+  return clamp(week.lvl + (tier === 'strong' ? 1 : tier === 'starter' ? -1 : 0), 0, 3);
+};
+
+// ---------------------------------------------------------------- meegroeien
+// Je lichaam gaat voor het doel. De lange rit groeit vanaf je langste rit van de laatste zes weken: een kwartier per
+// week, en om de week een halfuur (de oprek) als de vorige goed ging en je hersteld bent. Na een pauze begin je lager.
+// De stappen zijn vuistregels.
+export const STEP = 15; export const STRETCH = 30;
+export const growsAt = (settings, week) => !!settings?.grow && (!week.start || week.start >= settings.grow);
+// Lang eruit geweest: welk deel van je langste rit je de eerste weken doet.
+export const easeAfter = (days) => (days >= 21 ? [0.6, 0.75, 0.9] : days >= 10 ? [0.75, 0.9] : []);
+
+// Wat je activiteiten zeggen. acts: [{ date, sport, min }]. planned: de lange rit die deze week nog komt, in minuten.
+// good: de laatste lange rit ging goed en je bent hersteld. Geeft { long, step, ease }.
+export function longFrom(acts, today, { planned = 0, good = true } = {}) {
+  const ago = (a) => daysBetween(a.date, today);
+  const rides = acts.filter((a) => a.sport === 'Ride' && a.min > 0 && ago(a) >= 0);
+  const top = (lo, hi) => Math.max(0, ...rides.filter((a) => ago(a) >= lo && ago(a) < hi).map((a) => a.min));
+  const real = top(0, 42);
+  const long = r5(Math.max(real, real ? planned : 0));
+  // De laatste pauze van tien dagen of meer, en hoeveel weken je alweer bezig bent.
+  const days = [...new Set(acts.filter((a) => a.min >= 20 && ago(a) >= 0 && ago(a) <= 63).map(ago))].sort((a, b) => a - b);
+  let ease = [];
+  if (days.length) {
+    let prev = 0; // vandaag
+    for (const d of days) {
+      const gap = d - prev;
+      if (gap >= 10) { ease = easeAfter(gap).slice(prev ? Math.ceil(prev / 7) : 0); break; }
+      prev = d;
+    }
+  }
+  const was = top(7, 49);
+  // Ging de vorige stap al een halfuur omhoog, dan is de volgende een gewone stap.
+  const step = ease.length ? 0 : !good ? 0 : planned > real ? (planned - real >= 25 ? STEP : STRETCH) : was && real - was >= 25 ? STEP : STRETCH;
+  return { long: real ? long : 0, step, ease };
+}
+
+// De basis waar deze week vanaf telt: { from, long, step, ease, data }.
+const NOW_BY_TIER = { starter: 45, regular: 90, strong: 150 };
+function growBase(settings, week) {
+  const f = fitAt(settings, week); const start = settings.planStart ? weekStart(settings.planStart) : week.start;
+  const own = Number(settings.rideNow) || 0; const fresh = !f || daysBetween(start, f.from) < 42;
+  const pause = settings.paused ? easeAfter(14) : [];
+  if (f?.long > 0) {
+    // Voor de start gaat voor wat je zelf zei; daarna wat je echt doet. De eerste zes weken telt jouw antwoord nog mee.
+    const before = f.from <= start; const long = before && own ? own : fresh ? Math.max(f.long, own) : f.long;
+    const ease = !before ? f.ease || [] : settings.paused === false ? [] : f.ease?.length ? f.ease : pause;
+    return { from: f.from, long, step: before ? Math.min(STEP, f.step ?? STEP) : f.step ?? STEP, ease, data: true };
+  }
+  return { from: start, long: own || NOW_BY_TIER[rideTier(settings, week)] || NOW_BY_TIER.regular, step: STEP, ease: pause, data: false };
+}
+const buildWeeks = (from, week) => Math.max(0, weeksBetween(from, week.start) - (week.still || []).filter((x) => x >= from && x < week.start).length);
+// Hoe lang de lange rit deze week hooguit is. Zonder ritten in je account weet Bergop niet hoe het ging: dan geen oprek.
+export function longGrown(settings, week) {
+  if (!growsAt(settings, week) || !week.start) return Infinity;
+  const b = growBase(settings, week); let k = buildWeeks(b.from, week);
+  if (k < b.ease.length) return Math.max(45, r5(b.long * b.ease[k]));
+  k -= b.ease.length;
+  let step = b.ease.length ? 0 : b.step; let m = b.long + step;
+  for (; k > 0; k--) { step = b.data && step === STEP ? STRETCH : STEP; m += step; }
+  return r5(m);
+}
+// Net terug na een pauze: ook de lange duurloop begint dan lager.
+const easeNow = (settings, week) => {
+  if (!growsAt(settings, week) || !week.start) return 1;
+  const b = growBase(settings, week); return b.ease[buildWeeks(b.from, week)] ?? 1;
+};
+// Hoe zwaar een soort training deze week mag zijn: hooguit één stap boven wat je al goed deed, met elke twee weken een
+// stap erbij. done: [{ date, lvl, ok }] van deze soort. ahead: hoeveel weken deze week nog weg is.
+export function lvlCap(settings, week, done, ahead = 0) {
+  if (!growsAt(settings, week)) return 3;
+  const good = done.filter((x) => x.ok).map((x) => x.lvl); const tier = rideTier(settings, week);
+  const base = good.length ? Math.max(...good) + 1 : tier === 'starter' ? 0 : tier === 'strong' ? 2 : 1;
+  return clamp((easeNow(settings, week) < 1 ? base - 1 : base) + Math.floor(Math.max(0, ahead) / 2), 0, 3);
+}
+// Komt je langste rit ver genoeg voor je tocht? De helft van je tijd op de dag zelf, met 10% speling. Een vuistregel.
+export function reach(settings) {
+  if (isRunGoal(settings) || !settings?.grow || !(Number(settings.eventKm) > 0)) return null;
+  const list = season(settings).filter((w) => ['basis', 'opbouw', 'specifiek'].includes(w.phase) && !w.recovery && !w.mid && growsAt(settings, w));
+  if (!list.length) return null;
+  const longs = list.map((w) => generateWeek(w, settings, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long')?.spec.min || 0);
+  const best = Math.max(0, ...longs); const need = eventMinutes(settings.eventKm) * 0.5;
+  const ok = best >= need * 0.9 || goalReady(settings, list[list.length - 1]);
+  return { best, need, ok, km: Math.floor((best / 0.45 / 60) * 25 / 10) * 10, first: longs.find(Boolean) || 0, data: growBase(settings, list[0]).data };
+}
 // Met welk niveau je begint: hoger dan 1 als je nu al meer doet dan de eerste weken vragen.
 // Lager niet: weinig ritten in intervals.icu kan ook betekenen dat je er net bent.
 export const startLevel = (ctl, weekLoad) => (ctl > 0 && weekLoad > 0 ? clamp(round2((ctl * 7) / weekLoad), 1, 1.15) : 1);
@@ -758,8 +855,11 @@ function generateRideWeek(week, settings, level) {
   if (!target || days.some((x) => x.free && (settings.avail[type][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
   // Begin je net met fietsen, dan groeit de lange rit vanaf anderhalf uur met een kwartier per week.
   const fresh = rideTier(settings, week) === 'starter' && ['basis', 'opbouw'].includes(week.phase);
-  if (fresh && !week.toMid) longMin = Math.min(longMin, 90 + 15 * week.idx);
-  longMin = Math.max(60, longMin);
+  const grown = longGrown(settings, week);
+  if (fresh && !week.toMid && grown === Infinity) longMin = Math.min(longMin, 90 + 15 * week.idx);
+  // Je lichaam gaat voor: nooit langer dan waar je naartoe groeide. In een herstelweek een kwart korter.
+  longMin = Math.min(longMin, week.recovery ? r5(grown * 0.75) : grown);
+  longMin = Math.max(grown < 60 ? 45 : 60, longMin);
   const land = week.phase === 'specifiek' ? goalLand(settings) : null; // het eind van de rit lijkt op je doel
   // Blijven er door feestdagen te weinig dagen over voor de test of de oefenrit, dan gaat die voor de lange rit.
   const swap = (week.ftpTest || week.ftpTry) && longDay.avail >= 45 && days.some((x) => x.free)
@@ -938,6 +1038,7 @@ export function longRunMin(week, settings, level = 1) {
   if (week.phase === 'taper') m *= 0.5;
   else if (week.recovery) m *= 0.7;
   else if (week.idx > peak) m *= 0.75;
+  m *= easeNow(settings, week);
   return clamp(r5(m), base?.low ?? 40, cap);
 }
 
@@ -1449,7 +1550,8 @@ export function planSkip(days, date, today) {
 
 // ---------------------------------------------------------------- terugblik per week
 
-export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug' }) {
+// back: na een mindere tijd kom je met een gewone week vanzelf terug op niveau.
+export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug', back = false }) {
   const compliance = plannedLoad > 0 ? doneLoad / plannedLoad : null;
   const rugAvg = rugs.length ? rugs.reduce((a, b) => a + b, 0) / rugs.length : null;
   let f = 1;
@@ -1463,7 +1565,9 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
   }
   if (rampRate != null && rampRate > 7) { f = Math.min(f, 0.9); reasons.push(`Je fitheid steeg te snel (+${Math.round(rampRate)} per week)`); }
   if (!reasons.length) reasons.push('Volgens plan');
-  const newLevel = clamp(round2(level * f), 0.75, 1.15);
+  const up = back && f === 1 && level < 1 && compliance >= 0.85;
+  if (up) reasons.push('Je komt terug op je oude niveau');
+  const newLevel = up ? Math.min(1, round2(level + 0.1)) : clamp(round2(level * f), 0.75, 1.15);
   return { compliance, rugAvg, factor: f, reasons, newLevel };
 }
 

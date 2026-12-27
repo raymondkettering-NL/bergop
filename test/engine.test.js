@@ -1,4 +1,4 @@
-import { otherWay } from '../js/engine.js';
+import { otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS } from '../js/workouts.js';
@@ -419,7 +419,11 @@ const setupRes = await inApp({ notes: [], extra: { setup: { step: 0 } }, act: as
   const run = w.kbm.state.settings; const sport = run.eventName || run.eventDate ? 'blijft staan' : run.eventSport;
   btn(/^Fietsen/, wz()).click(); await tick();
   const back = w.kbm.state.settings.eventName;
-  for (let i = 0; i < 9 && wz(); i++) { btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick(); }
+  for (let i = 0; i < 12 && wz(); i++) {
+    // 'Hoe fit ben je nu?' wil eerst een antwoord
+    if (/Hoe fit/.test(wz().querySelector('h2').textContent)) { btn(/^2 tot 6 uur/, wz()).click(); await tick(); btn(/^2 tot 3/, wz()).click(); await tick(); }
+    btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick();
+  }
   return `${out} sport:${sport}, terug:${back} open:${card()}/${Number(!w.kbm.state.setup)}`;
 } });
 
@@ -965,7 +969,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 3), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '107:3,101:3', 'niets gezien'); eq(seen({ hurt: true }, '101'), '107:3', 'vorige gezien'); eq(seen({}, '101'), '107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '107:3', 'vorige gezien'); eq(seen({}, '107'), '108:1', 'fietsdoel'); eq(seen({ run: true }, '101'), '107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -1752,6 +1756,63 @@ t('Conditie: je verste tocht telt mee', () => {
   eq([40, 65, 96, 143, 150, 260].map(rideStep).join(), '0,50,100,150,150,250');
 });
 
+// Meegroeien: je lange rit volgt wat je echt deed.
+const growS = (x) => ({ ...DEFAULT_SETTINGS, eventName: 'T', eventShort: 'T', eventDate: '2027-04-17', eventKm: 240, eventHm: 2715, planStart: '2026-12-28', mids: [], holidays: false, grow: '2026-12-28', avail: { kids: [0, 60, 0, 60, 0, 60, 90], free: [0, 60, 0, 60, 0, 75, 150] }, ...x });
+const growFit = (x) => [{ from: '2026-12-28', run: 0, ride: 45, rideWeek: 70, week: 70, rideSteady: 3, long: 45, step: 30, ease: [], ...x }];
+const growLongs = (s) => season(s).filter((w) => ['basis', 'opbouw', 'specifiek'].includes(w.phase)).map((w) => ({ w, m: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long')?.spec.min || 0 }));
+t('Meegroeien: een kwartier per week, om de week een halfuur, en nooit meer', () => {
+  const build = (s) => growLongs(s).filter(({ w }) => !w.recovery).map((x) => x.m);
+  const own = build(growS({ rideBase: 'starter', rideNow: 45 })); eq(own.join(), '60,75,90,105,120,135,150,165,180,195,210', 'zonder ritten in je account geen oprek');
+  const real = build(growS({ fit: growFit() })); eq([real[0], real[real.length - 1]].join(), '60,285'); real.slice(1).forEach((m, i) => ok(m - real[i] <= 30, `${real[i]} naar ${m}`));
+  eq(longGrown(growS({ grow: '' }), season(growS({}))[0]), Infinity, 'een lopend schema blijft zoals het was');
+  // De uren die je opgaf zijn het maximum, hoe goed het ook gaat.
+  for (const x of [{ fit: growFit() }, { fit: growFit({ ride: 200, rideWeek: 480, rideSteady: 8, long: 300 }) }, { rideBase: 'strong', rideNow: 240 }]) {
+    const s = growS({ gymMode: 'none', kidsMode: 'never', ...x });
+    for (const { w } of growLongs(s)) { const n = generateWeek(w, s, 1).days.flatMap((d) => d.sessions).reduce((sum, q) => sum + (q.spec.min || 0), 0); ok(n <= 345, `week ${w.number}: ${n} minuten bij 345 opgegeven`); }
+  }
+  // Een pauze: eerst lager, dan weer op.
+  const back = growLongs(growS({ fit: growFit({ from: '2027-01-11', ride: 160, rideWeek: 240, long: 180, step: 0, ease: [0.75, 0.9] }) })).filter(({ w }) => w.start >= '2027-01-11' && !w.recovery).map((x) => x.m);
+  ok(back[0] <= 135 && back[1] > back[0], back.join());
+  eq([easeAfter(9).length, easeAfter(12).length, easeAfter(30).length].join(), '0,2,3');
+});
+t('Meegroeien: wat je activiteiten zeggen over je langste rit en een pauze', () => {
+  const T = '2027-02-01'; const a = (n, min, sport = 'Ride') => ({ date: addDays(T, -n), sport, min }); const far = (l, o) => JSON.stringify(longFrom(l, T, o));
+  const wk = (list) => [...Array(8).keys()].flatMap((w) => [a(w * 7 + 1, list[w] || 90), a(w * 7 + 4, 60)]);
+  eq(far(wk([120, 120])), '{"long":120,"step":30,"ease":[]}'); eq(far(wk([150, 120])), '{"long":150,"step":15,"ease":[]}', 'net een halfuur erbij: nu een gewone stap');
+  eq(far(wk([120, 120]), { good: false }), '{"long":120,"step":0,"ease":[]}', 'zwaar of moe: niet groeien');
+  eq(far(wk([120, 120]), { planned: 150 }), '{"long":150,"step":15,"ease":[]}', 'de rit van deze week telt vast mee');
+  eq(far([]), '{"long":0,"step":30,"ease":[]}', 'niets bekend');
+  eq(far([a(16, 150), a(20, 60), a(24, 90)]), '{"long":150,"step":0,"ease":[0.75,0.9]}', 'nog in de pauze');
+  eq(JSON.parse(far([a(2, 45), a(16, 150), a(20, 60)])).ease.join(), '0.9', 'net terug');
+  eq(JSON.parse(far([a(2, 40, 'Run'), a(6, 40, 'Run'), a(12, 40, 'Run'), a(16, 150)])).ease.length, 0, 'doorgesport met lopen is geen pauze');
+});
+t('Meegroeien: zwaarte, herstel van je niveau, sporturen en een krap doel', () => {
+  const s = growS({ fit: growFit({ rideWeek: 240, sport: 240 }) }); const w = season(s)[0];
+  eq([lvlCap(s, w, []), lvlCap(s, w, [], 4), lvlCap(s, w, [{ lvl: 1, ok: true }]), lvlCap(s, w, [{ lvl: 2, ok: false }]), lvlCap({ ...s, grow: '' }, w, [])].join(), '1,3,2,1,3');
+  const up = (x) => reviewWeek({ plannedLoad: 300, doneLoad: 300, level: 0.75, ...x }).newLevel;
+  eq(up(), 0.75, 'vaste opbouw: zoals het was'); eq(up({ back: true }), 0.85); eq(up({ back: true, level: 0.95 }), 1); eq(up({ back: true, level: 1.05 }), 1.05); eq(up({ back: true, doneLoad: 200 }), 0.75);
+  // Lopen en gym tellen mee, maar ervaren op de fiets word je er niet van.
+  const at = (x, o) => rideTier(growS({ fit: growFit({ rideWeek: 60, ...x }), ...o }), {});
+  eq([at({ sport: 60 }), at({ sport: 300 }), at({ sport: 400, rideSteady: 2 }), at({ sport: 400, rideSteady: 7 }), at({ sport: 300 }, { grow: '' })].join(), 'starter,regular,regular,strong,starter');
+  const tight = reach(growS({ rideBase: 'starter', rideNow: 45 })); ok(!tight.ok && tight.best === 210 && tight.km >= 150 && tight.km < 240, JSON.stringify(tight));
+  ok(reach(growS({ fit: growFit() })).ok); eq(reach(growS({ grow: '' })), null); eq(reach(growS({ eventSport: 'Run', eventKm: 42.2 })), null);
+});
+// De wizard met een koppeling: ingevuld uit je ritten, of de knop voor oude ritten.
+const fitStep = (acts) => inApp({ notes: [], acts, extra: { setup: { step: 2 } }, settings: { grow: '2020-01-06' }, act: async ({ doc, w }) => {
+  const tick = () => new Promise((r) => { setTimeout(r, 120); }); await tick();
+  if (!doc().getElementById('wizard')) { [...doc().querySelectorAll('button')].find((b) => /^Verder met de wizard/.test(b.textContent)).click(); await tick(); }
+  const z = () => doc().getElementById('wizard'); const go = () => [...z().querySelectorAll('.wiz-nav button')].pop();
+  const title = z().querySelector('h2').textContent; const text = z().querySelector('.wiz-body').textContent; const link = z().querySelector('.old-rides a')?.href; const on = z().querySelectorAll('.wiz-body [aria-checked=true]').length;
+  go().click(); await tick(); return { title, text, link, on, next: z().querySelector('h2').textContent, toast: !!z().querySelector('.toast'), fit: w.kbm.state.settings.fit?.slice(-1)[0] };
+} });
+const act = (n, min, type = 'Ride') => ({ id: `f${n}${type}`, type, start_date_local: `${addDays(localToday(), -n)}T10:00:00`, moving_time: min * 60, distance: min * 400 });
+const fitFull = await fitStep([...Array(10).keys()].flatMap((i) => [act(i * 7 + 1, 150), act(i * 7 + 3, 60), act(i * 7 + 4, 45, 'WeightTraining'), act(i * 7 + 5, 200, 'Walk')]));
+const fitEmpty = await fitStep([act(2, 60)]);
+t('wizard: gekoppeld staat je conditie er al, en met te weinig ritten helpt Bergop ze ophalen', () => {
+  eq(fitFull.title, 'Hoe fit ben je nu?'); ok(/Sporten per week, nu4u15/.test(fitFull.text), fitFull.text); ok(/2u30/.test(fitFull.text)); eq(fitFull.fit.sport, 255, 'gym telt mee, wandelen niet'); eq(fitFull.next, 'Je week'); ok(!fitFull.link);
+  ok(/Haal je oude ritten op/.test(fitEmpty.text) && /intervals\.icu\/settings\/connections/.test(fitEmpty.link), fitEmpty.link); eq(fitEmpty.next, 'Hoe fit ben je nu?', 'eerst antwoorden'); ok(fitEmpty.toast, 'met uitleg');
+});
+
 t('Conditie: niveau als fietser', () => {
   const at = (o, x) => rideTier({ ...S, fit: o ? [{ from: S.planStart, ...o }] : [], ...x }, {});
   eq([at({ rideWeek: 90 }), at({ rideWeek: 240 }), at({ rideWeek: 400, rideSteady: 3 }), at({ rideWeek: 400, rideSteady: 7 }), at(null)].join(), 'starter,regular,regular,strong,');
@@ -2071,7 +2132,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Tussendoelen|Blessure|FTP en gewicht|Je dashboard staat klaar');
   ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
   ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
-  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Je week|Tussendoelen|Blessure|Je fiets en de trainer|Dit is je weg naar de Horn');
+  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Tussendoelen|Blessure|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
   eq(appMenu.bad, ''); eq(appMenu.n, 12); ok(appMenu.swipe, 'terugvegen');
