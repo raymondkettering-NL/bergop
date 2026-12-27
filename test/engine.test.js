@@ -207,6 +207,11 @@ const planRes = await inApp({ settings: { planStart: addDays(weekStart(localToda
   r.phases = all('.phase h3').length; r.labels = all('.wk').map((x) => x.getAttribute('aria-label'));
   all('.wk.cur')[0].click(); r.opened = !!doc().querySelector('.weeknav'); tab('voortgang'); r.progress = doc().querySelector('#main').textContent; return r;
 } });
+// De dag van je tocht: geen "0 dagen" en geen vragen meer.
+const bigDay = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -70), eventDate: localToday(), eventKm: 160, eventHm: 2000, mids: [] }, notes: [], act: async ({ doc }) => {
+  doc().querySelector('#nav [data-tab=vandaag]').click();
+  return { count: doc().querySelector('.hero-count').textContent, goal: !!doc().querySelector('.hero-mtn.is-goal'), text: doc().querySelector('#main').textContent };
+} });
 // Feestdagen vrij: de vraag, de dag zelf in Week, en een extra rit met Pasen die je met één tik toevoegt.
 const nextEaster = [0, 1].map((i) => easter(Number(localToday().slice(0, 4)) + i)).find((d) => d > addDays(localToday(), 14));
 const holi = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(nextEaster), 111), eventKm: 216, eventHm: 4400, mids: [], holidays: true, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 75, 150], kids: [60, 60, 60, 60, 60, 75, 150] } }, notes: [], act: async ({ doc, w }) => {
@@ -1260,6 +1265,9 @@ t('Plan: elke week op de berg en als balk in dezelfde kleur, per fase, en je kli
   const m = planRes; eq(m.rows, m.weeks, 'elke week een rij'); eq(m.cur, 1); eq(m.bars.join(), m.mtn.join(), 'balk en berg hebben dezelfde kleur');
   ok(m.phases >= 2 && m.labels.every((x) => /^Week \d+, .*\d/.test(x)), m.labels[0]); ok(m.opened, 'tik opent de week');
   ok(/Bewaar een kopie/.test(m.progress) && !/JSON/.test(m.progress));
+});
+t('Dag van je tocht: "Vandaag" in plaats van 0 dagen, het vak kleurt geel, en geen vraag over je gewicht', () => {
+  ok(/^Vandaag/.test(bigDay.count), bigDay.count); ok(bigDay.goal, 'geel vak'); ok(!/Klopt je gewicht|Rustiger aan vandaag/.test(bigDay.text), bigDay.text.slice(0, 300));
 });
 t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');

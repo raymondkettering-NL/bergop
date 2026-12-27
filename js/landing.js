@@ -87,7 +87,7 @@ export function lastClimb(course) {
 
 // ---------------------------------------------------------------- het klimprofiel
 
-const PH_SHORT = { basis: 'Basis', opbouw: 'Opbouw', specifiek: 'Specifiek', taper: 'Taper', race: '' };
+const PH_SHORT = { basis: 'Basis', opbouw: 'Opbouw', specifiek: 'Specifiek', taper: 'Afbouw', race: '' };
 
 export function climb(weeks, ev, host) {
   const W = host.clientWidth || 300;

@@ -1099,3 +1099,15 @@ details.tips { margin-top: 0; }
 }
 @media (min-width: 1000px) { .days, .weeks { margin-inline: 0; } }
 .acts + .sched { margin-top: 20px; }
+
+/* Het vak van vandaag: groen als je klaar bent, geel op je grote dag. */
+.hero:not(.feest-nieuw) .hero-mtn.is-done { --p-lens: #cfe5d6; }
+.hero:not(.feest-nieuw) .hero-mtn.is-goal { --p-lens: #f3c31b; }
+.btn { transition: transform .12s ease-out, background-color .12s; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.chart-say { margin: -4px 0 10px; }
+
+/* Een goede dag is de regel, dus die blijft zacht. Matig en slecht vallen op. */
+.rugcell.rug-goed, .legend i.rug-goed { background: #a9cdb7; }
+@media (prefers-color-scheme: dark) { .rugcell.rug-goed, .legend i.rug-goed { background: #2f5a40; } }
+.plan-mtn + p { margin-top: 14px; } .plan-mtn + p + .btn { margin-top: 8px; }

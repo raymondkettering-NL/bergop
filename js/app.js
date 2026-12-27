@@ -1233,7 +1233,8 @@ function banner() {
 // Het plan verschijnt pas als je de wizard met "Naar mijn plan" afrondt. Tot dan blijven je keuzes bewaard
 // (state.setup = { step }) en gaat er niets naar je kalender of je account.
 function notDone() {
-  return card('Maak je plan af',
+  const all = weeks();
+  return card('Maak je plan af', all.length ? h('div', { class: 'plan-mtn' }, mountain(today(), all, false, true).svg) : null,
     h('p', {}, `Je keuzes zijn bewaard, ook je doel: ${state.settings.eventName || 'je eigen doel'}. Loop de laatste stappen door en tik op "Naar mijn plan", dan staat het hier.`),
     h('button', { class: 'btn primary', onclick: openWizard }, 'Verder met de wizard'));
 }
@@ -1461,7 +1462,10 @@ function viewToday() {
   const matters = otherPlan() || (!!day && 'ride' in (adapt(day, raw, rug?.value) || {}));
   const speak = state.demo || speaks(state.days, t, raw, matters && !trained(t));
   if (speak && !state.demo && rec && !rec.shown) { rec.shown = true; save(); }
-  const verdict = speak ? real : { level: 'groen', title: '', reasons: [] };
+  // Je training is klaar of je tocht is vandaag: dan heeft een lichte waarschuwing geen zin meer. Streng advies blijft staan.
+  const list0 = day ? materialize(day) : [];
+  const settled = real.level === 'oranje' && (trained(t) || list0.some((x) => x.kind === 'event'));
+  const verdict = speak && !settled ? real : { level: 'groen', title: '', reasons: [] };
   freshToday = real.level === 'groen';
   const strict = verdict.level === 'rood' || verdict.level === 'stop';
 
@@ -2226,7 +2230,7 @@ function hero(t, ctx) {
 
   // Eén doel met een tochtkaart: die opent meteen. Anders eerst je doelen.
   const count = toEvent >= 0
-    ? [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
+    ? toEvent === 0 ? [h('b', {}, 'Vandaag'), h('span', {}, g.toWhat)] : [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
     : [h('b', {}, '✓'), h('span', {}, `${g.short} ${run ? 'gelopen' : 'gereden'}`)];
   const only = goals.length === 1 && maps.find((x) => x.date === s.eventDate);
   const showGoals = only ? () => openCourse(only) : () => goalsSheet(goals.map(goal), maps.length);
@@ -2241,6 +2245,9 @@ function hero(t, ctx) {
     if (ago < 1600) { el.setAttribute('pathLength', '1'); el.classList.add('draw'); el.style.animationDelay = `-${ago}ms`; }
   }
 
+  // Het vak van vandaag kleurt mee: groen als je training klaar is, geel op de dag van je tocht.
+  const todays = inPlan ? materialize(ctx.day) : []; const lead = todays.find((x) => x.slot === 'ride') || todays[0];
+  const mood = !lead ? '' : lead.kind === 'event' ? ' is-goal' : statusOf(t, lead)[0] === 'gedaan' ? ' is-done' : '';
   const fst = feest(t);
   return h('header', { class: `hero${fst ? ` feest-${fst.kind}` : ''}` },
     fst ? corner(fst.kind) : null,
@@ -2249,7 +2256,7 @@ function hero(t, ctx) {
     where ? h('p', { class: 'hero-where' }, where) : null,
     fst ? h('p', { class: 'feest-groet' }, fst.groet) : null,
     h('button', { type: 'button', class: 'hero-count', title: only ? 'Open je tochtkaart' : 'Bekijk je doelen', onclick: showGoals }, count),
-    m ? h('div', { class: 'hero-mtn' }, m.svg, inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
+    m ? h('div', { class: `hero-mtn${mood}` }, m.svg, inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
     m && !ctx.lead && t < s.planStart && (g.alt || m.hours) ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null,
     h('p', { class: 'coach' }, callName() ? `${greeting(clockHour(), callName())}. ` : null, coachLine(t, ctx)),
@@ -2290,7 +2297,7 @@ function topBar(t) {
   return h('header', { class: 'top' },
     h('div', { class: 'top-row' },
       h('h1', { class: 'date' }, cap(`${dayLong(t)} ${dateNice(t)}`)),
-      toEvent >= 0 ? h('p', { class: 'count' }, h('b', {}, String(toEvent)), toEvent === 1 ? ` dag tot ${mainGoal().short}` : ` dagen tot ${mainGoal().short}`) : h('p', { class: 'count' }, `${mainGoal().short} gereden`)),
+      toEvent === 0 ? h('p', { class: 'count' }, `Vandaag ${mainGoal().short}`) : toEvent > 0 ? h('p', { class: 'count' }, h('b', {}, String(toEvent)), toEvent === 1 ? ` dag tot ${mainGoal().short}` : ` dagen tot ${mainGoal().short}`) : h('p', { class: 'count' }, `${mainGoal().short} gereden`)),
     bar,
     h('p', { class: 'where' }, where));
 }
@@ -3217,7 +3224,7 @@ function dayCard(g, t) {
   return h('section', { class: 'sec daycard' }, h('h2', {}, title),
     v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
     h('p', { class: v ? 'hint' : '' }, `Je bent ${roughly(plan.total.mid)} onderweg, met je stops erbij. ${n > 21 ? 'Dit beweegt mee met je FTP en je gewicht.' : ''}`),
-    oldWeightNote(),
+    n ? oldWeightNote() : null, // op de dag zelf vraagt de app niets meer
     h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
 }
 
@@ -3409,7 +3416,9 @@ function viewProgress() {
     : h('p', { class: 'muted' }, `Geef op Vandaag aan hoe je ${inj()} is.`)));
   }
 
-  out.push(card('Fitheid en vermoeidheid (90 dagen)',
+  const fit = ctl.filter((x) => x != null); const grew = fit.length > 28 ? fit[fit.length - 1] - fit[fit.length - 29] : null;
+  out.push(card('Fitheid en vermoeidheid',
+    grew == null ? null : h('p', { class: 'chart-say' }, grew > 2 ? 'Je fitheid loopt op.' : grew < -2 ? 'Je fitheid zakt iets. Na een paar rustige weken hoort dat erbij.' : 'Je fitheid blijft op peil.'),
     lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#c98a00', values: tsb, width: 1.5 }], { labels: lab, zeroLine: true, name: 'Fitheid, vermoeidheid en vorm' })));
 
   const reviews = all.filter((w) => state.reviewed[w.start] && !state.reviewed[w.start].skipped).slice(-8).reverse();
@@ -3491,7 +3500,7 @@ const INFO = {
     'Zet je het veld uit, dan let de coach alleen op je herstel: vorm, HRV of rusthartslag, en slaap.',
   ]],
   goal: ['Je doel', [
-    'De tocht of loop waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de eventweek, de week ervoor de taper, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
+    'De tocht of loop waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is je doelweek, in de week ervoor bouw je af, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
     'Afstand en hoogtemeters bepalen hoe zwaar het doel is. Kitzbühel (216 km, 4.400 hm) telt als 100%. Een kleiner doel geeft minder uren per week en kortere lange ritten.',
     'De top en zijn hoogte gebruikt het voorblad voor de berg en het aftellen.',
   ]],
@@ -3509,7 +3518,7 @@ const INFO = {
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
     'In de 6 weken ervoor groeit de lange rit naar ongeveer 75% van de tochtduur. Zijn de hoogtemeters bekend, dan lijkt ook je zware training op die tocht: korte klimmetjes voor heuvels, lange klimblokken voor bergen, stevig doorrijden als het vlak is. In de laatste 8 weken voor je einddoel gaat je einddoel voor.',
-    'De week zelf is rustig met openers, de week erna is een herstelweek.',
+    'De week zelf is rustig, met een paar korte prikkels, de week erna is een herstelweek.',
     'Een loop kan ook. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop. Er blijft in die weken één zware fietstraining over.',
     'Valt je tussendoel tot 8 weken na je einddoel, dan loopt het plan door. De week na je einddoel is altijd herstel.',
   ]],
@@ -3523,7 +3532,7 @@ const INFO = {
     'Drukke weken zijn weken met weinig tijd, waarin je binnen traint: korter, met HIIT in plaats van lange blokken. Vrije weken hebben ruimte voor een lange rit buiten.',
     'Heb je een vast ritme, zoals co-ouderschap, kies dan om de week. Anders zet je ze uit en wijs je in Week zelf een drukke week aan wanneer dat nodig is.',
     'Gymdagen zijn de dagen voor kracht of matoefeningen. De coach legt nooit gym op de dag voor een zware training.',
-    'Met vaste loopdagen vervangt een rustige loop van 30, 45 of 60 minuten de rustige rit van die dag. In de taper en in de week van een tocht plant de app geen loop. Los ruilen kan altijd: open een training en kies "Ik wil hardlopen".',
+    'Met vaste loopdagen vervangt een rustige loop van 30, 45 of 60 minuten de rustige rit van die dag. In je afbouwweek en in de week van een tocht plant de app geen loop. Los ruilen kan altijd: open een training en kies "Ik wil hardlopen".',
   ]],
   widget: ['Widget op je telefoon', [
     'Met de gratis app Scriptable zet je je training van vandaag op je beginscherm of toegangsscherm: naam, duur, het profiel in kleur, je vorm en hoeveel dagen het nog is tot je tocht.',
@@ -3575,7 +3584,7 @@ const INFO = {
   hours: ['Waarom zoveel uur?', [
     'De uren per week komen in vier stappen tot stand:',
     '1. Je beschikbare minuten per dag zijn het maximum.',
-    '2. De fase: basis 75 tot 90% daarvan, opbouw 88 tot 100%, specifiek 100%. Elke vierde week is een herstelweek van 60%, de taper 65%.',
+    '2. De fase: basis 75 tot 90% daarvan, opbouw 88 tot 100%, specifiek 100%. Elke vierde week is een herstelweek van 60%, de afbouwweek 65%.',
     '3. Je doel: hoe zwaarder de tocht, hoe dichter bij 100%. Een kleiner doel gaat tot 65% omlaag.',
     '4. Je niveau: elke week kijkt de coach hoeveel je echt reed, hoe je herstel en blessure waren, en zet de volgende week iets lichter of zwaarder.',
     'Je week blijft altijd binnen je opgegeven uren. De lange rit mag wel langer zijn dan de tijd van die ene dag; de andere ritten worden dan korter.',
@@ -3607,7 +3616,7 @@ const INFO_OTHER = {
 };
 const INFO_RUN = {
   goal: ['Je doel', [
-    'De wedstrijd waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de wedstrijdweek, de week ervoor de taper, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
+    'De wedstrijd waar je naartoe traint. De app rekent vanaf de datum terug: de laatste week is de wedstrijdweek, in de week ervoor bouw je af, daarvoor 8 weken specifiek, 10 weken opbouw en de rest basis.',
     'Lopen komt eerst: elke week een lange duurloop, een tempo- of intervaltraining en een of twee rustige lopen. Of je ook fietst, en op welke dagen, kies je bij Je week. Laat je de app kiezen, dan fiets je rustig op de dagen die overblijven.',
     'Alles staat in hartslag, als procent van je drempelhartslag bij lopen. De drempeltest aan het begin van een fase zorgt dat dat getal klopt.',
   ]],
@@ -3627,9 +3636,11 @@ const INFO_RUN = {
 // lead: eerst jouw getal van vandaag, dan de uitleg.
 function infoDialog(key, lead = '') {
   const [title, paras] = (otherPlan() && INFO_OTHER[key]) || (runGoal() && INFO_RUN[key]) || INFO[key];
+  const say = paras.map((p) => (typeof p === 'function' ? p() : p)).filter(Boolean).map((p) => h('p', {}, p));
+  const cut = say.length > 3 ? 2 : say.length; // eerst de kern, de rest op verzoek
   const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'sheet-t' },
     h('h2', { id: 'sheet-t', tabindex: '-1' }, title), lead ? h('p', { class: 'strong' }, lead) : null,
-    paras.map((p) => (typeof p === 'function' ? p() : p)).filter(Boolean).map((p) => h('p', {}, p)),
+    say.slice(0, cut), say.length > cut ? h('details', { class: 'more' }, h('summary', {}, 'Meer uitleg'), say.slice(cut)) : null,
     h('form', { method: 'dialog' }, h('button', { class: 'btn primary' }, 'Begrepen')));
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
@@ -4121,7 +4132,7 @@ function partGoal() {
 }
 
 // Wat het schema met deze start en dit doel wordt: hoeveel weken per fase, of een waarschuwing.
-const PHASE_NAME = { basis: 'basis', opbouw: 'opbouw', specifiek: 'specifiek', taper: 'taper', race: 'eventweek', na: 'na je doel' };
+const PHASE_NAME = { basis: 'basis', opbouw: 'opbouw', specifiek: 'specifiek', taper: 'afbouw', race: 'doelweek', na: 'na je doel' };
 function planSummary() {
   const s = state.settings;
   if (!s.planStart || !s.eventDate) return null;
@@ -4136,7 +4147,7 @@ function planSummary() {
   const count = {};
   for (const w of ws) count[w.phase] = (count[w.phase] || 0) + 1;
   const parts = ['basis', 'opbouw', 'specifiek', 'taper', 'race', 'na'].filter((p) => count[p]).map((p) => `${count[p]} ${PHASE_NAME[p]}`);
-  const note = !count.specifiek ? ' Erg kort: alleen nog de taper en de dag zelf.'
+  const note = !count.specifiek ? ' Erg kort: alleen nog de afbouw en de dag zelf.'
     : !count.opbouw ? ' Kort: je begint meteen met de specifieke weken, zonder basis en opbouw.'
       : !count.basis ? ' Minder dan 20 weken: geen basisfase, je begint met de opbouw.'
         : '';

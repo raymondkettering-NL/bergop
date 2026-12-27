@@ -75,8 +75,8 @@ export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
   opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Twee kwaliteitstrainingen per week.' },
   specifiek: { name: 'Specifiek', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In vrije weken groeit de lange rit, zo ver als je weekuren toelaten.' },
-  taper: { name: 'Taper', goal: 'Minder volume, scherp blijven. Je komt fris aan de start.' },
-  race: { name: 'Eventweek', goal: 'Openers, rust en de tocht.' },
+  taper: { name: 'Afbouw', goal: 'Minder uren, scherp blijven. Je komt fris aan de start.' },
+  race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
 };
 
