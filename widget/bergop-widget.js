@@ -375,13 +375,17 @@ function text(stack, s, size, color, weight = 'regular', lines = 1) {
 }
 
 function profile(w, s, pw, ph) {
-  if (!s || !s.steps.length) return;
+  if (!s || !s.steps.length || ph < 10) return; // te laag om iets te zien
   const img = profileImage(s.steps, pw, ph);
   if (!img) return;
   const im = w.addImage(img); im.imageSize = new Size(pw, ph); im.resizable = true;
 }
 
 const EDGE = 7; // de zwarte rand om de vakken
+// Past de inhoud niet, dan snijdt iOS boven en onder een stuk af, en dan is de rand weg. Daarom krijgt het
+// profiel precies de hoogte die overblijft. Regelhoogtes zoals op de iPhone, met wat speling.
+const TITLE = 1.37; const SYS = 1.2; const FLEX = 8; const SLACK = 4;
+const HEAD = 9 + 17 * TITLE + 4;
 // De vakken samen in één lijst met ronde hoeken.
 function frame(w) { const b = w.addStack(); b.layoutVertically(); b.cornerRadius = 16; return b; }
 // Een vak over de volle breedte. De rij met een lege ruimte erin duwt het vak tot aan beide randen.
@@ -406,13 +410,14 @@ function plate(row, label, color, size, radius) {
 const doneChip = (row) => { row.addSpacer(6); plate(row, 'gedaan', C.chip, 11, 5); };
 
 // Buiten je schema gereden of gelopen, met de soort op je hartslag.
-function didPanel(w, x, small) {
-  const s = panel(w, C.done, small ? 9 : 6, small ? 8 : 7);
+function didPanel(w, x, small, room) {
+  const s = panel(w, C.done, small ? 7 : 5, small ? 8 : 6);
   if (small) {
-    text(s, x.name, 19, C.ink, 'title', 2);
-    text(s, mins(x.min), 19, C.ink, 'title');
+    const size = room < 158 ? 15 : 17;
+    text(s, x.name, size, C.ink, 'title', 2);
+    text(s, mins(x.min), size, C.ink, 'title');
     s.addSpacer();
-  } else titleRow(s, x.name, mins(x.min), 20);
+  } else titleRow(s, x.name, mins(x.min), 18);
   const row = s.addStack(); row.centerAlignContent();
   if (x.color) { const b = row.addStack(); b.size = new Size(9, 9); b.backgroundColor = x.color; b.cornerRadius = 1; row.addSpacer(5); }
   const facts = small ? x.facts.slice(0, 1) : x.facts;
@@ -422,22 +427,22 @@ function didPanel(w, x, small) {
 }
 
 // Je training in één regel met het profiel eronder. when: hij is niet vandaag, dan staat de dag op een zwart bordje.
-function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false }) {
-  const s = panel(w, done ? C.done : C.lens, 7, 8);
+function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false, room }) {
+  const s = panel(w, done ? C.done : C.lens, 6, 8);
   if (small) {
-    if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); s.addSpacer(3); }
-    titleRow(s, n.name, '', 15, 2);
-    text(s, mins(n.min), 12, C.inkSoft, 'semibold');
+    if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); text(top, mins(n.min), 12, C.inkSoft, 'semibold'); s.addSpacer(3); }
+    titleRow(s, n.name, '', 15, room < 158 ? 1 : 2);
+    if (!when) text(s, mins(n.min), 12, C.inkSoft, 'semibold');
     s.addSpacer();
     return;
   }
   const row = s.addStack(); row.centerAlignContent();
   if (when) { plate(row, cap(when), C.sign, 12, 3); row.addSpacer(7); }
-  text(row, n.name, 17, C.ink, 'title');
+  text(row, n.name, 16, C.ink, 'title');
   if (done) doneChip(row);
   row.addSpacer();
-  text(row, mins(n.min), 17, C.ink, 'title');
-  if (!large) { s.addSpacer(); s.addSpacer(4); profile(s, n, width, ph); return; }
+  text(row, mins(n.min), 16, C.ink, 'title');
+  if (!large) { s.addSpacer(); profile(s, n, width, ph); return; }
   s.addSpacer(12); profile(s, n, width, ph); s.addSpacer(12);
   const note = noteOf(n);
   if (note) text(s, note, 13, C.inkSoft, 'regular', 4);
@@ -465,7 +470,8 @@ function contentWidth(fam) {
 function home(d, fam) {
   const small = fam === 'small'; const large = fam === 'large';
   const width = contentWidth(fam);
-  const spare = contentWidth('small') + 32 - 158; // de hoogte van klein en middel verschilt per iPhone
+  const room = contentWidth('small') + 32; // klein is vierkant, en middel is even hoog
+  const forProfile = (used) => Math.floor(Math.min(60, room - HEAD - EDGE - SLACK - FLEX - used)); // wat er overblijft voor het profiel
   const w = new ListWidget();
   w.backgroundColor = C.paper;
   w.setPadding(0, EDGE, EDGE, EDGE);
@@ -473,14 +479,14 @@ function home(d, fam) {
   w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
 
   // Kop: het woordmerk en het aftellen, met het getal groot zoals in de app.
-  const head = w.addStack(); head.setPadding(11, 16 - EDGE, 5, 16 - EDGE); head.centerAlignContent();
+  const head = w.addStack(); head.setPadding(9, 16 - EDGE, 4, 16 - EDGE); head.centerAlignContent();
   text(head, CONFIG.appName.slice(0, 1), 17, C.accent, 'title');
   text(head, CONFIG.appName.slice(1), 17, C.text, 'title');
   head.addSpacer();
   const left = daysTo(CONFIG.eventDate);
   if (left === 0) text(head, small ? 'Vandaag' : `Vandaag ${CONFIG.countdownTo}`, 13, C.accent, 'semibold');
   else if (left > 0) {
-    text(head, `${left}`, 18, C.text, 'title'); head.addSpacer(4);
+    text(head, `${left}`, 17, C.text, 'title'); head.addSpacer(4);
     const unit = left === 1 ? 'dag' : 'dagen';
     text(head, small ? unit : `${unit} tot ${CONFIG.countdownTo}`, 12, C.accent, 'semibold');
   }
@@ -494,20 +500,20 @@ function home(d, fam) {
 
   const r = d.ride;
   let box = d.extra || r ? frame(w) : null;
-  if (d.extra) didPanel(box, d.extra, small);
+  if (d.extra) didPanel(box, d.extra, small, room);
   if (d.extra && small) return w; // klein heeft plek voor één ding: wat je vandaag deed
 
   // Geen training vandaag, of je deed er al iets naast: eerst je dag, dan het vak met je training.
   if (d.extra || !r) {
     if (!d.extra) {
-      const s = panel(w, null, 2, 8);
-      text(s, 'Rustdag', small ? 20 : 22, C.text, 'title');
+      const s = panel(w, null, 1, 6);
+      text(s, 'Rustdag', small ? 18 : 20, C.text, 'title');
       if (!small) text(s, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
       else if (!d.next) text(s, 'Vroeg naar bed.', 13, C.soft);
     }
     const n = r || d.next;
     if (n && !box) box = frame(w); // op een rustdag staat je dag boven de lijst
-    if (n) nextPanel(box, n, { when: r ? null : whenNice(n.date), done: !!r && d.done, width, ph: large ? 96 : 24 + spare, small, large });
+    if (n) nextPanel(box, n, { when: r ? null : whenNice(n.date), done: !!r && d.done, width, ph: large ? 96 : forProfile((d.extra ? 11 + 18 * TITLE + 11 * SYS + 2 : 7 + 20 * TITLE + 13 * SYS) + 14 + 16 * TITLE), small, large, room });
     else w.addSpacer();
     return w;
   }
@@ -523,8 +529,8 @@ function home(d, fam) {
   if (d.done) { if (about) doneChip(meta); else plate(meta, 'gedaan', C.chip, 11, 5); }
   else if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
-  if (large) s.addSpacer(12); else { s.addSpacer(4); s.addSpacer(); }
-  profile(s, r, width, large ? 96 : (small ? 22 : 48) + spare);
+  if (large) s.addSpacer(12); else s.addSpacer();
+  profile(s, r, width, large ? 96 : forProfile(small ? 15 + 2 * 17 * TITLE + 13 * SYS : 18 + 24 * TITLE + 13 * SYS));
 
   if (large) {
     s.addSpacer(12);
