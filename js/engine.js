@@ -1334,7 +1334,7 @@ export const isRunAct = (a) => /run/i.test(a.type || '');
 export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
 
 export function sessionDone(session, acts) {
-  if (session.spec.fn === 'event') return acts.some(session.spec.sport === 'Run' ? isRunAct : isRideAct);
+  if (session.spec.fn === 'event') return acts.some((a) => (session.spec.sport === 'Run' ? isRunAct(a) : isRideAct(a) && !isShortRide(a))); // het ritje naar de start is nog niet je tocht
   if (session.slot === 'gym') return acts.some(isGymAct);
   // Een loop telt voor een geplande loop of een rustige rit, niet voor een zware of lange rit.
   // Een lange of pittige loop is pas gedaan als je gelopen hebt.

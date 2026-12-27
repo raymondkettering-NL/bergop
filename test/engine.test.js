@@ -214,9 +214,21 @@ const bigDay = await inApp({ settings: { planStart: addDays(weekStart(localToday
 } });
 // Een MTB-rit de dag voor je plan begint, en een op een rustdag.
 const mtb = { id: 'm1', type: 'MountainBikeRide', name: 'Rondje bos', start_date_local: `${localToday()}T10:00:00`, moving_time: 5520, distance: 28300, total_elevation_gain: 240, icu_training_load: 70 };
+// De dag voor je tocht, de dagen erna, en een ander schema: de coach weet waar je staat.
+const coachOn = (n) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -70), eventDate: addDays(localToday(), n), eventKm: 160, eventHm: 2000, mids: [], planBy: n === 1 ? 'other' : 'bergop', otherApp: 'JOIN' }, notes: [], act: async ({ doc }) => {
+  doc().querySelector('#nav [data-tab=vandaag]').click(); return doc().querySelector('.coach').textContent;
+} });
+const coachEve = await coachOn(1); const coachAfter = await coachOn(-2); const coachLater = await coachOn(-40);
+// Je tocht is vandaag en gereden: de coach viert het, en alleen een ritje naar de start telt nog niet.
+const rode = (x) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -70), eventDate: localToday(), eventKm: 160, eventHm: 2000, mids: [] }, notes: [], acts: [{ ...mtb, ...x }], act: async ({ doc }) => {
+  doc().querySelector('#nav [data-tab=vandaag]').click(); const r = { count: doc().querySelector('.hero-count').textContent, coach: doc().querySelector('.coach').textContent };
+  doc().querySelector('#nav [data-tab=instellingen]').click(); return r;
+} });
+const rodeAll = await rode({ type: 'Ride', moving_time: 25000, distance: 160000 }); const rodeStart = await rode({ type: 'Ride', moving_time: 600, distance: 3000 });
 const didAt = (planStart, avail, x = {}) => inApp({ settings: { planStart, eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [], ...(avail ? { avail: { free: avail, kids: avail }, gymDays: [], gym: 'none' } : {}) }, notes: [], acts: [{ ...mtb, ...x }], act: async ({ doc }) => {
   doc().querySelector('#nav [data-tab=vandaag]').click(); const q = (x) => doc().querySelector(x);
-  return { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length };
+  const out = { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length };
+  q('#nav [data-tab=week]').click(); return { ...out, week: q('.day.today')?.textContent || '' };
 } });
 const didEarly = await didAt(addDays(weekStart(localToday()), 7));
 const didShort = await didAt(addDays(weekStart(localToday()), 7), null, { moving_time: 600 });
@@ -1298,9 +1310,15 @@ t('Een ritje korter dan 20 minuten vinkt niets af, een korte loop en een kort ge
 t('Een e-bike telt niet mee voor je niveau, een gewone fiets wel', () => {
   ok(levelBike.ride > 100 && levelBike.far === 80, JSON.stringify(levelBike)); ok(!levelEbike.ride && !levelEbike.far, JSON.stringify(levelEbike));
 });
+t('De coach weet dat je tocht morgen is, net geweest is, of al lang voorbij', () => {
+  ok(/Morgen is je grote dag/.test(coachEve), coachEve); ok(/grote dag is geweest|Herstellen hoort/.test(coachAfter), coachAfter); ok(/nieuw doel/.test(coachLater), coachLater);
+});
+t('Je tocht gereden: de coach viert het, een ritje naar de start telt niet als je tocht', () => {
+  ok(/^✓/.test(rodeAll.count) && /Wat een dag/.test(rodeAll.coach), JSON.stringify(rodeAll)); ok(/^Vandaag/.test(rodeStart.count) && !/Wat een dag/.test(rodeStart.coach), JSON.stringify(rodeStart));
+});
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
   ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach);
-  ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest));
+  ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest)); ok(/Rondje bos.*gedaan/.test(didRest.week) && !/rust/.test(didRest.week), didRest.week);
 });
 t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');

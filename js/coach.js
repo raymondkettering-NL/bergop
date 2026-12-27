@@ -32,7 +32,8 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
 export function roughly(min) {
   if (min < 25) return 'een kwartiertje';
   if (min < 38) return 'een halfuurtje';
-  if (min < 53) return 'drie kwartier';
+  if (min < 48) return 'drie kwartier';
+  if (min < 58) return 'bijna een uur';
   if (min < 68) return 'een uur';
   if (min < 83) return 'ruim een uur';
   if (min < 98) return 'anderhalf uur';
