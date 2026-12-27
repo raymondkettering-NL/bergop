@@ -67,7 +67,15 @@ const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m %
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // Zonder "(binnen)" en zonder de duur in de naam, want die staat er al naast (showName in js/app.js).
-const showName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
+const rawName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
+// Dezelfde gewone woorden als in de app (PLAIN in js/workouts.js).
+const PLAIN = [
+  [/^(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
+  [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
+  [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
+  [/^Hardlopen/, 'Rustige loop'],
+];
+const plainName = (name) => { const hit = PLAIN.find(([re]) => re.test(name)); return hit ? hit[1] : name; };
 
 // ---- wat je gedaan hebt ---------------------------------------------------------
 // Dezelfde regels als de app (js/engine.js en js/analysis.js). Een test bewaakt dat effortOf en EFFORTS gelijk blijven.
@@ -77,7 +85,7 @@ const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '
 const isEbike = (a) => /^e(mountain)?bike/i.test(a.type || '');
 const isShortRide = (a, min = 0) => isRideAct(a) && a.moving_time > 0 && a.moving_time < Math.min(1200, min > 0 ? min * 45 : 1200);
 const isTrainRide = (a, min) => isRideAct(a) && !isEbike(a) && !isShortRide(a, min);
-const EFFORTS = { herstel: ['Herstel', 1], duur: ['Z2 duur', 2], tempo: ['Tempo', 3], hard: ['Hard', 5] };
+const EFFORTS = { herstel: ['Herstel', 1], duur: ['Rustig', 2], tempo: ['Vlot', 3], hard: ['Hard', 5] };
 function effortOf(a) {
   const hr = a.average_heartrate; const l = a.lthr || (a.athlete_max_hr ? a.athlete_max_hr * 0.9 : null);
   if (!hr || !l) return null;
@@ -104,8 +112,8 @@ function didToday(acts, main, ticked = false) {
   let own = null; let done = false;
   if (main && !main.ride) done = ticked || (acts || []).some(isGymAct);
   else if (main) {
-    const mustRun = main.run && !/^Hardlopen/.test(main.name); // een lange of pittige loop moet je lopen
-    const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.name); // een loop telt ook voor een rustige rit
+    const mustRun = main.run && !/^Hardlopen|^Lopen en wandelen/.test(main.raw); // een lange of pittige loop moet je lopen
+    const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.raw); // een loop telt ook voor een rustige rit
     const fits = (a) => (!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a));
     own = all.find((a) => fits(a) && (main.run ? isRunAct(a) : isTrainRide(a))) || all.find(fits) || null;
     done = !!own || (acts || []).some(fits);
@@ -352,7 +360,7 @@ function session(e) {
   const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
   return {
     date: (e.start_date_local || '').slice(0, 10),
-    name: showName(e.name || 'Training').trim(),
+    name: plainName(rawName(e.name || 'Training').trim()), raw: rawName(e.name || 'Training').trim(),
     indoor: /\(binnen\)/i.test(e.name || ''),
     min: Math.round((e.moving_time || 0) / 60),
     desc,

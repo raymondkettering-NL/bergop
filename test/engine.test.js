@@ -1,7 +1,7 @@
 import { otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext, fmtHours, RUN_FORMS } from '../js/workouts.js';
+import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
 import { addDays, weekStart, localToday, easter, freeDay } from '../js/dates.js';
@@ -626,6 +626,7 @@ const watchRun = await (async () => {
 const rouvyJson = JSON.stringify({ ritten: [{ naam: 'Proefrit', soort: 'sweetspot', min: 62, tss: 58, id: 12 }, { naam: 'Te lang', soort: 'sweetspot', min: 120 }, { naam: 'Rustige rit', soort: 'rustig', min: 60 }, { naam: '<b>x</b>', soort: 'onzin', min: 60 }] });
 const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: await rouvyRun('zwift', () => new Response(rouvyJson)), too: await rouvyRun('mywhoosh', () => new Response(rouvyJson), { rouvyToo: true }), none: await rouvyRun('rouvy', () => new Response('{}', { status: 404 })) };
 // De ene regel in Scriptable: zet het laadscript neer, maar overschrijft nooit een ander script.
+const workoutsText = await (await fetch('../js/workouts.js', { cache: 'no-store' })).text();
 const landingText = await (await fetch('../js/landing.js', { cache: 'no-store' })).text();
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
@@ -1391,7 +1392,7 @@ t('Soort rit op hartslag: zelfde grenzen als je plan, en geen hartslag is geen s
 });
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
   ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach); ok(didEarly.above && didRest.above, 'boven de berg'); ok(didEarly.first && didRest.first && !didShort.first, 'na je training begint het met de coach'); ok(/^[A-Z][a-z]+dag \d+ [a-z]{3}/.test(didEarly.day) && !didRest.day, `de dag van je eerste training valt op: ${didEarly.day}`); ok(!didEarly.colour, 'zonder hartslag geen soort');
-  ok(/Z2 duur, 28,3 km/.test(didHr.did) && /z2/.test(didHr.colour) && /gedaan, Z2 duur/.test(didHr.week), JSON.stringify(didHr));
+  ok(/Rustig, 28,3 km/.test(didHr.did) && /z2/.test(didHr.colour) && /gedaan, Rustig/.test(didHr.week), JSON.stringify(didHr));
   ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest)); ok(/Rondje bos.*gedaan/.test(didRest.week) && !/rust/.test(didRest.week), didRest.week);
 });
 t('ROUVY: van knop tot kalender', () => {
@@ -2039,21 +2040,21 @@ t('tocht kiezen: daarna gaan de lijsten dicht, en Wijzig opent ze weer', () => {
 });
 
 t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je volgende training', () => {
-  ok(/Rustdag.*\|[A-Z][a-z] \d+ [a-z]+\|Mixrit\|50 min/.test(wLook.rest), wLook.rest);
-  ok(/Rondje bos\|1u32\|Z2 duur, 28,3 km, 240 hm\|gedaan\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(wLook.extra) && !/Rustdag/.test(wLook.extra), wLook.extra);
-  ok(/Rondje bos/.test(wLook.extraSmall) && /Mixrit/.test(wLook.extraSmall), wLook.extraSmall);
-  ok(/Z2 duur\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Z2 duur\|1u32\|28,3 km, 240 hm\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
-  ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Z2 duur\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Z2 duur\|gedaan/.test(wLook.both), wLook.both);
-  ok(/Rondje bos.*gedaan\|Gym: krachtrondje\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Mixrit/.test(wLook.large), wLook.large);
+  ok(/Rustdag.*\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit\|50 min/.test(wLook.rest), wLook.rest);
+  ok(/Rondje bos\|1u32\|Rustig, 28,3 km, 240 hm\|gedaan\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(wLook.extra) && !/Rustdag/.test(wLook.extra), wLook.extra);
+  ok(/Rondje bos/.test(wLook.extraSmall) && /Gevarieerde rit/.test(wLook.extraSmall), wLook.extraSmall);
+  ok(/Rustige rit\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
+  ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Rustige rit\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Rustige rit\|gedaan/.test(wLook.both), wLook.both);
+  ok(/Rondje bos.*gedaan\|Krachttraining\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Gevarieerde rit/.test(wLook.large), wLook.large);
   ok(/^iVBOR/.test(wIn1.logo) && !wIn1.texts.includes('B') && wIn1.texts.includes('ergop'), 'het logo staat in de kop');
   const T = Object.fromEntries(Object.entries(wNew).map(([k, v]) => [k, v.text]));
-  ok(/Gym: krachtrondje\|50 min\|Vandaag\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(T.gym), T.gym); ok(/Gym: krachtrondje\|Vandaag, 50 min.*Mixrit/.test(T.gymSmall), T.gymSmall);
-  ok(/Z2 duur\|50 min\|Buiten, en gym/.test(T.both), T.both); ok(/Z2 duur\|1u32\|28,3 km, 240 hm\|gedaan\|Vandaag\|Gym: krachtrondje/.test(T.rode) && /Mixrit/.test(T.rode), T.rode);
-  ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/Z2 duur\|1u32\|gedaan\|.*Mixrit/.test(T.small), T.small);
+  ok(/Krachttraining\|50 min\|Vandaag\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.gym), T.gym); ok(/Krachttraining\|Vandaag, 50 min.*Gevarieerde rit/.test(T.gymSmall), T.gymSmall);
+  ok(/Rustige rit\|50 min\|Buiten, en gym/.test(T.both), T.both); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan\|Vandaag\|Krachttraining/.test(T.rode) && /Gevarieerde rit/.test(T.rode), T.rode);
+  ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/Rustige rit\|1u32\|gedaan\|.*Gevarieerde rit/.test(T.small), T.small);
   ok(/Radmarathon\|216\|km\|4\.400\|hm/.test(T.race) && !/Rustdag/.test(T.race), T.race); ok(/216\|km\|4\.400\|hm/.test(T.raceSmall), T.raceSmall);
   ok(/Radmarathon\|216 km, 4\.400 hm/.test(T.raceLock), T.raceLock); ok(/Radmarathon\|1u32\|gedaan\|28\|km\|240\|hm/.test(T.raced) && !/216/.test(T.raced), T.raced); ok(/Heuvelrit\|150\|km\|1\.500\|hm/.test(T.mid), T.mid);
-  ok(/Stand van \d+:\d\d\|Z2 duur\|50 min/.test(T.off), T.off); ok(/intervals\.icu is niet bereikbaar/.test(T.old), T.old);
-  ok(/Stand van gisteren\|Z2 duur/.test(T.offRode) && !/gedaan/.test(T.offRode), T.offRode);
+  ok(/Stand van \d+:\d\d\|Rustige rit\|50 min/.test(T.off), T.off); ok(/intervals\.icu is niet bereikbaar/.test(T.old), T.old);
+  ok(/Stand van gisteren\|Rustige rit/.test(T.offRode) && !/gedaan/.test(T.offRode), T.offRode);
   const wFree = new Function(`${widgetText.match(/const parseYmd = .*/)[0]}\n${widgetText.match(/const FIXED = [\s\S]*?\n}\n/)[0]}return holiday;`)();
   for (let d = '2026-01-01'; d < '2032-01-01'; d = addDays(d, 1)) if (wFree(d) !== (freeDay(d)?.name || '')) ok(false, `${d}: ${wFree(d)}`);
   ok(!('bergop.last' in wG.no.store), 'zonder toegang blijft er niets staan');
@@ -2129,13 +2130,13 @@ t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,feest,injury,body,link,name,wipe');
 });
 t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
-  eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Tussendoelen|Blessure|FTP en gewicht|Je dashboard staat klaar');
+  eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Nog iets?|FTP en gewicht|Je dashboard staat klaar');
   ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
   ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
-  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Tussendoelen|Blessure|Je fiets en de trainer|Dit is je weg naar de Horn');
+  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 12); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 13); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -2279,12 +2280,12 @@ t('voorpagina: elke tocht en loop heeft een eigen bordje, met de afstand die je 
 });
 t('voorpagina: trainingen in gewone woorden, zonder dubbele tijden', () => {
   const p = (name) => plain({ name });
-  eq(p("Sweet spot 3x10' (binnen)"), 'Sweet spot 3 × 10 minuten'); eq(p("Z2 duur 45'"), 'Rustige duurrit'); eq(p('Lange rit 2u30'), 'Lange rit');
-  eq(p('Lange rit 3u met tempo'), 'Lange rit met tempo'); eq(p('HIIT Tabata 3x8'), 'Korte, felle intervallen'); eq(p('FTP-test (ramp)'), 'Test van je niveau');
+  eq(p("Sweet spot 3x10' (binnen)"), "Stevige blokken"); eq(p("Z2 duur 45'"), 'Rustige rit'); eq(p('Lange rit 2u30'), 'Lange rit');
+  eq(p('Lange rit 3u met tempo'), 'Lange rit met tempo'); eq(p('HIIT Tabata 3x8'), 'Korte felle blokken'); eq(p('FTP-test (ramp)'), 'Test van je niveau');
 });
 t('voorpagina: per dag wat er staat, rustdag en de tocht zelf', () => {
   const plan = [{ start: '2027-01-04', number: 1, days: [{ date: '2027-01-04', sessions: [] }, { date: '2027-01-05', sessions: [{ slot: 'gym', spec: { fn: 'gym' } }, { slot: 'ride', spec: { fn: 'z2', min: 45, indoor: true } }] }] }];
-  eq(dayLine(plan, '2027-01-04').name, 'Rustdag'); eq(dayLine(plan, '2027-01-05').name, 'Rustige duurrit'); eq(dayLine(plan, '2027-01-05').week.number, 1);
+  eq(dayLine(plan, '2027-01-04').name, 'Rustdag'); eq(dayLine(plan, '2027-01-05').name, 'Rustige rit'); eq(dayLine(plan, '2027-01-05').week.number, 1);
 });
 t('herstel: verschil met gisteren in woorden, alleen als beide dagen bekend zijn', () => {
   eq(versus(57, 59), '2 lager dan gisteren'); eq(versus(3.2, 0.9), '2 hoger dan gisteren'); eq(versus(57, 57), 'gelijk aan gisteren');
@@ -2557,6 +2558,12 @@ t('versie 109: rustig begin met lopen, generale repetitie buiten vrije weekenden
   for (const fn of ['sweetspot', 'threshold']) for (let min = 60; min <= 120; min++) ok(make({ fn, min, lvl: 1 }).minutes <= min, `${fn} ${min}`);
   // Een tussendoel zonder naam telt nog niet mee.
   eq(midGoals({ ...a, mids: [{ draft: true, name: '', date: '2027-02-21', km: 150 }] }).length, 0); eq(midGoals({ ...a, mids: [{ name: '', date: '2027-02-21', km: 150 }] }).length, 1);
+});
+
+t('gewone woorden: app en widget gebruiken dezelfde namen, en de vakterm blijft in de kalender', () => {
+  const lijst = (s) => s.match(/const PLAIN = \[[\s\S]*?\n\];/)?.[0]; ok(lijst(workoutsText) && lijst(workoutsText) === lijst(widgetText), 'lijst in widget wijkt af');
+  eq(plainName('Sweet spot met peper 2 x 15 min'), 'Stevige blokken'); eq(plainName('Drempeltest'), 'Test van je niveau'); eq(plainName('Drempel 3 x 8 min'), 'Zware blokken'); eq(plainName('Lange rit met tempo'), 'Lange rit met tempo');
+  ok(/^Sweet spot/.test(make({ fn: 'sweetspot', min: 75, lvl: 1 }).name), 'vakterm in de kalender');
 });
 
 

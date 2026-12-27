@@ -693,3 +693,12 @@ export function fmtHours(min) {
 }
 
 export const KINDS_HARD = new Set(['quality', 'long', 'test', 'event']);
+
+// Gewone woorden voor de namen van trainingen. In de kalender en op je horloge staat de vakterm; in de app staat die er klein bij.
+const PLAIN = [
+  [/^(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
+  [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
+  [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
+  [/^Hardlopen/, 'Rustige loop'],
+];
+export const plainName = (name) => PLAIN.find(([re]) => re.test(name))?.[1] || name;

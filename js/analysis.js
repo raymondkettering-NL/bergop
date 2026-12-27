@@ -20,7 +20,7 @@ export const efficiency = (a) => (power(a) && a.average_heartrate ? power(a) / a
 // Wat voor rit of loop was het, alleen op hartslag? Zelfde grenzen als de trainingen in je plan (HR_BANDS in workouts.js);
 // bij hardlopen ligt je hartslag iets hoger. Korte blokken zie je niet terug in je hartslag, dus sweet spot, drempel en
 // VO2max heten hier samen Hard. Zonder hartslag of drempel: null, dan gokt Bergop niet.
-export const EFFORTS = { herstel: ['Herstel', 1], duur: ['Z2 duur', 2], tempo: ['Tempo', 3], hard: ['Hard', 5] }; // naam, en de kleur in je trainingsprofiel
+export const EFFORTS = { herstel: ['Herstel', 1], duur: ['Rustig', 2], tempo: ['Vlot', 3], hard: ['Hard', 5] }; // naam, en de kleur in je trainingsprofiel
 export function effortOf(a) {
   const hr = a.average_heartrate; const l = a.lthr || (a.athlete_max_hr ? a.athlete_max_hr * 0.9 : null);
   if (!hr || !l) return null;

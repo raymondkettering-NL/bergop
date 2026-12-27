@@ -76,7 +76,7 @@ export const MAIN_KM = 216;
 export const MAIN_HM = 4400;
 
 export const PHASES = {
-  basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel Z2, één rustige kwaliteitstraining per week.' },
+  basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één rustige kwaliteitstraining per week.' },
   opbouw: { name: 'Opbouw', goal: 'Sweet spot en drempel: je FTP omhoog. Een of twee kwaliteitstrainingen per week.' },
   specifiek: { name: 'Specifiek', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.' },
   taper: { name: 'Afbouw', goal: 'Minder uren, scherp blijven. Je komt fris aan de start.' },

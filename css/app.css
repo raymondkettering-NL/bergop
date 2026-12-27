@@ -1158,3 +1158,20 @@ details.tips { margin-top: 0; }
 .reach p:last-child { margin: 0; }
 .grow-on { margin: 14px 0; }
 .field > .q-hint { margin: -2px 0 8px; }
+
+/* De vakterm van een training, klein bij de gewone naam. */
+.sess-term { margin: 2px 0 0; font-size: 14px; color: var(--slate); }
+.day-item .dn small { display: block; font-size: 13px; color: var(--slate); }
+/* Een streng advies staat op de plek van je training. */
+.lens-adv { padding-top: 12px; }
+.lens-adv .advice { margin: 0; }
+.lens-adv .slept { margin: 0 0 16px; }
+.wiz-sub { margin: 28px 0 8px; }
+/* Het vak is ook in donkere modus licht, dus alles erin houdt de lichte kleuren. */
+.lens-adv { --paper: #fbfcfb; --firn: #edf0ee; --granite: #1f2a2c; --slate: #4c585b; --rule: #b9c3bf; color: var(--granite); }
+.lens-adv .seg3 { background: #cbd4d0; }
+.lens-adv .segb, .lens-adv .linkbtn { color: var(--granite); }
+.lens-adv .segb:active, .lens-adv .btn:not(.primary):active { background: #e2e8e5; }
+/* Wat de coach voorstelt staat groot, wat er gepland stond klein erboven. */
+.lens-adv .swap-old { flex: 1 0 100%; font-size: 14px; }
+.lens-adv .swap b { font: 700 24px/1.15 var(--num); }
