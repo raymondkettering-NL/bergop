@@ -1292,6 +1292,14 @@ function rouvyDetail({ ext, notes }) {
     ext.tss ? null : h('p', { class: 'muted' }, 'De belasting is geschat: die van deze workout is nog niet bekend.'),
     ext.id ? h('a', { class: 'btn', href: `https://riders.rouvy.com/workouts/${Number(ext.id)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Open in ROUVY') : null);
 }
+// Eerst waar het om gaat. Is de uitleg lang, dan staan de tips erachter, één per regel.
+function noteText(notes) {
+  const list = (notes || []).filter(Boolean);
+  if (!list.length) return null;
+  if (list.length < 3 || list.join(' ').length < 220) return h('p', { class: 'note' }, list.join(' '));
+  return [h('p', { class: 'note' }, list[0]),
+    h('details', { class: 'more tips' }, h('summary', {}, 'Tips bij deze training'), h('ul', {}, list.slice(1).map((n) => h('li', {}, n))))];
+}
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 // acts: de knoppen bij deze training. Ze staan na de uitleg en voor de tabel, zodat je er niet voor hoeft te scrollen.
 // bare: op Vandaag staan naam, duur en profiel al in je berg.
@@ -1327,7 +1335,7 @@ function workoutDetail(sess, acts = null, bare = false) {
         used.map((z) => h('span', { class: `zb z${z.id}`, style: `flex:${split[z.id]}` }))),
       h('figcaption', { class: 'zlegend' }, used.map((z) => h('span', {},
         h('i', { class: `swatch z${z.id}` }), `${z.name} ${Math.round((split[z.id] / tot) * 100)}%`)))),
-    sess.notes?.length ? h('p', { class: 'note' }, sess.notes.join(' ')) : null,
+    noteText(sess.notes),
     acts,
     h('table', { class: 'sched' },
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Zone')), h('th', { scope: 'col', class: 'num' }, 'Duur'),
@@ -1687,11 +1695,11 @@ function viewWeekOther() {
   const days = [...Array(7)].map((_, i) => addDays(start, i));
   return [
     h('div', { class: 'weeknav' },
-      h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: start <= first, onclick: () => go(-1) }, '‹'),
+      h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: start <= first, onclick: () => go(-1) }, chevron('M15 5l-7 7 7 7')),
       h('div', { class: 'center' },
         h('h1', { class: 'strong' }, start === cur ? 'Deze week' : start === addDays(cur, -7) ? 'Vorige week' : `Week van ${dateNice(start)}`),
         h('div', { class: 'muted small' }, `${dateNice(start)} tot ${dateNice(addDays(start, 6))}`)),
-      h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: start >= cur, onclick: () => go(1) }, '›')),
+      h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: start >= cur, onclick: () => go(1) }, chevron('M9 5l7 7-7 7'))),
     h('section', { class: 'fields' },
       tile('Getraind', fmtHours(Math.round(sum.min)), start > first ? `week ervoor ${fmtHours(Math.round(before.min))}` : ''),
       tile('Afstand', `${Math.round(sum.km)} km`, sum.hm ? `${Math.round(sum.hm).toLocaleString('nl-NL')} hm` : ''),
@@ -2403,10 +2411,10 @@ function viewWeekTab() {
   const out = [];
   const i = all.indexOf(w);
   out.push(h('div', { class: 'weeknav' },
-    h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: i === 0, onclick: () => { viewWeek = all[i - 1].start; openDay = null; render(); } }, '‹'),
+    h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: i === 0, onclick: () => { viewWeek = all[i - 1].start; openDay = null; render(); } }, chevron('M15 5l-7 7 7 7')),
     h('div', { class: 'center' }, h('h1', { class: 'strong' }, `Week ${w.number}, ${PHASES[w.phase].name.toLowerCase()}`),
       h('div', { class: 'muted small' }, `${dateNice(w.start)} tot ${dateNice(w.end)}. ${w.kids ? (runGoal() ? 'Drukke week' : 'Drukke week, binnen') : 'Vrije week'}${w.recovery ? ', herstel' : ''}.`)),
-    h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: i === all.length - 1, onclick: () => { viewWeek = all[i + 1].start; openDay = null; render(); } }, '›')));
+    h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: i === all.length - 1, onclick: () => { viewWeek = all[i + 1].start; openDay = null; render(); } }, chevron('M9 5l7 7-7 7'))));
   if (w.phase !== 'race' && w.after !== 1) out.push(busyToggle(w));
   const changedDays = plan.days.filter((d) => d.date >= today() && state.overrides[d.date] && !state.overrides[d.date].frozen);
   if (changedDays.length) {

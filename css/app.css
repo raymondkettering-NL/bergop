@@ -42,6 +42,7 @@ main { max-width: none; margin: 0 auto; padding: calc(14px + env(safe-area-inset
 
 h1, h2, h3 { font-family: var(--num); font-weight: 600; letter-spacing: 0; margin: 0; line-height: 1.15; }
 h2 { font-size: 21px; margin-bottom: 10px; }
+h3 { font-size: 19px; }
 p { margin: 6px 0; }
 ul { margin: 6px 0; padding-left: 18px; }
 b { font-weight: 600; }
@@ -449,11 +450,11 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 /* ------------------------------------------------------------ analyse */
 .last-ride { margin: 6px 0 0; font-size: 15px; line-height: 1.4; color: var(--p-ink); }
 .last-ride b { color: var(--p-ink); }
-.last-ride small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--p-mute); }
+.last-ride small { display: block; margin-top: 3px; font-size: 13px; color: var(--p-mute); }
 
 .ana { margin: 10px 0 0; }
 .ana-h { margin: 0; font-weight: 600; }
-.ana-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #d5dbd8; color: var(--granite); }
+.ana-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #d5dbd8; color: var(--granite); }
 .ana.v-licht .ana-v { background: #2f8a5722; color: #1f6b41; }
 .ana.v-zwaar .ana-v { background: #c23b2c1f; color: #a3301f; }
 .ana.v-goed .ana-v { background: #3d7fc11f; color: #285f96; }
@@ -754,7 +755,7 @@ dialog.news-sheet form { margin-top: 22px; }
 .horn-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .horn-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--rule); align-items: baseline; }
 .horn-list b { font: 700 18px var(--num); }
-.horn-list small { grid-column: 1 / -1; color: var(--ok); font-size: 12.5px; }
+.horn-list small { grid-column: 1 / -1; color: var(--ok); font-size: 13px; }
 .horn-time { margin-top: 16px; }
 .plan-sum { margin: -4px 0 14px; font-size: 14px; color: var(--granite); display: grid; gap: 8px; justify-items: start; }
 .plan-sum p { margin: 0; }
@@ -949,7 +950,7 @@ dialog.sheet .day-head h2 { margin: 0; }
 .day-tab th, .day-tab td { padding: 7px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--rule); font-weight: 400; }
 .day-tab thead th { border-top: 0; padding-top: 0; font-size: 13px; color: var(--slate); }
 .day-tab .num { text-align: right; white-space: nowrap; padding-left: 10px; }
-.day-tab small { display: block; font-size: 12.5px; color: var(--slate); }
+.day-tab small { display: block; font-size: 13px; color: var(--slate); }
 .day-tab .day-me { font-weight: 600; }
 .day-tab .dk-p th { color: var(--larch); }
 .day-tab .st-krap .day-me { color: #8a5d00; }
@@ -958,7 +959,7 @@ dialog.sheet .day-head h2 { margin: 0; }
 .daysheet .day-pace { list-style: none; padding: 0; }
 .day-pace li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--rule); }
 .day-pace li:first-child { border-top: 0; }
-.day-pace small { grid-column: 1 / -1; text-align: right; color: var(--slate); font-size: 12.5px; }
+.day-pace small { grid-column: 1 / -1; text-align: right; color: var(--slate); font-size: 13px; }
 @media print {
   body:has(.daysheet) > :not(.daysheet) { display: none; }
   .daysheet[open] { position: static; max-height: none; max-width: none; width: auto; overflow: visible; border: 0; box-shadow: none; background: #fff; color: #000; }
@@ -966,7 +967,7 @@ dialog.sheet .day-head h2 { margin: 0; }
   .day-head { position: static; }
   .day-tab tr { break-inside: avoid; }
 }
-.day-lv { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.day-lv { font-size: 14px; font-variant-numeric: tabular-nums; }
 .day-lv thead .num { white-space: normal; }
 .day-lv .num { padding-left: 6px; }
 @media (max-width: 385px) {
@@ -1033,9 +1034,9 @@ dialog.sheet .day-head h2 { margin: 0; }
 .wk-d { color: var(--slate); white-space: nowrap; }
 .wk-b { display: grid; gap: 3px; }
 .wk-b i { display: block; height: 12px; border-radius: 1px; }
-.wk-b small { font-size: 12.5px; line-height: 1.2; color: var(--slate); }
+.wk-b small { font-size: 13px; line-height: 1.2; color: var(--slate); }
 .wk-h { font: 600 16px/1.2 var(--num); text-align: right; white-space: nowrap; }
-.wk-h small { display: block; font: 400 12.5px var(--text); color: var(--slate); }
+.wk-h small { display: block; font: 400 13px var(--text); color: var(--slate); }
 .wk-b .w1 { background: #b9dccb; } .wk-b .w2 { background: #c9c987; } .wk-b .w3 { background: #dba63a; } .wk-b .w4 { background: #b5581a; } .wk-b .w5 { background: #8a2f1b; }
 
 .climbs { display: block; width: 100%; height: auto; margin: 10px 0 8px; }
@@ -1057,3 +1058,44 @@ dialog.sheet .day-head h2 { margin: 0; }
   .climbs .w4 { fill: #cb6a28; }
   .climbs .w5 { fill: #b8452b; }
 }
+
+/* ------------------------------------------------------------ afwerking: hetzelfde detail op elk scherm */
+::selection { background: #f3c31b; color: #1f2a2c; }
+input, textarea { caret-color: var(--larch); }
+h1, h2, h3 { text-wrap: balance; }
+.btn, .linkbtn, nav button, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.f3:first-child:not(.f3-b) { padding-left: 0; }
+.adj { margin-bottom: 14px; }
+.weeknav .btn { display: grid; place-items: center; }
+
+/* Uitklappers en keuzelijsten met dezelfde pijl als de rest. */
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details.more summary { display: flex; align-items: center; gap: 10px; }
+details.more summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); transition: transform .2s; }
+details.more[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.field select, .lead-day select, select.btn {
+  appearance: none; -webkit-appearance: none; padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d898c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 20px;
+}
+
+/* De training: eerst waar het om gaat, dan de tips, dan de knoppen in twee kolommen. */
+.note { font-size: 15px; color: var(--granite); }
+details.tips { margin-top: 0; }
+.tips ul { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--slate); }
+.tips li + li { margin-top: 5px; }
+.acts > .row.wrap { display: grid; grid-template-columns: 1fr 1fr; max-width: 460px; }
+.acts > .row.wrap > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.acts > .row.wrap > .btn { min-width: 0; height: 100%; }
+
+@media (min-width: 1000px) {
+  /* Het logo staat al in het menu, dus niet nog eens op de kaart. */
+  .hero-brand { display: none; }
+  .roadbook, .days, .weeks { overflow: hidden; border: 1px solid var(--rule); border-radius: 14px; }
+  .sess.big:first-child { border-top: 0; }
+  .sess.big:last-child { border-bottom: 0; }
+  .plan-mtn { max-width: 860px; margin-inline: 0; padding-inline: 18px; border-radius: 14px; }
+}
+@media (min-width: 1000px) { .days, .weeks { margin-inline: 0; } }
+.acts + .sched { margin-top: 20px; }
