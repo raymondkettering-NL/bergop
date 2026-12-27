@@ -45,9 +45,36 @@ const ICONS = {
 };
 const icon = (name) => (ICONS[name] ? svg('svg', { viewBox: ICONS[name][0], class: 'sg-ic', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name][1] })) : null);
 
-// Het bord op de Cauberg hangt vol stickers. Alleen eigen tekeningen, geen logo's van clubs of merken.
+// Het bord op de Cauberg hangt vol stickers. Alleen eigen tekeningen, geen logo's van merken. Het wiel is van de
+// Needse Bergrenners, nagetekend van hun shirt op verzoek van een van de renners.
 // Getekend op 254 bij 200, de verhouding van een breed bord. De tekst van het bord blijft vrij.
 const el = (tag, attrs, text) => { const x = svg(tag, attrs); if (text) x.textContent = text; return x; };
+// Handschrift in losse lijnen: per letter het pad en de breedte.
+const HAND = {
+  N: ['M0 0L2-19L10 0L13-20', 17], B: ['M2-19L1 0M0-18Q9-22 10-16.5Q10-12 3-10.5Q12-10.5 11-4.5Q9 1 0 0', 14], ' ': ['', 7],
+  e: ['M1-5Q7-5 7.5-8Q7.5-11 4.5-10.5Q1-10 1-5Q1 0 4.5 0Q7 0 9-2.5', 9.8], d: ['M8-8Q5-11 2.5-8.5Q0-5 1.5-1.5Q4 1.5 7.5-4L10-20L8.3-3Q8.3 0 11-1.5', 12],
+  s: ['M7.5-9.5Q4.5-12 2.5-9.5Q2-7 5-5.5Q8-3.5 6-1Q3.5 1 .5-1.5', 9.5], r: ['M1-10L1.5 0Q2-8 7-10', 8.3],
+  g: ['M8-8.5Q5-11.5 2.5-8.5Q0-5 2-2Q5 .5 8-5L8.5-10L7 5Q5 10 1 6.5', 10.5], n: ['M1-10L1 0Q3-10 6-10Q8-9.5 7.5-3Q7.5 0 10-1.5', 10.8],
+};
+const write = (text, k) => {
+  let at = 0; const parts = [...text].map((c) => { const p = el('path', { d: HAND[c][0], transform: `translate(${at} 0)` }); at += HAND[c][1]; return p; });
+  return svg('g', { transform: `translate(${-at * k / 2} 6) scale(${k}) skewX(-6)`, fill: 'none', stroke: '#f7aaa3', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ...parts);
+};
+// Een wiel met een schuine band erdoor: boven geel, onder zwart, de naam op de band.
+const clubWheel = () => {
+  const p = (r, a) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+  const spokes = [...Array(28)].map((_, i) => { const a = (i + 0.5) * Math.PI / 14; return `M${p(90, a)}L${p(20, a + (i % 2 ? 1.25 : -1.25))}`; }).join('');
+  return svg('g', { transform: 'rotate(-48)' },
+    el('circle', { r: 127, fill: '#fff' }), el('circle', { r: 122, fill: '#2a292d' }), el('path', { d: 'M-118.7-28A122 122 0 0 1 118.7-28Z', fill: '#e3a919' }),
+    svg('g', { fill: 'none', stroke: '#fff' }, el('circle', { r: 97, 'stroke-width': 6.5 }), el('circle', { r: 90, 'stroke-width': 1.6 }), el('path', { d: spokes, 'stroke-width': 1.5 })),
+    el('path', { d: 'M-118.7-28H118.7A122 122 0 0 1 118.7 28H-118.7A122 122 0 0 1-118.7-28Z', fill: '#2a292d' }),
+    el('path', { d: 'M-114-28H114M-112 28H114', stroke: '#fff', 'stroke-width': 3 }), write('Needse Bergrenners', 1.13));
+};
+const beer = () => {
+  const glass = 'M-8-5H8L6 12.5Q5.9 13.5 4.9 13.5H-4.9Q-5.9 13.5-6 12.5Z'; const foam = 'M-8.7-3.5A3.6 3.6 0 0 1-7.5-10.2A4.6 4.6 0 0 1 0-12.3A4.6 4.6 0 0 1 7.5-10.2A3.6 3.6 0 0 1 8.7-3.5Z';
+  const edge = (c, w) => el('path', { d: glass + foam, fill: c, stroke: c, 'stroke-width': w, 'stroke-linejoin': 'round' });
+  return svg('g', {}, edge('#1f2a2c', 5.6), edge('#fff', 4.4), el('path', { d: glass, fill: '#f3b51b' }), el('path', { d: 'M-4.5-1L-3.5 10', stroke: '#ffe08a', 'stroke-width': 1.8, 'stroke-linecap': 'round' }), el('path', { d: foam, fill: '#fff', stroke: '#c9b98a', 'stroke-width': 0.5 }));
+};
 const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'aria-hidden': 'true' },
   svg('g', { transform: 'translate(228 23) rotate(9)' },
     el('rect', { x: -23, y: -10, width: 46, height: 20, rx: 3, fill: '#f0b323', stroke: '#111', 'stroke-width': 1.2 }), el('text', { y: 5.2, 'font-size': 15, fill: '#111' }, 'N590')),
@@ -56,13 +83,8 @@ const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'ari
     svg('g', { transform: 'translate(-6.6 -10) scale(.167)' }, el('path', { d: B, 'fill-rule': 'evenodd', fill: '#f3c31b' }), el('path', { d: LINE, class: 'brand-line small' }))),
   svg('g', { transform: 'translate(214 141) scale(.93)' },
     el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-14 14.5H14V5Z', fill: '#111' }), el('text', { y: 4.5, 'font-size': 9.5, fill: '#111' }, '12%')),
-  // Eén sticker, scheef geplakt: links een getapt biertje, rechts de Needse Bergrenners.
-  svg('g', { transform: 'translate(99 139) rotate(-5)' },
-    el('rect', { x: -75, y: -20, width: 150, height: 40, rx: 11, fill: '#fff', stroke: '#1f2a2c', 'stroke-width': .8 }), el('rect', { x: -72.5, y: -17.5, width: 145, height: 35, rx: 8.5, fill: '#17407f' }),
-    svg('g', { transform: 'translate(-54 .8) scale(1.12)' },
-      el('path', { d: 'M-8-5H8L6 12.500Q5.900 13.500 4.900 13.500H-4.900Q-5.900 13.500-6 12.500Z', fill: '#f3b51b' }), el('path', { d: 'M-4.500-1L-3.500 10', stroke: '#ffe08a', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
-      el('path', { d: 'M-8.700-3.500A3.600 3.600 0 0 1-7.500-10.200A4.600 4.600 0 0 1 0-12.300A4.600 4.600 0 0 1 7.500-10.200A3.600 3.600 0 0 1 8.700-3.500Z', fill: '#fff' })),
-    el('text', { x: 15, y: -3.5, 'font-size': 12.5, fill: '#ffe9a3' }, 'Needse'), el('text', { x: 15, y: 11.5, 'font-size': 17, fill: '#fff' }, 'Bergrenners')));
+  svg('g', { transform: 'translate(41 143) scale(.275)' }, clubWheel()),
+  svg('g', { transform: 'translate(75 137) rotate(9) scale(1.25)' }, beer()));
 
 // De letters vullen het bord. Gemeten in het lettertype dat dit toestel heeft, als deel van de hoogte
 // van het bord: dan schaalt alles mee, zonder opnieuw te meten.

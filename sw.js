@@ -31,7 +31,7 @@ const SHELL = {
   'js/mountain.js': '324b8cc48588',
   'js/landing.js': '23ff77e2d6d8',
   'js/feest.js': '3af8410d4e72',
-  'js/signs.js': 'f0cebcc6397f',
+  'js/signs.js': 'd6b8f20f5785',
   'js/version.js': 'fd6f2943ff7d',
   'js/install.js': 'a35d75daac39',
   'css/landing.css': 'e479d2268395',
