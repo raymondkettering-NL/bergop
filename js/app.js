@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow, freeDay } from './dates.js';
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
+  sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, goalScale, terrain, goalLand, knownHm,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -1480,6 +1480,7 @@ function viewToday() {
   const proposal = day && !declined && !otherPlan() ? adapt(day, verdict, rug?.value) : null;
 
   const rugSec = inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
+  const rugOff = !rugSec && !state.demo && state.settings.injury?.offAt === t ? injuryOffRow() : null; // vandaag uitgezet: dan kun je hem hier nog terugzetten
   // Eén lichte waarschuwing voor een zware rit: dan kun je het in je warming-up zelf nagaan.
   const hardRide = day ? materialize(day).find((x) => x.slot === 'ride' && x.sport === 'Ride' && x.kind === 'quality' && x.hard) : null;
   const test = !state.demo && verdict.level === 'oranje' && !(rug?.value >= 4) && hardRide && !trained(t) ? warmTest(data.acts, t, ftp(), hardRide.spec.indoor) : null;
@@ -1544,7 +1545,7 @@ function viewToday() {
   // Een blessure die opspeelt en een streng advies gaan voor alles. Daarna de stappen, als je ze opent, en hoe het met je gaat.
   const calm = cur === 'goed' || !rugSec;
   const holi = holidayCard(t);
-  out.push(holi, calm ? null : rugSec, light ? null : adv, roadbook, sleepQ, ...(ask?.el || []), late ? null : fields, calm ? rugSec : null, tomorrow, late ? fields : null, day && !otherPlan() ? null : hurtBtn);
+  out.push(holi, calm ? null : rugSec, light ? null : adv, roadbook, sleepQ, ...(ask?.el || []), late ? null : fields, calm ? rugSec || rugOff : null, tomorrow, late ? fields : null, (day && !otherPlan()) || rugOff ? null : hurtBtn);
   if (real.level === 'groen' && !holi) out.push(leadCard(t) || timeCard(t)); // op een mindere dag begint de coach hier niet over
   out.push(limitAsk(t, limits));
   if (!state.demo && state.wizardDone) out.push(installBar()); // pas als er een plan is, en niet boven je berg
@@ -1787,15 +1788,27 @@ function rugSection(t, rug, cur, { compact }) {
   };
   const since = cur ? (rug.since === t ? 'vandaag' : `sinds ${dateFull(rug.since)}`) : null;
   return h('section', { class: `sec rug${compact ? ' compact' : ''}` },
-    h('h2', {}, `Je ${inj()}`),
+    injuryHead(inj(), true),
     h('div', { class: 'seg3', role: 'radiogroup', 'aria-label': `Hoe is je ${inj()}` }, Object.entries(RUG).map(([k, r]) => h('button', {
       class: `segb rug-${k}${cur === k ? ' on' : ''}`, role: 'radio', 'aria-label': `${r.label}: ${r.hint}`, 'aria-checked': cur === k ? 'true' : 'false', onclick: () => setRug(k),
     }, h('span', { class: 'segl' }, r.label), compact ? null : h('span', { class: 'segh' }, r.hint)))),
     h('p', { class: 'hint' }, cur
       ? `${RUG[cur].label} ${since}. Blijft staan tot je het aanpast.`
-      : `Kies hoe je ${inj()} is. De stand blijft staan tot je hem verandert.`),
+      : `Kies hoe je ${inj()} is. De stand blijft staan tot je hem verandert. Is het over? Zet dan de schakelaar op Vandaag uit. Is het vijf dagen goed, dan vraagt Bergop er zelf naar.`),
     state.demo && compact ? h('p', { class: 'hint' }, 'Voorbeeld: tik op Matig of Slecht en zie wat de coach voorstelt.') : null,
-    cur === 'goed' && !state.demo ? h('button', { type: 'button', class: 'linkbtn', onclick: injuryOver }, 'Blessure is over') : null);
+    cur === 'goed' && !state.demo && goodFor(rug.since, state.settings.injury?.keep, t) ? h('div', { class: 'inj-ask', role: 'group', 'aria-labelledby': 'inj-ask' },
+      h('p', { id: 'inj-ask' }, `Je ${inj()} is al ${daysBetween(rug.since, t)} dagen goed. Kan de blessure uit?`),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => setInjury(false) }, 'Ja, zet uit'),
+        h('button', { type: 'button', class: 'btn', onclick: () => { state.settings.injury = { ...state.settings.injury, keep: t }; settingsChanged(); jumpTo('.rug'); } }, 'Nog niet'))) : null);
+}
+// De kop met de schakelaar. In de demo is de blessure een voorbeeld: dan geen schakelaar.
+function injuryHead(word, on) {
+  return h('div', { class: 'inj-head' }, h('h2', {}, `Je ${word}`),
+    state.demo ? null : h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(on), 'aria-label': `De coach let op je ${word}`, onclick: () => setInjury(!on) }));
+}
+function injuryOffRow() {
+  const word = injuryWord({ injury: { ...state.settings.injury, on: true } });
+  return h('section', { class: 'sec rug compact off' }, injuryHead(word, false), h('p', { class: 'hint' }, 'Uit. De coach houdt er geen rekening meer mee. Later weer last? Zet hem aan bij Instellen, onder Blessure.'));
 }
 // Geeft je horloge geen slaapscore en geen Body Battery, dan vraagt de app het zelf: één tik, elke ochtend opnieuw. Niet invullen mag.
 const SLEPT = { goed: ['Goed', 'uitgerust wakker'], matig: ['Matig', 'onrustig'], slecht: ['Slecht', 'gebroken'] };
@@ -1831,11 +1844,13 @@ function injuryBtn() {
   return h('section', { class: 'sec inj-new' },
     h('button', { type: 'button', class: 'linkbtn', onclick: injurySheet }, 'Ik heb een blessure'));
 }
-function injuryOver() {
-  const word = inj();
-  state.settings.injury = { ...state.settings.injury, on: false }; state.settings.injuryAsked = true;
-  log('instellingen', `${cap(word)}: blessure is over`, today()); settingsChanged();
-  toast('Fijn. De coach houdt er geen rekening meer mee');
+function setInjury(on) {
+  const s = state.settings; const word = injuryWord({ injury: { ...s.injury, on: true } });
+  s.injury = { ...s.injury, on, offAt: on ? null : today() }; s.injuryAsked = true;
+  delete state.dismissed[today()]; // andere situatie: dan mag de coach opnieuw iets voorstellen
+  log('instellingen', `${cap(word)}: blessure ${on ? 'aan' : 'uit'}`, today()); settingsChanged();
+  toast(on ? `De coach let weer op je ${word}` : 'Uit. De coach houdt er geen rekening meer mee');
+  document.querySelector('.rug .switch')?.focus({ preventScroll: true });
 }
 function injurySheet() {
   const old = state.settings.injury || {};
@@ -3548,7 +3563,7 @@ const INFO = {
     'Zonder koppeling kun je rondkijken in de demo, met verzonnen gegevens.',
   ]],
   injury: ['Blessure', [
-    'Heb je een blessure, kies dan welke. Raak je later geblesseerd, tik dan op Vandaag op "Vandaag anders" en kies "Ik heb een blessure". Op Vandaag geef je aan of het goed, matig of slecht gaat. De stand blijft staan tot je hem verandert.',
+    'Heb je een blessure, kies dan welke. Raak je later geblesseerd, tik dan op Vandaag op "Vandaag anders" en kies "Ik heb een blessure". Op Vandaag geef je aan of het goed, matig of slecht gaat. De stand blijft staan tot je hem verandert. Is het over? Zet dan de schakelaar op Vandaag uit. Is het vijf dagen goed, dan vraagt Bergop er zelf naar.',
     'Matig: geen intervallen, alleen rustig rijden, en in plaats van de gym doe je matoefeningen. Slecht: geen rit, hooguit matoefeningen.',
     'Zet je het veld uit, dan let de coach alleen op je herstel: vorm, HRV of rusthartslag, en slaap.',
   ]],
@@ -3663,7 +3678,7 @@ const INFO_OTHER = {
     'Je schema maak je in je andere app. Zet ze daar dus ook in.',
   ]],
   injury: ['Blessure', [
-    'Op Vandaag geef je aan of het goed, matig of slecht gaat. De stand blijft staan tot je hem verandert. Bij Voortgang zie je de laatste 6 weken.',
+    'Op Vandaag geef je aan of het goed, matig of slecht gaat. De stand blijft staan tot je hem verandert. Is het over? Zet dan de schakelaar op Vandaag uit. Is het vijf dagen goed, dan vraagt Bergop er zelf naar. Bij Voortgang zie je de laatste 6 weken.',
     'Bergop waarschuwt als je beter rustig aan doet. Je training zelf pas je aan in je andere app.',
   ]],
 };

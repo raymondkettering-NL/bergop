@@ -1223,6 +1223,9 @@ export const rugKey = (n) => (n == null ? null : n >= 6 ? 'slecht' : n >= 4 ? 'm
 
 // Soorten blessure. Bij "anders" kies je zelf het woord.
 export const INJURY_KINDS = ['rug', 'knie', 'heup', 'schouder', 'nek', 'enkel', 'anders'];
+// Vijf dagen goed: dan vraagt de app of je blessure uit kan. Zei je "Nog niet", dan pas weer na twee weken.
+// Vragen en niet vanzelf uitzetten: "Goed" blijft staan tot je het aanpast, dus de app weet niet of het nog klopt.
+export const goodFor = (since, keep, today) => daysBetween(since, today) >= 5 && (!keep || daysBetween(keep, today) >= 14);
 export function injuryWord(settings) {
   const i = settings.injury;
   if (!i || i.on === false) return null;

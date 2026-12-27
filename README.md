@@ -25,7 +25,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Naar je doel.** Hoogtemeters per kilometer bepalen hoe je zware training eruitziet. Bergen (vanaf 16 m per km): om de week een klimblok, met blokken die groeien naar 30 minuten. Heuvels (8 tot 16): om de drie weken een klimblok en korte klimmetjes aan het eind van de lange rit. Vlak (onder 8): lang stevig doorrijden. In de 6 weken voor een fietstocht als tussendoel lijkt je zware training op die tocht; in de laatste 8 weken gaat je einddoel voor. Zonder hoogtemeters blijft het schema algemeen. Drie of vier weken voor je doel is een lange rit je generale repetitie. De grenzen en termijnen zijn een inschatting, geen uitkomst van onderzoek.
 
-**Elke ochtend.** Je geeft aan hoe je rug is: goed, matig of slecht. Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
+**Elke ochtend.** Je geeft aan hoe je rug is: goed, matig of slecht. Is de blessure over, dan zet je hem uit met de schakelaar ernaast; na vijf goede dagen vraagt de app er zelf naar. Samen met je HRV, slaap en vorm uit intervals.icu geeft de app een advies:
 
 | Signaal | Gevolg |
 |---|---|

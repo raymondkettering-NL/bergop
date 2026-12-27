@@ -1,5 +1,5 @@
 import { otherWay } from '../js/engine.js';
-import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
@@ -392,6 +392,17 @@ const appPick = await inApp({ notes: [note(plan)], act: async ({ doc }) => {
   doc().querySelector('.pick-done.pick-goal button').click(); await rest(); seen.push(n('.pick-goal .pick-route'));
   return seen;
 } });
+// De schakelaar van je blessure: uit, terug aan, en de vraag na vijf goede dagen.
+const injSwitch = async (days, rug = 2) => inApp({ settings: { planStart: weekStart(localToday()), injury: { on: true, kind: 'knie' }, injuryAsked: true }, notes: [], extra: { checkins: { [addDays(localToday(), -days)]: { rug } } }, act: async ({ w, doc }) => {
+  await w.kbm.loadData(); doc().querySelectorAll('dialog[open]').forEach((d) => d.close());
+  const q = (s) => doc().querySelector(s); const inj = () => w.kbm.state.settings.injury; const r = { ask: q('.inj-ask p')?.textContent || '', sw: q('.rug .switch')?.getAttribute('aria-checked') };
+  [...doc().querySelectorAll('.inj-ask button')].find((b) => b.textContent === 'Nog niet')?.click(); r.later = `${!!q('.inj-ask')} ${inj().on}`;
+  q('.rug .switch').click(); r.off = `${inj().on} ${q('.rug .switch')?.getAttribute('aria-checked')} ${!!q('[aria-label="Hoe is je knie"]')}`; r.text = q('.rug.off')?.textContent || '';
+  q('.rug .switch').click(); r.on = `${inj().on} ${q('.rug .switch')?.getAttribute('aria-checked')} ${q('[aria-label="Hoe is je knie"] .on')?.textContent}`;
+  inj().on = false; inj().offAt = addDays(localToday(), -1); await w.kbm.loadData(); r.next = !!q('.inj-head');
+  return r;
+} });
+const injRes = { five: await injSwitch(5), four: await injSwitch(4), bad: await injSwitch(9, 5) };
 const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
@@ -2056,6 +2067,13 @@ t('coach: duur en reden in gewone woorden, zonder precieze cijfers', () => {
 });
 
 t('wizard: het plan verschijnt en bewaart pas na Klaar, en elke sport houdt zijn eigen doel', () => { eq(setupRes, 'dicht:1/0 sport:Run, terug:Test open:0/1'); });
+t('blessure: met de schakelaar uit en weer aan, en na vijf goede dagen de vraag', () => {
+  const { five, four, bad } = injRes;
+  eq(five.ask, 'Je knie is al 5 dagen goed. Kan de blessure uit?'); eq(four.ask + bad.ask, '');
+  for (const x of [five, four, bad]) { eq(x.sw, 'true'); eq(x.off, 'false false false'); ok(/Je knie.*Uit\./.test(x.text), x.text); ok(/^true true (Goed|Matig)/.test(x.on), x.on); eq(x.next, false, 'de dag erna weg'); }
+  eq(five.later, 'false true', 'nog niet');
+  eq([goodFor('2026-12-01', null, '2026-12-05'), goodFor('2026-12-01', null, '2026-12-06'), goodFor('2026-12-01', '2026-12-06', '2026-12-19'), goodFor('2026-12-01', '2026-12-06', '2026-12-20')].join(), 'false,true,false,true');
+});
 t('blessure: oude standaard "rug" gaat uit, een echt ingevulde blijft', () => { eq(oldRug, false); eq(keptRug, true); });
 
 // ---------------------------------------------------------------- dagplan
