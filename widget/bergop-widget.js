@@ -112,7 +112,7 @@ function didToday(acts, main, ticked = false) {
   }
   const x = all.find((a) => a !== own);
   const facts = (a) => [a.distance ? `${(a.distance / 1000).toFixed(1).replace('.', ',')} km` : null, !isRunAct(a) && Math.round(a.total_elevation_gain || 0) ? `${Math.round(a.total_elevation_gain)} hm` : null];
-  const ridden = own ? { min: Math.round((own.moving_time || 0) / 60), facts: facts(own).filter(Boolean) } : null; // je training zoals je hem deed
+  const ridden = own ? { min: Math.round((own.moving_time || 0) / 60), facts: facts(own).filter(Boolean), km: Math.round((own.distance || 0) / 1000), hm: isRunAct(own) ? 0 : Math.round(own.total_elevation_gain || 0) } : null; // je training zoals je hem deed
   if (!x) return { done, ridden, extra: null };
   const eff = EFFORTS[effortOf(x)];
   return { done, ridden, extra: {
@@ -253,6 +253,20 @@ async function get(path, key) {
 }
 
 // Je tocht uit je Bergop-plan: de app bewaart dat als notitie op 1 januari 2000 (zie js/app.js).
+// De feestdagen die je schema vrij houdt, gelijk aan freeDay in js/dates.js (een test bewaakt dat).
+const FIXED = { '12-25': 'eerste kerstdag', '12-26': 'tweede kerstdag', '12-31': 'oudjaarsdag', '01-01': 'nieuwjaarsdag', '01-02': 'de dag na nieuwjaar' };
+const MOVING = { '-2': 'Goede Vrijdag', 0: 'eerste paasdag', 1: 'tweede paasdag', 39: 'Hemelvaartsdag', 40: 'de dag na Hemelvaart', 49: 'eerste pinksterdag', 50: 'tweede pinksterdag' };
+function holiday(iso) {
+  if (FIXED[iso.slice(5)]) return FIXED[iso.slice(5)];
+  const day = parseYmd(iso); const y = day.getFullYear();
+  const a = y % 19; const b = Math.floor(y / 100); const c = y % 100;
+  const x = (19 * a + b - Math.floor(b / 4) - Math.floor((8 * b + 13) / 25) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - x - (c % 4)) % 7;
+  const n = x + l - 7 * Math.floor((a + 11 * x + 22 * l) / 451) + 114;
+  const after = Math.round((day - new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1)) / 864e5);
+  if (MOVING[after]) return MOVING[after];
+  return iso === `${y}-04-${new Date(y, 3, 27).getDay() === 0 ? 26 : 27}` ? 'Koningsdag' : '';
+}
 // Je einddoel en tussendoelen, voor het beeld op de dag zelf.
 function goalDays(s) {
   const mids = Array.isArray(s.mids) ? s.mids : s.midDate ? [{ name: s.midName, date: s.midDate, km: s.midKm }] : [];
@@ -271,7 +285,7 @@ async function loadGoal(key) {
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (notes.length) {
       const s = notes[0].settings;
-      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s),
+      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s), free: s.holidays === true,
         ticked: Object.keys(notes[0].ticked || {}).filter((d) => notes[0].ticked[d]).slice(-14) }; // gym die je in de app zelf afvinkte
       Keychain.set(GOAL, JSON.stringify(g));
     } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
@@ -392,8 +406,8 @@ async function load() {
   const did = didToday(acts, ride, ticked);
   // Je rit is klaar, maar je gym van vandaag nog niet.
   const gymLeft = did.done && !ticked && !acts.some(isGymAct) ? others.find((s) => s.gym) || null : null;
-  const race = !did.done && !did.extra ? (goal.days || []).find((g) => g.date === from) || null : null;
-  return { ride, others, next, ...did, gymLeft, race, asOf: raw.stale ? asOf(raw.at) : '' };
+  const race = (did.done ? did.ridden : !did.extra) ? (goal.days || []).find((g) => g.date === from) || null : null;
+  return { ride, others, next, ...did, gymLeft, race, holiday: goal.free ? holiday(from) : '', asOf: raw.stale ? asOf(raw.at) : '' };
 }
 
 // ---- bouwstenen -----------------------------------------------------------------
@@ -452,10 +466,12 @@ function plate(row, label, color, size, radius) {
 const doneChip = (row) => { row.addSpacer(6); plate(row, 'gedaan', C.chip, 11, 5); };
 
 // Buiten je schema gereden of gelopen, met de soort op je hartslag.
+// Op één regel van de kleine widget is geen plek voor "3 x 12 min".
+const brief = (name) => name.replace(/ \d+ x \d.*$/, '');
 function didPanel(w, x, small, room, more = false) {
   const s = panel(w, C.done, small && !more ? 7 : 5, small && !more ? 8 : 6);
   if (small && more) {
-    text(s, x.name, 15, C.ink, 'title');
+    text(s, brief(x.name), 15, C.ink, 'title');
     const row = s.addStack(); row.centerAlignContent();
     text(row, mins(x.min), 12, C.inkSoft, 'semibold'); doneChip(row); row.addSpacer();
     return;
@@ -475,12 +491,16 @@ function didPanel(w, x, small, room, more = false) {
 }
 
 // Je training in één regel met het profiel eronder. when: hij is niet vandaag, dan staat de dag op een zwart bordje.
-function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false, room, lines = 2 }) {
+function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false, room, lines = 2, above = 0 }) {
   const s = panel(w, done ? C.done : C.lens, 6, small && room < 158 ? 5 : 8);
   if (small) {
     if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); text(top, mins(n.min), 12, C.inkSoft, 'semibold'); s.addSpacer(3); }
-    const one = lines === 1 || room < 158;
-    titleRow(s, one ? n.name.replace(/ \d+ x \d.*$/, '') : n.name, '', 15, one ? 1 : 2); // op één regel is er geen plek voor "3 x 12 min"
+    // Is er plek voor het profiel, dan staat de naam op één regel.
+    const ph = Math.min(40, Math.floor(room - HEAD - EDGE - SLACK - FLEX - above - (14 + 13 * SYS + 2 + 3 + 15 * TITLE)));
+    const lift = when && above && n.steps.length && ph >= 14;
+    const one = lift || lines === 1 || room < 158;
+    titleRow(s, one ? brief(n.name) : n.name, '', 15, one ? 1 : 2);
+    if (lift) { s.addSpacer(); profile(s, n, width, ph); return; }
     if (!when) text(s, mins(n.min), 12, C.inkSoft, 'semibold');
     s.addSpacer();
     return;
@@ -492,7 +512,8 @@ function nextPanel(w, n, { when = null, done = false, width, ph, small = false, 
   row.addSpacer();
   text(row, mins(n.min), 16, C.ink, 'title');
   if (!large) { s.addSpacer(); profile(s, n, width, ph); return; }
-  s.addSpacer(12); profile(s, n, width, ph); s.addSpacer(12);
+  s.addSpacer(12);
+  if (n.steps.length) { profile(s, n, width, ph); s.addSpacer(12); }
   const note = noteOf(n);
   if (note) text(s, note, 13, C.inkSoft, 'regular', 4);
   s.addSpacer();
@@ -516,25 +537,66 @@ function contentWidth(fam) {
 }
 
 // ---- beginscherm ------------------------------------------------------------------
+// Eén regel: de dag, de naam en de duur. Zo passen er twee onder wat je al deed.
+function slimPanel(w, n, { when = null, done = false, room, last = false }) {
+  const size = room < 164 ? 13 : 14;
+  const s = panel(w, done ? C.done : C.lens, 4, 4);
+  const row = s.addStack(); row.centerAlignContent();
+  if (when) { plate(row, cap(when), C.sign, 12, 3); row.addSpacer(7); }
+  text(row, n.name, size, C.ink, 'title');
+  if (done) doneChip(row);
+  row.addSpacer(); row.addSpacer(8);
+  text(row, mins(n.min), size, C.ink, 'title');
+  if (last) s.addSpacer();
+}
 const hms = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 const kms = (n) => String(n).replace('.', ',');
-// De dag waar je voor traint: geen training, maar een bordje in het geel met je kilometers en hoogtemeters.
-function racePanel(w, g, r, { small, large, room }) {
-  const s = panel(w, C.accent, small ? 7 : 8, 8);
-  const tight = room < 158;
-  text(s, g.name, small ? (tight ? 15 : 17) : 22, C.ink, 'title', small ? 2 : 1);
+// De berg op de dag van je doel, met het weggetje uit het logo naar de top.
+function mountain(w, h) {
+  const ctx = new DrawContext(); ctx.size = new Size(w, h); ctx.opaque = false; ctx.respectScreenScale = true;
+  const shape = (color, pts) => {
+    const p = new Path(); pts.forEach(([x, y], i) => (i ? p.addLine(new Point(x * w, y * h)) : p.move(new Point(x * w, y * h)))); p.closeSubpath();
+    ctx.addPath(p); ctx.setFillColor(color); ctx.fillPath();
+  };
+  shape(C.ink, [[0, 1], [0.16, 0.7], [0.26, 0.76], [0.6, 0.04], [0.74, 0.32], [0.82, 0.26], [1, 0.56], [1, 1]]);
+  const left = []; const right = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40; const x = 0.44 + 0.16 * t + 0.15 * (1 - t) * Math.sin(t * 10); const half = 0.045 * (1 - t) + 0.006;
+    left.push([x - half, 1 - 0.9 * t]); right.unshift([x + half, 1 - 0.9 * t]);
+  }
+  shape(C.accent, [...left, ...right]);
+  return ctx.getImage();
+}
+// De dag waar je voor traint: een geel bord met je kilometers en hoogtemeters, en de berg. Na afloop staan
+// je eigen kilometers, hoogtemeters en tijd erop.
+function racePanel(w, g, d, { small, large, room, wide }) {
+  const did = d.done ? d.ridden : null; const tight = room < 158;
+  const s = w.addStack(); s.layoutVertically(); s.backgroundColor = C.accent;
+  // Klein: de naam over de volle breedte, met de berg naast de getallen. Anders staat alles links van de berg.
+  const over = small ? panel(s, null, 7, 0) : null;
+  if (small) s.addSpacer();
+  const top = s.addStack(); top.bottomAlignContent();
+  const col = top.addStack(); col.layoutVertically(); col.setPadding(small ? 0 : 8, 16 - EDGE, 8, 0);
+  const kop = over || col;
+  text(kop, g.name, small ? (tight ? 15 : 17) : 22, C.ink, 'title');
+  if (did) { const row = kop.addStack(); row.centerAlignContent(); text(row, mins(did.min), 13, C.ink, 'semibold'); doneChip(row); }
+  if (large) col.addSpacer(16); else if (!small) col.addSpacer();
+  const big = small ? (tight ? 20 : room < 164 ? 23 : 26) - (did ? 6 : 0) : large ? 52 : (tight ? 36 : 44) - (did ? 12 : 0);
+  const num = (row, n, unit) => {
+    text(row, n, big, C.ink, 'title'); row.addSpacer(small ? 2 : 4);
+    const u = row.addStack(); u.setPadding(0, 0, Math.round(big * 0.2), 0); text(u, unit, small ? 12 : 17, C.ink, 'semibold'); // op dezelfde regel als het getal
+  };
+  const line = () => { const row = col.addStack(); row.bottomAlignContent(); return row; };
+  const { km, hm } = did && did.km ? did : g;
+  const row = line(); num(row, kms(km), 'km');
+  if (hm) { if (!small) row.addSpacer(16); num(small ? line() : row, hms(hm), 'hm'); }
+  top.addSpacer();
+  const berg = (to, bw, bh) => { const im = to.addImage(mountain(bw, bh)); im.imageSize = new Size(bw, bh); };
+  if (!large) { berg(top, small ? 58 : 104, small ? 46 : 78); return; }
+  const note = !did && d.ride ? noteOf(d.ride) : '';
+  if (note) { const p = panel(s, null, 0, 0); text(p, note, 15, C.ink, 'regular', 5); }
   s.addSpacer();
-  const row = s.addStack(); row.bottomAlignContent();
-  const big = small ? (tight ? 22 : 26) : tight ? 36 : 44;
-  const num = (n, unit) => { text(row, n, big, C.ink, 'title'); row.addSpacer(small ? 2 : 4); const u = row.addStack(); u.setPadding(0, 0, Math.round(big * 0.2), 0); text(u, unit, small ? 12 : 17, C.ink, 'semibold'); }; // op dezelfde regel als het getal
-  num(kms(g.km), 'km');
-  if (g.hm) { row.addSpacer(small ? 6 : 18); num(hms(g.hm), 'hm'); }
-  row.addSpacer();
-  if (!large) return;
-  s.addSpacer(12);
-  const note = r ? noteOf(r) : '';
-  if (note) text(s, note, 15, C.ink, 'regular', 5);
-  s.addSpacer();
+  berg(s, wide, 120);
 }
 function home(d, fam) {
   const small = fam === 'small'; const large = fam === 'large';
@@ -567,7 +629,7 @@ function home(d, fam) {
     return w;
   }
 
-  if (d.race) { racePanel(frame(w), d.race, d.ride, { small, large, room }); return w; }
+  if (d.race) { racePanel(frame(w), d.race, d, { small, large, room, wide: width + 32 - 2 * EDGE }); return w; }
 
   const r = d.ride;
   const mine = r && d.done ? { name: r.name, min: r.min, facts: r.ride && !r.run ? [r.indoor ? 'Binnen' : 'Buiten'] : [], ...d.ridden } : null;
@@ -582,6 +644,14 @@ function home(d, fam) {
     const box = frame(w);
     didPanel(box, d.extra || mine, small, room, !!n);
     const used = 11 + 18 * TITLE + 11 * SYS + 2 + line;
+    // Twee dingen gedaan, of er komt nog gym: dan passen er twee regels onder, als het scherm hoog genoeg is.
+    const two = !small && !large && room >= 158;
+    const gym = todo && !todo.ride && d.next;
+    if (two && (d.extra && mine ? n : gym)) {
+      slimPanel(box, d.extra && mine ? r : todo, { done: !!(d.extra && mine), when: d.extra && mine ? null : 'vandaag', room });
+      slimPanel(box, d.extra && mine ? n : d.next, { when: d.extra && mine ? when : whenNice(d.next.date), room, last: true });
+      return w;
+    }
     if (d.extra && mine && !small) {
       if (!large) { nextPanel(box, r, { done: true, width, ph: forProfile(used), room }); return w; } // middel is dan vol
       didPanel(box, mine, small, room);
@@ -599,11 +669,11 @@ function home(d, fam) {
       if (!small) { row.addSpacer(8); text(row, mins(r.min), 20, C.text, 'title'); }
       text(s, small ? `Vandaag, ${mins(r.min)}` : ['Vandaag', ...d.others.map((o) => `ook ${lower(o.name)}`)].join(', '), 13, C.soft);
     } else {
-      text(s, 'Rustdag', small ? 18 : 20, C.text, 'title');
-      if (!small) text(s, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
-      else if (!d.next) text(s, 'Vroeg naar bed.', 13, C.soft);
+      text(s, d.holiday ? 'Vrij' : 'Rustdag', small ? 18 : 20, C.text, 'title');
+      if (!small) text(s, d.holiday ? `${cap(d.holiday)}. Er hoeft niets.` : 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
+      else if (d.holiday || !d.next) text(s, d.holiday ? cap(d.holiday) : 'Vroeg naar bed.', 13, C.soft);
     }
-    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + 20 * TITLE + 13 * SYS + line), small, large, room, lines: r ? 1 : 2 });
+    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + 20 * TITLE + 13 * SYS + line), small, large, room, lines: r || d.holiday ? 1 : 2, above: r || d.holiday ? 7 + 17 * TITLE + 13 * SYS : 7 + 18 * TITLE });
     else w.addSpacer();
     return w;
   }
@@ -653,14 +723,14 @@ function lock(d, fam) {
     if (d.error) text(w, d.login ? `${CONFIG.appName}: log in` : `${CONFIG.appName}: geen verbinding`, 12, white);
     else if (x && !r) text(w, `${x.name}, ${fmtMin(x.min)}, gedaan`, 12, white);
     else if (r) text(w, `${r.name}, ${fmtMin(r.min)}${d.done ? ', gedaan' : ''}`, 12, white);
-    else text(w, d.next ? `Rust. ${whenNice(d.next.date)}: ${d.next.name}` : 'Rustdag', 12, white);
+    else text(w, d.next ? `${d.holiday ? 'Vrij' : 'Rust'}. ${whenNice(d.next.date)}: ${d.next.name}` : d.holiday ? cap(d.holiday) : 'Rustdag', 12, white);
     return w;
   }
 
   if (fam === 'accessoryCircular') {
     w.addAccessoryWidgetBackground = true;
-    const big = d.race ? kms(d.race.km) : r ? `${r.min}` : CONFIG.eventDate ? `${Math.max(0, daysTo(CONFIG.eventDate))}` : '–';
-    const unit = d.race ? 'km' : r ? (d.done ? 'klaar' : 'min') : 'dagen';
+    const big = d.race && !d.done ? kms(d.race.km) : r ? `${r.min}` : CONFIG.eventDate ? `${Math.max(0, daysTo(CONFIG.eventDate))}` : '–';
+    const unit = d.race && !d.done ? 'km' : r ? (d.done ? 'klaar' : 'min') : 'dagen';
     const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
     const a = text(s, big, 20, white, 'bold'); a.centerAlignText();
     const b = text(s, unit, 10, white, 'semibold'); b.centerAlignText();
@@ -670,7 +740,7 @@ function lock(d, fam) {
   // accessoryRectangular
   const old = d.asOf ? `Stand van ${d.asOf}` : '';
   if (d.error) { text(w, CONFIG.appName, 13, white, 'bold'); text(w, d.error, 12, white, 'regular', 2); return w; }
-  if (d.race) {
+  if (d.race && !d.done) {
     text(w, d.race.name, 14, white, 'bold');
     text(w, `${kms(d.race.km)} km${d.race.hm ? `, ${hms(d.race.hm)} hm` : ''}`, 12, white, 'semibold');
     return w;
@@ -686,7 +756,7 @@ function lock(d, fam) {
     const extra = old || (d.done && d.next ? `${whenNice(d.next.date)}: ${d.next.name}` : '') || (r.status ? r.status.label : left > 0 ? `${left} ${left === 1 ? 'dag' : 'dagen'} tot ${CONFIG.countdownTo}` : '');
     if (extra) text(w, extra, 12, white);
   } else {
-    text(w, 'Rustdag', 14, white, 'bold');
+    text(w, d.holiday ? cap(d.holiday) : 'Rustdag', 14, white, 'bold');
     if (d.next) {
       text(w, `${whenNice(d.next.date)}:`, 12, white, 'semibold');
       text(w, `${d.next.name}, ${fmtMin(d.next.min)}`, 12, white);

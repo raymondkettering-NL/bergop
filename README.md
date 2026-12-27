@@ -106,7 +106,7 @@ Uitloggen (Instellen, Koppeling met intervals.icu) wist alleen dit apparaat; je 
 
 ## Widget op je iPhone
 
-Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscherm. De opbouw is dezelfde als op Vandaag: hoeveel dagen het nog is, je training met naam, duur en profiel, en groen als hij gedaan is. Reed of liep je iets buiten je schema, dan staat dat erboven, met de soort op je hartslag. Na je training, op een gymdag en op een rustdag zie je ook je eerstvolgende training, met de dag op een zwart bordje. Op de dag van je doel wordt hij geel, met je kilometers en hoogtemeters groot. Heeft de coach iets aangepast, dan staat dat erbij. Tik erop en Bergop opent.
+Met de gratis app Scriptable zet je Bergop op je beginscherm en je toegangsscherm. De opbouw is dezelfde als op Vandaag: hoeveel dagen het nog is, je training met naam, duur en profiel, en groen als hij gedaan is. Reed of liep je iets buiten je schema, dan staat dat erboven, met de soort op je hartslag. Na je training, op een gymdag en op een rustdag zie je ook je eerstvolgende training, met de dag op een zwart bordje. Op een vrije feestdag staat de naam van de dag er. Op de dag van je doel wordt hij geel, met je kilometers en hoogtemeters groot. Heeft de coach iets aangepast, dan staat dat erbij. Tik erop en Bergop opent.
 
 1. Installeer Scriptable uit de App Store.
 2. Maak een nieuw script, noem het Bergop en plak er deze regel in: `await eval(await new Request('https://bergop.cc/widget/start.js').loadString())`. Bij de eerste keer afspelen vervangt `widget/start.js` die regel door het laadscript (`widget/bergop-loader.js`). Dat haalt de widget steeds zelf op, dus verbeteringen komen vanzelf binnen, en het werkt ook zonder internet.

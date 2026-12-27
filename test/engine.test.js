@@ -1987,12 +1987,14 @@ t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je vo
   ok(/^iVBOR/.test(wIn1.logo) && !wIn1.texts.includes('B') && wIn1.texts.includes('ergop'), 'het logo staat in de kop');
   const T = Object.fromEntries(Object.entries(wNew).map(([k, v]) => [k, v.text]));
   ok(/Gym: krachtrondje\|50 min\|Vandaag\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(T.gym), T.gym); ok(/Gym: krachtrondje\|Vandaag, 50 min.*Mixrit/.test(T.gymSmall), T.gymSmall);
-  ok(/Z2 duur\|50 min\|Buiten, en gym/.test(T.both), T.both); ok(/Z2 duur\|1u32\|28,3 km, 240 hm\|gedaan\|Vandaag\|Gym: krachtrondje/.test(T.rode) && !/Mixrit/.test(T.rode), T.rode);
+  ok(/Z2 duur\|50 min\|Buiten, en gym/.test(T.both), T.both); ok(/Z2 duur\|1u32\|28,3 km, 240 hm\|gedaan\|Vandaag\|Gym: krachtrondje/.test(T.rode) && /Mixrit/.test(T.rode), T.rode);
   ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/Z2 duur\|1u32\|gedaan\|.*Mixrit/.test(T.small), T.small);
   ok(/Radmarathon\|216\|km\|4\.400\|hm/.test(T.race) && !/Rustdag/.test(T.race), T.race); ok(/216\|km\|4\.400\|hm/.test(T.raceSmall), T.raceSmall);
-  ok(/Radmarathon\|216 km, 4\.400 hm/.test(T.raceLock), T.raceLock); ok(/gedaan/.test(T.raced) && !/216/.test(T.raced), T.raced); ok(/Heuvelrit\|150\|km\|1\.500\|hm/.test(T.mid), T.mid);
+  ok(/Radmarathon\|216 km, 4\.400 hm/.test(T.raceLock), T.raceLock); ok(/Radmarathon\|1u32\|gedaan\|28\|km\|240\|hm/.test(T.raced) && !/216/.test(T.raced), T.raced); ok(/Heuvelrit\|150\|km\|1\.500\|hm/.test(T.mid), T.mid);
   ok(/Stand van \d+:\d\d\|Z2 duur\|50 min/.test(T.off), T.off); ok(/intervals\.icu is niet bereikbaar/.test(T.old), T.old);
   ok(/Stand van gisteren\|Z2 duur/.test(T.offRode) && !/gedaan/.test(T.offRode), T.offRode);
+  const wFree = new Function(`${widgetText.match(/const parseYmd = .*/)[0]}\n${widgetText.match(/const FIXED = [\s\S]*?\n}\n/)[0]}return holiday;`)();
+  for (let d = '2026-01-01'; d < '2032-01-01'; d = addDays(d, 1)) if (wFree(d) !== (freeDay(d)?.name || '')) ok(false, `${d}: ${wFree(d)}`);
   ok(!('bergop.last' in wG.no.store), 'zonder toegang blijft er niets staan');
   for (const [k, v] of Object.entries(T)) ok(!/undefined|NaN|null/.test(v), `${k}: ${v}`);
   for (const [k, v] of Object.entries(wLook)) ok(!/undefined|NaN|null|vorm|rust-hs/.test(v), `${k}: ${v}`);
