@@ -87,7 +87,7 @@ export const PHASES = {
 // Dezelfde fases, met hardlopen als doel.
 const RUN_PHASE_GOAL = {
   basis: 'Rustige kilometers en een sterke romp. De lange duurloop groeit langzaam; fietsen geeft conditie zonder klappen.',
-  opbouw: 'Eén tempo- of intervaltraining per week. De lange duurloop groeit elke week een stukje.',
+  opbouw: 'Eén tempo- of intervaltraining per week. De lange duurloop groeit stap voor stap.',
   specifiek: 'Lopen op wedstrijdtempo, ook aan het eind van de lange duurloop. De langste loop is drie weken voor de wedstrijd.',
   taper: 'Minder lopen, scherp blijven. Je komt fris aan de start.',
   race: 'Kort losmaken, rust en de wedstrijd.',
@@ -107,7 +107,13 @@ const LAND_GOAL = {
   heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.',
   vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.',
 };
-export const phaseGoal = (p, settings) => (isRunGoal(settings) ? RUN_PHASE_GOAL[p] : (p === 'specifiek' && LAND_GOAL[goalLand(settings)]) || PHASES[p].goal);
+// Wie nog niet elke week loopt, krijgt in het begin geen tempo of intervallen: dan moet de tekst dat ook niet beloven.
+const RUN_NEW_GOAL = {
+  basis: 'Rustig lopen, zodat je benen wennen. De lange duurloop groeit langzaam.',
+  opbouw: 'Eerst alleen rustig lopen, zodat je benen wennen. Later komt er een vlottere loop per week bij.',
+  specifiek: 'Je lange duurloop groeit verder. Zijn je benen eraan toe, dan loop je ook stukken in het tempo van je doel.',
+};
+export const phaseGoal = (p, settings) => (isRunGoal(settings) ? (runBase(settings, {}) && RUN_NEW_GOAL[p]) || RUN_PHASE_GOAL[p] : (p === 'specifiek' && LAND_GOAL[goalLand(settings)]) || PHASES[p].goal);
 export const isRunFn = (fn) => /^run/.test(fn || '');
 const isLongFn = (fn) => fn === 'long' || fn === 'runlong';
 
@@ -993,7 +999,7 @@ function placeGym(week, days, settings, hard, add) {
       if (days[pref].free) continue; // vrij is vrij: kracht schuift niet door
       let d = pref;
       if (!best(d) || taken.has(d)) {
-        const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10;
+        const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10 + (taken.has(x - 1) || taken.has(x + 1) ? 1.5 : 0); // liever geen twee dagen achter elkaar kracht
         const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x) && !days[x].free).sort((a, b) => score(a) - score(b));
         d = alt.length ? alt[0] : null;
       }
@@ -1116,6 +1122,9 @@ function generateRunWeek(week, settings, level) {
   const mp = week.phase === 'specifiek' && !week.recovery && week.hardIdx % 2 === 1 && longMin >= 75 ? r5(Math.min(40, longMin * 0.25)) : 0;
   add(longDay, 'ride', { fn: 'runlong', min: longMin, rp, ...(longMin < 40 || (settings.runBase === 'new' && week.idx < 12 && runBase(settings, week)) ? { walk: true } : {}), ...(mp ? { mp } : {}), ...(cap > 100 ? { fuel: true } : {}) });
 
+  // Loop je nog niet elke week, dan blijven de andere lopen duidelijk korter dan je lange duurloop, en groeien ze mee.
+  const fresh = runBase(settings, week) && !['regular', 'strong'].includes(runTier(settings, week));
+  const soft = fresh && week.idx < 12 ? clamp(r5(longMin * Math.min(0.85, 0.6 + 0.03 * week.idx)), 20, 60) : Infinity;
   const hard = new Set([longDay.d]);
   const runDays = new Set([longDay.d]);
   const near = (d) => runDays.has(mod(d - 1, 7)) || runDays.has(mod(d + 1, 7));
@@ -1131,7 +1140,7 @@ function generateRunWeek(week, settings, level) {
     const day = rest().filter((x) => x.avail >= 40 && !near(x.d)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
     if (day) {
       const min = clamp(r5(day.avail * f), 40, week.phase === 'taper' ? 40 : 60);
-      add(day, 'ride', { fn: q, min: Math.min(min, day.avail), rp });
+      add(day, 'ride', { fn: q, min: Math.min(min, day.avail, Math.max(soft, 30)), rp });
       runDays.add(day.d);
       if (hardFn(q, week.phase)) hard.add(day.d);
     }
@@ -1141,7 +1150,7 @@ function generateRunWeek(week, settings, level) {
   const base = runBase(settings, week); const tier = runTier(settings, week);
   const settled = tier === 'strong' || (longestRun(settings, week) >= 21 && (!base || tier)) || (tier !== 'starter' && (!base || week.idx >= base.noTest));
   const four = usable.length >= 5 || (usable.length === 4 && settings.bikeMode === 'none' && settled);
-  const want = four && (week.phase !== 'basis' || tier === 'strong') && week.phase !== 'taper' && !week.recovery ? 4 : 3;
+  const want = four && !(fresh && week.idx < base.noTest) && (week.phase !== 'basis' || tier === 'strong') && week.phase !== 'taper' && !week.recovery ? 4 : 3;
   // Rustige lopen: tot een uur, en op weg naar een (halve) marathon tot vijf kwartier als je die tijd hebt.
   // Naast een andere loop of de lange duurloop blijft het bij een uur.
   const roomy = settled && cap > 100;
@@ -1151,7 +1160,7 @@ function generateRunWeek(week, settings, level) {
     const most = (week.recovery ? 40 : roomy && !near(day.d) ? 75 : 60) + more;
     // Loop je gewoonlijk langer, dan is dat het begin: korter dan je gewend bent levert niets op.
     const used = week.recovery ? 0 : r5(Math.min(fitAt(settings, week)?.runTyp || 0, 90));
-    add(day, 'ride', { fn: 'run', min: Math.min(day.avail, Math.max(most, used), Math.max(30, used, r5(day.avail * f * (roomy ? 1 : 0.8)))) });
+    add(day, 'ride', { fn: 'run', min: Math.min(day.avail, soft, Math.max(most, used), Math.max(30, used, r5(day.avail * f * (roomy ? 1 : 0.8)))) });
     runDays.add(day.d);
   }
   const rides = settings.bikeMode === 'none' ? [] : settings.bikeMode === 'days' ? usable.filter((x) => bikes.has(x.d) && x !== bikeDay) : rest();

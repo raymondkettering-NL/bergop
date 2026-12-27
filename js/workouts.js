@@ -425,7 +425,7 @@ const LIB = {
       key: 'mix', kind: 'quality', hard: false, indoor: spec.indoor, spec,
       name: `Mixrit ${min}'`, notes: [
         `Van elk tempo een stukje, zodat je weer voelt hoe het zit.${spec.both ? ' Aan het eind vier korte prikkels: trap die sneller rond dan je gewend bent.' : ''}`,
-        'Klopt je FTP nog niet, ga dan op gevoel. Het mag nergens echt zwaar worden.', NOTE_POSITION],
+        'Kloppen de watts nog niet, ga dan op gevoel. De zware stukjes zijn kort, zo blijft de rit als geheel licht.', NOTE_POSITION],
       blocks: [WU(10, 50, 65),
         { title: 'Van rustig naar stevig', n, steps: [{ m: 3, p: 65 }, { m: 2, p: 75 }, { m: 2, p: 85 }, { m: 1, p: 95 }, { m: 3, p: 55 }] },
         ...(quick ? [{ title: 'Korte prikkels', n: 4, steps: [{ m: 0.5, p: 100 }, { m: 1.5, p: 55 }] }] : []),

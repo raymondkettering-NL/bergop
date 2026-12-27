@@ -102,7 +102,7 @@ export function analyzeRide(a, planned, history = [], { tired = false, blocks = 
   const load = a.icu_training_load ?? a.hr_load ?? null;
   if (planned?.load && load && load / planned.load > 1.3) {
     score -= 1;
-    reasons.push(`Belasting ${Math.round(load)} tegen ${planned.load} gepland.`);
+    reasons.push('Zwaarder dan gepland.');
   }
   if (planned?.minutes && a.moving_time && a.moving_time / 60 < planned.minutes * 0.7) {
     reasons.push(`Korter dan gepland: ${Math.round(a.moving_time / 60)} van ${planned.minutes} minuten.`);
@@ -128,7 +128,7 @@ export function nextAdj(adj = 0, verdict) {
 // Het oordeel over dezelfde training veranderde, omdat je blokken later binnenkwamen: oude stap eraf, nieuwe erbij.
 export const swapAdj = (adj = 0, was, now) => Math.max(-2, Math.min(2, Math.round((adj - (STEP[was] ?? 0) + (STEP[now] ?? 0)) * 10) / 10));
 
-export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig', vrij: 'Vrije rit' };
+export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig', vrij: 'Eigen keuze' };
 
 // ---------------------------------------------------------------- wat je lichaam aankan
 

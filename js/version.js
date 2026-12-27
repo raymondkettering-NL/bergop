@@ -54,7 +54,7 @@ function points107({ other = false, hurt = false }) {
 }
 // Alleen voor een fietsdoel: lopen groeide al mee vanaf je eigen begin.
 function points108({ other = false, run = false }) {
-  return other || run ? [] : [['Je lange rit stap voor stap langer', 'Hij begint bij wat je nu kunt, binnen de uren die je opgaf. Zet het aan bij Plan.']];
+  return other || run ? [] : [['Je lange rit stap voor stap langer', 'Hij begint bij wat je nu kunt, binnen de uren die je opgaf. Bij Plan kies je tussen deze opbouw en de vaste.']];
 }
 const LOG = [[NEWS, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.

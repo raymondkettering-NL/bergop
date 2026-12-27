@@ -105,9 +105,9 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
   color: #ffe9a3; background: linear-gradient(180deg, #0003, #0000004d); box-shadow: inset 0 0 0 1px #ffffff4d, inset 0 1.5px 0 #ffffff66; }
 .sg-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; }
 .sg-big { font-size: calc(var(--h) * var(--k)); line-height: 1.04; }
-.sg-alt { margin-top: calc(var(--h) * .025); font-size: calc(var(--h) * .07); }
+.sg-alt { margin-top: calc(var(--h) * .025); font-size: max(11px, calc(var(--h) * .07)); }
 .sg-ic { height: calc(var(--h) * .2); width: auto; margin-bottom: calc(var(--h) * .02); fill: currentColor; }
-.sg-foot { flex: none; display: flex; justify-content: center; gap: calc(var(--h) * .018); padding: 0 calc(var(--h) * .02) calc(var(--h) * .038); font-size: calc(var(--h) * .07); white-space: nowrap; }
+.sg-foot { flex: none; display: flex; justify-content: center; gap: calc(var(--h) * .018); padding: 0 calc(var(--h) * .02) calc(var(--h) * .038); font-size: max(calc(var(--h) * .07), min(11px, calc(var(--h) * .077))); white-space: nowrap; }
 .sg-top.small { font-size: calc(var(--h) * .062); }
 .wide .sg-top { height: 27%; font-size: calc(var(--h) * .092); }
 .wide .sg-foot { gap: calc(var(--h) * .03); font-size: calc(var(--h) * .085); }

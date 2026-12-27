@@ -295,6 +295,12 @@ const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToda
   const first = () => doc().querySelector('.tick'); first().querySelector('button').click(); await wait(); r.ride = chips(); r.rideSaved = Object.keys(JSON.parse(localStorage.getItem('kbm.v1')).tickedRide).join();
   first().querySelector('button').click(); await wait(); r.rideOff = chips(); return r;
 } });
+const tiredGym = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [] }, extra: { overrides: { [localToday()]: { ride: null, gym: { fn: 'gym' } } } }, notes: [], act: async ({ doc }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 80); }); const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent)); const r = {};
+  btn(/^Slecht/)?.click(); await wait(); r.before = doc().querySelector('#main').textContent;
+  btn(/^Gedaan$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; r.undo = !!btn(/^Toch niet gedaan$/);
+  btn(/^Toch niet gedaan$/)?.click(); await wait(); r.back = !!btn(/^Gedaan$/); return r;
+} });
 const planOpen = [];
 for (const avail of [[0, 45, 0, 45, 0, 0, 90], [0, 90, 60, 90, 0, 150, 210]]) {
   const start = addDays(weekStart(localToday()), -28);
@@ -2574,6 +2580,23 @@ t('versie 109: rustig begin met lopen, generale repetitie buiten vrije weekenden
   eq(midGoals({ ...a, mids: [{ draft: true, name: '', date: '2027-02-21', km: 150 }] }).length, 0); eq(midGoals({ ...a, mids: [{ name: '', date: '2027-02-21', km: 150 }] }).length, 1);
 });
 
+t('Na "gedaan" stelt de coach voor vandaag niets lichters meer voor', () => {
+  ok(/Rustiger/.test(tiredGym.before), 'slecht geslapen: eerst mag het lichter'); ok(!/Kies je voor rustiger|minderen/.test(tiredGym.after), tiredGym.after.slice(0, 500));
+  ok(tiredGym.undo && tiredGym.back, 'en je kunt het op Vandaag terugdraaien');
+});
+t('Wie nog niet elke week loopt: de lange loop is de langste, en alleen rustig', () => {
+  for (const runBase of ['new', 'some']) for (const free of [[0, 45, 0, 45, 0, 0, 90], [0, 90, 60, 90, 0, 150, 210]]) {
+    const ps = runPlans(runGoal(42.2, { runBase, runKm: 10, bikeMode: 'none', avail: { free, kids: free } })).slice(0, 4);
+    for (const p of ps) {
+      const runs = slotRides(p); const long = runs.find((x) => x.fn === 'runlong')?.min || 0; const rest = runs.filter((x) => x.fn !== 'runlong');
+      ok(rest.every((x) => x.min < long && x.fn === 'run' || x.fn === 'runstrides'), `${runBase} week ${p.week.number}: ${runs.map((x) => x.fn + x.min)}`); ok(runs.length <= 3, 'hooguit drie keer');
+    }
+  }
+});
+t('Een compliment past bij wat je deed', () => {
+  const w = (x) => plainWeek({ compliance: 1 }, x);
+  ok(/Sterke week/.test(w({ hours: 1 }))); ok(/anders dan gepland/.test(w({ hours: 1, missed: 3 }))); ok(/meeste is gelukt/.test(w({ hours: 0.86 }))); ok(/iets tussen/.test(w({ hours: 0.4, missed: 3 })));
+});
 t('Plan opent ook als je je langste rit zelf koos, met weinig en met veel uren', () => {
   for (const x of planOpen) { ok(/Alle weken/.test(x.text), x.text.slice(0, 200)); ok(/Je langste rit van de laatste weken duurde 3u10/.test(x.text), x.text.slice(0, 400)); ok(/Je koos zelf 2 tot 3 uur/.test(x.text), x.text.slice(0, 400)); }
   ok(!/wordt stap voor stap langer/.test(planOpen[0].text), 'geen groei beloven die niet past'); ok(!/undefined|NaN/.test(planOpen.map((x) => x.text).join()), 'geen losse eindjes');
