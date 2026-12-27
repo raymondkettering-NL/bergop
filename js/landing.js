@@ -468,7 +468,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       h('div', { class: 'l-goal' }, when),
       h('div', {},
         sum,
-        h('p', { class: 'l-note' }, 'Dit is het echte schema voor dit doel, met de standaard tijd per dag. Hoeveel tijd jij hebt, stel je straks zelf in.'),
+        h('p', { class: 'l-note' }, 'Een voorbeeld voor dit doel. Jouw schema past zich aan op je tijd, hoe fit je nu bent en de feestdagen.'),
         demoBtn())));
   // De pagina eindigt waar ze begon: op de muur, met alleen het bord dat je koos.
   const last = h('section', { class: 'l-close' }, h('div', { class: 'l-close-in' },
@@ -509,7 +509,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('li', {}, h('b', {}, 'Kies je tocht of loop'), h('span', {}, 'Uit de bordjes, of vul je eigen doel in.')),
         h('li', {}, h('b', {}, 'Bekijk je plan'), h('span', {}, 'Zeg hoeveel tijd je hebt en je ziet meteen je weken en je eerste training. Zonder account.')),
         h('li', {}, h('b', {}, 'Koppel je horloge'), h('span', {}, 'Mag later. Via intervals.icu, een gratis dienst, staan je trainingen op je Garmin of Wahoo of in MyWhoosh, en kijkt de coach elke week terug. Je hartslagband en vermogensmeter tellen vanzelf mee.'))),
-      h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je gegevens staan alleen in je browser en in je eigen intervals.icu.')),
+      h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je trainingen staan alleen in je browser en in je eigen intervals.icu.')),
 
     kudos,
     last,

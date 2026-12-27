@@ -373,3 +373,5 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
   .l-afloop::after { background: linear-gradient(90deg, #1f2a2c 36%, #1f2a2c00 66%), linear-gradient(180deg, #1f2a2c00 62%, #1f2a2c); }
   .l-afloop .l-h2 { max-width: 600px; font-size: clamp(72px, 7vw, 96px); }
 }
+
+@media (max-width: 359px) { .l-go-a { font-size: 14px; letter-spacing: -.01em; } }

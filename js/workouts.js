@@ -74,6 +74,11 @@ function hrBackup(blocks) {
     const work = b.steps.reduce((a, s) => (stepP(s) > stepP(a) ? s : a));
     const near = b.steps.filter((s) => s.m >= 3 && stepP(s) >= stepP(work) - 10); // een blok in trapjes: het gemiddelde
     const mean = near.reduce((n, s) => n + s.m * stepP(s), 0) / near.reduce((n, s) => n + s.m, 0);
+    // Een lang blok met korte versnellingen of trapjes erin is voor je hart gewoon één lang blok.
+    let run = []; let long = [];
+    for (const s of b.steps) { run = stepP(s) >= 80 ? [...run, s] : []; if (run.reduce((n, x) => n + x.m, 0) > long.reduce((n, x) => n + x.m, 0)) long = run; }
+    const mins = long.reduce((n, x) => n + x.m, 0);
+    if (work.m < 3 && mins >= 6) { parts.push(`${title}: ${hrText(long.reduce((n, x) => n + x.m * stepP(x), 0) / mins)}`); continue; }
     parts.push(work.m < 3 ? `${title}: op gevoel, je hartslag loopt achter bij korte blokken` : `${title}: ${hrText(mean)}`);
   }
   return parts.length ? `Hartslag als back-up. ${parts.join('. ')}.` : null;
@@ -113,7 +118,7 @@ export function renderBlocks(blocks, hr = false) {
 
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
-const NOTE_FUEL = 'Eten en drinken: 60-80 g koolhydraten per uur, vanaf het eerste uur.';
+const NOTE_FUEL = 'Eten en drinken: vanaf het eerste uur. Begin met zo\'n 40 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
 
 function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const minutes = Math.round(blocksMinutes(blocks));
@@ -157,7 +162,7 @@ function intervalSession(spec, o) {
   const cd = short ? 5 : 10;
   const per = o.work + o.rest;
   const n = clamp(Math.floor((min - wu - cd) / per), 1, o.nMax || 6);
-  const extra = r5(min - wu - cd - n * per);
+  const extra = Math.max(0, Math.floor((min - wu - cd - n * per) / 5) * 5); // naar beneden: nooit langer dan je tijd
   const blocks = [WU(10, 50, 68)];
   if (!short) blocks.push({ title: 'Aanloop', steps: [{ m: 5, p: 65 }] });
   blocks.push({ title: o.title, n, steps: clean([...(form ? form.steps(o.work, o.pWork, o.c, clamp(spec.lvl || 0, 0, 3)) : [{ m: o.work, p: o.pWork, c: o.c }]), { m: o.rest, p: o.pRest || 55 }]) });
@@ -502,6 +507,11 @@ function simpleRun(notes, blocks) {
 }
 const IN = (m = 10) => ({ title: 'Inlopen', steps: [{ m, p: 55 }] });
 const OUT = (m = 5) => ({ title: 'Uitlopen', steps: [{ m, p: 50 }] });
+// Wie net begint: steeds 4 minuten lopen en 1 minuut wandelen, ook als stappen op je horloge.
+const WALKS = (min) => { const n = Math.floor((min - 10) / 5); const over = min - 10 - n * 5;
+  return [{ title: 'Inwandelen', steps: [{ m: 5, p: 50, say: 'stevig wandelen' }] }, { title: 'Lopen en wandelen', n, steps: [{ m: 4, p: 70, say: 'rustig lopen' }, { m: 1, p: 50, say: 'wandelen' }] },
+    { title: 'Uitwandelen', steps: [{ m: 5 + over, p: 50, say: 'wandelen' }] }]; };
+const WALK_NOTE = 'Loop zo langzaam dat je kunt praten. Gaat het makkelijk, sla dan gerust een wandelminuut over.';
 const EASY = (m) => (m >= 1 ? [{ title: 'Rustig lopen', steps: [{ m, p: 72 }] }] : []);
 const STRIDES = (n) => ({ title: 'Versnellingen', n, steps: [{ m: 1 / 3, p: 108 }, { m: 5 / 3, p: 60 }] });
 
@@ -558,11 +568,11 @@ export const RUN_FORMS = {
 const RUN = {
   runlong(spec) {
     const min = clamp(Math.round(spec.min || 60), spec.walk ? 20 : 40, 180);
+    if (spec.walk) return runSession({ key: 'runlong', kind: 'long', spec, formed: true, notes: [WALK_NOTE], name: `Lange duurloop ${inName(min)}`, blocks: WALKS(min) });
     const mp = spec.mp && min >= 60 ? Math.min(spec.mp, min - 30) : 0;
     const notes = ['Rustig, op praattempo. Te langzaam bestaat hier niet.'];
-    if (spec.walk) notes.push('Wissel 4 minuten lopen af met 1 minuut wandelen. Gaat dat makkelijk, maak de loopstukken dan langer.');
     if (mp) notes.push(`De laatste ${mp} minuten voor het uitlopen op wedstrijdtempo: zo leer je lopen op vermoeide benen.`);
-    const slot = spec.form === 'slot' && !ctx.hurt && !spec.walk && !mp && min >= 60 ? 10 : 0;
+    const slot = spec.form === 'slot' && !ctx.hurt && !mp && min >= 60 ? 10 : 0;
     if (slot) notes.push('De laatste 10 minuten voor het uitlopen mag het iets vlotter. Zo eindig je sterk in plaats van moe.');
     if (min >= 75) notes.push('Oefen meteen je eten en drinken: 30 tot 60 g koolhydraten per uur, wat je straks ook neemt.');
     return runSession({
@@ -608,6 +618,7 @@ const OTHER = {
   // Rustig hardlopen, 20 tot 90 minuten. Altijd in hartslag: procenten van je drempelhartslag bij lopen.
   run(spec) {
     const min = clamp(Math.round(spec.min || 30), 20, 90);
+    if (spec.walk) return runSession({ key: 'run', kind: 'run', hard: false, spec, formed: true, notes: [WALK_NOTE], name: `Lopen en wandelen ${min}'`, blocks: WALKS(min) });
     const form = min >= 30 && !ctx.hurt ? RUN_FORMS[spec.form] : null;
     if (form) return runSession({ key: 'run', kind: 'run', hard: false, spec, formed: true, notes: [form.note], name: `Hardlopen: ${form.name} ${min}'`,
       blocks: [IN(5), ...form.blocks(min - 10), OUT(5)] });

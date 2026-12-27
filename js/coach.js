@@ -70,8 +70,8 @@ export function plainWeek({ compliance: c, reasons = [] }) {
   if (reasons.some((r) => /matig of slecht/.test(r))) return 'Je lichaam vroeg om rust. We bouwen rustig weer op.';
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
   if (c == null) return 'Een week zonder plan.';
-  if (c < 0.6) return 'Er kwam iets tussen, dat kan. We maken het iets lichter en bouwen weer op.';
-  if (c < 0.85) return 'Het meeste is gelukt. We maken het iets lichter, zodat het weer past.';
+  if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
+  if (c < 0.85) return 'Het meeste is gelukt. Zo bouw je rustig verder.';
   return c > 1.1 ? 'Je deed meer dan gepland, knap. Neem ook je rustdagen.' : 'Sterke week, je deed wat er stond.';
 }
 
@@ -131,7 +131,7 @@ export function easeLine(level, pain, pick) {
   if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
   return level === 'oranje'
     ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen.', 'Vandaag mag het rustiger. Herstellen hoort bij trainen.', 'Voelt het vandaag zwaar? Dan mag het best wat rustiger.'])
-    : pick(['Vandaag staat er alleen herstel op het programma. Dat helpt je nu het meest.', 'Neem vandaag je rust. Die heb je verdiend.']);
+    : pick(['Vandaag staat er alleen herstel op het programma. Dat helpt je nu het meest.', 'Doe het vandaag rustig aan. Daar word je nu het meest beter van.']);
 }
 
 // Goed hersteld? Zeg het in woorden, de cijfers staan eronder.

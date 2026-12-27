@@ -2538,6 +2538,27 @@ t('Niet elke dag een opmerking: lichte waarschuwingen alleen als het ertoe doet,
   const d = {}; let n = 0; for (let i = 27; i >= 0; i--) { noteDay(d, at(i), short); if (speaks(d, at(i), short, true)) { d[at(i)].shown = true; n++; } } eq(n, 7);
 });
 
+t('versie 109: rustig begin met lopen, generale repetitie buiten vrije weekenden, en nooit over je tijd heen', () => {
+  const base = { ...structuredClone(DEFAULT_SETTINGS), eventName: 'Halve', eventShort: 'Halve', eventSport: 'Run', eventDate: '2027-09-05', eventKm: 21.1, eventHm: '', planStart: '2027-01-04', mids: [] };
+  // Lopen en wandelen staat echt in de stappen, ook op je horloge.
+  const s = { ...base, runBase: 'new' }; const w0 = season(s)[0];
+  const runs = generateWeek(w0, s, 1).days.flatMap((d) => d.sessions).filter((x) => ['run', 'runlong'].includes(x.spec.fn)); ok(runs.length);
+  for (const x of runs) { ok(x.spec.walk, x.spec.fn); const m = make(x.spec); ok(m.blocks.some((b) => b.n >= 2 && b.steps.map((q) => q.m).join() === '4,1'), m.name); ok(/wandelen/.test(m.text)); }
+  for (let min = 20; min <= 60; min++) eq(make({ fn: 'run', min, walk: true }).minutes, min);
+  // Je lange duurloop maakt geen sprongen, hoe weinig je nu ook loopt.
+  for (const runKm of [5, 9]) for (const eventKm of [10, 21.1, 42.2]) {
+    const q = { ...base, eventKm, runBase: 'some', runKm }; let best = 0;
+    for (const w of season(q)) { const l = generateWeek(w, q, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'runlong')?.spec.min; if (!l) continue; if (best) ok(l - best <= 15, `${eventKm} km, week ${w.idx}: ${best} naar ${l}`); best = Math.max(best, l); }
+  }
+  // De generale repetitie valt niet in een weekend met een vrije feestdag als het anders kan.
+  const a = { ...structuredClone(DEFAULT_SETTINGS), eventDate: '2027-04-17', eventKm: 240, eventHm: 2715, planStart: '2026-12-28', mids: [], holidays: true };
+  const d = season(a).find((w) => w.dress); ok(d && !freeDay(addDays(d.start, 5)) && !freeDay(addDays(d.start, 6)), d?.start);
+  // Blokken worden naar beneden afgerond.
+  for (const fn of ['sweetspot', 'threshold']) for (let min = 60; min <= 120; min++) ok(make({ fn, min, lvl: 1 }).minutes <= min, `${fn} ${min}`);
+  // Een tussendoel zonder naam telt nog niet mee.
+  eq(midGoals({ ...a, mids: [{ draft: true, name: '', date: '2027-02-21', km: 150 }] }).length, 0); eq(midGoals({ ...a, mids: [{ name: '', date: '2027-02-21', km: 150 }] }).length, 1);
+});
+
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

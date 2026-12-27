@@ -180,7 +180,7 @@ export function food(totalMin, daysTo) {
   const goal = h > 5 ? [70, 90] : h > 3 ? [60, 70] : [40, 60];
   const w = daysTo / 7;
   const now = w > 16 ? 40 : w > 10 ? 50 : w > 6 ? 60 : 70;
-  return { goal, now: Math.min(now, goal[1]), total: Math.round((goal[0] * h) / 10) * 10, hours: h };
+  return { goal, now: Math.min(now, goal[1]), total: goal.map((g) => Math.round((g * h) / 10) * 10), hours: h };
 }
 
 // De laatste meting van je gewicht in de wellness-gegevens van intervals.icu.
