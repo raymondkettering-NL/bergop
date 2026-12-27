@@ -14,7 +14,7 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf, EFFORTS } from '../js/analysis.js';
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
@@ -471,6 +471,13 @@ const wG = {
   no: await runWidget({ gate: G, inWidget: true, store: { ...wTok }, reply: wGate(true) }),
   down: await runWidget({ gate: G, inWidget: true, store: { ...wTok }, reply: (u, r) => { if (u.startsWith(G)) throw new Error('weg'); return wGate(false)(u, r); } }),
 };
+// De dag op de widget: rustdag, training, gedaan, en iets buiten je schema.
+const wDay = async (events, acts, family = 'medium') => (await runWidget({ inWidget: true, family, store: { 'bergop.intervals.token': 't' }, reply: (u) => (/oldest=2000-01-01/.test(u) ? wReply(u) : { json: /activities/.test(u) ? acts : /\/events/.test(u) ? events : {} }) })).texts.join('|');
+const wEv = (n, name, type = 'Ride') => ({ category: 'WORKOUT', type, name, moving_time: 3000, start_date_local: `${addDays(localToday(), n)}T09:00:00`, description: '- 10m 50%\n- 30m 70%\n#kbm' });
+const wMix = wEv(2, "Mixrit 50' (binnen)"); const wZ2 = wEv(0, "Z2 duur 50'"); const wMtb = { ...mtb, average_heartrate: 122, lthr: 160 };
+const wLook = { rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
+  short: await wDay([wZ2], [{ ...wMtb, moving_time: 600 }]), ebike: await wDay([wZ2], [{ ...wMtb, type: 'EBikeRide' }]), both: await wDay([wZ2], [wMtb, { ...wMtb, id: 'm2', type: 'Run', name: 'Lunchloop', moving_time: 1900 }]),
+  gym: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining')], [wMtb]), lock: await wDay([wMix], [wMtb], 'accessoryRectangular'), large: await wDay([wMix], [wMtb], 'large'), empty: await wDay([], [{ type: 'Ride' }]) };
 wG.later = await runWidget({ gate: G, inWidget: true, store: { ...wG.no.store }, reply: wGate(true) });
 async function gateApp(answer) {
   const seen = [];
@@ -1934,6 +1941,18 @@ t('tocht kiezen: daarna gaan de lijsten dicht, en Wijzig opent ze weer', () => {
   eq(appPick.join(), '1,1,0,1,1');
 });
 
+t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je volgende training', () => {
+  ok(/Rustdag.*\|[A-Z][a-z] \d+ [a-z]+\|Mixrit\|50 min/.test(wLook.rest), wLook.rest);
+  ok(/Rondje bos\|1u32\|Z2 duur, 28,3 km, 240 hm\|gedaan\|[A-Z][a-z] \d+ [a-z]+\|Mixrit/.test(wLook.extra) && !/Rustdag/.test(wLook.extra), wLook.extra);
+  ok(/Rondje bos/.test(wLook.extraSmall) && !/Mixrit/.test(wLook.extraSmall), wLook.extraSmall);
+  ok(/Z2 duur\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Z2 duur\|50 min\|Buiten\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
+  ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Z2 duur\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Z2 duur\|gedaan/.test(wLook.both), wLook.both);
+  ok(/Rondje bos.*gedaan\|Gym: krachtrondje\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Mixrit/.test(wLook.large), wLook.large);
+  for (const [k, v] of Object.entries(wLook)) ok(!/undefined|NaN|null|vorm|rust-hs/.test(v), `${k}: ${v}`);
+});
+t('widget: de soort rit rekent precies zoals de app', () => {
+  ok(widgetText.includes(effortOf.toString()), 'effortOf'); eq(JSON.stringify(new Function(`${widgetText.match(/const EFFORTS = .*;/)[0]} return EFFORTS;`)()), JSON.stringify(EFFORTS));
+});
 t('widget: tikken opent de browser, of met een Parameter een opdracht', () => {
   eq(wTap.join(' '), 'https://bergop.cc/ shortcuts://run-shortcut?name=Mijn%20Bergop shortcuts://run-shortcut?name=Bergop scriptable:///run/Bergop https://bergop.cc/');
 });

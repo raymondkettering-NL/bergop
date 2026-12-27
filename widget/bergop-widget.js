@@ -1,6 +1,6 @@
 // Bergop-widget voor Scriptable (iPhone).
-// Laat je training van vandaag zien, met het profiel in zonekleuren, je vorm en het aftellen tot je tocht.
-// Op een rustdag zie je de eerstvolgende training. Heeft de coach iets aangepast, dan zie je dat aan de kleur.
+// Dezelfde opbouw als Vandaag in de app: het aftellen, in het groen wat je gedaan hebt, en een vak met je training.
+// Op een rustdag staat in dat vak de eerstvolgende training, met de dag op een zwart bordje. Heeft de coach iets aangepast, dan zie je dat aan de kleur.
 // Leest je intervals.icu-kalender. Je logt één keer in met intervals.icu (OAuth met PKCE, net als de app);
 // de toegang blijft in de sleutelhanger van Scriptable. Een API-sleutel is niet nodig.
 // Je tocht en de datum komen uit je Bergop-plan.
@@ -34,15 +34,17 @@ const OLD_KEY = 'bergop.intervals.key'; // API-sleutel van oudere versies
 const duo = (light, dark) => Color.dynamic(new Color(light), new Color(dark));
 const C = {
   paper: duo('#fbfbfa', '#1e1e1e'),
-  text: duo('#1c1c1c', '#ededeb'), soft: duo('#5c5c5c', '#a8a8a5'), dim: duo('#6b6b6b', '#9c9c9c'),
-  accent: duo('#1f5e4e', '#7fbf6b'), ok: duo('#23784a', '#62bb6c'), bad: duo('#b23325', '#ec6a58'),
-  grid: new Color('#808080', 0.4), // in het plaatje zelf, dus één kleur voor licht en donker
+  text: duo('#1c1c1c', '#ededeb'), soft: duo('#5c5c5c', '#a8a8a5'),
+  accent: duo('#1f2a2c', '#f3c31b'),
+  // De vakken zijn net als in de app een gedrukte kaart: ook in het donker licht papier met donkere inkt.
+  lens: new Color('#dfe6e2'), done: new Color('#cfe5d6'), ink: new Color('#1f2a2c'), inkSoft: new Color('#46524f'),
+  sign: new Color('#1c1c1c'), white: new Color('#ffffff'), chip: new Color('#1f6b41'),
 };
 // Wat de coach deed, met een eigen kleur. De app zet dit als "#kbm-st:..." in je kalender.
 const STATUS = {
-  aangepast: { label: 'Aangepast door de coach', short: 'aangepast', color: duo('#9a5a00', '#f5a54c') },
-  lichter: { label: 'Iets lichter gemaakt', short: 'lichter', color: duo('#2a6aa8', '#7fc4ff') },
-  zwaarder: { label: 'Iets zwaarder gemaakt', short: 'zwaarder', color: duo('#b0431a', '#ff8a5c') },
+  aangepast: { label: 'Aangepast door de coach', short: 'aangepast', color: new Color('#824b00') },
+  lichter: { label: 'Iets lichter gemaakt', short: 'lichter', color: new Color('#1f5a94') },
+  zwaarder: { label: 'Iets zwaarder gemaakt', short: 'zwaarder', color: new Color('#98380f') },
 };
 // Dezelfde zones en kleuren als in de app.
 const ZONES = [[55, '#9aa5a8'], [75, '#3d7fc1'], [87, '#3e9a62'], [94, '#e0b321'], [105, '#e07b24'], [120, '#d2412f'], [Infinity, '#7b4bb4']];
@@ -64,7 +66,60 @@ const whenNice = (iso) => {
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, '0')}`);
-const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Zonder "(binnen)" en zonder de duur in de naam, want die staat er al naast (showName in js/app.js).
+const showName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
+
+// ---- wat je gedaan hebt ---------------------------------------------------------
+// Dezelfde regels als de app (js/engine.js en js/analysis.js). Een test bewaakt dat effortOf en EFFORTS gelijk blijven.
+const isRideAct = (a) => /ride|cyclocross/i.test(a.type || '');
+const isRunAct = (a) => /run/i.test(a.type || '');
+const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
+const isEbike = (a) => /^e(mountain)?bike/i.test(a.type || '');
+const isShortRide = (a, min = 0) => isRideAct(a) && a.moving_time > 0 && a.moving_time < Math.min(1200, min > 0 ? min * 45 : 1200);
+const isTrainRide = (a, min) => isRideAct(a) && !isEbike(a) && !isShortRide(a, min);
+const EFFORTS = { herstel: ['Herstel', 1], duur: ['Z2 duur', 2], tempo: ['Tempo', 3], hard: ['Hard', 5] };
+function effortOf(a) {
+  const hr = a.average_heartrate; const l = a.lthr || (a.athlete_max_hr ? a.athlete_max_hr * 0.9 : null);
+  if (!hr || !l) return null;
+  const run = /run/i.test(a.type || ''); const calm = run ? 0.86 : 0.835; const firm = 0.945; const avg = hr / l;
+  // Hoelang je boven een grens zat. Je zones in intervals.icu liggen soms net anders: een zone die de grens kruist, telt naar rato mee.
+  const tops = a.icu_hr_zones || []; const secs = a.icu_hr_zone_times || []; const all = secs.reduce((x, y) => x + (y || 0), 0);
+  if (tops.length && secs.length && all >= 300) {
+    const above = (lim) => secs.reduce((sum, sec, i) => {
+      const lo = i ? tops[i - 1] : 0; const hi = tops[i] || Infinity; const c = lim * l;
+      if (!sec || lo == null || hi <= c) return sum;
+      return sum + (lo >= c || hi === Infinity ? sec : i ? (sec * (hi - c)) / (hi - lo) : 0);
+    }, 0) / all;
+    if (above(firm) >= 0.15) return 'hard';
+    if (above(calm) >= 0.4) return 'tempo';
+  } else {
+    if (avg > firm) return 'hard';
+    if (avg > calm) return 'tempo';
+  }
+  return avg <= (run ? 0.72 : 0.685) ? 'herstel' : 'duur';
+}
+// main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
+function didToday(acts, main) {
+  const all = (acts || []).filter((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
+  let own = null; let done = false;
+  if (main && !main.ride) done = (acts || []).some(isGymAct);
+  else if (main) {
+    const mustRun = main.run && !/^Hardlopen/.test(main.name); // een lange of pittige loop moet je lopen
+    const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.name); // een loop telt ook voor een rustige rit
+    const fits = (a) => (!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a));
+    own = all.find((a) => fits(a) && (main.run ? isRunAct(a) : isTrainRide(a))) || all.find(fits) || null;
+    done = !!own || (acts || []).some(fits);
+  }
+  const x = all.find((a) => a !== own);
+  if (!x) return { done, extra: null };
+  const eff = EFFORTS[effortOf(x)]; const hm = Math.round(x.total_elevation_gain || 0);
+  return { done, extra: {
+    name: x.name || (isRunAct(x) ? 'Loop' : /mountain/i.test(x.type) ? 'MTB-rit' : 'Rit'), min: Math.round((x.moving_time || 0) / 60),
+    color: eff ? new Color(ZONES[eff[1] - 1][1]) : null,
+    facts: [eff ? eff[0] : null, x.distance ? `${(x.distance / 1000).toFixed(1).replace('.', ',')} km` : null, !isRunAct(x) && hm ? `${hm} hm` : null].filter(Boolean),
+  } };
+}
 
 // ---- inloggen -----------------------------------------------------------------
 // SHA-256, want Scriptable heeft geen crypto. Alleen voor gewone tekens (de code hieronder is hex).
@@ -245,10 +300,8 @@ function profileImage(steps, w, h) {
   ctx.size = new Size(w, h);
   ctx.opaque = false;
   ctx.respectScreenScale = true;
-  const top = 130; // %FTP bovenaan
+  const top = Math.min(130, Math.max(80, ...steps.map((s) => (s.from != null ? Math.max(s.from, s.to) : s.p)))); // het hoogste blok vult de hoogte
   const y = (p) => h - (Math.min(p, top) / top) * h;
-  ctx.setFillColor(C.grid);
-  ctx.fillRect(new Rect(0, y(100), w, 1)); // FTP-lijn
   let x = 0;
   for (const s of steps) {
     const sw = (s.m / total) * w;
@@ -275,7 +328,7 @@ function session(e) {
   const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
   return {
     date: (e.start_date_local || '').slice(0, 10),
-    name: (e.name || 'Training').replace(/\s*\(binnen\)\s*/i, '').trim(),
+    name: showName(e.name || 'Training').trim(),
     indoor: /\(binnen\)/i.test(e.name || ''),
     min: Math.round((e.moving_time || 0) / 60),
     desc,
@@ -300,22 +353,12 @@ async function load() {
   try {
     const events = await get(`events?oldest=${from}&newest=${ymd(addDays(now, 21))}`, key);
     const acts = await get(`activities?oldest=${from}&newest=${from}`, key);
-    let well = null;
-    try { well = await get(`wellness/${from}`, key); } catch (e) { /* geen wellness: dan zonder vorm */ }
     const work = (events || []).filter((e) => e.category === 'WORKOUT').map(session)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : Number(b.ride) - Number(a.ride)));
     const todays = work.filter((s) => s.date === from);
     const ride = todays.find((s) => s.ride) || todays[0] || null;
     const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
-    // Zoals in de app: een loop telt voor een geplande loop of een rustige rit.
-    const runOk = !!ride && (ride.run || /^(Z2 duur|Herstelrit)/.test(ride.name));
-    const rideOk = !ride || !ride.run || /^Hardlopen/.test(ride.name); // een lange of pittige loop moet je lopen
-    const done = (acts || []).some((a) => (rideOk && /Ride/.test(a.type || '')) || (runOk && /Run/.test(a.type || '')));
-    const form = well && well.ctl != null && well.atl != null ? Math.round(well.ctl - well.atl) : null;
-    return {
-      ride, others: todays.filter((s) => s !== ride), next, done,
-      form, rhr: (well && well.restingHR) || null, hrv: well && well.hrv ? Math.round(well.hrv) : null,
-    };
+    return { ride, others: todays.filter((s) => s !== ride), next, ...didToday(acts, ride) };
   } catch (e) {
     if (!e.login) return { error: 'intervals.icu is niet bereikbaar.' };
     CONFIG.eventDate = ''; if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // uitgelogd: niet meer aftellen
@@ -341,33 +384,68 @@ function profile(w, s, pw, ph) {
   const im = w.addImage(img); im.imageSize = new Size(pw, ph); im.resizable = true;
 }
 
-// Dunne lijn bovenaan in de kleur van wat de coach deed.
-function statusBar(w, st, width) {
-  const bar = w.addStack();
-  bar.size = new Size(width, 3);
-  bar.backgroundColor = st.color;
-  bar.cornerRadius = 1.5;
+// Een vak over de volle breedte. De rij met een lege ruimte erin duwt het vak tot aan beide randen.
+function panel(w, color, top, bottom) {
+  const s = w.addStack(); s.layoutVertically();
+  if (color) s.backgroundColor = color;
+  s.setPadding(top, 16, bottom, 16);
+  return s;
 }
-
-// Vorm (fitheid min vermoeidheid): erg negatief is rood, fris is groen.
-const formColor = (f) => (f < -25 ? C.bad : f > 5 ? C.ok : C.text);
-
-function stat(row, value, label, color) {
-  const s = row.addStack(); s.layoutVertically();
-  text(s, value, 16, color || C.text, 'title');
-  text(s, label, 10, C.dim, 'semibold');
-}
-
-// Vorm, rusthartslag en HRV als kleine getallen, rechts in de rij die je meegeeft.
-function body(row, d) {
-  const items = [];
-  if (d.form != null) items.push([signed(d.form), 'vorm', formColor(d.form)]);
-  if (d.rhr) items.push([`${d.rhr}`, 'rust-hs']);
-  if (d.hrv) items.push([`${d.hrv}`, 'hrv']);
-  if (!items.length) return;
+const mins = (m) => (m ? fmtMin(m) : '');
+function titleRow(s, name, min, size, lines = 1) {
+  const row = s.addStack(); row.centerAlignContent();
+  text(row, name, size, C.ink, 'title', lines);
   row.addSpacer();
-  items.forEach(([v, l, c], i) => { if (i) row.addSpacer(14); stat(row, v, l, c); });
+  if (min) { row.addSpacer(8); text(row, min, size, C.ink, 'title'); }
 }
+// Een klein bordje: groen voor gedaan, zwart voor de dag, net als je doelen in de berg.
+function plate(row, label, color, size, radius) {
+  const s = row.addStack(); s.backgroundColor = color; s.cornerRadius = radius; s.setPadding(1, 6, 1, 6);
+  text(s, label, size, C.white, 'semibold');
+}
+const doneChip = (row) => { row.addSpacer(6); plate(row, 'gedaan', C.chip, 11, 5); };
+
+// Buiten je schema gereden of gelopen, met de soort op je hartslag.
+function didPanel(w, x, small) {
+  const s = panel(w, C.done, small ? 9 : 6, small ? 12 : 7);
+  if (small) {
+    text(s, x.name, 19, C.ink, 'title', 2);
+    text(s, mins(x.min), 19, C.ink, 'title');
+    s.addSpacer();
+  } else titleRow(s, x.name, mins(x.min), 20);
+  const row = s.addStack(); row.centerAlignContent();
+  if (x.color) { const b = row.addStack(); b.size = new Size(9, 9); b.backgroundColor = x.color; b.cornerRadius = 1; row.addSpacer(5); }
+  const facts = small ? x.facts.slice(0, 1) : x.facts;
+  if (facts.length) text(row, facts.join(', '), 12, C.inkSoft, 'semibold');
+  if (facts.length) doneChip(row); else plate(row, 'gedaan', C.chip, 11, 5);
+  row.addSpacer();
+}
+
+// Je training in één regel met het profiel eronder. when: hij is niet vandaag, dan staat de dag op een zwart bordje.
+function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false }) {
+  const s = panel(w, done ? C.done : C.lens, 7, 12);
+  if (small) {
+    if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); s.addSpacer(3); }
+    titleRow(s, n.name, '', 15, 2);
+    text(s, mins(n.min), 12, C.inkSoft, 'semibold');
+    s.addSpacer();
+    return;
+  }
+  const row = s.addStack(); row.centerAlignContent();
+  if (when) { plate(row, cap(when), C.sign, 12, 3); row.addSpacer(7); }
+  text(row, n.name, 17, C.ink, 'title');
+  if (done) doneChip(row);
+  row.addSpacer();
+  text(row, mins(n.min), 17, C.ink, 'title');
+  if (!large) { s.addSpacer(); s.addSpacer(4); profile(s, n, width, ph); return; }
+  s.addSpacer(12); profile(s, n, width, ph); s.addSpacer(12);
+  const note = noteOf(n);
+  if (note) text(s, note, 13, C.inkSoft, 'regular', 4);
+  s.addSpacer();
+}
+// Eerste regel uitleg uit de omschrijving (geen stappen, geen coachregel, geen markering).
+const noteOf = (r) => r.desc.split('\n').map((x) => x.trim())
+  .find((x) => x && !x.startsWith('-') && !/^\d+x$/.test(x) && !x.includes('#kbm') && !x.startsWith('Coach:') && x.length > 25);
 
 // Breedte van de inhoud (widget min de rand van 16 aan elke kant), zodat het profiel precies
 // even breed is als de tekst erboven. Maten van Apple per schermformaat; onbekend: geschat.
@@ -387,71 +465,76 @@ function contentWidth(fam) {
 function home(d, fam) {
   const small = fam === 'small'; const large = fam === 'large';
   const width = contentWidth(fam);
+  const spare = contentWidth('small') + 32 - 158; // de hoogte van klein en middel verschilt per iPhone
   const w = new ListWidget();
   w.backgroundColor = C.paper;
-  w.setPadding(14, 16, 14, 16);
+  w.setPadding(0, 0, 0, 0); // de vakken lopen door tot de rand
   w.url = CONFIG.appUrl;
   w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
 
-  // Kop: naam van de app en het aftellen.
-  const head = w.addStack(); head.centerAlignContent();
-  text(head, CONFIG.appName, 14, C.text, 'title');
+  // Kop: het woordmerk en het aftellen, met het getal groot zoals in de app.
+  const head = w.addStack(); head.setPadding(11, 16, 5, 16); head.centerAlignContent();
+  text(head, CONFIG.appName.slice(0, 1), 17, C.accent, 'title');
+  text(head, CONFIG.appName.slice(1), 17, C.text, 'title');
   head.addSpacer();
   const left = daysTo(CONFIG.eventDate);
-  if (left >= 0) text(head, small ? `${left} d` : `${left} dagen tot ${CONFIG.countdownTo}`, 12, C.soft, 'semibold');
-  w.addSpacer(small ? 6 : 8);
+  if (left === 0) text(head, small ? 'Vandaag' : `Vandaag ${CONFIG.countdownTo}`, 13, C.accent, 'semibold');
+  else if (left > 0) {
+    text(head, `${left}`, 18, C.text, 'title'); head.addSpacer(4);
+    const unit = left === 1 ? 'dag' : 'dagen';
+    text(head, small ? unit : `${unit} tot ${CONFIG.countdownTo}`, 12, C.accent, 'semibold');
+  }
 
   if (d.error) {
-    text(w, d.error, 13, C.soft, 'regular', 3);
-    w.addSpacer();
+    const s = panel(w, null, 4, 14);
+    text(s, d.error, 13, C.soft, 'regular', 3);
+    s.addSpacer();
     return w;
   }
 
   const r = d.ride;
-  if (!r) {
-    // Rustdag: rust voorop, daarna wat er aankomt.
-    text(w, 'Rustdag', small ? 23 : 24, C.text, 'title');
-    if (!small || !d.next) text(w, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft, 'regular', 2);
-    // Wat er aankomt onderin: links datum en training, rechts je vorm, daaronder het profiel
-    // over de volle breedte, gelijk met de onderrand.
-    w.addSpacer(4); w.addSpacer();
-    const row = w.addStack(); row.bottomAlignContent();
-    if (d.next) {
-      const n = d.next;
-      const col = row.addStack(); col.layoutVertically();
-      text(col, whenNice(n.date), 11, C.accent, 'semibold');
-      text(col, `${n.name}, ${fmtMin(n.min)}`, small ? 12 : 13, C.text, 'semibold', 2);
+  if (d.extra) didPanel(w, d.extra, small);
+  if (d.extra && small) return w; // klein heeft plek voor één ding: wat je vandaag deed
+
+  // Geen training vandaag, of je deed er al iets naast: eerst je dag, dan het vak met je training.
+  if (d.extra || !r) {
+    if (!d.extra) {
+      const s = panel(w, null, 2, 8);
+      text(s, 'Rustdag', small ? 20 : 22, C.text, 'title');
+      if (!small) text(s, 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
+      else if (!d.next) text(s, 'Vroeg naar bed.', 13, C.soft);
     }
-    if (!small) body(row, d);
-    if (d.next && !small) { w.addSpacer(6); profile(w, d.next, width, large ? 60 : 20); }
+    const n = r || d.next;
+    if (n) nextPanel(w, n, { when: r ? null : whenNice(n.date), done: !!r && d.done, width, ph: large ? 96 : 24 + spare, small, large });
+    else w.addSpacer();
     return w;
   }
 
-  if (r.status) { statusBar(w, r.status, width); w.addSpacer(6); }
-  text(w, r.name, small ? 20 : 24, C.text, 'title', 2);
-  const meta = w.addStack(); meta.bottomAlignContent();
-  text(meta, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}`, 13, C.soft, 'semibold');
-  if (d.done) { meta.addSpacer(8); text(meta, 'gedaan', 13, C.ok, 'bold'); }
-  else if (r.status && !small) { meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
-  if (!small) body(meta, d); // vorm rechts op dezelfde regel
-
-  // Het profiel over de volle breedte; op middel en klein gelijk met de onderrand.
-  if (large) w.addSpacer(14); else { w.addSpacer(6); w.addSpacer(); }
-  profile(w, r, width, large ? 90 : small ? 34 : 40);
+  // Je training van vandaag: naam en duur, waar, en het profiel. Groen als hij gedaan is.
+  const s = panel(w, d.done ? C.done : C.lens, small ? 7 : 8, small ? 12 : 14);
+  if (small) {
+    titleRow(s, r.name, '', 17, 2);
+  } else titleRow(s, r.name, mins(r.min), 24);
+  const meta = s.addStack(); meta.centerAlignContent();
+  const about = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
+  if (about) text(meta, about, 13, C.inkSoft, 'semibold');
+  if (d.done) { if (about) doneChip(meta); else plate(meta, 'gedaan', C.chip, 11, 5); }
+  else if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
+  meta.addSpacer();
+  if (large) s.addSpacer(12); else { s.addSpacer(4); s.addSpacer(); }
+  profile(s, r, width, large ? 96 : (small ? 22 : 48) + spare);
 
   if (large) {
-    w.addSpacer(12);
+    s.addSpacer(12);
     if (r.status) {
-      text(w, r.status.label, 12, r.status.color, 'bold');
-      if (r.why) text(w, r.why, 13, C.soft, 'regular', 3);
-      w.addSpacer(8);
+      text(s, r.status.label, 13, r.status.color, 'bold');
+      if (r.why) text(s, r.why, 13, C.inkSoft, 'regular', 3);
+      s.addSpacer(8);
     }
-    // Eerste regel uitleg uit de omschrijving (geen stappen, geen coachregel, geen markering).
-    const note = r.desc.split('\n').map((x) => x.trim())
-      .find((x) => x && !x.startsWith('-') && !/^\d+x$/.test(x) && !x.includes('#kbm') && !x.startsWith('Coach:') && x.length > 25);
-    if (note) text(w, note, 13, C.soft, 'regular', 4);
-    if (d.others.length) { w.addSpacer(6); text(w, `En: ${d.others.map((o) => o.name).join(', ')}`, 12, C.soft, 'regular', 2); }
-    w.addSpacer();
+    const note = noteOf(r);
+    if (note) text(s, note, 13, C.inkSoft, 'regular', 4);
+    if (d.others.length) { s.addSpacer(6); text(s, `Ook vandaag: ${d.others.map((o) => o.name).join(', ')}`, 13, C.inkSoft, 'regular', 2); }
+    s.addSpacer();
   }
   return w;
 }
@@ -463,10 +546,13 @@ function lock(d, fam) {
   w.url = CONFIG.appUrl;
   w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
   const white = Color.white();
+  // Wat je buiten je schema deed gaat voor, tenzij je training van vandaag nog komt.
+  const x = d.extra && (!d.ride || d.done) ? d.extra : null;
   const r = d.ride;
 
   if (fam === 'accessoryInline') {
     if (d.error) text(w, d.login ? `${CONFIG.appName}: log in` : `${CONFIG.appName}: geen verbinding`, 12, white);
+    else if (x && !r) text(w, `${x.name}, ${fmtMin(x.min)}, gedaan`, 12, white);
     else if (r) text(w, `${r.name}, ${fmtMin(r.min)}${d.done ? ', gedaan' : ''}`, 12, white);
     else text(w, d.next ? `Rust. ${whenNice(d.next.date)}: ${d.next.name}` : 'Rustdag', 12, white);
     return w;
@@ -484,10 +570,15 @@ function lock(d, fam) {
 
   // accessoryRectangular
   if (d.error) { text(w, CONFIG.appName, 13, white, 'bold'); text(w, d.error, 12, white, 'regular', 2); return w; }
-  if (r) {
+  if (x && !r) {
+    text(w, x.name, 14, white, 'bold');
+    text(w, `${fmtMin(x.min)}, gedaan`, 12, white, 'semibold');
+    if (d.next) text(w, `${whenNice(d.next.date)}: ${d.next.name}`, 12, white);
+  } else if (r) {
     text(w, r.name, 14, white, 'bold');
     text(w, `${fmtMin(r.min)}${r.indoor ? ', binnen' : ''}${d.done ? ', gedaan' : ''}`, 12, white, 'semibold');
-    const extra = r.status ? r.status.label : d.form != null ? `Vorm ${signed(d.form)}${d.rhr ? `, rust-hs ${d.rhr}` : ''}` : '';
+    const left = daysTo(CONFIG.eventDate);
+    const extra = r.status ? r.status.label : left > 0 ? `${left} ${left === 1 ? 'dag' : 'dagen'} tot ${CONFIG.countdownTo}` : '';
     if (extra) text(w, extra, 12, white);
   } else {
     text(w, 'Rustdag', 14, white, 'bold');
