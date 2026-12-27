@@ -4,10 +4,10 @@ import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
-import { addDays, weekStart, localToday } from '../js/dates.js';
+import { addDays, weekStart, localToday, easter, freeDay } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { noAddress, drawMountain } from '../js/mountain.js';
-import { easter, feestOn } from '../js/feest.js';
+import { feestOn } from '../js/feest.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus, scoreWord, sleptWell } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
@@ -89,7 +89,7 @@ const openOther = (doc) => byText(doc, /^Vandaag anders$/, '.hero-acts')?.click(
 async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
-  const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, ...settings };
+  const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, holidays: false, ...settings };
   localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
@@ -199,6 +199,22 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   r.hurt = !!box(); return r;
 } });
 // Een rustige rit langer, weer terug, naar HIIT en weer rustig, vanuit de week.
+// Feestdagen vrij: de vraag, de dag zelf in Week, en een extra rit met Pasen die je met één tik toevoegt.
+const nextEaster = [0, 1].map((i) => easter(Number(localToday().slice(0, 4)) + i)).find((d) => d > addDays(localToday(), 14));
+const holi = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(nextEaster), 111), eventKm: 216, eventHm: 4400, mids: [], holidays: true, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 75, 150], kids: [60, 60, 60, 60, 60, 75, 150] } }, notes: [], act: async ({ doc, w }) => {
+  const r = {}; doc().querySelector('#nav [data-tab=week]').click();
+  const row = () => [...doc().querySelectorAll('.day')].find((x) => /vrij, eerste paasdag/.test(x.textContent));
+  for (let i = 0; i < 60 && !row(); i++) doc().querySelector('[aria-label="Week vooruit"]').click();
+  r.row = row()?.textContent; if (!row()) return r;
+  row().querySelector('.day-h').click(); r.panel = row().textContent;
+  byText(doc, /^Extra rit toevoegen$/, '.day-p').click(); await new Promise((f) => setTimeout(f, 50));
+  r.spec = w.kbm.state.overrides[nextEaster]?.ride; r.after = !!row(); r.undo = !!byText(doc, /^Terug naar het plan$/, '.day-p');
+  // De vraag: alleen als er de komende twee weken een training op een feestdag staat.
+  const s = w.kbm.state.settings; s.holidays = null; w.kbm.state.overrides = {}; doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=vandaag]').click();
+  r.due = [...Array(15).keys()].some((i) => freeDay(addDays(localToday(), i))); r.ask = !!byText(doc, /^Ja, houd ze vrij$/);
+  if (r.ask) { byText(doc, /^Ja, houd ze vrij$/).click(); r.on = s.holidays; r.gone = !byText(doc, /^Ja, houd ze vrij$/); }
+  return r;
+} });
 // Voor je startdag klapt de berg al open naar je eerste rit, ook als je rug opspeelt.
 const leadHero = await inApp({ settings: { planStart: addDays(weekStart(localToday()), 7), eventDate: addDays(weekStart(localToday()), 252), eventKm: 216, eventHm: 4400, mids: [], injury: { on: true, kind: 'rug' } }, extra: { checkins: { [localToday()]: { rug: 8 } } }, notes: [], act: async ({ doc }) => {
   const r = { lens: doc().querySelector('.lens')?.textContent || '', shape: !!doc().querySelector('.mtn-lens'), advice: !!doc().querySelector('.advice') };
@@ -515,7 +531,8 @@ const rv = { ok: await rouvyRun('rouvy', () => new Response(rouvyJson)), other: 
 const landingText = await (await fetch('../js/landing.js', { cache: 'no-store' })).text();
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
-const appLine = (await (await fetch('../js/app.js', { cache: 'no-store' })).text()).match(/WIDGET_LINE = "(.*)";/)[1];
+const appText = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
+const appLine = appText.match(/WIDGET_LINE = "(.*)";/)[1];
 async function runLine(content) {
   const file = '/x/iCloud~dk~simonbs~Scriptable/Documents/Bergop.js'; const disk = { [file]: content }; let ran = 0;
   const fm = { readString: (p) => disk[p], writeString: (p, t2) => { disk[p] = t2; } };
@@ -660,6 +677,36 @@ t('Feestdagen: op de goede dagen, en de berg blijft verder hetzelfde', () => {
   const plain = parts(null); eq(plain[0], 0); for (const k of ['kerst', 'pasen', 'nieuw']) eq(parts(k)[1], plain[1], k); ok(parts('kerst')[0] === 1 && parts('pasen')[0] >= 4 && parts('nieuw')[0] === 0);
 });
 
+t('Feestdagen: welke dagen vrij zijn', () => {
+  const names = (list) => list.map((d) => freeDay(d)?.name || '-').join(', ');
+  eq(names(['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']), '-, eerste kerstdag, tweede kerstdag, oudjaarsdag, nieuwjaarsdag, de dag na nieuwjaar, -');
+  eq(names(['2027-03-26', '2027-03-27', '2027-03-28', '2027-03-29', '2027-04-27', '2027-05-05', '2027-05-06', '2027-05-07', '2027-05-15', '2027-05-16', '2027-05-17']), 'Goede Vrijdag, -, eerste paasdag, tweede paasdag, Koningsdag, -, Hemelvaartsdag, de dag na Hemelvaart, -, eerste pinksterdag, tweede pinksterdag');
+  eq(names(['2025-04-26', '2025-04-27']), 'Koningsdag, -', 'op zondag een dag eerder');
+  eq(['2027-03-28', '2027-03-29', '2027-05-16', '2027-05-17', '2027-05-06', '2026-12-31'].map((d) => freeDay(d).extra).join(), 'true,true,true,true,false,false');
+});
+t('Feestdagen vrij: niets op die dagen, en de belangrijkste training schuift op', () => {
+  const mk = (extra = {}) => ({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], holidays: true, avail: { free: [0, 60, 0, 60, 0, 75, 120], kids: [0, 60, 0, 60, 0, 75, 90] }, ...extra });
+  const wk = (s, date) => generateWeek(season(s).find((w) => w.start === weekStart(date)), s, 1);
+  const show = (p) => p.days.map((d) => d.sessions.map((x) => x.spec.fn).join('+') || '-').join(' ');
+  // Oud en nieuw in de aanloop: eerst de mixrit, dan de oefenrit op zondag in plaats van de lange rit.
+  const first = wk(mk(), '2026-12-31'); eq(show(first), 'gym mix gym - - - ramptry'); ok(first.days[1].sessions[0].spec.both && first.days[6].sessions[0].spec.min <= 60);
+  ok(/ramptest/.test(show(wk(mk(), '2027-01-09'))), 'de test blijft staan'); eq(leadExtra(mk())?.days.some((d) => freeDay(d.date)) || false, false, 'geen vraag om te rijden op een feestdag');
+  // Pasen: de lange rit wordt een extra rit naar keuze, op zaterdag hooguit de tijd van die dag.
+  const pasen = wk(mk(), '2027-03-28'); eq(pasen.days[6].sessions.length, 0); eq(pasen.days[6].extra.fn, 'long'); eq(pasen.days[6].extra.min, wk(mk({ holidays: false }), '2027-03-28').days[6].sessions[0].spec.min);
+  ok(pasen.days[5].sessions.every((x) => x.spec.min == null || x.spec.min <= 75), JSON.stringify(pasen.days[5].sessions)); const maandag = wk(mk(), '2027-03-29').days[0]; eq(maandag.sessions.length, 0, 'ook geen kracht'); ok(maandag.extra.min <= 60 && maandag.extra.fn === 'z2');
+  // Overslaan van een extra rit maakt andere ritten niet langer.
+  const days = applyOverrides(pasen, { '2027-03-28': { ride: pasen.days[6].extra } }).days; eq(days[6].sessions.length, 1); eq(Object.keys(planSkip(days, '2027-03-28', '2027-03-22').changes).join(), '2027-03-28');
+  // Voor elke instelling: een feestdag blijft leeg, een tocht niet, en zonder vrije dagen verandert er niets.
+  for (const x of [{}, { runOn: true }, { gymMode: 'mix', matDays: [4] }, { eventSport: 'Run', eventKm: 42.2, eventHm: 0 }, { eventSport: 'Run', eventKm: 10, eventHm: 0, bikeMode: 'none' }, { kidsMode: 'always' }, { mids: [{ name: 'Paastocht', date: '2027-03-29', km: 120 }, { name: 'Loop', date: '2027-05-06', km: 10, sport: 'Run' }] }, { extraDays: { '2027-01-02': 45 } }, { avail: { free: [60, 60, 60, 60, 60, 60, 60], kids: [60, 60, 60, 60, 60, 60, 60] } }, { avail: { free: [0, 0, 0, 0, 0, 0, 150], kids: [0, 0, 0, 0, 0, 0, 90] } }]) {
+    const s = mk(x); const off = { ...s, holidays: null }; const never = { ...s, holidays: false }; const name = JSON.stringify(x);
+    for (const w of season(s)) {
+      const p = generateWeek(w, s, 1); eq(JSON.stringify(generateWeek(w, off, 1)), JSON.stringify(generateWeek(w, never, 1)));
+      for (const d of p.days) { if (freeDay(d.date)) ok(d.sessions.every((y) => y.spec.fn === 'event'), `${name} ${d.date}`); if (freeDay(d.date) && d.extra) ok(d.extra.min >= 20 && d.extra.fn, `${name} ${d.date}`); }
+      if (!p.days.some((d) => d.free)) eq(JSON.stringify(p), JSON.stringify(generateWeek(w, off, 1)), `${name} ${w.start}`);
+    }
+    for (const g of s.mids) ok(wk(s, g.date).days.some((d) => d.date === g.date && d.sessions.some((y) => y.spec.fn === 'event')), `${name}: ${g.name} blijft staan`);
+  }
+});
 t('Aanloop past bij je dagen, en vraagt hooguit twee dagen extra', () => {
   const mk = (av, extra = {}) => ({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], avail: { free: av, kids: av }, ...extra });
   const fns = (s, i) => generateWeek(season(s)[i], s, 1).days.map((d) => d.sessions.find((x) => x.slot === 'ride')?.spec.fn || '-').join(' ');
@@ -1193,6 +1240,13 @@ t('berg: het vak van deze week klapt open', () => {
 });
 t('Vandaag voor de start: de berg toont je eerste rit', () => {
   ok(leadHero.shape && /Je eerste (rit|loop), /.test(leadHero.lens), leadHero.lens); ok(!leadHero.advice, 'geen advies zonder keuze'); ok(/Week 1/.test(leadHero.week), leadHero.week);
+});
+t('Feestdagen: overal waar "vrij" staat, staat ook welke dag', () => {
+  eq((appText.match(/[Vv]rij, `/g) || []).length, 0);
+});
+t('Feestdagen in de app: vrij in je week, een extra rit met één tik, en één keer de vraag', () => {
+  ok(/vrij, eerste paasdag/.test(holi.row), JSON.stringify(holi)); ok(/Er hoeft niets/.test(holi.panel) && /Extra rit toevoegen/.test(holi.panel), holi.panel);
+  ok(holi.spec?.min >= 45, JSON.stringify(holi.spec)); ok(!holi.after && holi.undo, 'staat in je week en kan weer terug'); eq(holi.ask, holi.due, 'de vraag'); if (holi.ask) ok(holi.on === true && holi.gone);
 });
 t('ROUVY: van knop tot kalender', () => {
   const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');
@@ -1843,7 +1897,7 @@ t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.today.includes('Je training staat in JOIN'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
   ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Niveau/.test(otherRes.week), otherRes.week);
   ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
-  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,injury,body,link,name,feest,wipe');
+  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,feest,injury,body,link,name,wipe');
 });
 t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Tussendoelen|Blessure|FTP en gewicht|Je dashboard staat klaar');

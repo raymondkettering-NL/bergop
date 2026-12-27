@@ -2,7 +2,7 @@
 // en wat je echt gereden hebt. Alles hier is puur rekenwerk zonder netwerk of
 // opslag, zodat het met tests te controleren is.
 
-import { addDays, dow, weekStart, weeksBetween, month, daysBetween } from './dates.js';
+import { addDays, dow, weekStart, weeksBetween, month, daysBetween, freeDay } from './dates.js';
 import { EVENTS } from './events.js';
 
 export const DEFAULT_SETTINGS = {
@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS = {
   rouvyToo: false, // ROUVY als extra: alleen de ruilknop, je trainingen blijven naar trainerApp gaan
   headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
+  holidays: null, // feestdagen vrij houden: true, false, of null als we het nog niet vroegen (zie freeDay)
   feest: true, // de bovenkant kleurt mee met kerst, oud en nieuw en Pasen
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
@@ -256,9 +257,10 @@ export function leadExtra(settings, from = '') {
       const mixed = f.includes('mix') || (tried > 0 && f.slice(0, tried).includes('run'));
       return n + (test >= 0 ? 8 : 0) + (tried >= 0 ? 4 : 0) + (loose && test >= 0 ? 2 : 0) + (mixed ? 1 : 0);
     }, 0); };
-  const time = (w, d) => Math.max(settings.avail[w.kids ? 'kids' : 'free'][d] || 0, settings.extraDays?.[addDays(w.start, d)] || 0);
+  const off = (w, d) => !!settings.holidays && !!freeDay(addDays(w.start, d));
+  const time = (w, d) => (off(w, d) ? 0 : Math.max(settings.avail[w.kids ? 'kids' : 'free'][d] || 0, settings.extraDays?.[addDays(w.start, d)] || 0));
   const free = weeks.flatMap((w) => [0, 1, 2, 3, 4, 5, 6].map((d) => ({ w, d, date: addDays(w.start, d), now: time(w, d) })))
-    .filter((x) => x.date >= from && x.now < LEAD_MIN && !(settings.runOn && (settings.runDays || []).includes(x.d)));
+    .filter((x) => x.date >= from && x.now < LEAD_MIN && !off(x.w, x.d) && !(settings.runOn && (settings.runDays || []).includes(x.d)));
   const out = []; let base = worth([]);
   while (out.length < 2) {
     const got = out.map((x) => x.date);
@@ -683,19 +685,43 @@ function withinHours(days, main) {
 }
 
 export function generateWeek(week, settings, level = 1) {
-  if (isRunGoal(settings)) return generateRunWeek(week, settings, level);
+  const plan = isRunGoal(settings) ? generateRunWeek(week, settings, level) : generateRideWeek(week, settings, level);
+  if (!plan.days.some((x) => x.free)) return plan;
+  // Op een vrije feestdag blijft alleen een tocht of wedstrijd staan die je zelf koos.
+  for (const x of plan.days) if (x.free) x.sessions = x.sessions.filter((y) => y.spec.fn === 'event');
+  if (!week.mid && !week.after && week.phase !== 'race' && plan.days.some((x) => x.free?.extra)) addExtras(plan, week, settings, level);
+  return plan;
+}
+// Pasen en Pinksteren: de rit die er anders had gestaan, als dat een lange of rustige was. Anders een rustig uur.
+function addExtras(plan, week, settings, level) {
+  const usual = generateWeek(week, { ...settings, holidays: false }, level).days;
+  const run = isRunGoal(settings);
+  for (const x of plan.days) {
+    if (!x.free?.extra) continue;
+    const was = usual[x.d].sessions.find((y) => y.slot === 'ride')?.spec;
+    x.extra = was && (isLongFn(was.fn) || ['z2', 'recovery', 'run'].includes(was.fn)) ? was
+      : { fn: run ? 'run' : 'z2', min: run ? 40 : 60, lvl: lvlFor(week, settings), phase: week.phase, indoor: false };
+  }
+}
+// De dagen van een week met je tijd per dag. Houd je feestdagen vrij, dan is er op die dagen geen tijd.
+function daysOf(week, settings, extra = false) {
   const type = week.kids ? 'kids' : 'free';
-  const f = week.factor * level * goalScale(settings);
-  const days = [...Array(7)].map((_, d) => {
+  return [...Array(7)].map((_, d) => {
     const date = addDays(week.start, d);
     const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
+    const free = settings.holidays ? freeDay(date) : null;
     return {
-      date, d,
-      avail: Math.max(settings.avail[type][d] || 0, isLead(week) ? settings.extraDays?.[date] || 0 : 0),
+      date, d, ...(free ? { free } : {}),
+      avail: free ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),
       indoor: week.kids || (d < 5 && winter),
       sessions: [],
     };
   });
+}
+function generateRideWeek(week, settings, level) {
+  const type = week.kids ? 'kids' : 'free';
+  const f = week.factor * level * goalScale(settings);
+  const days = daysOf(week, settings, isLead(week));
   const base = { lvl: lvlFor(week, settings), phase: week.phase };
   const add = (day, slot, spec) => day.sessions.push({ slot, spec: { ...base, indoor: day.indoor, ...spec } });
 
@@ -728,20 +754,25 @@ export function generateWeek(week, settings, level = 1) {
   if (week.kids) longMin = Math.min(longMin, 120);
   if (week.recovery) longMin = Math.min(longMin, 120);
   if (week.phase === 'taper') longMin = Math.min(longMin, 150);
-  if (!target) longMin = Math.min(longMin, longDay.avail);
+  // Schuift de lange rit voor een feestdag naar een dag met minder tijd, dan past hij zich aan die dag aan.
+  if (!target || days.some((x) => x.free && (settings.avail[type][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
   // Begin je net met fietsen, dan groeit de lange rit vanaf anderhalf uur met een kwartier per week.
   const fresh = rideTier(settings, week) === 'starter' && ['basis', 'opbouw'].includes(week.phase);
   if (fresh && !week.toMid) longMin = Math.min(longMin, 90 + 15 * week.idx);
   longMin = Math.max(60, longMin);
   const land = week.phase === 'specifiek' ? goalLand(settings) : null; // het eind van de rit lijkt op je doel
-  add(longDay, 'ride', { fn: 'long', min: longMin, ...(land ? { land } : {}), ...(week.dress ? { dress: true } : {}) });
+  // Blijven er door feestdagen te weinig dagen over voor de test of de oefenrit, dan gaat die voor de lange rit.
+  const swap = (week.ftpTest || week.ftpTry) && longDay.avail >= 45 && days.some((x) => x.free)
+    && usable.filter((x) => x !== longDay && x.avail >= 45).length < (week.ftpTry ? 2 : 1);
+  if (swap) longMin = 60;
+  else add(longDay, 'ride', { fn: 'long', min: longMin, ...(land ? { land } : {}), ...(week.dress ? { dress: true } : {}) });
 
   // Is de lange rit langer dan je normale tijd (zomer), dan de rest van de week
   // lichter: één kwaliteitstraining en korte rustige ritten.
   const bigLong = longMin > longDay.avail + 30;
 
   // Kwaliteit: nooit twee zware dagen achter elkaar.
-  const hard = new Set(hardFn('long', week.phase) ? [longDay.d] : []);
+  const hard = new Set(!swap && hardFn('long', week.phase) ? [longDay.d] : []);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   const fns = bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
@@ -767,7 +798,7 @@ export function generateWeek(week, settings, level = 1) {
     const wake = usable.some((y) => y !== longDay && y.avail >= 40 && (y.d === x.d - 1 || y.d === x.d - 2));
     return (wake ? 0 : 1) + (longDay.d === x.d - 1 ? 2 : 0);
   };
-  const cands = usable.filter((x) => x !== longDay && x !== crossDay && x.avail >= 45).sort((a, b) => lead(a) - lead(b) || tired(a) - tired(b) || b.avail - a.avail || a.d - b.d);
+  const cands = usable.filter((x) => (swap || x !== longDay) && x !== crossDay && x.avail >= 45).sort((a, b) => lead(a) - lead(b) || tired(a) - tired(b) || b.avail - a.avail || a.d - b.d);
   const qDays = [];
   for (const item of fns) {
     const q = typeof item === 'string' ? { fn: item } : item;
@@ -779,6 +810,7 @@ export function generateWeek(week, settings, level = 1) {
     if (week.kids) min = Math.min(min, 90);
     if (week.phase === 'taper') min = Math.min(min, 60);
     if (q.fn === 'hiit') min = 35;
+    if (swap) min = Math.min(min, 60);
     // Zonder vermogensmeter buiten zijn intervallen op % FTP niet goed te rijden: dan binnen op de trainer.
     add(day, 'ride', { ...q, min, ...(settings.outdoorPower ? {} : { indoor: true }) });
   }
@@ -796,7 +828,7 @@ export function generateWeek(week, settings, level = 1) {
   // Overige dagen: rustige rit.
   let first = true;
   for (const day of usable) {
-    if (day === longDay || day === crossDay || qDays.includes(day)) continue;
+    if ((day === longDay && !swap) || day === crossDay || qDays.includes(day)) continue;
     let min = Math.min(day.avail, r5(day.avail * f));
     if (week.kids) min = Math.min(min, 75);
     if (bigLong) min = Math.min(min, 45);
@@ -855,10 +887,11 @@ function placeGym(week, days, settings, hard, add) {
     const best = (d) => fn === 'mat' || (!isHard(d) && !isHard(d + 1));
     for (const pref of prefs) {
       if (left <= 0) return;
+      if (days[pref].free) continue; // vrij is vrij: kracht schuift niet door
       let d = pref;
       if (!best(d) || taken.has(d)) {
         const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10;
-        const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x)).sort((a, b) => score(a) - score(b));
+        const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x) && !days[x].free).sort((a, b) => score(a) - score(b));
         d = alt.length ? alt[0] : null;
       }
       if (d == null) continue;
@@ -931,13 +964,8 @@ function runQuality(week, settings) {
 // lopen, met een dag ertussen als dat kan. De dagen die overblijven zijn rustig fietsen:
 // conditie zonder klappen. Bij drie dagen of minder is alles lopen.
 function generateRunWeek(week, settings, level) {
-  const type = week.kids ? 'kids' : 'free';
   const f = week.factor * level;
-  const days = [...Array(7)].map((_, d) => {
-    const date = addDays(week.start, d);
-    const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
-    return { date, d, avail: settings.avail[type][d] || 0, indoor: week.kids || (d < 5 && winter), sessions: [] };
-  });
+  const days = daysOf(week, settings);
   const { rp } = RUN_DIST(Number(settings.eventKm) || 42.2);
   const add = (day, slot, spec) => day.sessions.push({ slot, spec: { lvl: lvlFor(week, settings), phase: week.phase, indoor: isRunFn(spec.fn) ? false : day.indoor, ...spec } });
   const event = (day, g) => add(day, 'ride', { fn: 'event', sport: 'Run', indoor: false, ...g });
@@ -973,7 +1001,7 @@ function generateRunWeek(week, settings, level) {
   const bikes = bikeDaysFor(settings, usable, longDay.d);
   let longMin = longRunMin(week, settings, level);
   if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail));
-  if (goalReady(settings, week)) longMin = Math.min(longMin, longDay.avail);
+  if (goalReady(settings, week) || days.some((x) => x.free && (settings.avail[week.kids ? 'kids' : 'free'][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
   const { cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
   // Om de week in de specifieke fase: het laatste deel van de lange duurloop op wedstrijdtempo.
   const mp = week.phase === 'specifiek' && !week.recovery && week.hardIdx % 2 === 1 && longMin >= 75 ? r5(Math.min(40, longMin * 0.25)) : 0;
@@ -1106,7 +1134,8 @@ export function minutesWanted(settings) {
 }
 // Hoeveel je in een gewone week traint volgens je schema: { avg, lo, hi } in minuten. Zonder herstelweken,
 // weken met een tocht en de taper. Bij een loopdoel tellen alleen de lopen.
-export function minutesPlanned(settings) {
+export function minutesPlanned(own) {
+  const settings = { ...own, holidays: false }; // een gewone week, dus zonder feestdagen
   const all = season(settings).filter((w) => !w.recovery && !w.mid && !w.after && ['basis', 'opbouw', 'specifiek'].includes(w.phase));
   const build = all.filter((w) => w.phase !== 'basis'); const run = isRunGoal(settings);
   const list = (build.length ? build : all).map((w) => generateWeek(w, settings, 1).days.flatMap((d) => d.sessions)
@@ -1368,6 +1397,7 @@ export function planSkip(days, date, today) {
   const min = s.spec.min || 60;
   const changes = { [date]: { ride: null } };
   const steps = [{ date, type: 'skip', spec: s.spec }];
+  if (day.free) return { changes, steps: [...steps, { type: 'none', key: false }] }; // een extra rit haal je niet in
   // Tot zes dagen na de overgeslagen training, ook als dat in de volgende week valt.
   const future = days.filter((x) => x.date >= today && x.date !== date && x.date <= addDays(date, 6));
 

@@ -1,19 +1,8 @@
 // Feestdagen: de bovenkant van Vandaag krijgt een paar dagen per jaar een eigen tint, een groet en een kleine
 // versiering. Alleen aankleding: knoppen, zones en waarschuwingen houden hun kleur. Uit te zetten bij Instellen.
 
-import { addDays } from './dates.js';
+import { addDays, easter } from './dates.js';
 import { s } from './ui.js';
-
-// Eerste paasdag volgens de gregoriaanse kalender (de methode van Meeus, Jones en Butcher).
-export function easter(year) {
-  const a = year % 19; const b = Math.floor(year / 100); const c = year % 100;
-  const g = Math.floor((8 * b + 13) / 25);
-  const x = (19 * a + b - Math.floor(b / 4) - g + 15) % 30;
-  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - x - (c % 4)) % 7;
-  const m = Math.floor((a + 11 * x + 22 * l) / 451);
-  const n = x + l - 7 * m + 114;
-  return `${year}-${String(Math.floor(n / 31)).padStart(2, '0')}-${String((n % 31) + 1).padStart(2, '0')}`;
-}
 
 // { kind, groet } op een feestdag, anders null.
 export function feestOn(date) {
