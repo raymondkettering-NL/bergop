@@ -1277,6 +1277,11 @@ t('Plan: elke week op de berg en als balk in dezelfde kleur, per fase, en je kli
 t('Dag van je tocht: "Vandaag" in plaats van 0 dagen, het vak kleurt geel, en geen vraag over je gewicht', () => {
   ok(/^Vandaag/.test(bigDay.count), bigDay.count); ok(bigDay.goal, 'geel vak'); ok(!/Klopt je gewicht|Rustiger aan vandaag/.test(bigDay.text), bigDay.text.slice(0, 300));
 });
+t('Elke soort rit en loop van intervals.icu telt mee, wandelen en zwemmen niet', () => {
+  const z2 = { slot: 'ride', spec: { fn: 'z2' } };
+  for (const type of ['Ride', 'GravelRide', 'MountainBikeRide', 'Cyclocross', 'TrackRide', 'VirtualRide', 'EBikeRide', 'EMountainBikeRide', 'Velomobile', 'Run', 'TrailRun', 'VirtualRun']) ok(sessionDone(z2, [{ type }]), type);
+  for (const type of ['Walk', 'Hike', 'Swim', 'Rowing', 'Other']) ok(!sessionDone(z2, [{ type }]), type);
+});
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
   ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach);
   ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest));

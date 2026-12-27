@@ -1323,7 +1323,8 @@ export function otherWay(day, verdict, proposal, pain) {
 
 // ---------------------------------------------------------------- wat is er gedaan
 
-export const isRideAct = (a) => /ride/i.test(a.type || '');
+// Elke fietssoort van intervals.icu: weg, gravel, MTB, baan, e-bike en virtueel eindigen op Ride; veldrijden en velomobiel niet.
+export const isRideAct = (a) => /ride|cyclocross|velomobile/i.test(a.type || '');
 export const isRunAct = (a) => /run/i.test(a.type || '');
 export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
 
