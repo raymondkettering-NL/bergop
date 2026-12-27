@@ -239,7 +239,7 @@ const rode = (x) => inApp({ settings: { planStart: addDays(weekStart(localToday(
 const rodeAll = await rode({ type: 'Ride', moving_time: 25000, distance: 160000 }); const rodeStart = await rode({ type: 'Ride', moving_time: 600, distance: 3000 });
 const didAt = (planStart, avail, x = {}) => inApp({ settings: { planStart, eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [], ...(avail ? { avail: { free: avail, kids: avail }, gymDays: [], gym: 'none' } : {}) }, notes: [], acts: [{ ...mtb, ...x }], act: async ({ doc }) => {
   doc().querySelector('#nav [data-tab=vandaag]').click(); const q = (x) => doc().querySelector(x);
-  const out = { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length, above: !!doc().querySelector('.hero-did + .hero-mtn'), first: !!doc().querySelector('.hero-count + .coach'), colour: q('.eff')?.className || '' };
+  const out = { did: q('.lens.did')?.textContent || '', coach: q('.coach')?.textContent || '', bands: doc().querySelectorAll('.lens').length, above: !!doc().querySelector('.hero-did + .hero-mtn'), first: !!doc().querySelector('.hero-count + .coach'), day: q('.lens-day')?.textContent || '', colour: q('.eff')?.className || '' };
   q('#nav [data-tab=week]').click(); return { ...out, week: q('.day.today')?.textContent || '' };
 } });
 const didEarly = await didAt(addDays(weekStart(localToday()), 7));
@@ -1292,7 +1292,7 @@ t('berg: het vak van deze week klapt open', () => {
   const flat = at('2027-03-28', false); eq(flat.svg.getAttribute('viewBox'), '0 0 360 194'); eq(q(flat, '.mtn-now'), 0);
 });
 t('Vandaag voor de start: de berg toont je eerste rit', () => {
-  ok(leadHero.shape && /Je eerste (rit|loop), /.test(leadHero.lens), leadHero.lens); ok(!leadHero.advice, 'geen advies zonder keuze'); ok(/Week 1/.test(leadHero.week), leadHero.week);
+  ok(leadHero.shape && /dag \d+ [a-z]+ Je eerste (rit|loop)/.test(leadHero.lens), leadHero.lens); ok(!leadHero.advice, 'geen advies zonder keuze'); ok(/Week 1/.test(leadHero.week), leadHero.week);
 });
 t('Feestdagen: overal waar "vrij" staat, staat ook welke dag', () => {
   eq((appText.match(/[Vv]rij, `/g) || []).length, 0);
@@ -1343,7 +1343,7 @@ t('Soort rit op hartslag: zelfde grenzen als je plan, en geen hartslag is geen s
   eq(e(136, { type: 'Run' }), 'duur', 'bij hardlopen ligt je hartslag hoger'); eq(e(136), 'tempo');
 });
 t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint', () => {
-  ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach); ok(didEarly.above && didRest.above, 'boven de berg'); ok(didEarly.first && didRest.first && !didShort.first, 'na je training begint het met de coach'); ok(!didEarly.colour, 'zonder hartslag geen soort');
+  ok(/Rondje bos.*1u32.*28,3 km, 240 hm.*gedaan/.test(didEarly.did), JSON.stringify(didEarly)); ok(/begint je klim/.test(didEarly.coach), didEarly.coach); ok(didEarly.above && didRest.above, 'boven de berg'); ok(didEarly.first && didRest.first && !didShort.first, 'na je training begint het met de coach'); ok(/^[A-Z][a-z]+dag \d+ [a-z]{3}/.test(didEarly.day) && !didRest.day, `de dag van je eerste training valt op: ${didEarly.day}`); ok(!didEarly.colour, 'zonder hartslag geen soort');
   ok(/Z2 duur, 28,3 km/.test(didHr.did) && /z2/.test(didHr.colour) && /gedaan, Z2 duur/.test(didHr.week), JSON.stringify(didHr));
   ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest)); ok(/Rondje bos.*gedaan/.test(didRest.week) && !/rust/.test(didRest.week), didRest.week);
 });
