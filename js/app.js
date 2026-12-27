@@ -377,6 +377,8 @@ async function loadData() {
     const [athlete, wellness, acts, events] = await Promise.all([
       api.athlete(), api.wellness(oldest, newest), api.activities(oldest, t), api.events(t, newest),
     ]);
+    // Bij een storing komt er soms een gewone webpagina terug in plaats van gegevens.
+    if ([wellness, acts, events].some((x) => x && !Array.isArray(x)) || typeof athlete === 'string') throw new Error('intervals.icu gaf 502');
     data = { athlete, wellness: wellness || [], acts: acts || [], events: events || [], loadedAt: new Date(), error: null, loading: false };
     if (data.athlete?.name && !state.demo && state.athleteName !== data.athlete.name) { state.athleteName = data.athlete.name; save(); }
   } catch (e) {
@@ -1011,8 +1013,8 @@ document.addEventListener('keydown', (e) => {
 
 // Technische fouten in gewone taal, met wat je eraan kunt doen.
 function errorText(msg = '') {
-  if (/\b40[13]\b/.test(msg)) return 'intervals.icu geeft de app geen toegang meer. Log opnieuw in bij Instellen.';
-  if (/\b404\b/.test(msg)) return 'intervals.icu vindt je account niet. Log opnieuw in bij Instellen.';
+  if (/\b40[13]\b/.test(msg)) return 'intervals.icu geeft de app geen toegang meer. Log opnieuw in.';
+  if (/\b404\b/.test(msg)) return 'intervals.icu vindt je account niet. Log opnieuw in.';
   if (/\b429\b/.test(msg)) return 'intervals.icu krijgt even te veel verzoeken. Probeer het over een minuut opnieuw.';
   if (/\b5\d\d\b/.test(msg)) return 'intervals.icu heeft even een storing. Je plan staat er nog; probeer het later opnieuw.';
   if (/fetch|network|Load failed|NetworkError/i.test(msg)) return 'Geen verbinding met intervals.icu. Controleer je internet; je plan staat er nog.';
@@ -1219,7 +1221,9 @@ function banner() {
   } else if (state.settings.example && hasGoal()) items.push(h('p', { class: 'banner demo' }, 'Je kijkt naar een voorbeelddoel. Kies je eigen tocht bij Instellen, onder Doel.'));
   items.push(gateBanner());
   if (data.loading) items.push(h('p', { class: 'banner' }, 'Gegevens ophalen…'));
-  if (data.error) items.push(h('p', { class: 'banner bad', role: 'alert' }, errorText(data.error)));
+  if (data.error) items.push(h('div', { class: 'banner bad' }, h('p', { role: 'alert' }, errorText(data.error)),
+    /\b40[134]\b/.test(data.error) ? h('button', { type: 'button', class: 'btn', onclick: login }, 'Opnieuw inloggen')
+      : h('button', { type: 'button', class: 'btn', disabled: data.loading, onclick: () => loadData() }, data.loading ? 'Bezig met ophalen' : 'Probeer opnieuw')));
   if (!state.demo && state.keyGone) {
     if (setPage !== 'link' || tab !== 'instellingen') {
       items.push(h('div', { class: 'banner demo-bar', role: 'status' }, h('p', {}, KEY_GONE),
@@ -2106,7 +2110,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
   } else if (doneToday) {
     const f = early ? firstTraining()?.date || s.planStart : null;
     const from = f ? (daysBetween(t, f) === 1 ? 'Morgen' : daysBetween(t, f) < 7 ? cap(dayLong(f)) : cap(dateFull(f))) : '';
-    line = f ? `Lekker gedaan. Die neem je mee: ${from.toLowerCase()} begint je klim.` : pick([tm || (next && materialize(next).length) ? 'Lekker gedaan. Dat is weer een stap omhoog.' : 'Lekker gedaan. Morgen rust, en die heb je verdiend.', 'Goed gewerkt. Eet wat, drink genoeg en ga op tijd naar bed.', `Mooi, die is binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
+    line = f ? `Lekker gedaan. Die neem je mee: ${from.toLowerCase()} begint je klim.` : pick([otherPlan() || tm || (next && materialize(next).length) ? 'Lekker gedaan. Dat is weer een stap omhoog.' : 'Lekker gedaan. Morgen rust, en die heb je verdiend.', 'Goed gewerkt. Eet wat, drink genoeg en ga op tijd naar bed.', `Mooi, die is binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
   } else if (verdict.level !== 'groen') {
     line = easeLine(verdict.level, pain, pick); // wat er niet goed is, staat met de cijfers in het advies eronder
   } else if (!ride && tm?.kind === 'event') {
@@ -2126,7 +2130,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
   } else if (!ride && day?.free) {
     line = pick(['Een vrije dag. Geniet ervan.', 'Vandaag vrij, je conditie loopt niet weg. Geniet ervan.']);
   } else if (!ride && sess.length && sess.every((x) => statusOf(t, x)[0] === 'gedaan')) {
-    line = pick(['Goed gedaan, je kracht staat erin. De rest van de dag is voor jou.', `Klaar voor vandaag. Daar heb je straks \${runGoal() ? 'in de laatste kilometers' : 'bergop'} plezier van.`]);
+    line = pick([sess.some((x) => x.kind === 'gym') ? 'Goed gedaan, je kracht staat erin. De rest van de dag is voor jou.' : 'Goed gedaan, je oefeningen zitten erop. De rest van de dag is voor jou.', `Klaar voor vandaag. Daar heb je straks ${runGoal() ? 'in de laatste kilometers' : 'bergop'} plezier van.`]);
   } else if (!ride && tmHard) {
     line = pick(['Vandaag opladen, want morgen mag je knallen.', 'Morgen gaat het gas erop. Vandaag dus lekker rustig aan.']);
   } else if (!ride && tm?.kind === 'long') {
@@ -2162,7 +2166,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
       : [`Rustige rit, op praattempo. Van deze kilometers heb je plezier op weg naar ${mainGoal().toWhat}.`, 'Rustig aan vandaag. Geniet ervan.', `Lekker rustig rijden vandaag. Ook dit brengt je dichter bij ${mainGoal().toWhat}.`]);
   }
   if (proposal && verdict.level !== 'groen') line += ' Hieronder staat wat ik voorstel.';
-  if (toMid > 0 && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
+  if (toMid > (ride ? 0 : 1) && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
   return line;
 }
 
@@ -3764,7 +3768,7 @@ function kwgtGuide() {
         h('button', { type: 'button', class: 'btn small-btn', onclick: async () => {
           try { await navigator.clipboard.writeText(text); msg.textContent = 'Gekopieerd'; } catch { msg.textContent = 'Kopiëren lukte niet'; }
           setTimeout(() => { msg.textContent = ''; }, 2500);
-        } }, 'Kopieer'), msg),
+        }, 'aria-label': `Kopieer: ${label}` }, 'Kopieer'), msg),
       h('code', {}, text));
   };
   return h('details', { class: 'more kwgt' },

@@ -773,7 +773,8 @@ dialog.news-sheet form { margin-top: 22px; }
 .banner.demo-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .banner.demo-bar p { margin: 0; flex: 1 1 220px; }
 .banner.demo-bar .btn { flex: none; }
-.demo-lock { opacity: .45; filter: grayscale(1); user-select: none; }
+.demo-lock { filter: grayscale(1); user-select: none; } /* de tekst blijft leesbaar, alleen de velden zijn grijs */
+.demo-lock :is(input, select, button, summary) { opacity: .6; }
 
 /* Koppelen met één knop: de inlogknop over de volle breedte, uitleg eronder. */
 .login-one { display: grid; gap: 10px; margin: 4px 0 8px; }
@@ -1116,3 +1117,4 @@ details.tips { margin-top: 0; }
 .lens.did { padding-top: 12px; background: #cfe5d6; color: #1f2a2c; }
 .lens + .lens.did, .lens.did + .lens.did { border-top: 2px solid var(--p-paper); }
 .is-done > .mtn + .lens.did { padding-top: 2px; }
+.banner.bad > p { margin: 0 0 10px; }

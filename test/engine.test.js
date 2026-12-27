@@ -214,6 +214,18 @@ const bigDay = await inApp({ settings: { planStart: addDays(weekStart(localToday
 } });
 // Een MTB-rit de dag voor je plan begint, en een op een rustdag.
 const mtb = { id: 'm1', type: 'MountainBikeRide', name: 'Rondje bos', start_date_local: `${localToday()}T10:00:00`, moving_time: 5520, distance: 28300, total_elevation_gain: 240, icu_training_load: 70 };
+// Een storing waarbij een webpagina terugkomt in plaats van gegevens.
+const broken = await inApp({ notes: [], settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 111), mids: [] }, acts: '<html>storing</html>', act: async ({ doc }) => ({ text: doc().querySelector('.banner.bad')?.textContent || '', hero: !!doc().querySelector('.hero') }) });
+// Kracht of oefeningen gedaan, op elke dag van een half jaar: nooit code in beeld.
+const everyDay = await inApp({ notes: [], settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 111), eventKm: 160, eventHm: 2000, mids: [{ name: 'Halverwege', date: addDays(weekStart(localToday()), 55), km: 120 }] }, act: async ({ doc, w }) => {
+  const st = w.kbm.state; st.demo = true; const bad = []; const tab = (k) => doc().querySelector(`#nav [data-tab=${k}]`).click();
+  for (let i = -3; i < 130; i++) {
+    st.demoToday = addDays(localToday(), i); st.ticked = { [st.demoToday]: true }; tab('week'); tab('vandaag');
+    const text = doc().querySelector('#main').textContent; const m = text.match(/undefined|NaN|\[object|Infinity|\$\{|morgen[^.]*\. .*Nog 1 dag/i);
+    if (m) bad.push(`${st.demoToday}: ${text.slice(Math.max(0, m.index - 40), m.index + 60)}`);
+  }
+  return bad;
+} });
 // De dag voor je tocht, de dagen erna, en een ander schema: de coach weet waar je staat.
 const coachOn = (n) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -70), eventDate: addDays(localToday(), n), eventKm: 160, eventHm: 2000, mids: [], planBy: n === 1 ? 'other' : 'bergop', otherApp: 'JOIN' }, notes: [], act: async ({ doc }) => {
   doc().querySelector('#nav [data-tab=vandaag]').click(); return doc().querySelector('.coach').textContent;
@@ -1310,6 +1322,10 @@ t('Een ritje korter dan 20 minuten vinkt niets af, een korte loop en een kort ge
 t('Een e-bike telt niet mee voor je niveau, een gewone fiets wel', () => {
   ok(levelBike.ride > 100 && levelBike.far === 80, JSON.stringify(levelBike)); ok(!levelEbike.ride && !levelEbike.far, JSON.stringify(levelEbike));
 });
+t('Een storing met een webpagina in plaats van gegevens: een melding, een knop, en je plan blijft staan', () => {
+  ok(/storing/.test(broken.text) && /Probeer opnieuw/.test(broken.text) && broken.hero, JSON.stringify(broken));
+});
+t('Vandaag en Week kloppen op elke dag van een heel plan', () => eq(everyDay.join('\n'), ''));
 t('De coach weet dat je tocht morgen is, net geweest is, of al lang voorbij', () => {
   ok(/Morgen is je grote dag/.test(coachEve), coachEve); ok(/grote dag is geweest|Herstellen hoort/.test(coachAfter), coachAfter); ok(/nieuw doel/.test(coachLater), coachLater);
 });
