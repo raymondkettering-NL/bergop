@@ -1111,3 +1111,8 @@ details.tips { margin-top: 0; }
 .rugcell.rug-goed, .legend i.rug-goed { background: #a9cdb7; }
 @media (prefers-color-scheme: dark) { .rugcell.rug-goed, .legend i.rug-goed { background: #2f5a40; } }
 .plan-mtn + p { margin-top: 14px; } .plan-mtn + p + .btn { margin-top: 8px; }
+
+/* Buiten je schema gereden of gelopen: ook gedaan, dus ook groen. */
+.lens.did { padding-top: 12px; background: #cfe5d6; color: #1f2a2c; }
+.lens + .lens.did, .lens.did + .lens.did { border-top: 2px solid var(--p-paper); }
+.is-done > .mtn + .lens.did { padding-top: 2px; }
