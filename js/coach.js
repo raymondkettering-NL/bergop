@@ -172,16 +172,12 @@ export function versus(now, prev, { minutes = false } = {}) {
   return `${len} ${d > 0 ? 'langer' : 'korter'} dan gisteren`;
 }
 
-// Wat je watt per kilo zegt over je doel, na een FTP-test. Eerst wat kan. Nooit een advies om af te vallen.
-export function wkgAdvice({ wkg, land, goal, km, shorter = null, long = false, tight = false, best = '', help = '' }) {
-  const now = `Je rijdt nu ${wkg.toFixed(1).replace('.', ',')} watt per kilo.`;
-  const climb = wkg < 2.2 ? 'Met een licht verzet blijf je bergop soepel trappen, ook als het steil wordt.'
-    : wkg < 3.2 ? 'Daar kom je goed mee omhoog. Begin elke klim rustiger dan je denkt te kunnen, dan houd je over voor de laatste.'
-      : 'Daarmee klim je vlot. De meeste winst zit nu in je lange ritten en in goed eten onderweg.';
-  const first = land === 'vlak' ? `${now} Op het vlakke telt vooral wat je lang volhoudt, en dat bouw je op met je lange ritten.` : `${now} ${climb}`;
-  if (shorter) return [first, tight ? `Je lange rit groeit tot ${best}. Daar past ${shorter} km mooi bij. Wil je ${km} km blijven rijden, dan kan dat ook.${help ? ` ${help}` : ''}`
-    : `${goal} wordt met ${km} km een heel lange dag. ${shorter} km past nu mooi bij je, en je kunt later nog wisselen.`];
-  if (tight) return [first, `Je lange rit groeit tot ${best}.${help ? ` ${help}` : ''}`];
-  if (long) return [first, `${goal} wordt een lange dag. Houd je stops kort en kijk hoe laat je uiterlijk binnen mag zijn.`];
-  return [first, `Je lange ritten liggen op koers voor ${goal}.`];
+// Hoe je je doel het beste haalt, na 2 tot 3 weken. Alleen gemeten cijfers en wat uit je schema volgt: geen oordeel over
+// wat je kunt, en nooit een advies om af te vallen.
+export function goalAdvice({ run = false, wkg = null, map = false, long = '', help = '' }) {
+  return [
+    wkg ? `Je FTP en je gewicht samen: ${wkg.toFixed(1).replace('.', ',')} watt per kilo.${map ? ' Op je tochtkaart zie je daarmee je tijd per klim.' : ''}` : '',
+    `Je lange ${run ? 'duurlopen' : 'ritten'} zijn het belangrijkst.${long ? ` De langste in je schema is ${long}.` : ''} Komt er een week iets tussen, sla dan liever een korte training over.`,
+    help,
+  ].filter(Boolean);
 }

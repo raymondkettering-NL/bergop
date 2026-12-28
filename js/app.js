@@ -3,12 +3,12 @@ import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart,
-  keepDays, rideHours,
+  keepDays,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName } from './workouts.js';
 import { courseFor } from './courses.js';
 import { dayPlan as eventPlan, profile as courseProfile, altAt, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, scoreWord, sleptWell, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus, timeTalk, wkgAdvice } from './coach.js';
+import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, scoreWord, sleptWell, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus, timeTalk, goalAdvice } from './coach.js';
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
@@ -1722,7 +1722,7 @@ function viewToday() {
   const calm = cur === 'goed' || !rugSec;
   const holi = holidayCard(t);
   const linkFirst = late && !state.keyGone && (otherPlan() || !state.linkLater || daysBetween(state.linkLater, t) >= 28);
-  const talk = !linkFirst && real.level === 'groen' && !holi ? leadCard(t) || testCard(t) || timeCard(t) || trekCard(t) : null; // op een mindere dag begint de coach hier niet over
+  const talk = !linkFirst && real.level === 'groen' && !holi ? leadCard(t) || goalCard(t) || timeCard(t) || trekCard(t) : null; // op een mindere dag begint de coach hier niet over
   // Eén verzoek tegelijk: eerst koppelen, dan je tijd, dan het beginscherm.
   const inst = !state.demo && state.wizardDone && !linkFirst && !talk && !holi ? installBar() : null; // pas als er een plan is
   const top = linkFirst && otherPlan() ? fields : null; // met een andere app doet Bergop zonder koppeling bijna niets
@@ -3652,10 +3652,9 @@ const tooFar = (x) => x.best < x.need * 0.6;
 // Vlak voor je tocht verandert meer tijd niets meer.
 const tooLate = () => !state.setup && daysBetween(today(), state.settings.eventDate) < 28;
 // Bij het kiezen en in de eerste vier weken geen oordeel over je doel: niemand weet dan hoe snel je vooruitgaat.
-// Na je FTP-test wel: dan is er iets gemeten.
-const early = () => !!wiz || !!state.setup || (daysBetween(state.settings.planStart || today(), today()) < 28 && !testedOn());
+const early = () => !!wiz || !!state.setup || daysBetween(state.settings.planStart || today(), today()) < 28;
 const growLine = () => { const x = runGoal() || (!state.settings.longFit && longWhen(Math.max(0, ...state.settings.avail.free.slice(5).map(Number))).weeks) ? null : reach({ ...state.settings, holidays: state.settings.holidays ?? true });
-  return x?.best ? h('p', { class: 'hint time-note' }, `Met deze tijd groeit je lange ${runGoal() ? 'loop' : 'rit'} naar ${fmtHours(x.best)}. Hoe snel je vooruitgaat, zie je onderweg.`) : null; };
+  return x?.best ? h('p', { class: 'hint time-note' }, `Met deze tijd groeit je lange ${runGoal() ? 'loop' : 'rit'} naar ${fmtHours(x.best)}.`) : null; };
 const tightLine = () => (early() ? null : tightNow());
 function tightNow() {
   if (tooLate()) return null;
@@ -3678,11 +3677,11 @@ function whatHelps() {
   return [mid ? 'Je tussendoel kost je een paar lange ritten.' : '', more ? 'Een dag met wat meer tijd helpt het meest.' : '', later ? `Een latere datum helpt ${more ? 'ook' : 'je verder'}.` : ''].filter(Boolean).join(' ');
 }
 // Een kortere afstand van dezelfde tocht: de langste die past, en de knop om hem te kiezen.
-const shorterRide = (most, fits = () => true) => { const s = state.settings;
-  const kms = (EVENTS.find((e) => e.name === s.eventName)?.routes || []).filter((r) => Number(r.km) < Number(s.eventKm) && Number(r.km) <= most && fits(r)).map((r) => Number(r.km));
+const shorterRide = (most) => { const s = state.settings;
+  const kms = (EVENTS.find((e) => e.name === s.eventName)?.routes || []).filter((r) => Number(r.km) < Number(s.eventKm) && Number(r.km) <= most).map((r) => Number(r.km));
   return kms.length ? Math.max(...kms) : null; };
-const rideBtn = (km, after = () => {}) => h('button', { type: 'button', class: 'btn', onclick: () => { const s = state.settings; const ev = EVENTS.find((e) => e.name === s.eventName); const r = ev.routes.find((q) => Number(q.km) === km);
-  Object.assign(s, { eventKm: r.km, eventHm: r.hm ?? '', summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null }); after(); settingsChanged(); } }, `Kies ${kmText(km)} km`);
+const rideBtn = (km) => h('button', { type: 'button', class: 'btn', onclick: () => { const s = state.settings; const ev = EVENTS.find((e) => e.name === s.eventName); const r = ev.routes.find((q) => Number(q.km) === km);
+  Object.assign(s, { eventKm: r.km, eventHm: r.hm ?? '', summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null }); settingsChanged(); } }, `Kies ${kmText(km)} km`);
 // Wanneer deed je je laatste FTP-test? Een test die verviel omdat je FTP al klopte, telt ook.
 function testedOn(t = today()) {
   if (runGoal() || otherPlan() || state.demo || state.setup || !hasGoal()) return null;
@@ -3694,24 +3693,21 @@ function testedOn(t = today()) {
   }
   return null;
 }
-// Na je test: één keer wat je watt per kilo zegt over je doel. Voor die tijd weet niemand het, dus dan zwijgt de app.
-function testCard(t) {
-  const on = testedOn(t); const s = state.settings;
-  if (!on || daysBetween(on, t) > 21 || state.timeTalk?.wkg === on || tooLate() || s.example || hurtNow()) return null;
-  const done = () => { said('wkg', on); save(); };
-  const kg = pickedWeight()?.value; const f = ftp();
-  const box = (...x) => h('section', { class: 'talk', 'aria-labelledby': 'wkg-t' }, h('h2', { id: 'wkg-t' }, 'Je test zit erop'), ...x);
-  if (!f || !kg) {
-    return box(h('p', {}, `Vul je ${!f && !kg ? 'FTP en je gewicht' : f ? 'gewicht' : 'FTP'} in, dan zie je wat je test betekent voor ${mainGoal().short}.`),
-      h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'btn', onclick: () => { tab = 'instellingen'; setPage = 'body'; render(); scrollTo(0, 0); } }, 'Vul in'),
-        h('button', { type: 'button', class: 'btn', onclick: () => { done(); render(); } }, 'Liever niet')));
-  }
-  const x = reach(s); const wkg = f / kg; const fits = (r) => rideHours(Number(r.km), Number(r.hm) || 0, wkg) <= 12;
-  const long = rideHours(Number(s.eventKm) || 0, Number(s.eventHm) || 0, wkg) > 14; const tight = !!x && !x.ok;
-  const km = long || tight ? shorterRide(tight ? x.km : Infinity, fits) : null;
-  const y = wkgAdvice({ wkg, land: goalLand(s), goal: mainGoal().short, km: kmText(s.eventKm), shorter: km && kmText(km), long, tight, best: x && fmtHours(x.best), help: tight ? whatHelps() : '' });
-  return box(...y.map((p) => h('p', {}, p)), h('div', { class: 'row wrap' }, km ? rideBtn(km, done) : null,
-    h('button', { type: 'button', class: 'btn', onclick: () => { done(); render(); } }, km ? `Ik houd ${kmText(s.eventKm)} km` : 'Duidelijk')));
+// Na 2 tot 3 weken één keer advies over hoe je je doel het beste haalt. Zo belooft de wizard het. Het zegt alleen wat er
+// gemeten is of uit je schema volgt, en nooit wat je wel of niet zou kunnen. Na vier weken praat timeCard verder.
+const adviceFits = () => { const s = state.settings; return !otherPlan() && hasGoal() && !s.example && daysBetween(s.planStart || today(), s.eventDate) >= 56; };
+function goalCard(t) {
+  const s = state.settings; const n = daysBetween(s.planStart || t, t);
+  if (state.demo || state.setup || !adviceFits() || n < 14 || n > 27 || state.timeTalk?.best === s.planStart || hurtNow()) return null;
+  const on = testedOn(t); if (!on && n < 21) return null; // liefst na je test, en anders na drie weken
+  const kg = pickedWeight()?.value; const f = ftp(); const run = runGoal();
+  const long = Math.max(0, ...weeks().filter((w) => w.end >= t && !w.after).flatMap((w) => weekPlan(w).days).flatMap((d) => d.sessions).filter((x) => x.spec.fn === (run ? 'runlong' : 'long')).map((x) => make(x.spec).minutes));
+  const map = dayGoals(t).find((g) => g.date === s.eventDate); const x = run ? null : reach(s);
+  const y = goalAdvice({ run, wkg: on && f && kg ? f / kg : null, map: !!map, long: long ? fmtHours(long) : '', help: (run ? runTight() : x && !x.ok) ? whatHelps() : '' });
+  const done = () => { said('best', s.planStart); save(); render(); };
+  return h('section', { class: 'talk', 'aria-labelledby': 'best-t' }, h('h2', { id: 'best-t' }, `Zo werk je naar ${mainGoal().short} toe`), ...y.map((p) => h('p', {}, p)),
+    h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'btn', onclick: done }, 'Duidelijk'),
+      map && on && f && kg ? h('button', { type: 'button', class: 'btn', onclick: () => openCourse(map) }, 'Bekijk je tochtkaart') : on && f && !kg ? h('button', { type: 'button', class: 'btn', onclick: () => { tab = 'instellingen'; setPage = 'body'; render(); scrollTo(0, 0); } }, 'Vul je gewicht in') : null));
 }
 function reachNote() {
   if (early() || tooLate()) return null;
@@ -5781,6 +5777,7 @@ function partFinale() {
     top ? [h('dt', {}, runGoal() ? 'Je langste trainingsloop' : 'Je langste trainingsrit'), h('dd', {}, h('b', {}, fmtHours(top.min)), cap(dateFull(top.date)))] : null,
     [h('dt', {}, 'Tot de start'), h('dd', {}, h('b', {}, `${daysBetween(today(), s.eventDate)} dagen`), cap(dateFull(s.eventDate)))]));
   if (top && !tight && longWhy(top.min)) out.push(h('p', { class: 'hint' }, longWhy(top.min)));
+  if (adviceFits()) out.push(h('p', { class: 'hint' }, 'Na 2 tot 3 weken krijg je advies over hoe je je doel het beste haalt.'));
   if (!hasLink()) out.push(h('p', { class: 'hint' }, otherPlan() ? 'Koppel hierna intervals.icu, dan zie je hier je ritten en lopen.' : 'Wil je de trainingen op je Garmin of Wahoo? Dat koppel je daarna, op het volgende scherm.'));
   return out;
 }

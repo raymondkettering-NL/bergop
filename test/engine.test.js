@@ -1,4 +1,4 @@
-import { keepDays, rideHours, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
+import { keepDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
@@ -3045,21 +3045,19 @@ t('Andere uren kiezen houdt je eigen dagen', () => {
   }
   eq(keepDays([0, 0, 0, 0, 0, 0, 0], 360).join(), '0,0,0,0,0,0,0');
 });
-t('Advies na je FTP-test: watt per kilo, eerst wat kan', () => {
-  const say = (x) => coachModule.wkgAdvice({ wkg: 2.6, land: 'berg', goal: 'Kitzbühel', km: '216', ...x }).join(' ');
-  ok(/2,6 watt per kilo/.test(say({})) && /op koers/.test(say({}))); ok(/licht verzet/.test(say({ wkg: 1.9 }))); ok(/vlot/.test(say({ wkg: 3.6 }))); ok(/Op het vlakke/.test(say({ land: 'vlak' })));
-  ok(/65 km mooi/.test(say({ tight: true, best: '1u25', shorter: '65' }))); ok(/heel lange dag/.test(say({ long: true, shorter: '103' }))); ok(/stops kort/.test(say({ long: true })));
-  for (const wkg of [1.5, 2.6, 4]) for (const tight of [false, true]) ok(!/afvallen|gewicht kwijt|lichter worden|te ver|te snel/i.test(say({ wkg, tight, best: '3u' })));
-  ok(rideHours(216, 4400, 3) < 13 && rideHours(216, 4400, 1.8) > 14 && rideHours(100, 0, 3) < 4);
+t('Advies over je doel: alleen wat gemeten of berekend is', () => {
+  const say = (x) => coachModule.goalAdvice(x).join(' ');
+  ok(/2,4 watt per kilo.*tijd per klim/.test(say({ wkg: 2.4, map: true, long: '2u15' }))); ok(/langste in je schema is 2u15/.test(say({ long: '2u15' }))); ok(!/watt/.test(say({ long: '2u15' }))); ok(/lange duurlopen/.test(say({ run: true })));
+  for (const wkg of [null, 1.5, 4]) ok(!/afvallen|te ver|te snel|goed mee|vlot|past|kun je/i.test(say({ wkg, map: true, long: '3u' })), say({ wkg }));
 });
-const wkgSet = { planStart: addDays(weekStart(localToday()), -21), eventDate: addDays(weekStart(localToday()), 180), eventName: 'Eigen bergtocht', eventKm: 150, eventHm: 3000, mids: [], kidsMode: 'never', gymMode: 'none', trainer: true, holidays: false, ftp: 250, weight: 80, avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 60, 90] } };
+const wkgSet = { planStart: addDays(weekStart(localToday()), -14), eventDate: addDays(weekStart(localToday()), 180), eventName: 'Eigen bergtocht', eventKm: 150, eventHm: 3000, mids: [], kidsMode: 'never', gymMode: 'none', trainer: true, holidays: false, ftp: 250, weight: 80, avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 60, 90] } };
 const wkgDay = season({ ...DEFAULT_SETTINGS, ...wkgSet }).filter((w) => w.ftpTest).flatMap((w) => generateWeek(w, { ...DEFAULT_SETTINGS, ...wkgSet }, 1).days).find((d) => d.date < localToday() && d.sessions.some((x) => x.spec.fn === 'ramptest'))?.date;
 const wkgApp = (extra) => inApp({ token: '', settings: wkgSet, extra, act: async ({ doc: page }) => {
-  const tick = () => new Promise((r) => setTimeout(r, 120)); const doc = page(); const out = { text: doc.querySelector('[aria-labelledby=wkg-t]')?.textContent || '' };
-  [...doc.querySelectorAll('[aria-labelledby=wkg-t] button')].pop()?.click(); await tick(); out.after = !!doc.querySelector('[aria-labelledby=wkg-t]'); return out;
+  const tick = () => new Promise((r) => setTimeout(r, 120)); const doc = page(); const out = { text: doc.querySelector('[aria-labelledby=best-t]')?.textContent || '' };
+  [...doc.querySelectorAll('[aria-labelledby=best-t] button')].pop()?.click(); await tick(); out.after = !!doc.querySelector('[aria-labelledby=best-t]'); return out;
 } });
 const wkgDone = wkgDay && await wkgApp({ linkLater: localToday(), tickedRide: { [wkgDay]: true } }); const wkgNot = await wkgApp({ linkLater: localToday() });
-t('Na je FTP-test komt één keer het advies, en zonder test niets', () => {
+t('Na 2 tot 3 weken komt één keer het advies, met je test liefst eerst', () => {
   ok(wkgDay, 'er was een test'); ok(/3,1 watt per kilo/.test(wkgDone.text), wkgDone.text); ok(!wkgDone.after, 'na Duidelijk weg'); eq(wkgNot.text, '');
 });
 

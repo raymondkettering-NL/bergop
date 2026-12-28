@@ -1731,7 +1731,3 @@ export function keepDays(list, want) {
   out[top] = Math.max(30, out[top] + want - out.reduce((a, b) => a + b, 0));
   return out;
 }
-
-// Ruwe schatting van je dag op de fiets in uren, uit afstand, hoogtemeters en watt per kilo. Bergop ongeveer 215
-// hoogtemeters per uur per watt per kilo (drie kwart van je FTP, met fiets en bagage), de rest op 27 km per uur.
-export const rideHours = (km, hm, wkg) => (wkg > 0 ? Math.max(0, km - hm / 60) / 27 + hm / (215 * wkg) : 0);
