@@ -23,6 +23,20 @@ import { GATE_URL, isBlocked, askGate } from '../js/gate.js';
 import poort from '../worker/poort-worker.js';
 import { cleanList, fits, sortOf } from '../js/rouvy.js';
 import { isSwapped, swapSpec } from '../js/workouts.js';
+import { LANE, mine, runs, report, step } from './banen.js';
+
+// Alle tests naast elkaar: test/snel.html. Eén test nalopen: ?alleen=drukke week. Welke app-start erbij hoort, zoekt banen.js uit.
+Error.stackTraceLimit = 60;
+addEventListener('error', (e) => { if (window.testResult) return; window.testResult = { pass: 0, fail: 1, results: [`✗ gestopt bij app-start ${appNo}: ${e.message}\n${e.error?.stack?.slice(0, 300)}`], skipped: [], times: [] }; report(window.testResult); }); // anders lijkt hij te hangen
+// Een doel over 36 weken. Eerder stond hier 2091: dan rekent de app bij elke start 65 jaar aan weken uit.
+const GOAL = addDays(weekStart(localToday()), 251); const GOAL2 = addDays(GOAL, 7);
+let appNo = 0; const times = []; let touched = false; const missing = () => { if (touched) throw new Error('mist een app-start: banen.js zag het verband niet'); };
+const SKIP = new Proxy(function none() {}, { get: (_, k) => { touched = true; return k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* it() {} : SKIP; }, apply: () => { touched = true; return SKIP; } });
+async function inTurn(fn) {
+  const n = ++appNo; if (!await mine(new Error().stack)) return SKIP; // een andere baan doet dit blok
+  const t0 = performance.now(); try { return await fn(); } finally { times.push([n, Math.round(performance.now() - t0)]); window.testAt = n; step(n); }
+}
+const inApp = (opts) => inTurn(() => inAppNow(opts));
 
 const swText = await (await fetch('../sw.js', { cache: 'no-store' })).text();
 // Klopt een controlegetal niet, dan komt geen enkele telefoon meer bij: draai tools/stamp.sh.
@@ -51,13 +65,13 @@ async function afterFailedLogin() {
   f.remove(); back();
   return { first, reload };
 }
-const loginError = await afterFailedLogin();
+const loginError = await inTurn(afterFailedLogin);
 
 // Het openingsscherm in de echte app: bij openen, herladen en terugkomen van de achtergrond.
 async function openings() {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
-  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000 } }));
+  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, settings: { eventName: 'Test', eventShort: 'Test', eventDate: GOAL, eventKm: 200, eventHm: 3000 } }));
   const f = document.createElement('iframe');
   const wait = (go) => new Promise((r) => { f.onload = () => setTimeout(r, 200); go(); });
   const seen = () => !!f.contentDocument.getElementById('splash');
@@ -78,7 +92,7 @@ async function openings() {
   f.remove(); [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
   return res;
 }
-const splashes = await openings();
+const splashes = await inTurn(openings);
 
 // Vandaag laat de stappen pas zien als je ze opent, en wat je kunt veranderen zit achter "Vandaag anders".
 const byText = (doc, re, root = '') => [...doc().querySelectorAll(`${root} button`)].find((b) => re.test(b.textContent));
@@ -86,28 +100,18 @@ const openSteps = (doc) => { if (!doc().querySelector('.roadbook')) byText(doc, 
 const openOther = (doc) => byText(doc, /^Vandaag anders$/, '.hero-acts')?.click();
 
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
-// Met ?deel=1 en ?deel=2 naast elkaar (elk op een eigen poort, want ze delen anders de opslag) zijn de tests sneller klaar.
-// Een test die de app van het andere deel nodig heeft, telt als overgeslagen. Samen dekken de delen alles.
-const PART = Number(new URLSearchParams(location.search).get('deel')) || 0; const CUT = Number(new URLSearchParams(location.search).get('knip')) || 60;
-// Eén test nalopen: ?alleen=drukke week. Opent hij een app, zet dan het nummer erbij: &apps=97,98.
-const ONLY = new URLSearchParams(location.search).get('alleen'); const APPS = (new URLSearchParams(location.search).get('apps') || '').split(',').filter(Boolean).map(Number);
-addEventListener('error', (e) => { window.testResult ||= { pass: 0, fail: 1, results: [`✗ gestopt bij app-start ${appNo}: ${e.message}\n${e.error?.stack?.slice(0, 300)}`], skipped: [], times: [] }; }); // anders lijkt hij te hangen
-let appNo = 0; const times = []; let touched = false;
-const SKIP = new Proxy(function none() {}, { get: (_, k) => { touched = true; return k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* it() {} : SKIP; }, apply: () => { touched = true; return SKIP; } });
-async function inApp(opts) {
-  const n = ++appNo; if (ONLY && !APPS.includes(n)) return SKIP; if (PART && (PART === 1 ? n > CUT : n <= CUT - 5)) return SKIP; // vijf doen dubbel mee, anders valt een test op de grens buiten beide delen
-  const t0 = performance.now(); try { return await inAppNow(opts); } finally { times.push([n, Math.round(performance.now() - t0)]); window.testAt = n; }
-}
 async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, acts = [], act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
-  const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, holidays: false, ...settings };
+  const goal = { eventName: 'Test', eventShort: 'Test', eventDate: GOAL, eventKm: 200, eventHm: 3000, autoSync: false, holidays: false, ...settings };
   localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
   const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 500 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
   let p = loaded(); document.body.append(f); await p;
   const w = f.contentWindow; const calls = [];
+  // Alle banen in één tabblad delen één terug-geschiedenis: terug in de ene baan sprong in een andere terug. Daarom elk een eigen.
+  if (LANE != null) { const past = [null]; Object.defineProperties(w.history, { state: { get: () => past.at(-1) }, pushState: { value: (s) => { past.push(s); } }, back: { value: () => { setTimeout(() => { if (past.length > 1) past.pop(); w.dispatchEvent(new w.PopStateEvent('popstate', { state: past.at(-1) })); }); } } }); }
   const events = [{ id: 1, category: 'WORKOUT', external_id: 'kbm-x-ride', description: '#kbm', start_date_local: '2090-01-01T00:00:00' }, { id: 2, category: 'WORKOUT', name: 'Van mij', description: 'zelf', start_date_local: '2090-01-01T00:00:00' }];
   w.fetch = async (u, o = {}) => {
     const url = String(u); const m = o.method || 'GET';
@@ -142,7 +146,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
   return res;
 }
 const note = (st, id = 9) => ({ id, category: 'NOTE', external_id: 'kbm-state', description: `x\n\n${JSON.stringify(st)}` });
-const plan = { updatedAt: 1000, settings: { eventDate: '2091-09-05', eventShort: 'Test' } };
+const plan = { updatedAt: 1000, settings: { eventDate: GOAL, eventShort: 'Test' } };
 const after = ({ doc, calls }) => ({ calls, landing: !!doc().querySelector('.landing'), full: /20\d\d, [\d.]+ km/.test(doc().querySelector('.landing')?.textContent || ''), left: localStorage.getItem('kbm.v1') });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
 const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
@@ -152,7 +156,7 @@ const appOther = await inApp({ notes: [note({ wipedAt: 2000 })], act: goalNow })
 const appNewer = await inApp({ notes: [note({ wipedAt: 500 })], act: goalNow });
 const bare = (st) => ({ ...note(st), external_id: null });
 const appBare = await inApp({ notes: [bare({ wipedAt: 2000 })], act: goalNow });
-const planB = { ...plan, settings: { eventDate: '2092-01-01', eventShort: 'Oud' } };
+const planB = { ...plan, settings: { eventDate: GOAL2, eventShort: 'Oud' } };
 const appFresh = await inApp({ cloudSeen: false, notes: [note(planB)], pick: 'Nieuw plan maken', act: (x) => ({ ...after(x), asked: x.asked, goal: goalNow(x), wizard: !!x.doc().querySelector('#wizard') }) });
 const appKeep = await inApp({ cloudSeen: false, notes: [note(planB)], act: (x) => ({ asked: x.asked, goal: goalNow(x), calls: x.calls.length }) });
 const appClean = await inApp({ cloudSeen: false, notes: [note({ wipedAt: 2000 })], act: (x) => ({ asked: x.asked, goal: goalNow(x) }) });
@@ -161,7 +165,7 @@ const appWiped = await inApp({ updatedAt: 9000, extra: { wipedAt: 100 }, notes: 
 const appTab = await inApp({ notes: [note(plan)], act: async (x) => { const p = x.loaded(); localStorage.removeItem('kbm.v1'); await p; return after(x); } });
 const appButtons = await inApp({ notes: [note(plan)], act: async (x) => { x.doc().querySelector('[data-tab=instellingen]').click(); x.doc().querySelector('[data-set=link]').click(); await new Promise((r) => { setTimeout(r, 300); }); return [...x.doc().querySelectorAll('button')].map((b) => b.textContent).filter((b) => /Uitloggen|Ander account|Annuleren|Alles wissen/.test(b)).join(); } });
 // Trainen met een andere app: Bergop plant niets, ruimt zijn eigen trainingen op en is het dashboard.
-const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', autoSync: true, planStart: '2091-01-01' }, notes: [], act: async ({ doc, w, calls, click }) => {
+const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', autoSync: true, planStart: '2091-01-01', eventDate: '2091-09-05' }, notes: [], act: async ({ doc, w, calls, click }) => {
   await new Promise((r) => { setTimeout(r, 300); });
   const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return doc().querySelector('#main').textContent; };
   const r = { calendar: calls.filter(([, , b]) => !b || b.category === 'WORKOUT').map(([m, id]) => `${m} ${id}`),
@@ -392,7 +396,7 @@ const fitRes = await inApp({ settings: { eventSport: 'Run', eventKm: 42.2, event
 } });
 
 // De berg op het voorblad: twee tussendoelen, en acht dicht op elkaar met lange namen.
-const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', mids }, notes: [], act: async ({ doc }) => {
+const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', eventDate: '2091-09-05', mids }, notes: [], act: async ({ doc }) => {
   const box = (r) => { const n = (k) => Number(r.getAttribute(k)); return { x: n('x'), y: n('y'), w: n('width'), h: n('height') }; };
   const b = [...doc().querySelectorAll('.mtn-sign rect')].map(box); let overlap = 0;
   b.forEach((p, i) => b.slice(i + 1).forEach((q) => { if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) overlap++; }));
@@ -428,7 +432,7 @@ const shortRun = (min, ago = 35) => inApp({ token: '', settings: { eventName: 'M
   doc().querySelector('[data-tab=week]').click(); return { reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
 } });
 const runLittle = await shortRun(30); const runEnough = await shortRun(90); const runFresh = await shortRun(30, 7);
-const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: '2091-04-01', km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
+const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: addDays(GOAL, -100), km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
   const rest = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const q = (s) => doc().querySelector(s);
   q('[data-tab=instellingen]').click();
@@ -749,8 +753,8 @@ const versions = [
 const out = document.getElementById('out');
 let pass = 0; let fail = 0; const skipped = [];
 const results = [];
-function t(name, fn) { if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) return;
-  touched = false; try { fn(); if (touched) { skipped.push(name); return; } pass++; results.push(`✓ ${name}`); } catch (e) { if (touched) { skipped.push(name); return; } fail++; results.push(`✗ ${name}\n    ${e.message}`); }
+function t(name, fn) { if (!runs(name)) { skipped.push(name); return; }
+  touched = false; try { try { fn(); } finally { missing(); } pass++; results.push(`✓ ${name}`); } catch (e) { fail++; results.push(`✗ ${name}\n    ${e.message}`); }
 }
 const eq = (a, b, msg = '') => { if (a !== b) throw new Error(`${msg} verwacht ${JSON.stringify(b)}, kreeg ${JSON.stringify(a)}`); };
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
@@ -1350,8 +1354,8 @@ t('vastgelegde dagen tellen niet als aanpassing', () => {
 });
 
 // ---------------------------------------------------------------- inloggen (async)
-const at = async (name, fn) => { if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) return;
-  touched = false; try { await fn(); if (touched) { skipped.push(name); return; } pass++; results.push(`✓ ${name}`); } catch (e) { if (touched) { skipped.push(name); return; } fail++; results.push(`✗ ${name}\n    ${e.message}`); }
+const at = async (name, fn) => { if (!runs(name)) { skipped.push(name); return; }
+  touched = false; try { try { await fn(); } finally { missing(); } pass++; results.push(`✓ ${name}`); } catch (e) { fail++; results.push(`✗ ${name}\n    ${e.message}`); }
 };
 const memStore = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
 const fakeLoc = (search) => ({ origin: 'https://x.example', pathname: '/bergop/index.html', search, hash: '' });
@@ -2210,19 +2214,19 @@ t('widget: tikken opent de browser, of met een Parameter een opdracht', () => {
 
 t('uitloggen: apparaat leeg, landingspagina, plan in het account onaangeroerd', () => {
   // Hooguit de laatste wijziging wordt nog bewaard: het hele plan, zonder inlog.
-  ok(appLogout.calls.every((c) => c[0] === 'PUT' && c[1] === '9' && c[2].description.includes('2091-09-05') && !c[2].description.includes('nep')), JSON.stringify(appLogout.calls));
-  ok(appLogout.landing, 'landing'); ok(appLogout.full, 'de voorpagina is helemaal opgebouwd, met datum en afstand'); ok(!/nep|2091/.test(appLogout.left || ''), 'niets bewaard');
+  ok(appLogout.calls.every((c) => c[0] === 'PUT' && c[1] === '9' && c[2].description.includes(GOAL) && !c[2].description.includes('nep')), JSON.stringify(appLogout.calls));
+  ok(appLogout.landing, 'landing'); ok(appLogout.full, 'de voorpagina is helemaal opgebouwd, met datum en afstand'); ok(![GOAL, 'nep'].some((x) => (appLogout.left || '').includes(x)), 'niets bewaard');
 });
 
 t('wissen: alleen eigen trainingen weg, notitie wordt markering, uitgelogd', () => {
   eq(appWipe.calls.map((c) => `${c[0]} ${c[1]}`).join(), 'DELETE 1,PUT 9,DELETE 10');
-  ok(/"wipedAt":\d+/.test(appWipe.calls[1][2].description) && !appWipe.calls[1][2].description.includes('2091-'), 'markering');
-  ok(appWipe.landing && !/nep|2091/.test(appWipe.left || ''), 'leeg');
+  ok(/"wipedAt":\d+/.test(appWipe.calls[1][2].description) && !appWipe.calls[1][2].description.includes(GOAL), 'markering');
+  ok(appWipe.landing && ![GOAL, 'nep'].some((x) => (appWipe.left || '').includes(x)), 'leeg');
   ok(!appWipeFail.landing && /nep/.test(appWipeFail.left) && /lukte niet/.test(appWipeFail.toast), 'bij een storing blijft alles staan');
 });
 
 t('wissen: ander apparaat zet het oude plan niet terug, maar houdt een nieuwer plan', () => {
-  eq(appOther, ',true'); eq(appNewer, '2091-09-05,true');
+  eq(appOther, ',true'); eq(appNewer, `${GOAL},true`);
 });
 
 t('beginscherm: herkent telefoon en tablet, niet de computer', () => {
@@ -2234,23 +2238,23 @@ t('beginscherm: herkent telefoon en tablet, niet de computer', () => {
 });
 
 t('wissen: markering herkend zonder kenmerk, en een later bewaard oud plan telt niet meer', () => {
-  eq(appBare, ',true'); eq(appWiped, ',true'); eq(appStale, '2091-09-05,true');
+  eq(appBare, ',true'); eq(appWiped, ',true'); eq(appStale, `${GOAL},true`);
 });
 
 t('inloggen met een bestaand plan: jij kiest tussen verdergaan en een nieuw plan', () => {
-  ok(appKeep.asked, 'gevraagd'); eq(appKeep.goal, '2092-01-01,true');
-  ok(appFresh.asked && appFresh.wizard, 'wizard open'); eq(appFresh.goal, '2091-09-05,true');
+  ok(appKeep.asked, 'gevraagd'); eq(appKeep.goal, `${GOAL2},true`);
+  ok(appFresh.asked && appFresh.wizard, 'wizard open'); eq(appFresh.goal, `${GOAL},true`);
   eq(appFresh.calls.slice(0, 2).map((c) => `${c[0]} ${c[1]}`).join(), 'DELETE 1,PUT 9'); ok(/"wipedAt":\d/.test(appFresh.calls[1][2].description), 'markering');
-  ok(!appClean.asked, 'na wissen niets te vragen'); eq(appClean.goal, '2091-09-05,true');
+  ok(!appClean.asked, 'na wissen niets te vragen'); eq(appClean.goal, `${GOAL},true`);
 });
 
 t('van sleutel naar inloggen: sleutel gewist, plan en kalender blijven, zonder vraag', () => {
   for (const x of [keyKnown, keyOld]) {
-    eq(JSON.stringify(x.before), '{"landing":false,"goal":"2091-09-05","login":true,"stored":false}');
-    eq(JSON.stringify(x.after), '{"goal":"2091-09-05","own":true,"sync":1,"token":"nieuw","gone":false,"asked":false,"login":false}');
+    eq(JSON.stringify(x.before), `{"landing":false,"goal":"${GOAL}","login":true,"stored":false}`);
+    eq(JSON.stringify(x.after), `{"goal":"${GOAL}","own":true,"sync":1,"token":"nieuw","gone":false,"asked":false,"login":false}`);
     ok(!x.wiped, 'niets gewist');
   }
-  eq(keyNewer.after.goal, '2092-01-01', 'een nieuwer plan van een ander apparaat wint');
+  eq(keyNewer.after.goal, GOAL2, 'een nieuwer plan van een ander apparaat wint');
   ok(!keyOther.after.own, 'een ander account neemt niets over');
 });
 t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, einddoel ook met km', () => {
@@ -2279,7 +2283,7 @@ t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je na
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
-  ok(appTab.landing && !/nep|2091/.test(appTab.left || ''), 'tabblad leeg'); eq(appButtons, 'Uitloggen');
+  ok(appTab.landing && ![GOAL, 'nep'].some((x) => (appTab.left || '').includes(x)), 'tabblad leeg'); eq(appButtons, 'Uitloggen');
 });
 
 t('beginnende loper: eerst alleen rustig, geen test in de eerste acht weken, en zonder antwoord blijft alles gelijk', () => {
@@ -3225,4 +3229,4 @@ t('Een herstelweek van een loper is nooit langer dan de gewone week ervoor, ook 
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
-window.testResult = { pass, fail, results, skipped, times, apps: appNo };
+window.testResult = { pass, fail, results, skipped, times, apps: appNo }; report(window.testResult);
