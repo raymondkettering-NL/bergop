@@ -860,6 +860,24 @@ t('Feestdagen: op de goede dagen, en de berg blijft verder hetzelfde', () => {
   const plain = parts(null); eq(plain[0], 0); for (const k of ['kerst', 'pasen', 'nieuw']) eq(parts(k)[1], plain[1], k); ok(parts('kerst')[0] === 1 && parts('pasen')[0] >= 4 && parts('nieuw')[0] === 0);
 });
 
+t('Na twee weken waar bijna niets van kwam: geen zware training, en korter lopen is minder hard lopen', () => {
+  const mk = (extra = {}) => ({ ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], avail: { free: [0, 60, 0, 60, 0, 75, 120], kids: [0, 60, 0, 60, 0, 75, 90] }, ...extra });
+  const HARD = ['hiit', 'tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'runtempo', 'runint', 'runmp', 'runtest', 'runstrides'];
+  for (const s of [mk(), mk({ eventSport: 'Run', eventKm: 21.1, eventHm: 0, runBase: 'weekly' })]) for (const w of season(s).filter((x) => x.phase !== 'race' && x.phase !== 'taper' && !x.mid)) {
+    const fns = generateWeek({ ...w, calm: true }, s, 0.75).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec.fn);
+    ok(fns.length > 0 && !fns.some((f) => HARD.includes(f)), `${w.start}: ${fns.join()}`);
+  }
+  const fast = (min) => make({ fn: 'runint', min, lvl: 1, form: 'kort' }).blocks.reduce((n, b) => n + b.steps.reduce((m, x) => m + (x.p > 100 ? x.m : 0), 0) * (b.n || 1), 0);
+  ok(fast(40) < fast(55), `${fast(40)} en ${fast(55)}`);
+});
+t('Een extra rit met Pasen blijft binnen je uren per week', () => {
+  const s = { ...DEFAULT_SETTINGS, eventName: 'Test', eventShort: 'Test', eventDate: '2027-05-30', eventKm: 200, planStart: '2026-12-28', kidsMode: 'never', busyWeeks: {}, mids: [], holidays: true, avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 90] } };
+  for (const w of season(s)) { const p = generateWeek(w, s, 1); const rode = p.days.flatMap((d) => d.sessions).reduce((n, x) => n + (x.slot === 'ride' ? x.spec.min || 0 : 0), 0);
+    for (const d of p.days) if (d.extra) ok(d.extra.min <= Math.max(60, 180 - rode), `${d.date}: ${d.extra.min}`); }
+});
+t('Terugblik: niets van het plan maar wel genoeg uren heet niet "het meeste is gelukt"', () => {
+  ok(/anders dan gepland/.test(plainWeek({ compliance: 0.7 }, { missed: 1, hours: 0.7, none: true }))); ok(!/het meeste/i.test(plainWeek({ compliance: 0.9 }, { missed: 1, none: true })));
+});
 t('Feestdagen: welke dagen vrij zijn', () => {
   const names = (list) => list.map((d) => freeDay(d)?.name || '-').join(', ');
   eq(names(['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']), '-, eerste kerstdag, tweede kerstdag, oudjaarsdag, nieuwjaarsdag, de dag na nieuwjaar, -');
@@ -1653,7 +1671,7 @@ t('Loopvormen: even lang en ongeveer even zwaar, met uitleg in woorden', () => {
     if (fn === 'run') ok(!b.hard && /^Hardlopen/.test(b.name), 'de widget herkent een rustige loop aan zijn naam');
   }
   eq(Object.keys(RUN_FORMS).sort().join(), 'paal,zon');
-  eq(make({ fn: 'runint', form: 'ladder', min: 45, lvl: 3 }).name, 'Intervallen ladder 1-2-3-3-3-3-2-1');
+  eq(make({ fn: 'runint', form: 'ladder', min: 60, lvl: 3 }).name, 'Intervallen ladder 1-2-3-3-3-3-2-1');
   eq(make({ fn: 'runtempo', form: 'af', min: 45, lvl: 1 }).name, "Tempoloop aflopend 10-8-6");
 });
 t('Loopvormen: bij een blessure of een korte loop blijft het de gewone training', () => {
@@ -2770,7 +2788,7 @@ t('paasweek: na een lange zondag geen zware of lange maandag, en geen kracht voo
     });
   }
 });
-t('wizard: trainer en kracht kies je zelf, niets staat al aan', () => eq(setupAsks, 'Kies ja of nee|false|Kies ja of nee|true|0|Kies er één, geen mag ook|mat'));
+t('wizard: trainer en kracht kies je zelf, niets staat al aan', () => eq(setupAsks, 'Kies ja of nee|false|Kies ja of nee|true|0|Tik er één aan. Geen kracht? Kies dan Geen|mat'));
 t('geen trainer: alles buiten, FTP-test alleen met een vermogensmeter, en zonder antwoord verandert er niets', () => {
   const base = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-12-28', eventDate: '2027-09-05' };
   const all = (x) => { const s = { ...base, ...x }; return season(s).flatMap((w) => generateWeek(w, s, 1).days); };

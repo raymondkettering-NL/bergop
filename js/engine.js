@@ -83,7 +83,7 @@ export const MAIN_HM = 4400;
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één zwaardere training per week, nog zonder haast.' },
   opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Een of twee zwaardere trainingen per week.' },
-  specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. De lange rit wordt langzaam langer, met af en toe een kortere ertussen.' },
+  specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. Af en toe zit er een kortere tussen.' },
   taper: { name: 'Afbouw', goal: 'Kortere trainingen, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
@@ -109,8 +109,8 @@ export function terrain(km, hm) {
 }
 export const goalLand = (s) => (isRunGoal(s) ? null : terrain(s.eventKm, s.eventHm));
 const LAND_GOAL = {
-  heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. De lange rit wordt langzaam langer, met af en toe een kortere ertussen.',
-  vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. De lange rit wordt langzaam langer, met af en toe een kortere ertussen.',
+  heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. Af en toe zit er een kortere tussen.',
+  vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. Af en toe zit er een kortere tussen.',
 };
 // Wie nog niet elke week loopt, krijgt in het begin geen tempo of intervallen: dan moet de tekst dat ook niet beloven.
 const RUN_NEW_GOAL = {
@@ -772,7 +772,7 @@ function shapeRides(week, days, settings) {
 // en kuiten. Weten we het niet, dan alleen bij een loopdoel waar je zei dat je elke week loopt (of niets zei).
 const RUN_TURN = { run: ['paal', '', 'zon'], runlong: ['', 'slot'], runtempo: ['', 'trap', 'af'], runint: ['ladder', 'kort', '', 'heuvel'] };
 export function runForm(fn, settings, week, i = 0) {
-  if (!RUN_TURN[fn] || week.recovery || ['taper', 'race'].includes(week.phase)) return '';
+  if (!RUN_TURN[fn] || week.recovery || week.calm || ['taper', 'race'].includes(week.phase)) return '';
   const tier = runTier(settings, week); const base = runBase(settings, week);
   if (tier === 'starter' || (base && week.idx < base.noTest) || (!tier && !isRunGoal(settings))) return '';
   const turn = RUN_TURN[fn];
@@ -867,11 +867,16 @@ export function generateWeek(week, settings, level = 1) {
 function addExtras(plan, week, settings, level) {
   const usual = generateWeek(week, { ...settings, holidays: false }, level).days;
   const run = isRunGoal(settings);
+  // Ook met de extra rit blijf je binnen de uren die je per week hebt.
+  const have = settings.avail.free.reduce((n, m) => n + (Number(m) || 0), 0);
+  const used = plan.days.flatMap((x) => x.sessions).reduce((n, y) => n + (y.slot === 'ride' ? y.spec.min || 0 : 0), 0);
   for (const x of plan.days) {
     if (!x.free?.extra) continue;
     const was = usual[x.d].sessions.find((y) => y.slot === 'ride')?.spec;
     x.extra = was && (isLongFn(was.fn) || ['z2', 'recovery', 'run'].includes(was.fn)) ? was
       : { fn: run ? 'run' : 'z2', min: run ? 40 : 60, lvl: lvlFor(week, settings), phase: week.phase, indoor: false };
+    const room = Math.max(run ? 40 : 60, r5(have - used));
+    if (x.extra.min > room) x.extra = { ...x.extra, min: room };
   }
 }
 // De dagen van een week met je tijd per dag. Houd je feestdagen vrij, dan is er op die dagen geen tijd.
@@ -945,7 +950,7 @@ function generateRideWeek(week, settings, level) {
   longMin = Math.max(grown < 60 ? 45 : 60, longMin);
   const land = week.phase === 'specifiek' ? goalLand(settings) : null; // het eind van de rit lijkt op je doel
   // Blijven er door feestdagen te weinig dagen over voor de test of de oefenrit, dan gaat die voor de lange rit.
-  const swap = (week.ftpTest || week.ftpTry) && longDay.avail >= 45 && days.some((x) => x.free)
+  const swap = !week.calm && (week.ftpTest || week.ftpTry) && longDay.avail >= 45 && days.some((x) => x.free)
     && usable.filter((x) => x !== longDay && x.avail >= 45).length < (week.ftpTry ? 2 : 1);
   if (swap) longMin = 60;
   else add(longDay, 'ride', { fn: 'long', min: longMin, ...(land ? { land } : {}), ...(week.dress ? { dress: true } : {}) });
@@ -962,7 +967,7 @@ function generateRideWeek(week, settings, level) {
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   // Een beginner start zonder zware training: eerst een week rustig rijden.
   const calmStart = fresh && growsAt(settings, week) && week.idx === 0 && week.start >= EVEN_FROM && !week.ftpTest && !week.ftpTry && !week.hornTest;
-  const fns = calmStart ? [] : bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
+  const fns = calmStart || week.calm ? [] : bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;
@@ -1142,7 +1147,7 @@ export function longRunMin(week, settings, level = 1) {
 }
 
 function runQuality(week, settings) {
-  if (week.recovery) return null;
+  if (week.recovery || week.calm) return null;
   // Wie net begint loopt eerst alleen rustig, en doet pas een test als de benen gewend zijn.
   const base = runBase(settings, week);
   if (base && week.phase !== 'taper') {

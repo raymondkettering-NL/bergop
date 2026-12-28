@@ -426,7 +426,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
     const wks = trainWeeks(plan, ev);
-    sum.textContent = `${wks < 6 ? 'Kort dag: kies deze als je de afstand nu al bijna aankunt. ' : ''}${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week zo'n ${nl(Math.round((Math.round(Math.max(...plan.map((w) => w.min)) / 5) * 5) / 30) / 2)} uur. Kracht erbij mag, dat kies je zelf.`;
+    sum.textContent = `${wks < 6 ? 'Kort dag: kies deze als je de afstand nu al bijna aankunt. ' : ''}${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week zo'n ${nl(mt.round(Math.max(...plan.map((w) => w.min))))} uur. Kracht erbij mag, dat kies je zelf.`;
     waiting = true;
     if (!animate) return;
     reveal(false); ridePeak();

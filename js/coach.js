@@ -68,7 +68,7 @@ export const plainAna = (r) => r
 
 // Terugblik op een week. factor onder de 1: de coach maakt de volgende weken iets lichter.
 // missed: geplande ritten of lopen die niet doorgingen. hours: gedane uren gedeeld door geplande uren.
-export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = null, easy = false } = {}) {
+export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = null, easy = false, none = false } = {}) {
   const c = compliance == null ? null : hours ?? compliance;
   if (reasons.some((r) => /matig of slecht/.test(r))) return 'Je lichaam vroeg om rust. We bouwen rustig weer op.';
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
@@ -77,6 +77,7 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Houd je rustdagen nu echt vrij.';
   if (c > 1.1 && easy) return 'Dit was een rustige week en je deed meer dan gepland. Houd je rustdagen nu echt vrij.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
+  if (none) return 'Je trainde anders dan gepland. Die uren tellen gewoon mee.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
   if (compliance < 0.85) return missed > 2 ? 'Een deel is gelukt, en dat telt. Je zware trainingen worden iets lichter.' : 'Het meeste is gelukt. Je zware trainingen worden iets lichter.';
   if (missed || c < 0.9) return 'Het meeste is gelukt. Zo bouw je rustig verder.';

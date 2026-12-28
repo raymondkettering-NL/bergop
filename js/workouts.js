@@ -119,7 +119,7 @@ export function renderBlocks(blocks, hr = false) {
 const TEST_ROAD = 'Rijd dit buiten op je vermogensmeter, op een lange rustige weg of klim zonder kruispunten.';
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
-const NOTE_FUEL = 'Eten en drinken: vanaf het eerste halfuur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
+const NOTE_FUEL = 'Eten en drinken: vanaf het eerste halfuur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op.';
 
 function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const minutes = Math.round(blocksMinutes(blocks));
@@ -523,11 +523,11 @@ const STRIDES = (n) => ({ title: 'Versnellingen', n, steps: [{ m: 1 / 3, p: 108 
 
 // Blokken met rust ertussen; wat overblijft is rustig lopen, meteen na het inlopen.
 // forms: andere verdelingen van dezelfde minuten. Geeft een vorm niets terug, dan past hij niet en blijft het bij gelijke blokken.
-function runIntervals(spec, { name, title, work, rest, p, nMax, note, minTotal = 30, forms = {} }) {
+function runIntervals(spec, { name, title, work, rest, p, nMax, note, minTotal = 30, forms = {}, share = 1 }) {
   const min = clamp(Math.round(spec.min || 45), minTotal, 90);
   const room = min - 15;
   const w = Math.min(work, room - rest);
-  const n = clamp(Math.floor(room / (w + rest)), 1, nMax);
+  const n = clamp(Math.floor(Math.min(room, min * share) / (w + rest)), 1, nMax);
   const form = !ctx.hurt && forms[spec.form]?.(n, w, rest);
   if (form) {
     const used = blocksMinutes(form.blocks);
@@ -593,7 +593,7 @@ const RUN = {
       note: 'Stevig maar beheerst: korte zinnen lukken nog. In de pauzes dribbelen.' });
   },
   runint(spec) {
-    return runIntervals(spec, { name: 'Intervallen', title: 'Snel', work: 3, rest: 2, p: 108, nMax: [4, 5, 6, 6][spec.lvl ?? 1] || 5, forms: INT_FORMS,
+    return runIntervals(spec, { name: 'Intervallen', title: 'Snel', work: 3, rest: 2, p: 108, nMax: [4, 5, 6, 6][spec.lvl ?? 1] || 5, forms: INT_FORMS, share: 0.5, // korter lopen is ook minder hard lopen
       note: `Hard, maar elk blok even snel. ${NOTE_RUN_FEEL}` });
   },
   runmp(spec) {

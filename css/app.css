@@ -1244,3 +1244,4 @@ details.tips { margin-top: 0; }
 .ahead { list-style: none; margin: 0; padding: 0; } .ahead li { display: grid; padding: 10px 0; } .ahead li + li { border-top: 1px solid var(--rule); } .ahead span { color: var(--slate); font-size: 15px; }
 .tick-all { width: 100%; margin-top: 14px; }
 .reach .btn + .hint { margin-top: 10px; }
+.gym-extra + div.time-note { margin-top: 14px; }
