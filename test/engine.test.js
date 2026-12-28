@@ -2667,6 +2667,14 @@ t('Wie nog niet elke week loopt: de lange loop is de langste, en alleen rustig',
   }
 });
 t('Blessure matig: "Rustiger" is de gele knop en staat vooraan', () => { eq(hurtMid, 'Rustiger*,Houd het plan'); eq(hurtFine, '', 'gaat het goed, dan geen advies'); });
+const noAns = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -21), eventDate: addDays(weekStart(localToday()), 209), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, notes: [], act: async ({ doc, w }) => {
+  const wait = () => new Promise((r2) => { setTimeout(r2, 80); }); const D = w.Date; const off = (3 - (new Date().getDay() + 6) % 7) * 864e5; // altijd donderdag: dan is er iets gemist
+  w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } };
+  doc().querySelector('[data-tab=week]').click(); await wait();
+  const no = [...doc().querySelectorAll('.card.fix button')].find((b) => b.textContent === 'Nee'); if (!no) return null; no.click(); await wait();
+  return Object.keys(JSON.parse(w.localStorage.getItem('kbm.v1')).notDone || {}).length;
+} });
+t('Gemist zonder koppeling: na "Nee" vraagt de coach het niet nog eens', () => { eq(noAns, 1); });
 t('Na "Rustiger" zegt de coach niet dat je plan blijft staan', () => { ok(/Rustige rit/.test(tiredRide.after), tiredRide.after.slice(0, 400)); ok(!/plan blijft staan/.test(tiredRide.after)); });
 t('Een afgevinkte training verandert niet als je de week druk maakt', () => { eq(lockBusy.b, lockBusy.a); eq(lockBusy.c, lockBusy.a); });
 t('Andere uren veranderen je voorbije weken niet, je komende wel', () => { eq(pastHours.n, 4); eq(pastHours.past2, pastHours.past); ok(pastHours.next2 !== pastHours.next); });

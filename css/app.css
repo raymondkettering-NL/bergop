@@ -485,7 +485,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .ana-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #d5dbd8; color: var(--granite); }
 .ana.v-licht .ana-v { background: #2f8a5722; color: #1f6b41; }
 .ana.v-zwaar .ana-v { background: #c23b2c1f; color: #a3301f; }
-.ana.v-goed .ana-v { background: #3d7fc11f; color: #285f96; }
+.ana.v-goed .ana-v { background: #2f8a5724; color: #1c6239; }
 .ana ul { margin: 4px 0 0; padding-left: 0; list-style: none; font-size: 14px; color: var(--slate); }
 .ana-row { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--rule); }
 .ana-row .ana { margin: 0; }
@@ -533,7 +533,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   .ana-v, .adj-c { background: #2b2b2b; color: var(--granite); }
   .ana.v-licht .ana-v, .adj-c.up { background: #62bb6c26; color: #93d69b; }
   .ana.v-zwaar .ana-v { background: #ec6a5826; color: #f59a8c; }
-  .ana.v-goed .ana-v { background: #3d7fc130; color: #8dbcf0; }
+  .ana.v-goed .ana-v { background: #2f8a5738; color: #8fd3ab; }
   .ana.v-vrij .ana-v { background: #7b4bb433; color: #c3a3ec; }
   .adj-c.down { background: #e5ac2e26; color: #f0c45e; }
 }
@@ -641,6 +641,7 @@ dialog.wizard:not([open]) { display: none; }
 .set-s { grid-column: 1; font-size: 14px; line-height: 1.35; color: var(--slate); overflow-wrap: anywhere; }
 .set-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 10px 0 0; border: 0; background: none; color: var(--larch); font: 600 16px var(--text); cursor: pointer; }
 .set-page { margin-top: 8px; }
+.set-sub { margin: 28px 0 12px; }
 .set-head h2 { font-size: 26px; outline: none; }
 @media (hover: hover) { .set-row:hover { background: var(--firn); } }
 
@@ -1173,6 +1174,7 @@ details.tips { margin-top: 0; }
 .old-pic { display: grid; gap: 4px; margin: 0 0 14px; padding: 12px 14px; border-radius: 8px; background: #fff; color: #444; font-size: 14px; }
 .old-pic b { justify-self: start; padding: 4px 8px; border: 2px solid var(--signal); border-radius: 6px; color: #1f5fbf; font-size: 13px; }
 .reach { margin: 16px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--rule); }
+.reach.stop { border: 2px solid var(--warn); }
 .reach h3 { margin: 0 0 6px; }
 .reach p { margin: 0 0 6px; }
 .reach p:last-child { margin: 0; }

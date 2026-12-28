@@ -39,7 +39,7 @@ function settingsFor(ev, r) {
     eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
     summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
     mids: [], planStart: start, kidsAnchor: start, holidays: true, grow: start, // net als een nieuw schema uit de wizard
-    injury: { on: false, kind: 'rug', name: '' }, gymMode: 'none', // kracht kies je zelf, straks in de wizard
+    injury: { on: false, kind: 'rug', name: '' }, gymMode: 'none', ...(ev.sport === 'Run' ? { bikeMode: 'none' } : {}), // kracht kies je zelf, straks in de wizard
   };
 }
 

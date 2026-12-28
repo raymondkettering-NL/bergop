@@ -68,13 +68,14 @@ export const plainAna = (r) => r
 
 // Terugblik op een week. factor onder de 1: de coach maakt de volgende weken iets lichter.
 // missed: geplande ritten of lopen die niet doorgingen. hours: gedane uren gedeeld door geplande uren.
-export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = null } = {}) {
+export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = null, easy = false } = {}) {
   const c = compliance == null ? null : hours ?? compliance;
   if (reasons.some((r) => /matig of slecht/.test(r))) return 'Je lichaam vroeg om rust. We bouwen rustig weer op.';
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
   if (c == null) return 'Een week zonder plan.';
   if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
   if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Houd je rustdagen nu echt vrij.';
+  if (c > 1.1 && easy) return 'Dit was een rustige week en je deed meer dan gepland. Houd je rustdagen nu echt vrij.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
   if (compliance < 0.85) return missed > 2 ? 'Een deel is gelukt, en dat telt. Je zware trainingen worden iets lichter.' : 'Het meeste is gelukt. Je zware trainingen worden iets lichter.';
@@ -136,7 +137,7 @@ export const onSchedule = (days) => {
 
 // Minder doen hoort bij het plan. pain: het woord voor je blessure als die nu pijn doet.
 export function easeLine(level, pain, pick) {
-  if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
+  if (pain) return level === 'oranje' ? `Je ${pain} is gevoelig. Doe het vandaag liever rustig aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
   return level === 'oranje'
     ? pick(['Je plan blijft staan. Voelt het vandaag zwaar, dan mag het rustiger.', 'Begin rustig en voel hoe het gaat. Minder mag ook, herstellen hoort bij trainen.'])
     : pick(['Doe het vandaag rustig aan. Dat helpt je nu het meest.', 'Doe het vandaag rustig aan. Daar word je nu het meest beter van.']);
