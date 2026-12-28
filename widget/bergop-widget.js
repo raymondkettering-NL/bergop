@@ -65,6 +65,7 @@ const whenNice = (iso) => {
   const d = parseYmd(iso);
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
+const todayWord = () => { const d = new Date(); return d.getHours() < 18 ? 'Vandaag' : `${DAYS[d.getDay()].replace(/^./, (x) => x.toUpperCase())} ${d.getDate()} ${MONTHS[d.getMonth()]}`; }; // 's avonds om dezelfde reden de dag zelf
 // Elk half uur, en in elk geval net na middernacht: dan begint er een nieuwe dag.
 const nextLook = () => { const x = new Date(); x.setHours(24, 1, 0, 0); return new Date(Math.min(Date.now() + 30 * 60e3, x.getTime())); };
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, '0')}`);
@@ -649,7 +650,7 @@ function home(d, fam) {
   // Wat er nog komt: je training of gym van vandaag, en anders je eerstvolgende training.
   const todo = r && !d.done ? r : d.gymLeft;
   const n = todo || d.next;
-  const when = !todo ? n && whenNice(n.date) : todo === r ? null : 'vandaag';
+  const when = !todo ? n && whenNice(n.date) : todo === r ? null : lower(todayWord());
   const line = 14 + 16 * TITLE;
 
   // Je hebt vandaag al iets gedaan: dat staat groen bovenaan, met eronder wat er nog komt.
@@ -661,7 +662,7 @@ function home(d, fam) {
     const two = !small && !large && room >= 158;
     const gym = todo && !todo.ride && d.next;
     if (two && (d.extra && mine ? n : gym)) {
-      slimPanel(box, d.extra && mine ? r : todo, { done: !!(d.extra && mine), when: d.extra && mine ? null : 'vandaag', room });
+      slimPanel(box, d.extra && mine ? r : todo, { done: !!(d.extra && mine), when: d.extra && mine ? null : lower(todayWord()), room });
       slimPanel(box, d.extra && mine ? n : d.next, { when: d.extra && mine ? when : whenNice(d.next.date), room, last: true });
       return w;
     }
@@ -680,7 +681,7 @@ function home(d, fam) {
       const row = s.addStack(); row.centerAlignContent();
       text(row, r.name, small ? 17 : 20, C.text, 'title'); row.addSpacer();
       if (!small) { row.addSpacer(8); text(row, mins(r.min), 20, C.text, 'title'); }
-      text(s, small ? `Vandaag, ${mins(r.min)}` : ['Vandaag', ...d.others.map((o) => `ook ${lower(o.name)}`)].join(', '), 13, C.soft);
+      text(s, small ? `${todayWord()}, ${mins(r.min)}` : [todayWord(), ...d.others.map((o) => `ook ${lower(o.name)}`)].join(', '), 13, C.soft);
     } else {
       text(s, d.holiday ? 'Vrij' : 'Rustdag', small ? 18 : 20, C.text, 'title');
       if (!small) text(s, d.holiday ? `${cap(d.holiday)}. Er hoeft niets.` : 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
@@ -699,7 +700,9 @@ function home(d, fam) {
   const meta = s.addStack(); meta.centerAlignContent();
   const gym = d.others.some((o) => o.gym);
   const where = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
-  const about = !gym ? where : where ? `${where}, en gym` : 'Ook gym';
+  // Op klein past de dag alleen als er verder niets bij staat.
+  const day = small && (gym || r.status) ? '' : todayWord();
+  const about = [day, day ? lower(where) : where, gym ? (day || where ? 'en gym' : 'Ook gym') : ''].filter(Boolean).join(', ');
   if (about) text(meta, about, 13, C.inkSoft, 'semibold');
   if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
