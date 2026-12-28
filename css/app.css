@@ -1280,3 +1280,9 @@ dialog.sheet .stepper[hidden], dialog.sheet .seg3[hidden] { display: none; }
 .hero-acts:empty { display: none; }
 .brand-b.under { overflow: visible; pointer-events: none; } .brand-tail { fill: #5b7175; }
 .holi-list { display: grid; gap: 2px; margin: 8px 0; } .holi-list .check { min-height: 44px; margin: 0; }
+/* De gele B op een zwart blokje, alleen op een lichte achtergrond. Met oud en nieuw is de bovenkant al donker. */
+.brand-tile { fill: #1a1d1e; } .brand-tile, .brand-way.tiled { display: none; }
+@media (prefers-color-scheme: light) {
+  .hero:not(.feest-nieuw) .brand-tile, .hero:not(.feest-nieuw) .brand-way.tiled { display: inline; } .hero:not(.feest-nieuw) .brand-way.plain { display: none; }
+  .hero:not(.feest-nieuw) .brand-b.under { fill: #f3c31b; margin: 0 .165em 0 .117em; }
+}

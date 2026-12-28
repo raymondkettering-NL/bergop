@@ -15,9 +15,13 @@ export const brandB = ({ small = false, run = false } = {}) => svg('svg', { view
   svg('path', { d: B, 'fill-rule': 'evenodd' }),
   line(LINE, small),
   ...(run ? [line('M28 124C27 150 48 164 88 168C230 184 420 175 640 183C1100 196 1700 178 2600 194')] : []));
-// Op Vandaag loopt de weg uit de B en stopt hij onder het woord.
+// Op Vandaag loopt de weg uit de B en stopt hij onder het woord. In de lichte versie staat de B geel op een zwart
+// blokje (tile); het woord begint dan verder naar rechts, dus de weg is er langer. Welke je ziet, regelt css/app.css.
+const tail = (x, kind) => svg('g', { class: `brand-way ${kind}` },
+  svg('path', { d: `M17 119H39C38 142 54 151 92 154C190 162 ${280 + x} 152 ${390 + x} 160C${280 + x} 164 200 186 84 179C36 175 14 156 17 119Z`, class: 'brand-tail' }),
+  line(`M28 124C27 150 48 163 88 167C150 172 ${210 + x} 168 ${280 + x} 163`, true));
 const brandUnder = () => svg('svg', { viewBox: '0 0 79 120', class: 'brand-b under', 'aria-hidden': 'true' },
-  road(INNER), svg('path', { d: 'M17 119H39C38 142 54 151 92 154C190 162 280 152 390 160C280 164 200 186 84 179C36 175 14 156 17 119Z', class: 'brand-tail' }),
-  svg('path', { d: B, 'fill-rule': 'evenodd' }), line(LINE, true), line('M28 124C27 150 48 163 88 167C150 172 210 168 280 163', true));
+  svg('rect', { x: -20, y: -18, width: 119, height: 156, rx: 22, class: 'brand-tile' }),
+  road(INNER), tail(0, 'plain'), tail(24, 'tiled'), svg('path', { d: B, 'fill-rule': 'evenodd' }), line(LINE, true));
 // Een schermlezer hoort "Bergop"; wie de tekst uitleest (zoekmachines) krijgt ook gewoon het hele woord.
 export const wordmark = (look = { small: true }) => h('span', { class: 'brand', role: 'img', 'aria-label': 'Bergop' }, h('span', { class: 'sr' }, 'B'), look.under ? brandUnder() : brandB(look), 'ergop');
