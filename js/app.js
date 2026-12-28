@@ -3507,7 +3507,7 @@ function timeNote() {
     // Vul je meer uren in dan je schema vraagt, dan zegt de app dat er gewoon bij.
     const sum = state.settings.avail.free.reduce((n, m) => n + (Number(m) || 0), 0);
     const top = Math.max(0, ...weeks().map((w) => weekPlan(w).days.flatMap(materialize).reduce((n, x) => n + (x.slot === 'ride' && x.kind !== 'event' ? x.minutes : 0), 0)));
-    return h('p', { class: 'hint time-note' }, `Met deze tijd kun je goed naar ${goal} toewerken.${top && top < sum * 0.85 ? ` Je schema gebruikt er hooguit zo'n ${num(Math.round(r5(top) / 30) / 2, 1).replace(/[.,]0$/, '')} uur van, meer heb je niet nodig.` : ''}`);
+    return top && top < sum * 0.85 ? h('p', { class: 'hint time-note' }, `Je schema gebruikt hooguit zo'n ${num(Math.round(r5(top) / 30) / 2, 1).replace(/[.,]0$/, '')} uur van deze tijd.`) : null; // geen oordeel over of je tijd genoeg is
   }
   // Al besproken: niet nog eens vragen.
   if (state.timeTalk?.short === timeSig('short', phaseNow(today()))) return h('p', { class: 'hint time-note' }, `Hier gaan we het mee doen, elke training telt. Heb je een keer meer tijd, maak dan je lange ${runGoal() ? 'loop' : 'rit'} langer.`);
@@ -3653,7 +3653,7 @@ const tooFar = (x) => x.best < x.need * 0.6;
 const tooLate = () => !state.setup && daysBetween(today(), state.settings.eventDate) < 28;
 // Bij het kiezen en in de eerste vier weken geen oordeel over je doel: niemand weet dan hoe snel je vooruitgaat.
 const early = () => !!wiz || !!state.setup || daysBetween(state.settings.planStart || today(), today()) < 28;
-const growLine = () => { const x = runGoal() || (!state.settings.longFit && longWhen(Math.max(0, ...state.settings.avail.free.slice(5).map(Number))).weeks) ? null : reach({ ...state.settings, holidays: state.settings.holidays ?? true });
+const growLine = () => { const x = runGoal() || (longWhen(Math.max(0, ...state.settings.avail.free.slice(5).map(Number))).weeks) ? null : reach({ ...state.settings, holidays: state.settings.holidays ?? true });
   return x?.best ? h('p', { class: 'hint time-note' }, `Met deze tijd groeit je lange ${runGoal() ? 'loop' : 'rit'} naar ${fmtHours(x.best)}.`) : null; };
 const tightLine = () => (early() ? null : tightNow());
 function tightNow() {
@@ -5098,7 +5098,8 @@ function longWhen(most) {
 function longWords(most) {
   const { top, weeks: n } = longWhen(most); const fit = state.settings.longFit; const weken = n === 1 ? 'één week' : `${n} weken`;
   if (!n) return 'Je lange rit past altijd binnen die tijd.';
-  return fit ? `Nu blijft hij binnen die tijd. Vink je dit aan, dan is hij in ${weken} langer, tot ${fmtHours(top)}.`
+  const now = fit && reach({ ...state.settings, holidays: state.settings.holidays ?? true })?.best;
+  return fit ? `${now ? `Nu wordt je langste rit ${fmtHours(now)}` : 'Nu blijft hij binnen die tijd'}. Vink je dit aan, dan is hij in ${weken} langer, tot ${fmtHours(top)}.`
     : `In ${weken} duurt hij langer dan ${fmtHours(most)}, tot ${fmtHours(top)}. Je andere ritten worden dan korter, of er vervalt er een.`;
 }
 let endWas = null; // tijd van de dag die je uitzette, voor als je hem weer aanzet
