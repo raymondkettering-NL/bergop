@@ -1755,7 +1755,7 @@ t('Uren: zonder koppeling past je eerste week bij hoeveel je nu sport', () => {
 });
 
 t('Uren: de lange rit langer maken en weer terug', () => {
-  ok(/Als het kan: deze langer.*maak er dan \d.* van\./.test(longRes.offer), longRes.offer); ok(/maak er dan \d.* van\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
+  ok(/Heb je meer tijd.*maak er dan \d.* van\./.test(longRes.offer), longRes.offer); ok(/maak er dan \d.* van\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
   ok(/Terug naar/.test(longRes.undo), longRes.undo); eq([longRes.back.min, longRes.back.more].join(), [longRes.start.min, longRes.start.more].join()); eq(longRes.hurt, false, 'niet bij een blessure');
 });
 
@@ -2352,7 +2352,7 @@ t('slecht geslapen, krappe loop en rustige week', () => {
 t('coach: begroet op de tijd van de dag, prijst alleen wat echt gedaan is', () => {
   eq(greeting(8, 'Ketje'), 'Goedemorgen, Ketje'); eq(greeting(14), 'Goedemiddag'); eq(greeting(20), 'Goedenavond'); eq(greeting(2), 'Hallo');
   const pick = (a) => a[0]; const wk = (planned, done, missed = 0) => ({ planned, done, missed });
-  eq(proudLine({ week: wk(4, 3), pick }), 'Nog één rit en je week is rond.'); eq(proudLine({ week: wk(4, 4), pick }), 'Alle ritten van deze week zijn binnen.');
+  eq(proudLine({ week: wk(4, 3), pick }), 'Nog één rit te gaan deze week.'); eq(proudLine({ week: wk(4, 4), pick }), 'Alle ritten van deze week zijn binnen.');
   eq(proudLine({ week: wk(4, 3, 1), pick }), '', 'een gemiste rit: week is niet rond'); eq(proudLine({ week: wk(3, 0), pick }), ''); eq(proudLine({ week: null, streak: 1, climbs: 1.9, goal: 'X', pick }), '');
   ok(/drie weken op rij/.test(proudLine({ streak: 3, pick }))); ok(/al twee keer/.test(proudLine({ climbs: 2.9, goal: 'Amstel', pick })));
   for (const c of [null, 0.3, 0.7, 1, 1.3]) ok(!/%|te weinig|mislukt/.test(plainWeek({ compliance: c })));
@@ -2778,6 +2778,16 @@ t('Overslaan: de week erna blijft binnen je uren', () => {
   const { changes } = planSkip(days, '2027-01-09', '2027-01-08', () => false);
   const sum = days.filter((d) => d.date >= '2027-01-11').reduce((n, d) => n + (d.date in changes ? changes[d.date].ride?.min || 0 : d.sessions[0]?.spec.min || 0), 0);
   ok(sum <= 180, `${sum} minuten bij 180 opgegeven`);
+});
+
+t('Overslaan: kracht komt niet vlak voor de ingehaalde training', () => {
+  const s = { ...DEFAULT_SETTINGS, planStart: '2026-11-30', eventDate: '2027-04-17', eventKm: 240, eventHm: 2715, mids: [], gymMode: 'gym', holidays: true }; const days = season(s).flatMap((w) => generateWeek(w, s, 1).days); let n = 0;
+  for (const d of days) {
+    const x = d.sessions.find((y) => y.slot === 'ride'); if (!x || x.spec.fn === 'event' || !hardFn(x.spec.fn, x.spec.phase)) continue;
+    const { changes, steps } = planSkip(days, d.date, d.date); const mv = steps.find((y) => y.type === 'move'); if (!mv) continue; n++;
+    const eve = applyOverrides({ days }, changes).days.find((y) => y.date === addDays(mv.date, -1)); ok(!eve?.sessions.some((y) => y.slot === 'gym' && y.spec.fn === 'gym'), `${d.date} naar ${mv.date}`);
+  }
+  ok(n > 5, `${n} keer verplaatst`);
 });
 
 t('Terugblik: veel andere sport maakt je schema niet zwaarder', () => {

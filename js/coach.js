@@ -94,7 +94,7 @@ export function proudLine({ week, word = ['rit', 'ritten'], streak = 0, climbs =
   const left = week ? week.planned - week.done : 0;
   if (week && week.planned >= 2 && week.missed === 0) {
     if (left === 0) return `Alle ${word[1]} van deze week zijn binnen.`;
-    if (left === 1 && week.done) return `Nog één ${word[0]} en je week is rond.`;
+    if (left === 1 && week.done) return `Nog één ${word[0]} te gaan deze week.`;
   }
   const facts = [];
   if (streak >= 2) facts.push(`Al ${TIMES[streak] || streak} weken op rij je plan gehaald.`);

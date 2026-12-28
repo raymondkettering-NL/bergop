@@ -97,9 +97,11 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const names = mids.map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
-  const heat = (min) => { const r = (Math.round((Math.round(min / 5) * 5) / 60) * 60) / (Math.round(most / 60) * 60 || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
+  // Hele uren, eerst op 5 minuten zoals in de lijst eronder. Een half uur telt naar beneden: 7u25 en 7u30 zijn dan allebei 7.
+  const whole = (min) => Math.round((Math.round(min / 5) * 5 - 1) / 60);
+  const heat = (min) => { const r = (whole(min) * 60) / (whole(most) * 60 || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
   // Overal een "u" achter het getal, of nergens. Bij een lang plan staat het om de week, zodat het leesbaar blijft.
-  const wide = (hrs) => (hrs > 9 ? 19 : 14); const hrsOf = (w) => Math.round((Math.round((w.min || 0) / 5) * 5) / 60); // eerst op 5 minuten, net als in de lijst eronder
+  const wide = (hrs) => (hrs > 9 ? 19 : 14); const hrsOf = (w) => whole(w.min || 0);
   const unit = segs.every((x) => X(x.b) - X(x.a) >= wide(hrsOf(x.w)) || x === segs[segs.length - 1]);
   const slim = segs.length > 1 && X(segs[1].b) - X(segs[1].a) < (segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8);
   for (const [i, { w, a, b }] of segs.entries()) {

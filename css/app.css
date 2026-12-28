@@ -587,7 +587,7 @@ nav > .brand { display: none; }
 .sec > .sec-h { margin-bottom: 12px; }
 .field-l { display: inline-flex; align-items: center; gap: 4px; }
 .info {
-  display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -12px -10px -12px -8px;
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -12px -10px -12px -8px;
   padding: 0; border: 0; border-radius: 50%; background: none; color: var(--slate); cursor: pointer;
 }
 .info:hover { color: var(--larch); background: #1f2a2c0f; }
@@ -1210,6 +1210,7 @@ details.tips { margin-top: 0; }
 /* Alle zeven gymdagen passen naast elkaar. */
 .row.wrap:has(> .check:nth-child(7)) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
 .row.wrap:has(> .check:nth-child(7)) .check { flex-direction: column; gap: 4px; }
+@media (max-width: 350px) { .row.wrap:has(> .check:nth-child(7)) { grid-template-columns: repeat(4, 1fr); } }
 .day-p details.acts > .row { margin-top: 10px; }
 .hint a, .small a { color: inherit; }
 @media (max-width: 350px) { .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon { font-size: 14px; } .mtn-label, .mtn-label.km, .mtn-sign text { font-size: 15px; } .profile .ftp-l { font-size: 15px; } .chart .axis, .course .axis, .profile .axis { font-size: 15px; } .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon, .wiz-peak .mtn-label { font-size: 15.5px; } }

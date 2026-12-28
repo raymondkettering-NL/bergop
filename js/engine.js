@@ -788,7 +788,9 @@ function withinHours(days, main) {
   const all = days.flatMap((day) => day.sessions.filter((x) => x.slot === 'ride' && x.spec.fn !== 'event' && x.spec.min).map((x) => ({ day, x })));
   // Een loop op een dag zonder opgegeven tijd koos je zelf: die minuten tellen als tijd.
   const room = days.reduce((n, d) => n + (d.avail >= 30 ? d.avail : all.filter((a) => a.day === d).reduce((m, a) => m + a.x.spec.min, 0)), 0);
-  let over = all.reduce((n, a) => n + a.x.spec.min, 0) - room;
+  // Korte intervallen en een korte ramptest duren met in- en uitrijden wat langer dan hun plek: dat gaat van de rustige minuten af.
+  const extra = (x) => (x.spec.fn === 'hiit' && x.spec.min <= 40 ? 10 : x.spec.fn === 'ramptest' && x.spec.min < 45 ? 10 : 0);
+  let over = all.reduce((n, a) => n + a.x.spec.min + extra(a.x), 0) - room;
   if (over <= 0) return;
   const cut = (a, floor) => {
     const m = Math.min(over, a.x.spec.min - floor);
@@ -1586,10 +1588,19 @@ export function planSkip(days, date, today, closed = () => false) {
       return x.avail >= need && !keyOn(addDays(x.date, -1)) && !keyOn(addDays(x.date, 1));
     });
     // De lange rit naar de dag met de meeste tijd, kwaliteit naar de eerste vrije plek.
-    const t = isLongFn(s.spec.fn) ? room.reduce((a, b) => (!a || b.avail > a.avail ? b : a), null) : room[0];
+    // Kracht de dag ervoor past niet. Liefst een dag waar dat niet speelt; anders gaat de kracht mee naar de dag zelf.
+    const gymOn = (d) => days.find((x) => x.date === d)?.sessions.find((y) => y.slot === 'gym' && y.spec.fn === 'gym');
+    const clean = room.filter((x) => !gymOn(addDays(x.date, -1)));
+    const from = clean.length ? clean : room.filter((x) => addDays(x.date, -1) >= today && !closed(addDays(x.date, -1)));
+    const t = isLongFn(s.spec.fn) ? from.reduce((a, b) => (!a || b.avail > a.avail ? b : a), null) : from[0];
     if (t) {
+      const eve = addDays(t.date, -1); const gym = gymOn(eve);
+      if (gym) {
+        changes[eve] = { ...changes[eve], gym: null, moved: t.date };
+        steps.push({ date: eve, type: 'gym', spec: gym.spec, to: t.date });
+      }
       const nm = Math.min(min, t.avail);
-      changes[t.date] = { ride: { ...s.spec, min: nm, indoor: isRunFn(s.spec.fn) ? false : t.indoor } };
+      changes[t.date] = { ride: { ...s.spec, min: nm, indoor: isRunFn(s.spec.fn) ? false : t.indoor }, ...(gym && !gymOn(t.date) ? { gym: gym.spec } : {}) };
       steps.push({ date: t.date, type: 'move', spec: changes[t.date].ride, replaced: rideOf(t)?.spec || null, shorter: nm < min });
       return { changes, steps };
     }
