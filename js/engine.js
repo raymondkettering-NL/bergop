@@ -939,7 +939,9 @@ function generateRideWeek(week, settings, level) {
   if (hardFn('long', week.phase) && days.some((x) => x.free) && sundayLong(week, settings)) hard.add(-1);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
-  const fns = bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
+  // Een beginner start zonder zware training: eerst een week rustig rijden.
+  const calmStart = fresh && growsAt(settings, week) && week.idx === 0 && week.start >= EVEN_FROM && !week.ftpTest && !week.ftpTry && !week.hornTest;
+  const fns = calmStart ? [] : bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;

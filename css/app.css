@@ -55,7 +55,7 @@ b { font-weight: 600; }
 :focus-visible { outline: 2px solid var(--larch); outline-offset: 2px; }
 
 .sec { margin: 30px 0; }
-.sec.inj-new { margin: -12px 0 14px; }
+.sec.inj-new { margin: -12px 0 14px; } .other-sheet .inj-new .btn { width: 100%; }
 /* Tot de app er is: geen lege menubalk die even opflitst. "Laden…" komt pas als het lang duurt. */
 body.boot > #nav { visibility: hidden; }
 body.boot > main { animation: boot-late 0s 1.5s both; }
@@ -87,7 +87,7 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 .segb.rug-slecht { --c: var(--bad); }
 .segl { font-family: var(--num); font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
 .segb[class*="rug-"] .segl::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
-.segh { font-size: 12px; line-height: 1.3; color: var(--slate); }
+.segh { font-size: 13px; line-height: 1.3; color: var(--slate); }
 .segb.on { background: var(--paper); box-shadow: 0 1px 2px #1f2a2c26, inset 0 -3px 0 var(--c); }
 .segb:active { background: #ffffff99; }
 
@@ -801,7 +801,7 @@ dialog.news-sheet form { margin-top: 22px; }
 .banner.demo-bar p { margin: 0; flex: 1 1 220px; }
 .banner.demo-bar .btn { flex: none; }
 .demo-lock { filter: grayscale(1); user-select: none; } /* de tekst blijft leesbaar, alleen de velden zijn grijs */
-.demo-lock :is(input, select, button, summary) { opacity: .6; }
+.demo-lock :is(input, select) { opacity: .75; }
 
 /* Koppelen met één knop: de inlogknop over de volle breedte, uitleg eronder. */
 .login-one { display: grid; gap: 10px; margin: 4px 0 8px; }
@@ -1227,3 +1227,17 @@ details.tips { margin-top: 0; }
 /* Op de helling van de tekening blijven, zodat letters in de grafiek niet worden ingedrukt. */
 .detail .profile:not(.mini) { height: auto; aspect-ratio: 340 / 120; }
 @media (max-width: 350px) { .avail, .daychips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } }
+
+/* Zonder horloge vraagt de coach eerst hoe je sliep: compact, boven wat hij zegt. */
+.hero .slept { margin: 16px 0 0; } .hero .slept .segh, .hero .slept > .linkbtn { display: none; } .hero .slept .segb { min-height: 44px; }
+.hours + *, .hint + .hours { margin-top: 16px; }
+@media (prefers-color-scheme: dark) {
+  /* De berg blijft een witte kaart, maar met ronde hoeken en iets zachter wit: geen harde rand tegen het zwart. */
+  .hero .hero-mtn, .plan-mtn, .wiz-body .wiz-peak { --p-paper: #f3f4f1; }
+  .hero:not(.feest-nieuw) .hero-mtn, .plan-mtn { margin-inline: -8px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff1f, 0 0 26px #f3f4f124; }
+  .wiz-peak .mtn { border-radius: 14px; }
+  .hero-did { margin-inline: -8px; border-radius: 18px 18px 0 0; overflow: hidden; }
+  .hero:not(.feest-nieuw) .hero-did + .hero-mtn { border-radius: 0 0 18px 18px; }
+}
+.ahead { list-style: none; margin: 0; padding: 0; } .ahead li { display: grid; padding: 10px 0; } .ahead li + li { border-top: 1px solid var(--rule); } .ahead span { color: var(--slate); font-size: 15px; }
+.tick-all { width: 100%; margin-top: 14px; }

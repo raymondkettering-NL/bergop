@@ -661,7 +661,7 @@ const rouvyRun = async (trainerApp, answer, more = {}) => {
       r.sheet = doc().querySelector('dialog.sheet').textContent; r.picks = [...doc().querySelectorAll('.rpick b')].map((x) => x.textContent); r.off = btn('Ruil').disabled;
       if (r.off) return r;
       const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
-      btn('Ruil').click(); for (let i = 0; i < 100 && !sent(); i++) await wait(50);
+      btn('Ruil').click(); for (let i = 0; i < 100 && !(ride()?.ext && sent()); i++) await wait(50); // eerst de ruil zelf, dan pas de kalender
       r.spec = ride(); r.text = doc().querySelector('#main').textContent; r.link = doc().querySelector('a[href*="riders.rouvy"]')?.href;
       openOther(doc); r.buttons = [...doc().querySelectorAll('.other-sheet button')].map((b) => b.textContent); r.under = !!doc().querySelector('.other-sheet .stack'); doc().querySelector('.other-sheet')?.close();
       doc().querySelector('#nav [data-tab=week]').click(); await wait(200);
@@ -1470,7 +1470,7 @@ t('Een rit buiten je schema staat op Vandaag als gedaan, ook voor je plan begint
   ok(/Rondje bos.*gedaan/.test(didRest.did), JSON.stringify(didRest)); ok(/Rondje bos.*gedaan/.test(didRest.week) && !/rust/.test(didRest.week), didRest.week);
 });
 t('ROUVY: van knop tot kalender', () => {
-  const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', JSON.stringify(x.spec)); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');
+  const x = rv.ok; eq(JSON.stringify(x.asked), '[{"token":"nep"}]'); eq(x.picks.join(), 'Proefrit', x.sheet); eq(x.spec?.ext?.name, 'Proefrit', `${JSON.stringify(x.spec)} ${x.calls.join(', ')}`); ok(/Proefrit/.test(x.text), x.text.slice(0, 300)); eq(x.link, 'https://riders.rouvy.com/workouts/12');
   ok(x.event, `niet in de kalender: ${x.calls.join(', ')}`); eq([x.event.name, x.event.indoor, x.event.icu_training_load, x.event.moving_time].join(), 'Proefrit (ROUVY),true,58,3720'); ok(/#kbm-rouvy/.test(x.event.description) && !/^-/m.test(x.event.description), x.event.description);
   ok(x.buttons.includes('Andere ROUVY-rit') && !x.buttons.some((b) => /^Korter/.test(b)), x.buttons.join('|'));
   ok(x.under && x.mix.before && x.z2.before, 'knoppen voor de tabel'); ok(/aanloop naar je test/.test(x.mix.text) && !/Ruil voor/.test(x.mix.text), x.mix.text); ok(/Ruil voor ROUVY/.test(x.z2.text) && !/ruil je niet/.test(x.z2.text), x.z2.text);
@@ -2797,6 +2797,13 @@ t('Weinig uren: de lange rit maakt geen grote sprong', () => {
     let best = rideNow; for (const w of season(s)) for (const d of generateWeek(w, s, 1).days) for (const x of d.sessions) if (x.spec.fn === 'long') { ok(x.spec.min <= best + 30, `week ${w.number}: ${best} naar ${x.spec.min}`); best = Math.max(best, x.spec.min); }
     ok(best >= 120, `langste ${best}`);
   }
+});
+
+t('Beginner: de eerste week heeft nog geen zware training, daarna wel', () => {
+  const s = { ...DEFAULT_SETTINGS, trainer: false, planStart: '2027-01-04', grow: '2020-01-06', rideBase: 'starter', rideNow: 45, eventDate: '2027-04-17', eventKm: 100, eventHm: 1000, mids: [], gymMode: 'none', holidays: true };
+  const hardIn = (w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => ['tempo', 'sweetspot', 'threshold', 'hiit', 'climb', 'berg'].includes(x.spec.fn)).length;
+  const ws = season(s); eq(hardIn(ws[0]), 0); ok(ws.slice(1, 4).some((w) => hardIn(w) > 0), 'later wel');
+  ok(generateWeek(ws[0], s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').length >= 2, 'wel ritten');
 });
 
 t('Overslaan: kracht komt niet vlak voor de ingehaalde training', () => {
