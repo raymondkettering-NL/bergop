@@ -2791,6 +2791,14 @@ t('Overslaan: de week erna blijft binnen je uren', () => {
   ok(sum <= 180, `${sum} minuten bij 180 opgegeven`);
 });
 
+t('Weinig uren: de lange rit maakt geen grote sprong', () => {
+  for (const rideNow of [45, 75, 135]) for (const [eventKm, eventHm, eventDate] of [[240, 2715, '2027-04-17'], [175, 5000, '2027-06-26']]) {
+    const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', grow: '2020-01-06', rideBase: rideNow < 60 ? 'starter' : 'regular', rideNow, eventDate, eventKm, eventHm, mids: [], gymMode: 'none', holidays: true, avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] } };
+    let best = rideNow; for (const w of season(s)) for (const d of generateWeek(w, s, 1).days) for (const x of d.sessions) if (x.spec.fn === 'long') { ok(x.spec.min <= best + 30, `week ${w.number}: ${best} naar ${x.spec.min}`); best = Math.max(best, x.spec.min); }
+    ok(best >= 120, `langste ${best}`);
+  }
+});
+
 t('Overslaan: kracht komt niet vlak voor de ingehaalde training', () => {
   const s = { ...DEFAULT_SETTINGS, planStart: '2026-11-30', eventDate: '2027-04-17', eventKm: 240, eventHm: 2715, mids: [], gymMode: 'gym', holidays: true }; const days = season(s).flatMap((w) => generateWeek(w, s, 1).days); let n = 0;
   for (const d of days) {

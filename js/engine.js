@@ -239,7 +239,22 @@ export function season(settings) {
     // Geen trainer: de klimtest vervalt. De FTP-test kan buiten, maar alleen met een vermogensmeter.
     if (settings.trainer === false) { w.hornTest = false; if (!settings.outdoorPower) { w.ftpTest = false; w.ftpTry = false; } }
   }
+  evenLongs(weeks, settings);
   return weeks;
+}
+// Weinig uren: dan houdt een volle week de lange rit soms weken kort, terwijl longGrown doorloopt. Zonder grens haalt het
+// schema dat in één keer in. Daarom hooguit een halfuur boven de langste rit die er al stond. Met meer uren speelt dit niet.
+const EVEN_FROM = '2027-01-04'; // weken van daarvoor blijven zoals ze waren
+function evenLongs(weeks, settings) {
+  if (isRunGoal(settings) || !settings.grow || !settings.avail?.free || settings.avail.free.reduce((a, b) => a + b, 0) >= 300) return;
+  let from = null; let best = 0;
+  for (const w of weeks) {
+    if (!growsAt(settings, w)) continue;
+    const b = growBase(settings, w); if (w.start < b.from) continue;
+    if (b.from !== from) { from = b.from; best = b.long; }
+    if (w.start >= EVEN_FROM) w.longMax = best + STRETCH;
+    for (const d of generateWeek(w, settings, 1).days) for (const x of d.sessions) if (x.spec.fn === 'long') best = Math.max(best, x.spec.min);
+  }
 }
 
 // De eerste test begint met een oefenrit: dezelfde trapjes, maar niet tot het uiterste. De test zelf komt een week
@@ -904,6 +919,8 @@ function generateRideWeek(week, settings, level) {
   if (fresh && !week.toMid && grown === Infinity) longMin = Math.min(longMin, 90 + 15 * week.idx);
   // Je lichaam gaat voor: nooit langer dan waar je naartoe groeide. In een herstelweek een kwart korter.
   longMin = Math.min(longMin, week.recovery ? r5(grown * 0.75) : grown);
+  const wish = longMin; // hoe druk de rest van de week mag zijn, hangt af van waar de lange rit naartoe wil
+  if (week.longMax) longMin = Math.min(longMin, week.longMax); // geen grote sprong na een paar korte weken
   longMin = Math.max(grown < 60 ? 45 : 60, longMin);
   const land = week.phase === 'specifiek' ? goalLand(settings) : null; // het eind van de rit lijkt op je doel
   // Blijven er door feestdagen te weinig dagen over voor de test of de oefenrit, dan gaat die voor de lange rit.
@@ -914,7 +931,7 @@ function generateRideWeek(week, settings, level) {
 
   // Is de lange rit langer dan je normale tijd (zomer), dan de rest van de week
   // lichter: één kwaliteitstraining en korte rustige ritten.
-  const bigLong = longMin > longDay.avail + 30;
+  const bigLong = Math.max(longMin, wish) > longDay.avail + 30;
 
   // Kwaliteit: nooit twee zware dagen achter elkaar.
   // Een lange rit op zondag telt ook voor de maandag erna: die blijft rustig (dag -1 is de zondag van vorige week).
