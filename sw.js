@@ -12,7 +12,7 @@ const SHELL = {
   'icon.svg': '4d1a100f6b3e',
   'icon-180.png': '99f6930b92ff',
   'icon-512.png': 'a6128a88fa31',
-  'js/app.js': 'c26cf9c3778a',
+  'js/app.js': 'b8e98f6ef78a',
   'js/engine.js': '2455cd877dde',
   'js/workouts.js': '4b5ad9a85006',
   'js/exercises.js': 'f8c97a474d73',

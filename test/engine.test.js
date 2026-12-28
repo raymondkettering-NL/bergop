@@ -2268,7 +2268,7 @@ t('andere app: niets gepland, alleen eigen trainingen gaan uit de kalender', () 
 });
 t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.today.includes('Vandaag nog niets binnen'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
-  ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Zwaarte/.test(otherRes.week), otherRes.week);
+  ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Je plan/.test(otherRes.week), otherRes.week);
   ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
   ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,feest,body,injury,name,link,backup,wipe');
 });
@@ -3158,7 +3158,7 @@ const doneRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   const r = { hero: time('.hero .lens-h'), after: doc().querySelector('.hero')?.nextElementSibling?.className, acts: doc().querySelector('.hero-acts')?.textContent || '' }; doc().querySelector('#nav [data-tab=week]').click(); await wait(120); r.week = time('.day.today .dmin'); r.tiles = doc().querySelector('section.fields')?.textContent || ''; return r;
 } });
 t('Training gedaan: je echte tijd op Vandaag en in Week, en morgen er direct onder', () => {
-  eq([doneRes.hero, doneRes.week].join(), '29,29'); eq(doneRes.after, 'next-row'); ok(/Zwaarte.*Normaal/.test(doneRes.tiles) && !/Niveau/.test(doneRes.tiles), doneRes.tiles); ok(!/Bekijk de/.test(doneRes.acts), `klaar, dus geen oefeningen meer: ${doneRes.acts}`);
+  eq([doneRes.hero, doneRes.week].join(), '29,29'); eq(doneRes.after, 'next-row'); ok(/Je plan.*Normaal/.test(doneRes.tiles) && !/Niveau|Zwaarte/.test(doneRes.tiles), doneRes.tiles); ok(!/Bekijk de/.test(doneRes.acts), `klaar, dus geen oefeningen meer: ${doneRes.acts}`);
 });
 
 const soreRes = {}; for (const v of [2, 5, 8]) soreRes[v] = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), eventKm: 216, eventHm: 4400, mids: [], injury: { on: true, kind: 'knie' }, injuryAsked: true }, extra: { checkins: { [localToday()]: { rug: v } } }, act: async ({ doc }) => {
