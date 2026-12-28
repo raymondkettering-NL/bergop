@@ -291,7 +291,7 @@ export function lateBlocks(list = []) {
 // wat er niet is, noemt hij niet. acts: activiteiten, well: metingen per dag, hours: minuten naar tekst.
 export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null, run = false, hours = String }) {
   const back = (n) => { const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
-  const day = (a) => (a.start_date_local || '').slice(0, 10); const isRun = (a) => /run/i.test(a.type || ''); const isRide = (a) => /ride|cyclocross/i.test(a.type || '');
+  const day = (a) => (a.start_date_local || '').slice(0, 10); const isRun = (a) => /run/i.test(a.type || ''); const isRide = (a) => /ride|cyclocross/i.test(a.type || '') && !/^e(mountain)?bike/i.test(a.type || ''); // met een motor zegt een rit niets over wat je kunt
   const moves = acts.filter((a) => (isRun(a) || isRide(a)) && a.moving_time > 0 && day(a) <= t);
   const now = moves.filter((a) => day(a) > back(28)); const old = moves.filter((a) => day(a) <= back(28) && day(a) > back(84));
   const lines = []; const add = (way, name, text) => lines.push({ way, name, text });
@@ -299,7 +299,7 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   const [b, a] = [fit(0), fit(28)];
   if (b != null && a != null) {
     if (b - a >= 2) add('up', 'Fitheid', `In vier weken van ${a} naar ${b}. Je kunt meer aan dan een maand geleden.`);
-    else if (a - b >= 2) add('down', 'Fitheid', `In vier weken van ${a} naar ${b}. Na een paar rustige weken hoort dat erbij.`);
+    else if (a - b >= 2) add('down', 'Fitheid', `In vier weken van ${a} naar ${b}. Dat bouw je met trainen weer op.`);
     else add('flat', 'Fitheid', `Al vier weken op peil, rond ${b}.`);
   }
   // Ligt je vermoeidheid ver boven je fitheid, dan hoort dat erbij: anders lijkt het alleen maar goed te gaan.
@@ -326,6 +326,6 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   if (now.length) add(before && now.length > before ? 'up' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
   const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name)) || before > 0;
-  const head = !known ? 'Je bent begonnen.' : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger. Dat bouw je weer op.' : 'Je houdt je conditie goed vast.';
+  const head = !known ? 'Je bent begonnen.' : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger.' : 'Je houdt je conditie goed vast.';
   return { head, lines, known };
 }

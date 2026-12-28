@@ -102,7 +102,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const whole = (min) => Math.round((Math.round(min / 5) * 5) / 60);
   const half = (min) => Math.round((Math.round(min / 5) * 5) / 30) / 2;
   const cell = segs.length > 1 ? X(segs[1].b) - X(segs[1].a) : W; const all5 = segs.map((x) => half(x.w.min || 0));
-  const fine = cell >= 15; const round = fine ? half : whole; // smaller: hele uren, anders loopt het getal over zijn vak
+  const fine = cell >= 15 && innerWidth > 350; const round = fine ? half : whole; // smaller: hele uren, anders loopt het getal over zijn vak
   const heat = (min) => { const r = round(min) / (round(most) || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
   const hrsOf = (w) => round(w.min || 0); const word = (n) => String(n).replace('.', ',');
   // Raken de cijfers elkaar, dan om de week een getal, met de drukste week er altijd bij.

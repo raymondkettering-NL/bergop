@@ -1,25 +1,25 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-112';
+const VERSION = 'kbm-113';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
   './': '981c40b9e071',
   'index.html': '981c40b9e071',
-  'css/app.css': '91dd44773421',
+  'css/app.css': '6ee714427aad',
   'manifest.webmanifest': '0dc9473a546c',
   'js/brand.js': 'b26393c30d3e',
   'icon.svg': '4d1a100f6b3e',
   'icon-180.png': '99f6930b92ff',
   'icon-512.png': 'a6128a88fa31',
-  'js/app.js': 'c551da19d6bb',
-  'js/engine.js': '7e17620aaad0',
-  'js/workouts.js': '4b5ad9a85006',
+  'js/app.js': '3616ca9097fe',
+  'js/engine.js': '3730ca26daf8',
+  'js/workouts.js': '4cccfc23e746',
   'js/exercises.js': 'f8c97a474d73',
   'js/api.js': 'f00c2e635e6a',
   'js/dates.js': 'aaaeed05962b',
   'js/ui.js': 'c3e1fe8072ed',
-  'js/analysis.js': '40d7bee4f489',
+  'js/analysis.js': 'a36ea24852fa',
   'js/check.js': 'd4203ecf6f60',
   'js/oauth.js': 'cd091914207f',
   'js/gate.js': 'b39dfd690578',
@@ -28,11 +28,11 @@ const SHELL = {
   'js/courses.js': 'a867c4f8066d',
   'js/dayplan.js': '7af5b7887a8b',
   'js/coach.js': '653c103d382e',
-  'js/mountain.js': '7577a69ae3ab',
+  'js/mountain.js': '0ef6b92d0ea3',
   'js/landing.js': '4b4489ab018d',
   'js/feest.js': '3af8410d4e72',
   'js/signs.js': '889b5460d59e',
-  'js/version.js': 'b119ac3a9ac6',
+  'js/version.js': '523e0b3542e9',
   'js/install.js': 'a35d75daac39',
   'css/landing.css': 'ec25d7a2abad',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',

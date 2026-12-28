@@ -359,7 +359,7 @@ const LIB = {
   },
 
   long(spec) {
-    const min = Math.max(spec.min, 45);
+    const min = Math.max(spec.min, 30);
     const lvl = spec.lvl || 0;
     const withTempo = spec.phase === 'specifiek' && min >= 150;
     const notes = [spec.dress ? NOTE_DRESS : null, 'Lange duurrit. Blijf in Z2; op klimmen rustig zittend omhoog.', spec.dress ? null : NOTE_FUEL, NOTE_POSITION].filter(Boolean);

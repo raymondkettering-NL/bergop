@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3233,7 +3233,7 @@ const dayText = async (settings) => inApp({ token: '', settings: { planStart: we
 const allRun = await dayText({ eventSport: 'Run', eventKm: 42.2, eventHm: '', bikeMode: 'none', runBase: 'weekly', avail: { free: [60, 60, 0, 60, 60, 90, 90], kids: [45, 45, 0, 45, 45, 45, 45] } });
 const nextDays = await dayText({ eventKm: 160, eventHm: 2000, spare: [0, 0, 0, 60, 0, 0, 0], perWeek: 4, avail: { free: [60, 60, 0, 0, 60, 0, 120], kids: [45, 45, 0, 0, 45, 0, 60] } });
 t('De tekst bij je dagen belooft niet meer dan je schema doet', () => {
-  ok(/Bergop plant hooguit [34] lopen per week/.test(allRun), allRun); ok(/blijft meestal vrij|komt meestal een kortere/.test(allRun), allRun);
+  ok(/Bergop plant hooguit [34] lopen per week/.test(allRun), allRun); ok(/meestal alleen (zater|zon)dag|blijft meestal vrij|komt meestal een kortere/.test(allRun), allRun);
   ok(/Je traint op/.test(nextDays) && !/rust tussen/.test(nextDays), nextDays);
 });
 const adviceNoLink = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -21), eventDate: addDays(weekStart(localToday()), 200), eventKm: 160, eventHm: 2000, mids: [], holidays: false, gymMode: 'none' }, act: async ({ doc }) => { await new Promise((r) => setTimeout(r, 200)); return doc().querySelector('#main').textContent; } });
@@ -3373,6 +3373,19 @@ t('Voortgang: de coach zegt alleen wat gemeten is, en vergelijkt vier weken met 
   ok(/^Je gaat vooruit\..*van 38 naar 45.*10% meer watt.*90m, eerder was dat 60m.*4 ritten en lopen in vier weken, in de vier weken ervoor 3/.test(up), up);
   ok(/rest:Herstel:/.test(f([], { [T]: { ctl: 50, atl: 80 } })) && !/Herstel/.test(f([], { [T]: { ctl: 50, atl: 60 } })), 'veel gedaan: dan zegt de coach dat ook');
   ok(/^Het ging even rustiger.*van 45 naar 38/.test(f([], { [T]: { ctl: 38 }, [addDays(T, -28)]: { ctl: 45 } })));
+});
+t('Voortgang: een e-bikerit telt niet als langste rit', () => {
+  const T = '2026-12-29'; const a = (type, n, min) => ({ type, start_date_local: `${addDays(T, -n)}T10:00:00`, moving_time: min * 60 });
+  const names = (l) => progress({ acts: l, t: T }).lines.map((x) => x.name).join(); const old = a('Ride', 40, 90);
+  ok(!/Langste rit/.test(names([a('EBikeRide', 2, 240), old])) && /Langste rit/.test(names([a('Ride', 2, 240), old])));
+});
+t('een fietsdag van een half uur blijft elke gewone week een rit, en de lange rit past in de dag', () => {
+  const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', eventDate: '2027-09-05', eventKm: 100, kidsMode: 'never', gymMode: 'none', holidays: false, mids: [], longFit: true, avail: { free: [30, 0, 60, 0, 30, 0, 120], kids: [30, 0, 60, 0, 30, 0, 120] } };
+  for (const w of season(s).filter((x) => ['basis', 'opbouw', 'specifiek'].includes(x.phase) && !x.ftpTest && !x.ftpTry && !x.hornTest)) {
+    const d = generateWeek(w, s, 1).days.map((x) => x.sessions.filter((y) => y.slot === 'ride').reduce((n, y) => n + make(y.spec).minutes, 0));
+    ok(d[0] > 0 && d[4] > 0, `week ${w.number}: ${d.join()}`); ok(d.every((m, i) => m <= Math.max(s.avail.free[i], 0) + 5), `past: ${d.join()}`);
+  }
+  eq(make({ fn: 'long', min: 30, phase: 'basis' }).minutes, 30);
 });
 t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen ?<b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
 t('Op zondag een dag eraf: de regel zegt dat het een dag minder is', () => { ok(/^Je week met een trainingsdag minder begint/.test(sunLess.ask), sunLess.ask); });

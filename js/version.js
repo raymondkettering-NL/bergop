@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '112';
+export const VERSION = '113';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.
@@ -68,8 +68,10 @@ function points109({ other = false, run = false, gym = false, advice = true }) {
 // 'Toch trainen' is er niet voor wie met een andere app traint.
 const points110 = ({ other = false }) => (other ? [] : [['Toch trainen op een rustdag', 'Je kiest zelf: fietsen, lopen of naar de gym.'], ['Je weekend is één keuze', 'Zaterdag of zondag, of beide dagen. Komt de andere dag beter uit, dan wissel je in Week met één tik.'], ['Drukke week, eigen dagen', 'Kies zelf op welke dagen je dan traint, bijvoorbeeld vaker en korter. Je vindt het bij Instellen, onder Week en tijd.']]);
 const points111 = ({ other = false }) => (other ? [] : [['Kies je vrije feestdagen', 'Per dag kies je of je vrij bent of gewoon traint. Je vindt het bij Instellen, onder Feestdagen.'], ['Je week aanpassen', 'Na 12 uur komt er vandaag niets zomaar bij. Op zondag kies je of je aangepaste week morgen al begint.']]);
-const points112 = ({ other = false }) => (other ? [] : [['Je ziet wanneer je wijziging ingaat', 'Pas je je week aan, dan staat onderin vanaf wanneer dat geldt. Met één tik gaat het eerder in.'], ['De coach over je voortgang', 'Op Voortgang zie je eerst of je vooruitgaat, en waar de coach dat aan ziet.'], ['Je doelen op de laptop', 'Op een groot scherm staan de bordjes van je doelen in het menu.']]);
-const LOG = [[NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
+const points112 = ({ other = false }) => (other ? [] : [['Je ziet wanneer je wijziging ingaat', 'Gaat een wijziging in je week pas later in, dan staat onderin vanaf wanneer. Met één tik gaat het eerder in.'], ['De coach over je voortgang', 'Op Voortgang zie je eerst of je vooruitgaat, en waar de coach dat aan ziet.'], ['Je doelen op de laptop', 'Op een groot scherm staan de bordjes van je doelen in het menu.']]);
+// Kleine verbeteringen: wel in de lijst, geen eigen venster (NEWS blijft 112).
+const points113 = ({ other = false }) => (other ? [] : [['Ook een half uur telt', 'Kies je een trainingsdag van een half uur, dan houdt je schema die ook in rustige weken vast.']]);
+const LOG = [[113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

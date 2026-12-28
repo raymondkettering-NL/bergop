@@ -646,9 +646,10 @@ export function lvlCap(settings, week, done, ahead = 0) {
   return clamp((easeNow(settings, week) < 1 ? base - 1 : base) + Math.floor(Math.max(0, ahead) / 2), 0, 3);
 }
 // Komt je langste rit ver genoeg voor je tocht? De helft van je tijd op de dag zelf, met 10% speling. Een vuistregel.
-export function reach(settings) {
+// from: alleen weken die nog komen; anders telt een lange rit mee die al voorbij is.
+export function reach(settings, from = '') {
   if (isRunGoal(settings) || !settings?.grow || !(Number(settings.eventKm) > 0)) return null;
-  const list = season(settings).filter((w) => ['basis', 'opbouw', 'specifiek'].includes(w.phase) && !w.recovery && !w.mid && growsAt(settings, w));
+  const list = season(settings).filter((w) => ['basis', 'opbouw', 'specifiek'].includes(w.phase) && !w.recovery && !w.mid && w.end >= from && growsAt(settings, w));
   if (!list.length) return null;
   const longs = list.map((w) => generateWeek(w, settings, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long')?.spec.min || 0);
   const best = Math.max(0, ...longs); const need = eventMinutes(settings.eventKm) * 0.5;
@@ -1043,7 +1044,7 @@ function generateRideWeek(week, settings, level) {
   let first = true;
   for (const day of usable) {
     if ((day === longDay && !swap) || day === crossDay || qDays.includes(day)) continue;
-    let min = Math.min(day.avail, r5(day.avail * f));
+    let min = Math.min(day.avail, Math.max(30, r5(day.avail * f))); // een dag van een half uur blijft ook in een rustige week een rit
     if (week.kids) min = Math.min(min, 75);
     if (bigLong) min = Math.min(min, 45);
     if (day.d >= 5 && longDay.d >= 5 && !swap) min = Math.min(min, Math.max(45, r5(longMin * 0.8))); // de andere weekenddag blijft korter dan je lange rit
