@@ -5165,18 +5165,18 @@ function dayField() {
   };
   // Doordeweeks een uur. In het weekend twee uur, en anderhalf voor een loper of een tweede weekenddag.
   const idea = (i) => dayWas[i] || (i < 5 ? 60 : run || free[11 - i] ? 90 : 120);
-  const wk = weekendOf(free);
+  const wk = weekendOf(free); const wd = on.filter((i) => i < 5); const wdUsed = used.filter((i) => i < 5).length;
   const weekend = (to) => {
     const next = [...free]; const per = s.perWeek; const keep = longDayOf(free);
     if (!to) {
       if (on.every((i) => i > 4) && !state.setup) { toast('Eén dag heb je minstens nodig', true); return; }
       for (const i of [5, 6]) { if (free[i]) dayWas[i] = free[i]; next[i] = 0; }
-      set(next, per ? used.length : null);
+      set(next, per ? used.filter((i) => i < 5).length : null);
     } else if (to === 'both') {
       if (wk) next[11 - keep] = Math.min(idea(11 - keep), free[keep]); else { next[6] = idea(6); next[5] = Math.min(dayWas[5] || 90, next[6]); }
-      set(next, per ? (wk ? per + 1 : Math.max(per, 3)) : null); // allebei is een training erbij
+      set(next, per ? per + (wk ? 1 : 2) : null); // je weekend komt er altijd bij
     } else if (wk) { dayWas[11 - keep] = free[11 - keep]; next[11 - keep] = 0; set(next, per ? per - 1 : null); }
-    else put(6, idea(6));
+    else { next[6] = idea(6); set(next, per ? per + 1 : null); }
   };
   // Staat je lange rit liever altijd op de andere weekenddag? Dan verhuist je tijd mee.
   const flip = () => { for (const list of [s.avail.free, s.busyOwn ? null : s.avail.kids, s.spare]) if (list) [list[5], list[6]] = [list[6], list[5]]; settingsChanged(); };
@@ -5189,9 +5189,10 @@ function dayField() {
       h('span', { class: 'dc-d' }, dayNames[i]))))),
     h('div', { class: 'day-group' }, h('small', { class: 'muted' }, 'Weekend'), weekendChips(wk, weekend)),
     on.length ? timeFields(free, put) : null,
-    on.length > 2 ? h('div', { class: 'field per-week' }, h('span', { id: 'per-q' }, 'Hoe vaak per week wil je trainen?'), h('div', { class: 'seg3 per-seg', role: 'radiogroup', 'aria-labelledby': 'per-q' }, on.map((_, k) => k + 1).filter((n) => n > 1).map((n) => h('button', {
-      type: 'button', class: `segb${used.length === n ? ' on' : ''}`, role: 'radio', 'aria-checked': String(used.length === n), 'aria-label': `${n} keer per week`, onclick: () => { if (used.length !== n) set(free, n); },
-    }, h('span', { class: 'segl' }, `${n}x`))))) : null,
+    // Hoe vaak gaat over doordeweeks: je weekend koos je hierboven al, en dat telt altijd mee.
+    wd.length > 1 ? h('div', { class: 'field per-week' }, h('span', { id: 'per-q' }, 'Hoe vaak wil je doordeweeks trainen?'), h('div', { class: 'seg3 per-seg', role: 'radiogroup', 'aria-labelledby': 'per-q' }, wd.map((_, k) => k + 1).map((n) => h('button', {
+      type: 'button', class: `segb${wdUsed === n ? ' on' : ''}`, role: 'radio', 'aria-checked': String(wdUsed === n), 'aria-label': `${n} keer doordeweeks`, onclick: () => { if (wdUsed !== n) set(free, n + on.length - wd.length); },
+    }, h('span', { class: 'segl' }, `${n}x`)))), wk ? h('small', { class: 'muted' }, wk === 'both' ? 'Je weekend komt erbij: zaterdag en zondag.' : 'Je weekend komt erbij: één dag.') : null) : null,
     on.length ? h('p', { class: 'day-sum' }, h('b', {}, `Samen ${fmtHours(plan.reduce((a, b) => a + b, 0))} per week.`), ' Dat is je maximum.', used.length < on.length ? ` Je traint ${most.length ? 'meestal ' : ''}op ${names(real)}${rest ? ', zo zit er rust tussen' : ''}. ${cap(names(on.filter((i) => !real.includes(i))))} ${on.length - real.length > 1 ? 'zijn' : 'is'} reserve.` : '')
       : h('small', { class: 'muted' }, 'Tik je dagen aan. Je krijgt per dag een voorstel voor de tijd, en die pas je zelf aan.'),
     use?.most && used.length > use.most ? h('p', { class: 'hint most' }, run ? `Bergop plant hooguit ${use.most} lopen per week, want je benen hebben rust nodig.${(s.bikeMode || 'auto') === 'none' ? ' Wil je vaker trainen? Zet er dan hieronder fietsen bij.' : ''}` : `Je schema gebruikt hooguit ${use.most} van deze dagen per week.`) : null,

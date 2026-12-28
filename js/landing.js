@@ -506,7 +506,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       h('h2', { class: 'l-h2' }, 'Het past in jouw week.'),
       h('ul', { class: 'l-fits' },
         h('li', {}, h('b', {}, 'Kies je eigen dagen'), h('span', {}, 'Tik aan wanneer je kunt en hoeveel tijd je hebt. Bergop maakt er je week van.')),
-        h('li', {}, h('b', {}, 'Kies hoe vaak je traint'), h('span', {}, 'Kun je vijf dagen, maar wil je er drie? Dan verdeelt Bergop ze zo goed mogelijk over je week.')),
+        h('li', {}, h('b', {}, 'Kies hoe vaak je traint'), h('span', {}, 'Kun je doordeweeks vijf dagen, maar wil je er twee? Bergop kiest dagen met rust ertussen, en je weekend komt erbij.')),
         h('li', {}, h('b', {}, 'Kracht erbij, als je wilt'), h('span', {}, 'Kies zelf de dagen. Staat er de dag erna iets zwaars, dan krijg je een tip.')),
         h('li', {}, h('b', {}, 'Advies over je doel'), h('span', {}, 'Duurt je schema acht weken of langer, dan krijg je na 2 tot 3 weken advies over hoe je je doel het beste haalt.')))),
 

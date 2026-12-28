@@ -3031,7 +3031,7 @@ const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(
   const flip = async () => { [...box().querySelectorAll('.linkbtn')].find((b) => /^Altijd op /.test(b.textContent)).click(); await tick(); };
   out.oneDays = lens(); out.onePick = [...box().querySelectorAll('.we-chips .on')].map((b) => b.textContent).join(); out.oneField = box().querySelector('.day-times').textContent; await flip(); out.satDays = lens(); await flip(); await chip(6); out.bothPick = box().querySelector('.we-chips .on').textContent;
   // Vier dagen kunnen, drie keer willen.
-  [...box().querySelectorAll('.per-seg button')].find((b) => /^3/.test(b.textContent)).click(); await tick(); out.three = lens(); out.threeText = box().textContent; [...box().querySelectorAll('.per-seg button')].pop().click(); await tick();
+  [...box().querySelectorAll('.per-seg button')].find((b) => /^1/.test(b.textContent)).click(); await tick(); out.three = lens(); out.threeText = box().textContent; await chip(5); out.oneOne = lens(); out.oneText = box().textContent; await chip(6); out.bothOne = lens(); [...box().querySelectorAll('.per-seg button')].pop().click(); await tick();
   // In Week met één tik ruilen en terug.
   doc.querySelector('[data-tab=week]').click(); await tick();
   const long = () => { const d = get().weekPlan(get().weeks().find((x) => x.start > localToday())).days; return [5, 6].map((i) => d[i].sessions.find((x) => x.slot === 'ride')?.spec.fn || '-').join(); };
@@ -3044,6 +3044,7 @@ const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(
 t('Je weekend: één dag of allebei, met uitleg', () => {
   ok(/Je lange rit komt op zondag, want daar heb je de meeste tijd. Op zaterdag komt meestal een kortere/.test(wkEnd.both), wkEnd.both);
   eq([wkEnd.onePick, wkEnd.bothPick].join(), 'Zaterdag of zondag,Beide dagen'); ok(/Zaterdag of zondag/.test(wkEnd.oneField) && /Past zaterdag beter, dan wissel je in Week met één tik/.test(wkEnd.one), wkEnd.one);
+  ok(/doordeweeks trainen\?.*Je weekend komt erbij: zaterdag en zondag/.test(wkEnd.threeText) && /Je weekend komt erbij: één dag/.test(wkEnd.oneText), wkEnd.oneText); eq([wkEnd.oneOne.length, wkEnd.oneOne.includes(6), wkEnd.bothOne.join()].join('|'), `2|true|${wkEnd.three}`, 'één keer doordeweeks blijft één keer');
   eq(wkEnd.three.length, 3); ok(wkEnd.three.includes(5) && wkEnd.three.includes(6), `beide dagen gekozen, dan blijft dat zo: ${wkEnd.three}`); ok(/is reserve/.test(wkEnd.threeText), wkEnd.threeText);
   eq(wkEnd.swapped, wkEnd.before.split(',').reverse().join(), 'in één tik geruild'); ok(/,long$/.test(wkEnd.before) && wkEnd.back === wkEnd.before, `${wkEnd.before} ${wkEnd.back}`);
   ok(/In \d+ weken duurt hij langer dan 2u45, tot \du/.test(wkEnd.one), `hoeveel langer staat erbij: ${wkEnd.one}`);
@@ -3181,7 +3182,7 @@ const running = await inApp({ token: '', settings: { planStart: addDays(weekStar
   [...doc.querySelectorAll('.day-h')].find((x) => /^wo/.test(x.textContent)).click(); await wait(); [...doc.querySelectorAll('.day-p button')].find((x) => /^Gedaan/.test(x.textContent))?.click(); await wait();
   const ticked = !!k.state.tickedRide?.[past]; const was = JSON.stringify(rides(addDays(nowWeek, -7)).find((d) => d.date === past)?.sessions.find((x) => x.slot === 'ride').spec.fn);
   doc.querySelector('[data-tab=instellingen]').click(); await wait(); doc.querySelector('[data-set=week]').click(); await wait();
-  [...doc.querySelectorAll('.per-seg button')].find((x) => /^3/.test(x.textContent)).click(); await wait(300);
+  [...doc.querySelectorAll('.per-seg button')].find((x) => /^1/.test(x.textContent)).click(); await wait(300);
   const kept = JSON.stringify(rides(addDays(nowWeek, -7)).find((d) => d.date === past)?.sessions.find((x) => x.slot === 'ride').spec.fn);
   return { past, ticked, was, kept, still: !!k.state.tickedRide?.[past], next: [1, 2, 4].map((n) => rides(addDays(nowWeek, 7 * n)).map(day).join('')), start: k.state.settings.planStart, day: k.state.settings.eventDate };
 } });

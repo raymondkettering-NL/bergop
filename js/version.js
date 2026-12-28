@@ -60,7 +60,7 @@ function points108({ other = false, run = false }) {
 function points109({ other = false, run = false, gym = false, advice = true }) {
   return other ? [] : [
     ['Kies je eigen dagen', 'Tik aan wanneer je kunt en hoeveel tijd je hebt. Bergop maakt er je week van. Je vindt het bij Instellen, onder Week en tijd.'],
-    ['Kies hoe vaak je traint', 'Kun je vijf dagen, maar wil je er drie? Dan verdeelt Bergop ze zo goed mogelijk over je week.'],
+    ['Kies hoe vaak je traint', 'Kun je doordeweeks vijf dagen, maar wil je er twee? Bergop kiest dagen met rust ertussen, en je weekend komt erbij.'],
     gym && [`Fris aan je lange ${run ? 'loop' : 'rit'}`, 'Staat er kracht op de dag ervoor, dan verplaats je die met één tik.'],
     advice && ['Advies over je doel', 'Na 2 tot 3 weken krijg je advies over hoe je je doel het beste haalt.'],
   ].filter(Boolean);
