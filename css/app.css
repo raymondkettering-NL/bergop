@@ -513,7 +513,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
     --z1: #868686;
   }
   .seg3, .fields { background: #292929; }
-  .segb.on { box-shadow: 0 1px 2px #0008, inset 0 -3px 0 var(--c); }
+  .segb.on { box-shadow: inset 0 0 0 1px var(--slate), inset 0 -4px 0 var(--c); }
   .segb:active, .btn:active, .fields .f3-b:is(:hover, :active) { background: #2b2b2b; }
   .segh { color: #bcbcb9; }
   .btn.danger { border-color: #ec6a5866; }
@@ -1289,8 +1289,27 @@ dialog.sheet .stepper[hidden], dialog.sheet .seg3[hidden] { display: none; }
 /* Vanaf wanneer je wijziging geldt: blijft onderin staan terwijl je je week instelt. */
 .late-line { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 10px 10px 14px; border: 1px solid var(--slate); border-radius: 12px; background: var(--paper); font-size: 15px; }
 .late-line p { flex: 1; margin: 0; } .late-line .btn { flex: none; }
-.late-line.stick { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; margin: 14px 0 0; }
-@media (min-width: 900px) { .late-line.stick { bottom: 16px; } }
+.late-line.stick { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; margin: 14px 0 0; box-shadow: 0 0 0 12px var(--firn); }
+html:has(.late-line.stick) { scroll-padding-bottom: calc(190px + env(safe-area-inset-bottom)); } /* wat je met het toetsenbord kiest, valt er niet achter */
+@media (min-width: 1000px) { .late-line.stick { bottom: 16px; } }
 /* Een half uur erbij is een smal getal: iets kleiner, zodat het binnen zijn vak blijft. */
 .mtn-hrs.half { font-size: 11.6px; letter-spacing: -.03em; }
 @media (max-width: 350px) { .mtn-hrs.half { font-size: 12.4px; letter-spacing: -.05em; } }
+/* Laptop: de zijbalk is asfalt, zoals op de landingspagina, met het grote logo en de weg eronder. */
+@media (min-width: 1000px) {
+  nav, nav:is(nav) { background: #1f2a2c !important; border-right: 0; }
+  nav > .brand { font-size: 58px; line-height: 1; color: #fff; padding: 6px 12px 44px; }
+  nav > .brand .brand-b { fill: #f3c31b; }
+  nav button, nav button:hover { color: #c6cfcc; } nav button:hover { background: #ffffff12; color: #fff; }
+  nav button.on { background: #ffffff17; color: #fff; } nav button.on svg { color: #f3c31b; }
+  nav button:focus-visible { outline-color: #f3c31b; }
+}
+@media (min-width: 1000px) and (prefers-color-scheme: dark) { nav, nav:is(nav) { background: #1e1e1e !important; } }
+/* De bordjes van je doelen, onderin de zijbalk (js/signs.js). Op een laag scherm alleen je einddoel. */
+.side-signs { display: none; --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; --h: 148px; }
+@media (min-width: 1000px) and (min-height: 600px) {
+  .side-signs { position: fixed; left: 0; bottom: 24px; width: 232px; display: grid; gap: 18px; justify-items: center; }
+  .side-signs .sg:focus-visible { outline-color: #f3c31b; }
+}
+@media (max-height: 779px) { .side-signs .sg:not(:last-child) { display: none; } }
+body.boot > .side-signs { visibility: hidden; }

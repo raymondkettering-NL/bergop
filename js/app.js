@@ -21,6 +21,7 @@ import { questions, corrected, SICK, noteDay, speaks, ownLimits, LIMITS, widen, 
 import { showLanding, splash, splashSeen } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion, NEWS, newsLog, newsDue } from './version.js';
 import { wordmark } from './brand.js';
+import { goalSign } from './signs.js';
 import { installBar } from './install.js';
 import { goalInfo, drawMountain } from './mountain.js';
 import { feestOn, corner } from './feest.js';
@@ -1048,7 +1049,7 @@ function render() {
   // De lange titel uit index.html is voor Google en wie de site voor het eerst ziet;
   // wie een eigen plan heeft, ziet gewoon "Bergop" in het tabblad.
   if (hasLink() || (state.wizardDone && hasGoal() && !state.settings.example)) document.title = 'Bergop';
-  $main.dataset.tab = tab; if (!$nav.querySelector('.brand')) $nav.prepend(wordmark()); // zichtbaar in de laptopindeling
+  $main.dataset.tab = tab; if (!$nav.querySelector('.brand')) $nav.prepend(wordmark({ under: true })); // zichtbaar in de laptopindeling
   for (const b of $nav.querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.tab === tab);
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1060,8 +1061,24 @@ function render() {
   if (!$main.querySelector('h1')) $main.prepend(h('h1', { class: 'sr' }, $nav.querySelector(`[data-tab=${tab}]`)?.textContent.trim() || 'Bergop'));
   window.scrollTo(0, same ? y : 0);
   renderedTab = at;
-  roving($main);
+  roving($main); sideSigns();
   if (wiz) renderWizard(); // de wizard toont dezelfde instellingen: houd hem bij
+}
+
+// Laptop: onder het menu staan de bordjes van je volgende doel en je einddoel. Een tik opent de tochtkaart, of anders Plan.
+let signsDrawn = '';
+function sideSigns() {
+  const s = state.settings; const t = today(); const own = hasGoal() && (!state.setup || state.demo);
+  const next = own ? [...midGoals(s).sort((a, b) => a.date.localeCompare(b.date)), { name: s.eventName, short: s.eventShort, date: s.eventDate, km: Number(s.eventKm) }].filter((g) => g.name && g.date >= t) : [];
+  const list = next.length > 1 ? [next[0], next.at(-1)] : next; const key = JSON.stringify(list);
+  if (key === signsDrawn) return;
+  signsDrawn = key; document.querySelector('.side-signs')?.remove(); if (!list.length) return;
+  document.body.append(h('aside', { class: 'side-signs', 'aria-label': 'Je doelen' }, list.map((g, i) => {
+    const e = EVENTS.find((x) => x.name === g.name); const { el } = goalSign({ name: g.name, short: e?.short || g.short || g.name, finish: e?.finish, date: g.date, routes: [{ km: Number(g.km) || 0 }] }, i * 3 + 2, {
+      onclick: () => { const map = dayGoals(today()).find((x) => x.date === g.date); if (map) openCourse(map); else $nav.querySelector('[data-tab=plan]:not([hidden])')?.click(); } });
+    if (!Number(g.km)) for (const x of [...el.querySelectorAll('.sg-foot > span')].slice(1)) x.remove();
+    return el;
+  })));
 }
 
 // Keuzeknoppen (role=radiogroup): één tabstop per groep, pijltjes om te kiezen.
@@ -2801,7 +2818,7 @@ function viewWeekTab() {
   const plan = weekPlan(w);
   const out = [];
   const i = all.indexOf(w);
-  out.push(lateLine(), h('div', { class: 'weeknav' },
+  out.push(w.start <= addDays(today(), 1) ? lateLine() : null, h('div', { class: 'weeknav' },
     h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: i === 0, onclick: () => { viewWeek = all[i - 1].start; openDay = null; render(); } }, chevron('M15 5l-7 7 7 7')),
     h('div', { class: 'center' }, h('h1', { class: 'strong' }, `Week ${w.number}, ${w.recovery && w.phase !== 'na' ? 'herstel' : PHASES[w.phase].name.toLowerCase()}`),
       h('div', { class: 'muted small' }, `${dateNice(w.start)} tot ${dateNice(w.end)}.${w.mid ? ' Met een tussendoel.' : w.kids ? (runGoal() || !inside() ? ' Drukke week.' : ' Drukke week, binnen.') : ''}`)),
@@ -4517,6 +4534,7 @@ const sField = (label, input, hint, key) => {
 const LATE = 12;
 // Vandaag houden: state.late.held is wat Bergop zelf vasthield, note de regel in beeld, free en now zijn jouw keuze.
 const DAY_KEYS = ['avail', 'perWeek', 'spare', 'busyOwn', 'busyWeeks', 'kidsMode', 'holidays', 'holidayTrain', 'gymMode', 'gymDays', 'matDays', 'runOn', 'runDays'];
+const WEEK_KEYS = DAY_KEYS.filter((k) => !/^holiday/.test(k)); // een feestdag kies je per datum: die geldt meteen, ook in een week die nog je vorige indeling houdt
 const edge = (t) => dow(t) === 6 || dow(t) === 0;
 const lateNow = () => clockHour() >= LATE || edge(today());
 // Zonder de bijsturing uit de analyse: die komt er bij het tekenen weer overheen.
@@ -4525,7 +4543,7 @@ const todaySpecs = () => specsOn(today());
 const sameSpecs = (a, b) => ['ride', 'gym'].every((x) => a[x]?.fn === b[x]?.fn && a[x]?.min === b[x]?.min);
 function noteToday() { if (lateNow() && state.late?.date !== today()) {
   const t = today(); const next = addDays(t, 1); state.late = { date: t, had: todaySpecs() };
-  if (dow(t) === 6) Object.assign(state.late, { mon: specsOn(next), kids: weekFor(weeks(), next)?.kids, keys: structuredClone(Object.fromEntries(DAY_KEYS.map((k) => [k, state.settings[k] ?? null]))) });
+  if (dow(t) === 6) Object.assign(state.late, { kids: weekFor(weeks(), next)?.kids, keys: structuredClone(Object.fromEntries(WEEK_KEYS.map((k) => [k, state.settings[k] ?? null]))) });
 } }
 // Laat los wat Bergop zelf vasthield; koos je intussen iets anders voor vandaag, dan blijft dat.
 function letGo(L) {
@@ -4542,11 +4560,10 @@ function guardToday(ask, old) {
   const t = today(); const L = state.late; if (!lateNow() || L?.date !== t) return;
   const s = state.settings; const sunday = dow(t) === 6;
   if (ask) L.ask = true;
-  if (ask && DAY_KEYS.some((k) => JSON.stringify(old[k]) !== JSON.stringify(s[k]))) {
-    L.days = true;
-    if (s.weekWas && s.weekWas.start <= t) { s.weekWas = null; cache.key = ''; }
-  }
-  if (sunday && L.days) holdWeek(t, L);
+  const moved = (keys) => ask && keys.some((k) => JSON.stringify(old[k]) !== JSON.stringify(s[k]));
+  if (moved(DAY_KEYS)) L.days = true;
+  if (moved(WEEK_KEYS)) L.week = true;
+  if (sunday && L.week) holdWeek(t, L);
   if (L.free) return;
   letGo(L);
   const now = todaySpecs(); const mine = state.overrides[t] || {}; const slots = ['ride', 'gym'].filter((x) => !(x in mine));
@@ -4565,8 +4582,17 @@ function holdWeek(t, L) {
   const s = state.settings; const start = addDays(t, 1);
   if (L.now || !L.keys || !weekFor(weeks(), addDays(t, 8))) return;
   if (s.weekWas?.start === start) { s.weekWas = null; cache.key = ''; }
-  if (sameSpecs(L.mon, specsOn(start))) return;
-  s.weekWas = { start, kids: !!L.kids, keys: L.keys }; cache.key = '';
+  const neu = specsOn(start);
+  s.weekWas = { start, kids: !!(s.busyWeeks?.[start] ?? L.kids), keys: L.keys }; cache.key = '';
+  if (sameSpecs(neu, specsOn(start))) { s.weekWas = null; cache.key = ''; }
+}
+// Wat er anders is aan de week die later begint: `was` is je vorige indeling. Extra dagen gaan voor tijden, tijden voor kracht.
+function weekWith(was, s) {
+  const days = (x) => (x?.avail?.free || []).map((m) => Number(m) || 0); const [a, b] = [days(was), days(s)]; const n = b.filter(Boolean).length - a.filter(Boolean).length;
+  const other = (keys) => keys.some((k) => JSON.stringify(was?.[k] ?? null) !== JSON.stringify(s[k] ?? null));
+  const what = n > 0 ? `extra trainingsdag${n > 1 ? 'en' : ''}` : n < 0 ? (n < -1 ? 'minder trainingsdagen' : 'een trainingsdag minder')
+    : b.some((m, i) => !m !== !a[i]) ? 'andere trainingsdagen' : b.some((m, i) => m !== a[i]) ? 'andere trainingstijden' : other(['gymMode', 'gymDays', 'matDays']) ? 'andere kracht' : other(['runOn', 'runDays']) ? 'andere loopdagen' : '';
+  return what ? `Je week met ${what}` : 'Je aangepaste week';
 }
 // De regel die zegt vanaf wanneer je wijziging geldt: bij de instellingen van je week en bovenaan Week.
 function lateLine(cls = '', week = true) {
@@ -4576,15 +4602,17 @@ function lateLine(cls = '', week = true) {
     fn(); settingsChanged();
     const head = $main.querySelector('.set-head h2, .weeknav h1, .weeknav h2'); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); } // de knop is weg: niet je plek kwijtraken
   } }, label));
-  if (L?.note && !L.free) {
+  // Koos je zelf al iets voor vandaag, of is je training gedaan, dan is er niets meer te kiezen.
+  const open = L?.note && !L.free && L.held.some((x) => JSON.stringify(state.overrides[t]?.[x] ?? null) === JSON.stringify(L.had[x] || null)) && !dayPlan(t).sessions.some((x) => statusOf(t, x)[0] === 'gedaan');
+  if (open) {
     return line([h('b', {}, 'Je wijziging geldt vanaf morgen.'), L.note.same ? ' Vandaag blijft zoals het was.' : L.note.min ? ` Vandaag kan er nog ${fmtHours(r5(L.note.min))} bij.` : ' Vandaag kan er nog een training bij.'], 'Ook vandaag', () => {
       letGo(L); L.free = true; toast('Je wijziging geldt vandaag al');
     });
   }
   if (!week || !held || addDays(held.start, 7) <= t) return null;
   const soon = held.start > t;
-  return line([h('b', {}, `Je nieuwe week begint ${dateFull(addDays(held.start, 7))}.`), ` ${soon ? 'De komende' : 'Deze'} week blijft zoals hij was.`], soon ? 'Toch morgen al' : 'Toch deze week', () => {
-    if (L) L.now = true; s.weekWas = null; toast(soon ? 'Je nieuwe week gaat morgen in' : 'Je nieuwe week geldt nu al');
+  return line([h('b', {}, `${weekWith(held.keys, s)} begint ${dateFull(addDays(held.start, 7)).replaceAll(' ', '\u00a0')}.`), ` ${soon ? 'De komende' : 'Deze'} week blijft zoals hij was.`], soon ? 'Toch morgen al' : 'Toch deze week', () => {
+    if (L) L.now = true; s.weekWas = null; toast(soon ? 'Je aangepaste week begint morgen' : 'Je aanpassing geldt nu ook deze week');
   });
 }
 let asDrawn = null; // je instellingen zoals ze bij de laatste keer tekenen waren
