@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '109';
+export const VERSION = '110';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.
@@ -26,7 +26,7 @@ export const VERSION_NOTE = {
 
 // Wat er nieuw is: één keer na een grote verandering, in hooguit drie punten. Kleine verbeteringen komen er stil in.
 // Iets nieuws melden: zet een regel boven in LOG, met de versie en hooguit drie punten. Iedereen ziet alleen wat hij nog niet zag.
-export const NEWS = 109;
+export const NEWS = 110;
 // other = je traint met een andere app; linked = er zijn metingen; rouvy = je kunt ritten ruilen; run = je doel is een loop.
 function points101({ other = false, linked = true, rouvy = false, run = false }) {
   const words = linked ? 'Slaap, herstel en vorm in één woord' : null;
@@ -65,7 +65,9 @@ function points109({ other = false, run = false, gym = false, advice = true }) {
     advice && ['Advies over je doel', 'Na 2 tot 3 weken krijg je advies over hoe je je doel het beste haalt.'],
   ].filter(Boolean);
 }
-const LOG = [[NEWS, points109], [108, points108], [107, points107], [101, points101]];
+// 'Toch trainen' is er niet voor wie met een andere app traint.
+const points110 = ({ other = false }) => (other ? [] : [['Toch trainen op een rustdag', 'Je kiest zelf: fietsen, lopen of naar de gym.']]);
+const LOG = [[NEWS, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

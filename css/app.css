@@ -1274,3 +1274,4 @@ p, small, li { text-wrap: pretty; }
 .gym-tip { margin: 12px 0; } .gym-tip p { margin: 0 0 8px; } .gym-tip .row > * { flex: 1 1 140px; }
 
 .hero-day:focus { outline: none; }
+dialog.sheet .stepper[hidden], dialog.sheet .seg3[hidden] { display: none; }

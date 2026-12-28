@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '110:1,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '110:1,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '110:1,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '110:1,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '110:1,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -2905,7 +2905,15 @@ const anyway = await (async () => {
   return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, gymMode: 'none', kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w, calls }) => {
     const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const btn = (re, at) => byText(doc, re, at);
     const r = { menu: doc().querySelector('.hero-acts')?.textContent || '' }; btn(/^Toch trainen$/, '.hero-acts')?.click(); await wait(80);
+    const sheet = () => { const d = doc().querySelector('dialog[open]'); return [...d.querySelectorAll('[aria-checked=true]')].map((b) => b.textContent).concat([...d.querySelectorAll('.seg3, .stepper')].filter((x) => !x.hidden).length, d.querySelector('.step-v').textContent).join(); };
+    const day0 = localToday(); const ov = w.kbm.state.overrides; r.kinds = [sheet()];
+    for (const k of ['Lopen', 'Gym']) {
+      btn(new RegExp(`^${k}$`), 'dialog').click(); r.kinds.push(sheet()); btn(/^Zet in mijn schema$/, 'dialog').click(); await wait(250);
+      r[k] = w.kbm.dayPlan(day0).sessions.map((y) => [y.slot, y.spec.fn, y.spec.min || ''].join(' ')).join(); r[`${k}Hero`] = doc().querySelector('.hero')?.textContent || '';
+      delete ov[day0]; await w.kbm.loadData().catch(() => {}); doc().querySelector('#nav [data-tab=vandaag]').click(); await wait(80); btn(/^Toch trainen$/, '.hero-acts')?.click(); await wait(80);
+    }
     r.sheet = doc().querySelector('dialog[open]')?.textContent || ''; btn(/^Zet in mijn schema$/, 'dialog')?.click();
+
     const now = () => w.kbm.dayPlan(localToday()); for (let k = 0; k < 40 && !now().sessions.length; k++) await wait(100);
     const x = now(); r.ride = x.sessions.find((y) => y.slot === 'ride')?.spec || null; r.after = doc().querySelector('.hero-acts')?.textContent || ''; await wait(150); r.sent = calls.filter(([, , b]) => b?.category === 'WORKOUT').length; return r;
   } });
@@ -2954,6 +2962,9 @@ t('Een korter tussendoel houdt de weg naar een verder einddoel niet tegen', () =
   const none = top(s(0)); for (const km of [80, 160]) ok(top(s(km)) >= none - 30, `${km} km: ${top(s(km))} in plaats van ${none}`);
 });
 
+t('Rustdag: Toch trainen laat je kiezen uit fietsen, lopen en gym', () => {
+  eq(anyway.kinds.join(' | ').replace(/Binnen|Buiten/g, 'waar'), 'Fietsen,waar,3,40 min | Lopen,waar,2,30 min | Gym,waar,1,40 min'); eq(anyway.Lopen, 'ride run 30'); eq(anyway.Gym, 'gym gym '); ok(/Krachttraining/.test(anyway.GymHero), anyway.GymHero); ok(!/verplaats je kracht|sla je kracht/.test(anyway.GymHero), 'zelf gekozen: geen tip om hem te verplaatsen');
+});
 t('Rustdag: Toch trainen zet een rustige rit in je schema', () => {
   ok(/Toch trainen/.test(anyway.menu), anyway.menu); ok(!/Vandaag anders/.test(anyway.menu), 'geen venster met een keuze'); ok(/eigen route/.test(anyway.sheet), anyway.sheet);
   eq([anyway.ride?.fn, anyway.ride?.min, anyway.ride?.extra].join(), 'z2,40,true'); ok(!/Toch trainen/.test(anyway.after), anyway.after); eq(anyway.sent, 0, 'kalender uit: niets sturen');
