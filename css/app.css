@@ -1245,3 +1245,10 @@ details.tips { margin-top: 0; }
 .tick-all { width: 100%; margin-top: 14px; }
 .reach .btn + .hint { margin-top: 10px; }
 .gym-extra + div.time-note { margin-top: 14px; }
+.end-time { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 4px 0; }
+.end-time label { display: flex; flex-direction: column; gap: 5px; font-size: 15px; }
+.end-time select { width: 100%; }
+.weekend small { line-height: 1.45; }
+.gym-extra + .week-talk > div.time-note { margin-top: 14px; }
+.climb-tip { margin: 14px 0; }
+.end-swap { margin: 0 0 14px; }

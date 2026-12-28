@@ -274,13 +274,15 @@ const leadHero = await inApp({ settings: { planStart: addDays(weekStart(localTod
   byText(doc, /^Bekijk je eerste week$/, '.hero-acts')?.click(); r.week = doc().querySelector('#main').textContent.slice(0, 1500); return r;
 } });
 // De coach over je tijd: ja zeggen, nee zeggen, en twee magere weken.
-const talkRun = (settings, extra, act) => inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 223), eventKm: 216, eventHm: 4400, kidsMode: 'never', mids: [], avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] }, ...settings }, extra, notes: [], act: async ({ doc, w }) => {
+const talkRun = (settings, extra, act) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -28), eventDate: addDays(weekStart(localToday()), 223), eventKm: 216, eventHm: 4400, kidsMode: 'never', mids: [], avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] }, ...settings }, extra, notes: [], act: async ({ doc, w }) => {
   const card = () => doc().querySelector('.talk')?.textContent || '';
   const press = async (re) => { [...doc().querySelectorAll('.talk button')].find((b) => re.test(b.textContent))?.click(); await new Promise((r) => { setTimeout(r, 60); }); };
   return act({ card, press, st: w.kbm.state });
 } });
-const yesRes = await talkRun({}, {}, async ({ card, press, st }) => { const first = card(); await press(/Ja/); return { first, sun: st.settings.avail.free[6], after: card() }; });
-const noRes = await talkRun({}, {}, async ({ card, press, st }) => { const first = card(); await press(/Dit is wat lukt/); return { first, sun: st.settings.avail.free[6], after: card() }; });
+const goodWeeks = { reviewed: Object.fromEntries([7, 14, 21, 28].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 1, reasons: [], newLevel: 1 }])) };
+const yesRes = await talkRun({}, goodWeeks, async ({ card, press, st }) => { const first = card(); await press(/Ja/); return { first, sun: st.settings.avail.free[6], after: card() }; });
+const noRes = await talkRun({}, goodWeeks, async ({ card, press, st }) => { const first = card(); await press(/Dit is wat lukt/); return { first, sun: st.settings.avail.free[6], after: card() }; });
+const newRes = await talkRun({ planStart: weekStart(localToday()) }, {}, async ({ card }) => card());
 const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 0.4, reasons: [], newLevel: 0.85 }]);
 const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
 // Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt. Halve uurtjes, dus geen zware dag: dan staat er elke dag kracht, op welke dag je ook test.
@@ -409,11 +411,11 @@ const feltBad = (ride) => inApp({ token: '', settings: { planStart: addDays(week
 const badRide = await feltBad({ fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true });
 const badRest = await feltBad(null);
 // Een loper met weinig tijd hoort het als de lange loop voor zijn afstand kort blijft. En in Week kun je per ongeluk niets overslaan.
-const shortRun = (min) => inApp({ token: '', settings: { eventName: 'Marathon', eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], avail: { free: [0, min, 0, min, 0, 0, min * 2], kids: [0, min, 0, min, 0, 0, min * 2] } }, notes: [], act: async ({ doc }) => {
+const shortRun = (min, ago = 35) => inApp({ token: '', settings: { eventName: 'Marathon', eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', planStart: addDays(weekStart(localToday()), -ago), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], avail: { free: [0, min, 0, min, 0, 0, min * 2], kids: [0, min, 0, min, 0, 0, min * 2] } }, notes: [], act: async ({ doc }) => {
   doc().querySelector('[data-tab=plan]').click(); const reach = doc().querySelector('.reach')?.textContent || '';
   doc().querySelector('[data-tab=week]').click(); return { reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
 } });
-const runLittle = await shortRun(30); const runEnough = await shortRun(90);
+const runLittle = await shortRun(30); const runEnough = await shortRun(90); const runFresh = await shortRun(30, 7);
 const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: '2091-04-01', km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
   const rest = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const q = (s) => doc().querySelector(s);
@@ -1970,7 +1972,7 @@ t('Past je tijd bij je doel', () => {
   eq(a(three, { eventKm: 75, eventHm: 500 }).add, undefined); eq(timeAdvice({ ...DEFAULT_SETTINGS, eventDate: '' }), null);
 });
 t('De coach begint zelf over je tijd', () => {
-  ok(/anderhalf uur extra op zondag/.test(yesRes.first), yesRes.first); eq(yesRes.sun, 180); eq(yesRes.after, '', 'na ja stil');
+  eq(newRes, '', 'de eerste weken geen oordeel over je tijd'); ok(/anderhalf uur extra op zondag/.test(yesRes.first), yesRes.first); eq(yesRes.sun, 180); eq(yesRes.after, '', 'na ja stil');
   ok(noRes.first); eq(noRes.sun, 90, 'nee verandert niets'); eq(noRes.after, '', 'na nee stil');
   ok(/passender/.test(lessRes.first), lessRes.first); eq(lessRes.free, '0,45,0,45,0,0,90'); eq(lessRes.after, '', 'niet meteen om meer tijd vragen');
 });
@@ -2385,7 +2387,7 @@ t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
 
 t('slecht geslapen, krappe loop en rustige week', () => {
   eq(badRide.first, 'Rustiger'); ok(/Slecht geslapen/.test(badRest.coach) && !/knallen|gas erop/.test(badRest.coach), badRest.coach);
-  ok(/nog krap/.test(runLittle.reach), runLittle.reach); eq(runEnough.reach, ''); eq(runLittle.x, 0); ok(runLittle.arrows > 0);
+  ok(/Zo kom je nog verder/.test(runLittle.reach), runLittle.reach); eq(runFresh.reach, '', 'de eerste weken geen oordeel'); eq(runEnough.reach, ''); eq(runLittle.x, 0); ok(runLittle.arrows > 0);
   ok(/herstelweek/.test(plainWeek({ compliance: 1.3, reasons: ['Je deed 130% van het plan in een herstelweek'] })));
   ok(/om te lopen/.test(timeTalk({ kind: 'short', goal: 'X', run: true, span: '3 uur', extra: 'een uur', day: 'dinsdag', free: '', phase: 'opbouw' }).head));
 });
@@ -2966,6 +2968,54 @@ t('Overslaan: kracht komt niet vlak voor de ingehaalde training', () => {
 t('Terugblik: veel andere sport maakt je schema niet zwaarder', () => {
   const x = { plannedLoad: 100, doneLoad: 130 };
   eq(reviewWeek(x).newLevel, 1.05); const r = reviewWeek({ ...x, other: true }); eq(r.newLevel, 1); ok(/andere sport/.test(r.reasons.join()));
+});
+
+// ---------------------------------------------------------------- eigen dagen, eigen weekend (28 dec 2026)
+const ownBase = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-12-28', eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, mids: [], gymMode: 'none', kidsMode: 'never', grow: '2020-01-06' };
+const days3 = [0, 60, 0, 60, 0, 0, 180];
+const daysOn = (s) => season(s).map((w) => ({ w, d: generateWeek(w, s, 1).days }));
+t('Nooit meer trainingsdagen dan je opgaf, ook niet met vaste loopdagen', () => {
+  for (const runDays of [[3], [2], [0, 2, 4], [6]]) for (const x of daysOn({ ...ownBase, avail: { free: days3, kids: days3 }, runOn: true, runDays, runMin: 40 }).filter((y) => !y.w.mid && y.w.phase !== 'race')) {
+    const on = x.d.filter((d) => d.sessions.length).map((d) => d.d); ok(on.length <= 3 && on.every((d) => days3[d]), `week ${x.w.number}, loop ${runDays}: ${on}`);
+  }
+});
+t('Kracht staat precies op de dagen die je koos, ook voor een zware training', () => {
+  for (const gymDays of [[1, 5], [0, 2], [6]]) {
+    const s = { ...ownBase, gymMode: 'gym', gymDays, gymFix: '2020-01-06' };
+    for (const x of daysOn(s).filter((y) => !['taper', 'race'].includes(y.w.phase) && !y.w.mid)) {
+      const want = gymDays.filter((d) => !x.d[d].free); eq(x.d.filter((d) => d.sessions.some((q) => q.slot === 'gym')).map((d) => d.d).join(), want.join(), `week ${x.w.number}`);
+    }
+  }
+  eq(daysOn({ ...ownBase, gymMode: 'gym', gymDays: [], gymFix: '2020-01-06' }).flatMap((x) => x.d).filter((d) => d.sessions.some((q) => q.slot === 'gym') && !d.sessions.some((q) => q.spec.fn === 'event')).length, 0, 'niets gekozen, geen kracht');
+});
+t('De lange rit blijft binnen je tijd als je dat wilt', () => {
+  const top = (x) => Math.max(...daysOn({ ...ownBase, avail: { free: days3, kids: days3 }, ...x }).filter((y) => y.w.phase !== 'race').flatMap((y) => y.d).flatMap((d) => d.sessions).filter((q) => q.spec.fn === 'long').map((q) => q.spec.min));
+  ok(top({ longFit: true }) <= 180, String(top({ longFit: true }))); ok(top({}) > 180, String(top({})));
+});
+t('Wie de afstand al reed, krijgt geen waarschuwing over het doel', () => {
+  const s = { ...ownBase, eventKm: 240, eventHm: 2700, avail: { free: days3, kids: days3 } };
+  ok(!reach(s).ok); ok(reach({ ...s, rode: { km: 240, real: 240, date: '2026-04-18' } }).ok);
+});
+const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), 0), eventDate: addDays(weekStart(localToday()), 251), eventKm: 216, eventHm: 4400, mids: [], kidsMode: 'never', gymMode: 'none', avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 60, 90] } }, act: async ({ doc: page, w }) => { const doc = page();
+  const tick = () => new Promise((r) => setTimeout(r, 120)); const get = () => w.kbm; const out = {};
+  doc.querySelector('[data-tab=instellingen]').click(); await tick(); doc.querySelector('[data-set=week]').click(); await tick();
+  const box = () => doc.querySelector('.weekend'); out.both = box()?.textContent || '';
+  box().querySelector('input').click(); await tick(); out.one = box().textContent; const lens = () => get().weekPlan(get().weeks()[2]).days.filter((d) => d.sessions.some((x) => x.slot === 'ride')).map((d) => (new Date(`${d.date}T12:00`).getDay() + 6) % 7);
+  out.oneDays = lens(); [...box().querySelectorAll('.segb')].find((b) => b.textContent === 'Zaterdag').click(); await tick(); out.satDays = lens(); out.sat = box().textContent;
+  // Allebei weer aan, en in Week met één tik ruilen en terug.
+  box().querySelector('input').click(); await tick(); doc.querySelector('[data-tab=week]').click(); await tick();
+  const long = () => { const d = get().weekPlan(get().weeks().find((x) => x.start > localToday())).days; return [5, 6].map((i) => d[i].sessions.find((x) => x.slot === 'ride')?.spec.fn || '-').join(); };
+  doc.querySelector('[aria-label="Week vooruit"]').click(); await tick(); out.before = long();
+  const row = (re) => [...doc.querySelectorAll('.day-h')].find((x) => re.test(x.textContent)); row(/^za/).click(); await tick();
+  [...doc.querySelectorAll('.day-p button')].find((x) => /^Liever zondag/.test(x.textContent))?.click(); await tick(); out.swapped = long();
+  if (!doc.querySelector('.day-p')) row(/^zo/).click(); await tick(); [...doc.querySelectorAll('.day-p button')].find((x) => /^Terug naar het plan/.test(x.textContent))?.click(); await tick(); out.back = long();
+  return out;
+} });
+t('Je weekend: één dag of allebei, met uitleg', () => {
+  ok(/Zondag krijgt je lange rit, want daar heb je de meeste tijd. Op zaterdag komt een kortere/.test(wkEnd.both), wkEnd.both);
+  eq(wkEnd.swapped, wkEnd.before.split(',').reverse().join(), 'in één tik geruild'); ok(/^long,/.test(wkEnd.before) && wkEnd.back === wkEnd.before, `${wkEnd.before} ${wkEnd.back}`);
+  ok(/In \d+ weken duurt hij langer dan 2u45, tot \du/.test(wkEnd.one), `hoeveel langer staat erbij: ${wkEnd.one}`);
+  ok(/zaterdag blijft vrij/.test(wkEnd.one), wkEnd.one); ok(!wkEnd.oneDays.includes(5) && wkEnd.oneDays.includes(6), String(wkEnd.oneDays)); ok(wkEnd.satDays.includes(5) && !wkEnd.satDays.includes(6), String(wkEnd.satDays));
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS = {
   rode: null, // je verste rit van de laatste drie jaar: zie furthest
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
+  gymFix: null, // vanaf deze maandag staat kracht precies op de dagen die je koos (gymDays en matDays) en schuift hij niet meer
+  longFit: false, // de lange rit blijft binnen de tijd die je voor die dag invult
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
   powerOpen: false, // nog niet gezegd of de fiets vermogen meet
   gymOpen: false, // nog niet gekozen in de wizard: dan nog geen kracht in het schema
@@ -641,7 +643,9 @@ export function reach(settings) {
   if (!list.length) return null;
   const longs = list.map((w) => generateWeek(w, settings, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long')?.spec.min || 0);
   const best = Math.max(0, ...longs); const need = eventMinutes(settings.eventKm) * 0.5;
-  const ok = best >= need * 0.9 || goalReady(settings, list[list.length - 1]);
+  // Reed je de afstand de laatste jaren al bijna, dan kun je dit.
+  const been = Math.max(Number(settings.rideKm) || 0, settings.rode?.km || 0) >= Number(settings.eventKm) * 0.75;
+  const ok = been || best >= need * 0.9 || goalReady(settings, list[list.length - 1]);
   return { best, need, ok, km: Math.floor((best / 0.45 / 60) * 25 / 10) * 10, first: longs.find(Boolean) || 0, data: growBase(settings, list[0]).data };
 }
 // Met welk niveau je begint: hoger dan 1 als je nu al meer doet dan de eerste weken vragen.
@@ -933,7 +937,7 @@ function generateRideWeek(week, settings, level) {
   const longDay = (later.length ? later : pool).reduce((a, b) => (b.avail >= a.avail ? b : a));
   let longMin = r5(longDay.avail * f);
   const target = longTarget(week, settings);
-  if (target) longMin = Math.max(longMin, target);
+  if (target && !settings.longFit) longMin = Math.max(longMin, target);
   if (week.kids) longMin = Math.min(longMin, 120);
   if (week.recovery) longMin = Math.min(longMin, 120);
   if (week.phase === 'taper') longMin = Math.min(longMin, 150);
@@ -1079,6 +1083,15 @@ function placeGym(week, days, settings, hard, add) {
   const easyWeek = week.recovery || week.phase === 'taper';
   // Zondag kijkt naar de maandag erna: is maandag een zware dag, dan is die dat volgende week meestal ook.
   const isHard = (d) => hard.has(d % 7) || d < 7 && !!days[d]?.sessions.some((x) => x.slot === 'ride' && isLongFn(x.spec.fn));
+  // Je kiest je krachtdagen zelf, ook de dag voor een zware training. Alleen een vrije dag, en de dag van en voor een tocht, blijven leeg.
+  if (settings.gymFix && week.start >= settings.gymFix) {
+    if (mode === 'none') return;
+    const event = (d) => days[d]?.sessions.some((x) => x.spec.fn === 'event');
+    const picks = [...(settings.gymDays || []).map((d) => [d, mode === 'mat' || easyWeek ? 'mat' : 'gym']), ...(mode === 'mix' ? settings.matDays || [] : []).map((d) => [d, 'mat'])]
+      .filter(([d]) => !days[d].free && !event(d) && !event(d + 1)).sort((a, b) => a[0] - b[0]);
+    for (const [d, fn] of week.phase === 'taper' ? picks.slice(0, 1) : picks) add(days[d], 'gym', { fn });
+    return;
+  }
   const taken = new Set();
   let left = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : Infinity;
   const place = (prefs, fn) => {
@@ -1268,7 +1281,7 @@ function generateRunWeek(week, settings, level) {
 }
 
 // Vaste loopdagen: een rustige loop in plaats van de rustige rit van die dag. Nooit op een
-// zware dag of de dag van de lange rit; dan schuift hij naar een andere rustige rit, liefst
+// zware dag, de dag van de lange rit of een dag zonder tijd; dan schuift hij naar een andere rustige rit, liefst
 // niet naast een zware dag of een andere loop. Past dat niet, dan vervalt hij die week.
 function placeRuns(week, days, settings, keyDays, hard, add) {
   if (!settings.runOn || week.phase === 'taper') return;
@@ -1282,7 +1295,8 @@ function placeRuns(week, days, settings, keyDays, hard, add) {
     runs.add(day.d);
   };
   const moved = [];
-  for (const d of wish) if (free(days[d])) put(days[d]); else moved.push(d);
+  // Een loop komt in de plaats van een rit. Hij levert nooit een extra trainingsdag op.
+  for (const d of wish) if (free(days[d]) && days[d].sessions.some((s) => s.slot === 'ride')) put(days[d]); else moved.push(d);
   for (const d of moved) {
     const score = (x) => (hard.has(x.d + 1) ? 2 : 0) + (runs.has(x.d - 1) || runs.has(x.d + 1) ? 3 : 0) + Math.abs(x.d - d) / 10;
     const alt = days.filter((x) => free(x) && x.sessions.some((s) => s.slot === 'ride')).sort((a, b) => score(a) - score(b))[0];
@@ -1612,7 +1626,7 @@ export function suggestFixes(days, actsBy, today, handled = {}, closed = () => f
 // naar de rustige ritten die nog komen, de langste eerst, met hooguit 30 minuten erbij per rit.
 // days: dagen na overrides (met avail), deze en de volgende week; geeft { changes: { datum: { ride } }, steps: [...] } of null.
 // closed(datum): daar is al getraind, of je koos er zelf iets voor. Die dag blijft zoals hij is.
-export function planSkip(days, date, today, closed = () => false) {
+export function planSkip(days, date, today, closed = () => false, stay = false) { // stay: kracht blijft op de dag die je zelf koos
   const day = days.find((x) => x.date === date);
   const rideOf = (x) => x?.sessions.find((y) => y.slot === 'ride');
   const s = rideOf(day);
@@ -1635,7 +1649,7 @@ export function planSkip(days, date, today, closed = () => false) {
     });
     // De lange rit naar de dag met de meeste tijd, kwaliteit naar de eerste vrije plek.
     // Kracht de dag ervoor past niet. Liefst een dag waar dat niet speelt; anders gaat de kracht mee naar de dag zelf.
-    const gymOn = (d) => days.find((x) => x.date === d)?.sessions.find((y) => y.slot === 'gym' && y.spec.fn === 'gym');
+    const gymOn = (d) => !stay && days.find((x) => x.date === d)?.sessions.find((y) => y.slot === 'gym' && y.spec.fn === 'gym');
     const clean = room.filter((x) => !gymOn(addDays(x.date, -1)));
     const from = clean.length ? clean : room.filter((x) => addDays(x.date, -1) >= today && !closed(addDays(x.date, -1)));
     const t = isLongFn(s.spec.fn) ? from.reduce((a, b) => (!a || b.avail > a.avail ? b : a), null) : from[0];
