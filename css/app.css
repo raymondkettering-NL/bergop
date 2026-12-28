@@ -365,6 +365,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .hero-count { display: flex; align-items: baseline; gap: 9px; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .hero-count b { font: 700 50px/1 var(--num); letter-spacing: -.5px; color: var(--p-ink); }
 .hero-count span { font: 600 17px var(--text); color: var(--p-accent); }
+.hero-count svg { flex: none; align-self: center; margin: 12px 0 0 -4px; color: var(--p-accent); }
 .hero-count:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; border-radius: 6px; }
 .hero-mtn { margin: 0 -18px; color: var(--p-ink); }
 /* Het vak van deze week klapt open tot je training van vandaag: één tekening. */
@@ -1131,6 +1132,7 @@ details.tips { margin-top: 0; }
 }
 @media (min-width: 1000px) { .days, .weeks { margin-inline: 0; } }
 .acts + .sched { margin-top: 20px; }
+.detail > .steps { margin-top: 12px; }
 
 /* Het vak van vandaag: groen als je klaar bent, geel op je grote dag. */
 .hero:not(.feest-nieuw) .hero-mtn.is-done { --p-lens: #cfe5d6; }
@@ -1266,7 +1268,9 @@ p, small, li { text-wrap: pretty; }
 @media (max-width: 350px) and (prefers-color-scheme: dark) { .hero .profile .axis { font-size: 15.5px; } } /* smaller door de kaart met ronde hoeken */
 
 /* Smal scherm: "7,5" past zo binnen zijn vak van de berg. */
-@media (max-width: 350px) { .mtn-hrs { letter-spacing: -.05em; } .seg3.seg4 .segl { font-size: 16px; } }
+@media (max-width: 350px) { select.btn { padding-left: 10px; padding-right: 28px; background-position: right 8px center; } .hero-acts.quiet { gap: 12px; } .mtn-hrs { letter-spacing: -.05em; } .seg3.seg4 .segl { font-size: 16px; } }
 
 /* Tip bij kracht op de dag voor iets zwaars. */
 .gym-tip { margin: 12px 0; } .gym-tip p { margin: 0 0 8px; } .gym-tip .row > * { flex: 1 1 140px; }
+
+.hero-day:focus { outline: none; }

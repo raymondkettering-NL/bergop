@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
   runOwn: false, // je gegevens vulden runBase in, en je koos zelf iets anders
   runKm: null, // je langste loop, zelf gekozen: 5, 10, 15, 21 of 30
   ran: null, // je langste loop van de laatste drie jaar, uit je activiteiten: zie furthest
+  ranNow: null, // je langste loop van de zes weken voor je plan begon: daar begint je lange duurloop
   rideBase: null, // je niveau op de fiets, zelf gekozen: 'starter', 'regular' of 'strong'
   rideOwn: false, // je gegevens vulden je niveau in, en je koos zelf iets anders
   rideKm: null, // je verste rit, zelf gekozen: 50, 100, 150, 200 of 250
@@ -493,9 +494,11 @@ export const rideStep = stepOf(RIDE_KMS);
 export function longestRun(settings, week) {
   const tier = runTier(settings, week);
   // Weinig lopen en nooit verder dan een kilometer of vijf: dan begint je lange duurloop daar.
-  const short = (settings.runKm || settings.ran?.real) > 0 && (settings.runKm || settings.ran.real) < 9.5 ? 5 : 0;
+  // Een plan van voor deze vraag kent alleen je langste loop van drie jaar.
+  const ran = settings.ranNow || settings.ran; const far = settings.runKm || ran?.real;
+  const short = far > 0 && far < 9.5 ? 5 : 0;
   if (tier === 'starter' || (settings.runBase === 'new' && !tier)) return tier ? short : 0;
-  return settings.runKm || (tier || settings.runBase ? kmStep(settings.ran?.km) : 0);
+  return settings.runKm || (tier || settings.runBase ? kmStep(ran?.km) : 0);
 }
 // Met hoeveel minuten je lange duurloop dan begint.
 const RUN_START = { 5: 40, 10: 60, 15: 75, 21: 90, 30: 105 };
@@ -1235,8 +1238,14 @@ function generateRunWeek(week, settings, level) {
   const longDay = (own.length ? own : open).reduce((a, b) => (b.avail >= a.avail ? b : a));
   const bikes = bikeDaysFor(settings, usable, longDay.d);
   let longMin = longRunMin(week, settings, level);
+  if (settings.longFit) longMin = Math.min(longMin, Math.max(30, longDay.avail)); // je koos: nooit langer dan de tijd van die dag
   if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail), busy ? Math.max(60, r5(longMin * 0.8)) : Infinity);
   if (goalReady(settings, week) || days.some((x) => x.free && (settings.avail[week.kids ? 'kids' : 'free'][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
+  // Een herstelweek blijft korter dan een gewone week, ook als je uren je lange duurloop daar al inkorten.
+  if (week.recovery) {
+    const usual = generateRunWeek({ ...week, recovery: false }, settings, level).days.flatMap((x) => x.sessions).find((x) => x.spec.fn === 'runlong');
+    if (usual) longMin = Math.min(longMin, Math.max(30, r5(usual.spec.min * 0.8)), usual.spec.min < longRunMin({ ...week, recovery: false }, settings, level) ? Math.max(30, r5(longDay.avail * 0.8)) : Infinity);
+  }
   const { cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
   // Om de week in de specifieke fase: het laatste deel van de lange duurloop op wedstrijdtempo.
   const mp = week.phase === 'specifiek' && !week.recovery && week.hardIdx % 2 === 1 && longMin >= 75 ? r5(Math.min(40, longMin * 0.25)) : 0;

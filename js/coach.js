@@ -23,7 +23,7 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   if (verdict === 'zwaar') {
     const hard = said(/Te hard|Dat was zwaar|Belasting/);
     return { head: hard ? pick([`Stevig gewerkt ${when}.`, `Flink doorgetrokken ${when}.`]) : `Je hebt doorgezet ${when}.`,
-      text: next ? `Knap volgehouden. Volgende keer maken we je ${next} wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Het ging niet vanzelf, zulke dagen horen erbij.', small };
+      text: next ? `Knap volgehouden. Volgende keer maken we je ${next} wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Hij kostte meer dan gepland, zulke dagen horen erbij.', small };
   }
   return null;
 }
@@ -74,8 +74,8 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
   if (c == null) return 'Een week zonder plan.';
   if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
-  if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Houd je rustdagen nu echt vrij.';
-  if (c > 1.1 && easy) return 'Dit was een rustige week en je deed meer dan gepland. Houd je rustdagen nu echt vrij.';
+  if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Met een paar vrije dagen haal je er het meeste uit.';
+  if (c > 1.1 && easy) return 'Dit was een rustige week en je deed meer dan gepland. Met een paar vrije dagen haal je er het meeste uit.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
   if (none) return 'Je trainde anders dan gepland. Die uren tellen gewoon mee.';
   if (missed > 1 && most && c < 0.85) return `Een deel is gelukt, en dat telt.${compliance < 0.85 ? ' Je zware trainingen worden iets lichter.' : ''}`;

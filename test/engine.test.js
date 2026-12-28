@@ -42,7 +42,7 @@ async function afterFailedLogin() {
   localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', eventKm: 200, eventHm: 3000 } }));
   sessionStorage.setItem('bergop.landed', '1');
   const f = document.createElement('iframe'); f.src = '../index.html?error=access_denied';
-  const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 100 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
+  const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 500 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
   const doc = () => f.contentDocument;
   let p = loaded(); document.body.append(f); await p;
   const first = `${doc().querySelector('.link-msg.bad') ? 'melding' : 'geen melding'}${doc().getElementById('splash') ? ' met' : ' zonder'} openingsscherm`;
@@ -105,7 +105,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
   localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
-  const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 100 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
+  const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 500 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
   let p = loaded(); document.body.append(f); await p;
   const w = f.contentWindow; const calls = [];
   const events = [{ id: 1, category: 'WORKOUT', external_id: 'kbm-x-ride', description: '#kbm', start_date_local: '2090-01-01T00:00:00' }, { id: 2, category: 'WORKOUT', name: 'Van mij', description: 'zelf', start_date_local: '2090-01-01T00:00:00' }];
@@ -480,7 +480,7 @@ const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymDays: 
   w.kbm.state.updatedAt = Date.now();
   const asks = [];
   const out = `dicht:${card()}/${calls.length}`;
-  btn(/^Verder met de wizard/).click(); await tick();
+  btn(/^Maak je plan af/).click(); await tick();
   btn(/^Hardlopen/, wz()).click(); await tick();
   const run = w.kbm.state.settings; const sport = run.eventName || run.eventDate ? 'blijft staan' : run.eventSport;
   btn(/^Fietsen/, wz()).click(); await tick();
@@ -488,7 +488,7 @@ const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymDays: 
   for (let i = 0; i < 12 && wz(); i++) {
     // 'Hoe fit ben je nu?' wil eerst een antwoord
     if (/Hoe fit/.test(wz().querySelector('h2').textContent)) { btn(/^2 tot 6 uur/, wz()).click(); await tick(); btn(/^2 tot 3/, wz()).click(); await tick(); }
-    if (/Binnen fietsen/.test(wz().querySelector('h2').textContent)) {
+    if (/Je fiets en trainer/.test(wz().querySelector('h2').textContent)) {
       btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
       btn(/^Nee$/, wz().querySelector('[aria-labelledby=tr-q]')).click(); await tick(); asks.push(w.kbm.state.settings.trainer);
       btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
@@ -602,8 +602,7 @@ async function gateApp(answer) {
   return inApp({ notes: [], gate, act: async ({ doc }) => {
     await new Promise((r) => { setTimeout(r, 300); });
     const info = /houdt bij wie/.test(doc().body.textContent);
-    [...doc().querySelectorAll('.banner button')].find((b) => b.textContent === 'Oké')?.click();
-    return { seen, info, after: /houdt bij wie/.test(doc().body.textContent), text: doc().body.textContent, stored: localStorage.getItem('kbm.v1') };
+    return { seen, info, text: doc().body.textContent, stored: localStorage.getItem('kbm.v1') };
   } });
 }
 // Alles wissen langs de poort: gelukt, en bij een storing waarbij je ervan afziet.
@@ -1413,7 +1412,7 @@ await at('poort: inloggen gaat erlangs, geblokkeerd en storing geven elk een eig
 });
 
 t('poort: de app meldt zich, werkt door bij storing en gaat dicht na een blokkade', () => {
-  for (const k of ['ok', 'down', 'odd']) { const a = gApp[k]; eq(JSON.stringify(a.seen), '[{"id":"i1","name":"T"}]', k); ok(a.info && !a.after && /"apiToken":"nep"/.test(a.stored), k); }
+  for (const k of ['ok', 'down', 'odd']) { const a = gApp[k]; eq(JSON.stringify(a.seen), '[{"id":"i1","name":"T"}]', k); ok(!a.info && /"apiToken":"nep"/.test(a.stored), k); }
   const n = gApp.no; ok(/Geen toegang/.test(n.text) && n.seen.includes('DELETE') && n.stored === null, JSON.stringify(n.seen));
 });
 
@@ -1940,7 +1939,7 @@ t('Meegroeien: zwaarte, herstel van je niveau, sporturen en een krap doel', () =
 // De wizard met een koppeling: ingevuld uit je ritten, of de knop voor oude ritten.
 const fitStep = (acts) => inApp({ notes: [], acts, extra: { setup: { step: 2 } }, settings: { grow: '2020-01-06' }, act: async ({ doc, w }) => {
   const tick = () => new Promise((r) => { setTimeout(r, 120); }); await tick();
-  if (!doc().getElementById('wizard')) { [...doc().querySelectorAll('button')].find((b) => /^Verder met de wizard/.test(b.textContent)).click(); await tick(); }
+  if (!doc().getElementById('wizard')) { [...doc().querySelectorAll('button')].find((b) => /^Maak je plan af/.test(b.textContent)).click(); await tick(); }
   const z = () => doc().getElementById('wizard'); const go = () => [...z().querySelectorAll('.wiz-nav button')].pop();
   const title = z().querySelector('h2').textContent; const text = z().querySelector('.wiz-body').textContent; const link = z().querySelector('.old-rides a')?.href; const on = z().querySelectorAll('.wiz-body [aria-checked=true]').length;
   go().click(); await tick(); return { title, text, link, on, next: z().querySelector('h2').textContent, toast: !!z().querySelector('.toast, .miss-t'), fit: w.kbm.state.settings.fit?.slice(-1)[0] };
@@ -2273,10 +2272,10 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Nog iets?|FTP en gewicht|Je dashboard staat klaar');
   ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
   ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
-  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Binnen fietsen|Kracht erbij|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
+  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Je fiets en trainer|Kracht erbij|Nog iets?|FTP en gewicht|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 16); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 17); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -3098,7 +3097,7 @@ const tickEased = await inApp({ token: '', notes: [], settings: { planStart: add
 } });
 t('Afvinken legt ook een aangepaste training vast', () => { ok(tickEased.frozen, JSON.stringify(tickEased)); eq(tickEased.min, 50); eq(tickEased.was, 'rustiger'); });
 const moreTimeRes = await inApp({ token: '', notes: [], extra: { setup: { step: 7 } }, settings: { gymMode: 'none', longFit: true, grow: '2020-01-06', rideBase: 'starter', eventName: 'Amstel Gold Race toerversie', eventDate: addDays(weekStart(localToday()), 180), eventKm: 240, avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] } }, act: async ({ w, doc }) => {
-  const wait = (ms = 150) => new Promise((r) => { setTimeout(r, ms); }); [...doc().querySelectorAll('button')].find((b) => /^Verder met de wizard/.test(b.textContent))?.click(); await wait(400);
+  const wait = (ms = 150) => new Promise((r) => { setTimeout(r, ms); }); [...doc().querySelectorAll('button')].find((b) => /^Maak je plan af/.test(b.textContent))?.click(); await wait(400);
   const wz = () => doc().getElementById('wizard'); const btn = (re) => [...wz().querySelectorAll('.wiz-body button')].find((b) => re.test(b.textContent)); for (let i = 0; i < 8 && !btn(/^(Ja, voeg toe|(Een|Anderhalf) uur extra)/); i++) {
     for (let k = 0; k < 5; k++) { const g = [...wz().querySelectorAll('.wiz-body [role=radiogroup]')].find((x) => !x.closest('details') && !x.querySelector('[aria-checked=true]')); if (!g) break; g.querySelector('button').click(); await wait(60); }
     [...wz().querySelectorAll('.wiz-nav button')].pop().click(); await wait(); }
@@ -3188,6 +3187,40 @@ const tickStill = await inApp({ token: '', settings: { planStart: addDays(weekSt
   return { a, b: top(), done: m.classList.contains('is-done'), after: !!(m.compareDocumentPosition(c) & 4) };
 } });
 t('Afvinken: de berg blijft op zijn plek en het compliment staat eronder', () => { ok(tickStill.done, JSON.stringify(tickStill)); eq(tickStill.b, tickStill.a); ok(tickStill.after); });
+
+t('Een loper kiest zelf of de lange loop langer mag dan de tijd van die dag', () => {
+  const free = [0, 60, 0, 60, 0, 90, 0]; const base = { ...structuredClone(DEFAULT_SETTINGS), eventName: 'Test', eventShort: 'Test', eventSport: 'Run', eventKm: 42.2, eventHm: 0, eventDate: '2027-06-20', planStart: '2026-12-28', runBase: 'weekly', bikeMode: 'none', kidsMode: 'never', busyWeeks: {}, mids: [], holidays: false, avail: { free, kids: free } };
+  const top = (x) => { const s = { ...base, ...x }; return Math.max(...season(s).flatMap((w) => generateWeek(w, s, 1).days).flatMap((d) => d.sessions).filter((y) => y.spec.fn === 'runlong').map((y) => y.spec.min)); };
+  ok(top({ longFit: true }) <= 90, String(top({ longFit: true }))); ok(top({}) > 90, `bestaande plannen blijven groeien: ${top({})}`);
+});
+t('Je langste loop van nu bepaalt het begin, een oud plan houdt zijn drie jaar', () => {
+  const first = (x) => runPlans(runGoal(42.2, { runBase: 'weekly', ...x })).map((p) => slotRides(p).find((y) => y.fn === 'runlong')?.min || 0)[0];
+  eq(first({ ran: { km: 21.3, real: 21.3 } }), 90); eq(first({ ran: { km: 21.3, real: 21.3 }, ranNow: { km: 10.2, real: 10.2 } }), 60);
+  eq(first({ ran: { km: 21.3, real: 21.3 }, ranNow: { km: 10.2, real: 10.2 }, runKm: 15 }), 75, 'je eigen keuze gaat voor');
+});
+const vijf = await inApp({ token: '', notes: [], settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), kidsMode: 'never', mids: [], holidays: false, gymMode: 'gym', gymDays: [2], gymPicked: true, gymFix: '2020-01-06', avail: { free: [0, 60, 0, 60, 0, 90, 150], kids: [0, 60, 0, 60, 0, 90, 150] } }, act: async ({ doc }) => {
+  const rest = () => new Promise((r) => { setTimeout(r, 150); }); const q = (s) => doc().querySelector(s); const o = { arrow: !!q('.hero-count svg') };
+  q('#nav [data-tab=week]').click(); await rest();
+  for (const n of [...doc().querySelectorAll('.day-h')].keys()) { if (q('.detail > .steps')) break; doc().querySelectorAll('.day-h')[n].click(); await rest(); }
+  o.shut = q('.detail > .steps') && !q('.detail > .steps').open; o.table = !!q('.steps .sched'); o.loose = !!q('.detail > .sched');
+  q('#nav [data-tab=instellingen]').click(); await rest(); o.sum = q('[data-set=gym]').textContent;
+  q('[data-set=gym]').click(); await rest(); o.gym = q('.set-body').textContent; q('.set-back').click(); await rest(); await rest();
+  q('[data-set=week]').click(); await rest(); o.week = q('.set-body').textContent; return o;
+} });
+t('Pijltje bij je tochtkaart, stappen ingeklapt in Week en kracht op een eigen regel', () => {
+  ok(vijf.arrow, 'pijltje'); ok(vijf.shut && vijf.table && !vijf.loose, JSON.stringify([vijf.shut, vijf.table, vijf.loose]));
+  ok(/Gym, 1 keer per week/.test(vijf.sum), vijf.sum); ok(/Gymdagen/.test(vijf.gym) && /boven op je uren bij Week en tijd/.test(vijf.gym), vijf.gym);
+  ok(!/Gymdagen/.test(vijf.week) && /Gym komt erbij/.test(vijf.week), 'bij je uren blijft alleen staan dat het extra is');
+});
+t('Een herstelweek van een loper is nooit langer dan de gewone week ervoor, ook met weinig uren', () => {
+  for (const free of [[0, 60, 0, 0, 0, 90, 0], [0, 60, 0, 60, 0, 90, 0], [0, 45, 0, 45, 0, 60, 60], [60, 60, 60, 60, 0, 120, 90]]) for (const runBase of ['weekly', 'some', 'new']) for (const eventKm of [21.1, 42.2]) {
+    const s = { ...structuredClone(DEFAULT_SETTINGS), eventName: 'Test', eventShort: 'Test', eventSport: 'Run', eventKm, eventHm: 0, eventDate: '2027-06-20', planStart: '2026-12-28', runBase, bikeMode: 'none', kidsMode: 'never', busyWeeks: {}, mids: [], holidays: false, avail: { free, kids: free } };
+    let last = 0; for (const w of season(s).filter((x) => ['basis', 'opbouw', 'specifiek'].includes(x.phase))) {
+      const m = generateWeek(w, s, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'runlong')?.spec.min || 0;
+      if (w.recovery) ok(!last || m < last, `${free} ${runBase} ${eventKm} week ${w.number}: ${m} na ${last}`); else last = m;
+    }
+  }
+});
 
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
