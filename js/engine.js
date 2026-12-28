@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS = {
   feest: true, // de bovenkant kleurt mee met kerst, oud en nieuw en Pasen
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
-  indoorMax: null, // langste rit binnen, in minuten. 0 = geen grens. null = nooit gekozen: dan geldt INDOOR_MAX alleen als je zelf een rit naar binnen haalt
+  indoorMax: null, // langste rit binnen, in minuten. 0 = geen grens. null = nooit gekozen: dan geldt INDOOR_MAX
   insideWeeks: [], // weken waarin de lange rit binnen werd gedaan; de app houdt dit bij
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
   ready: [], // [{ from, ok, why }]: kan je lichaam het hardere blok aan, per maandag (zie readiness)
@@ -575,7 +575,8 @@ export function longFrom(acts, today, { planned = 0, good = true } = {}) {
   const rides = acts.filter((a) => a.sport === 'Ride' && a.min > 0 && ago(a) >= 0);
   const top = (lo, hi) => Math.max(0, ...rides.filter((a) => ago(a) >= lo && ago(a) < hi).map((a) => a.min));
   const real = top(0, 42);
-  const long = r5(Math.max(real, real ? planned : 0));
+  // Een geplande rit telt mee, maar hooguit een halfuur boven wat je echt reed: anders bouwt het schema op een rit die er nooit was.
+  const long = r5(Math.max(real, real ? Math.min(planned, real + STRETCH) : 0));
   // De laatste pauze van tien dagen of meer, en hoeveel weken je alweer bezig bent.
   const days = [...new Set(acts.filter((a) => a.min >= 20 && ago(a) >= 0 && ago(a) <= 63).map(ago))].sort((a, b) => a - b);
   let ease = [];
@@ -597,16 +598,18 @@ export function longFrom(acts, today, { planned = 0, good = true } = {}) {
 const NOW_BY_TIER = { starter: 45, regular: 90, strong: 150 };
 function growBase(settings, week) {
   const f = fitAt(settings, week); const start = settings.planStart ? weekStart(settings.planStart) : week.start;
-  const own = Number(settings.rideNow) || 0; const fresh = !f || daysBetween(start, f.from) < 42;
+  const own = Number(settings.rideNow) || 0; const fresh = !f || daysBetween(start, f.from) < 21;
   const pause = settings.paused ? easeAfter(14) : [];
   if (f?.long > 0) {
-    // Voor de start gaat voor wat je zelf zei; daarna wat je echt doet. De eerste zes weken telt jouw antwoord nog mee.
+    // Voor de start gaat voor wat je zelf zei; daarna wat je echt doet. De eerste drie weken telt jouw antwoord nog mee.
     const before = f.from <= start; const long = before && own ? own : fresh ? Math.max(f.long, own) : f.long;
     const ease = !before ? f.ease || [] : settings.paused === false ? [] : f.ease?.length ? f.ease : pause;
     return { from: f.from, long, step: before ? Math.min(STEP, f.step ?? STEP) : f.step ?? STEP, ease, data: true };
   }
   return { from: start, long: own || NOW_BY_TIER[rideTier(settings, week)] || NOW_BY_TIER.regular, step: STEP, ease: pause, data: false };
 }
+// Begint het schema bij je eigen antwoord, of bij wat je ritten zeggen?
+export const ownStart = (settings) => { const own = Number(settings.rideNow) || 0; return !!own && growBase(settings, {}).long === own; };
 const buildWeeks = (from, week) => Math.max(0, weeksBetween(from, week.start) - (week.still || []).filter((x) => x >= from && x < week.start).length);
 // Hoe lang de lange rit deze week hooguit is. Zonder ritten in je account weet Bergop niet hoe het ging: dan geen oprek.
 export function longGrown(settings, week) {
@@ -720,6 +723,8 @@ function qualityFns(week, settings) {
   if (mid) return midFns(week, mid);
   const h = week.hardIdx;
   if (week.kids) {
+    // De eerste weken maakt druk je week alleen korter, niet feller.
+    if (week.idx < 4 && week.start >= EVEN_FROM && ['basis', 'opbouw'].includes(week.phase)) return [week.phase === 'basis' ? 'tempo' : 'sweetspot'];
     switch (week.phase) {
       case 'basis': return [h % 2 ? hiitFor(week) : 'tempo'];
       case 'opbouw': return [hiitFor(week, 0), h % 2 ? 'sweetspot' : hiitFor(week, 1)];
@@ -849,9 +854,10 @@ export function generateWeek(week, settings, level = 1) {
   }
   // Loop je al regelmatig, dan is de tip over lopen en wandelen niet voor jou.
   if (isRunGoal(settings) && !['new', 'some'].includes(settings.runBase) && runTier(settings, week) !== 'starter') for (const x of plan.days) for (const y of x.sessions) if (y.spec.fn === 'run') y.spec.steady = true;
-  // Zelf gekozen hoe lang je hooguit binnen fietst: dan is geen binnenrit langer. Een test houdt zijn eigen duur.
-  if (settings.indoorMax > 0 && settings.trainer !== false) for (const x of plan.days) for (const y of x.sessions) {
-    if (y.slot === 'ride' && y.spec.indoor && y.spec.min > settings.indoorMax && !NO_CAP.has(y.spec.fn)) y.spec = { ...y.spec, min: settings.indoorMax };
+  // Geen binnenrit duurt langer dan je binnen wilt fietsen. Een test houdt zijn eigen duur.
+  const inMax = settings.indoorMax == null && week.start < EVEN_FROM ? 0 : indoorLimit(settings);
+  if (inMax > 0 && settings.trainer !== false) for (const x of plan.days) for (const y of x.sessions) {
+    if (y.slot === 'ride' && y.spec.indoor && y.spec.min > inMax && !NO_CAP.has(y.spec.fn)) y.spec = { ...y.spec, min: inMax };
   }
   if (!plan.days.some((x) => x.free)) return plan;
   // Op een vrije feestdag blijft alleen een tocht of wedstrijd staan die je zelf koos.
@@ -1131,9 +1137,9 @@ export function longRunMin(week, settings, level = 1) {
   else if (week.idx > peak) m *= 0.75;
   m *= easeNow(settings, week);
   // Je lichaam gaat voor het doel: hooguit twaalf minuten langer dan je langste loop van de laatste zes weken, en
-  // daarna elke week twaalf erbij. Loop je minder dan je schema vroeg, dan springt de lange loop dus niet vooruit.
+  // daarna elke week twaalf erbij, behalve na een rustige week. Loop je minder dan je schema vroeg, dan springt de lange loop dus niet vooruit.
   const f = week.start && !settings.runOwn ? fitAt(settings, week) : null; const did = f ? f.runBest || (f.run ? f.run / 0.85 : 0) : 0;
-  if (did) m = Math.min(m, (did + 12 * (1 + Math.max(0, weeksBetween(f.from, week.start)))) * (week.recovery ? 0.7 : 1)); // een herstelweek blijft korter
+  if (did) m = Math.min(m, (did + 12 * (1 + buildWeeks(f.from, week))) * (week.recovery ? 0.7 : 1)); // een herstelweek blijft korter
   return clamp(r5(m), base?.low ?? 40, cap);
 }
 

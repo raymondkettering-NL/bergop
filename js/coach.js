@@ -19,11 +19,11 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
       : said(/netjes rustig/) ? pick(['Rustig gebleven, precies de bedoeling.', 'Mooi rustig gehouden.']) : 'Weer een training erbij.';
     return { head: pick([`Lekker bezig geweest ${when}!`, `Goed gedaan ${when}!`, `Mooi gewerkt ${when}!`]), text: why, small };
   }
-  if (verdict === 'licht') return { head: `Dat ging je makkelijk af ${when}!`, text: next ? `Je kunt meer aan: de volgende ${next} wordt zwaarder.` : 'Je kunt meer aan.', small };
+  if (verdict === 'licht') return { head: `Dat ging je makkelijk af ${when}!`, text: next ? `Je kunt meer aan: volgende keer maken we je ${next} zwaarder.` : 'Je kunt meer aan.', small };
   if (verdict === 'zwaar') {
     const hard = said(/Te hard|Dat was zwaar|Belasting/);
     return { head: hard ? pick([`Stevig gewerkt ${when}.`, `Flink doorgetrokken ${when}.`]) : `Je hebt doorgezet ${when}.`,
-      text: next ? `Knap volgehouden. De volgende ${next} maken we wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Het ging niet vanzelf, zulke dagen horen erbij.', small };
+      text: next ? `Knap volgehouden. Volgende keer maken we je ${next} wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Het ging niet vanzelf, zulke dagen horen erbij.', small };
   }
   return null;
 }
@@ -127,7 +127,7 @@ export const restLine = ({ gym, run, pick }) => (gym
   ? pick([`Vandaag geen ${run ? 'loop' : 'rit'}, wel kracht. Daar heb je straks ${run ? 'in de laatste kilometers' : 'bergop'} plezier van.`, `Krachtdag. Je benen en je romp zijn aan de beurt.`])
   : pick([`Vandaag geen ${run ? 'loop' : 'rit'}, alleen even de mat op voor buik, rug en billen.`, 'Vandaag even op de mat, meer hoeft er niet.']));
 
-export const flowLine = (pick) => pick(['Keep the flow, je ligt op schema.', 'Je ligt op schema. Zo doorgaan.', 'Alles gedaan, je zit er lekker in.', 'Mooi ritme, je ligt op schema.']);
+export const flowLine = (pick) => pick(['Keep the flow, je ligt op schema.', 'Je ligt op schema. Zo doorgaan.', 'Je zit er lekker in. Zo doorgaan.', 'Mooi ritme, je ligt op schema.']);
 
 // days: de laatste zeven dagen met { planned, done, skipped }. Op schema: minstens twee ritten gepland, allemaal gedaan.
 export const onSchedule = (days) => {

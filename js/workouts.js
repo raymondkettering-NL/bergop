@@ -166,11 +166,12 @@ function intervalSession(spec, o) {
   const cd = short ? 5 : 10;
   const per = o.work + o.rest;
   const n = clamp(Math.floor((min - wu - cd) / per), 1, o.nMax || 6);
-  const extra = Math.max(0, Math.floor((min - wu - cd - n * per) / 5) * 5); // naar beneden: nooit langer dan je tijd
+  const fill = spec.wasLong ? 1 : 5; // een geruilde lange rit vult precies de tijd die op de knop stond
+  const extra = Math.max(0, Math.floor((min - wu - cd - n * per) / fill) * fill); // naar beneden: nooit langer dan je tijd
   const blocks = [WU(10, 50, 68)];
   if (!short) blocks.push({ title: 'Aanloop', steps: [{ m: 5, p: 65 }] });
   blocks.push({ title: o.title, n, steps: clean([...(form ? form.steps(o.work, o.pWork, o.c, clamp(spec.lvl || 0, 0, 3)) : [{ m: o.work, p: o.pWork, c: o.c }]), { m: o.rest, p: o.pRest || 55 }]) });
-  if (extra >= 5) blocks.push({ title: 'Duur Z2', steps: [{ m: extra, p: 65 }] });
+  if (extra >= fill) blocks.push({ title: 'Duur Z2', steps: [{ m: extra, p: 65 }] });
   blocks.push(CD(cd, 50));
   return ride({
     key: spec.fn, kind: o.kind || 'quality', hard: true, indoor: spec.indoor, spec,
@@ -184,25 +185,25 @@ const NOTE_STEADY = 'Zoek een houding die je lang volhoudt en rijd één tempo, 
 const NOTE_DRESS = 'Dit is je generale repetitie. Vertrek zo vroeg als op de dag zelf, met hetzelfde ontbijt, dezelfde kleding en schoenen, en eet en drink precies zoals je dan van plan bent. Schrijf na afloop op wat je anders wilt doen.';
 const NOTE_HIIT = 'Blijf zitten, ook in de harde stukken, en adem rustig in de pauzes.';
 export const HIIT = {
-  '3030': { label: '30/30', goal: 'VO2max met korte stukken: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.',
+  '3030': { label: '30/30', plain: 'Korte stukken hard: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.', goal: 'VO2max met korte stukken: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.',
     sets: [2, 2, 2, 2], reps: [8, 9, 10, 12], steps: [{ m: 0.5, p: 120 }, { m: 0.5, p: 50 }] },
   '4020': { label: '40/20', goal: 'Korte pauzes, dus je hart blijft hoog. Goed voor je zuurstofopname.',
     sets: [2, 2, 2, 3], reps: [6, 8, 10, 7], steps: [{ m: 40 / 60, p: 115 }, { m: 20 / 60, p: 50 }] },
   tabata: { label: 'Tabata', goal: 'Heel kort en heel hard. Vier minuten per blok, maar die tellen.',
     sets: [2, 2, 3, 3], reps: [6, 8, 8, 8], steps: [{ m: 20 / 60, p: 140 }, { m: 10 / 60, p: 45 }] },
-  overunder: { label: 'Over-unders', goal: 'Net onder en net boven je FTP wisselen. Leert je lichaam melkzuur weg te werken, zoals op een lange klim.',
+  overunder: { label: 'Over-unders', plain: 'Wissel tussen zwaar en heel zwaar. Zo leer je herstellen terwijl je doorrijdt, zoals op een lange klim.', goal: 'Net onder en net boven je FTP wisselen. Leert je lichaam melkzuur weg te werken, zoals op een lange klim.',
     sets: [2, 2, 3, 2], reps: [3, 4, 3, 5], steps: [{ m: 1, p: 95 }, { m: 1, p: 106 }] },
-  vo2short: { label: '2 minuten VO2', goal: 'Blokken van 2 minuten boven je FTP. Het klassieke VO2max-werk, in het kort.',
+  vo2short: { label: '2 minuten VO2', plain: 'Blokken van twee minuten hard, met even lang rust.', goal: 'Blokken van 2 minuten boven je FTP. Het klassieke VO2max-werk, in het kort.',
     sets: [1, 1, 1, 1], reps: [4, 5, 6, 7], steps: [{ m: 2, p: 113 }, { m: 2, p: 50 }] },
   pyramid: { label: 'Piramide', goal: '1-2-3-2-1 minuut hard. Wisselend tempo, zoals de hellingen in Limburg.',
     sets: [1, 1, 1, 1], reps: [1, 1, 1, 1], pyramid: [[1, 2, 2, 1], [1, 2, 3, 2, 1], [2, 3, 3, 2], [2, 3, 4, 3, 2]] },
-  raket: { label: 'Raket', goal: 'Elk blok begint op je FTP en gaat twee trapjes omhoog. Begin beheerst, dan red je de laatste minuut.',
+  raket: { label: 'Raket', plain: 'Elk blok begint zwaar en gaat twee trapjes omhoog. Begin beheerst, dan red je de laatste minuut.', goal: 'Elk blok begint op je FTP en gaat twee trapjes omhoog. Begin beheerst, dan red je de laatste minuut.',
     sets: [1, 1, 1, 1], reps: [3, 4, 5, 6], steps: [{ m: 1, p: 100 }, { m: 1, p: 107 }, { m: 1, p: 114 }, { m: 2, p: 50 }] },
-  pingpong: { label: 'Pingpong', goal: 'Hard beginnen, dan heen en weer tussen stevig en net boven je FTP, en hard eindigen. Je hart krijgt weinig rust.',
+  pingpong: { label: 'Pingpong', plain: 'Hard beginnen, dan heen en weer tussen stevig en zwaar, en hard eindigen. Je hart krijgt weinig rust.', goal: 'Hard beginnen, dan heen en weer tussen stevig en net boven je FTP, en hard eindigen. Je hart krijgt weinig rust.',
     sets: [1, 1, 1, 1], reps: [5, 6, 7, 8], steps: [{ m: 1, p: 75 }, { m: 1, p: 104 }], start: { m: 2, p: 112 }, end: { m: 1, p: 115 } },
   dubbel: { label: 'Dubbelslag', goal: 'Twee minuten hard, en de tweede is harder dan de eerste. Zoals een heuvel die bovenin steiler wordt.',
     sets: [1, 1, 1, 1], reps: [3, 4, 5, 6], steps: [{ m: 1, p: 108 }, { m: 1, p: 120 }, { m: 2.5, p: 50 }] },
-  prikken: { label: 'Speldenprikken', goal: 'Net onder je FTP rijden, met telkens een korte prik erboven. Leert je doorrijden na een versnelling.',
+  prikken: { label: 'Speldenprikken', plain: 'Zwaar doorrijden, met telkens een korte prik erbovenop. Leert je doorrijden na een versnelling.', goal: 'Net onder je FTP rijden, met telkens een korte prik erboven. Leert je doorrijden na een versnelling.',
     sets: [2, 2, 2, 2], reps: [3, 4, 5, 6], steps: [{ m: 100 / 60, p: 94 }, { m: 20 / 60, p: 118 }] },
 };
 
@@ -214,11 +215,11 @@ function hiitSession(spec) {
   const blocks = [WU(8, 50, 70), { title: 'Wakker maken', steps: [{ m: 1, p: 95 }, { m: 1, p: 55 }] }];
   if (v.pyramid) {
     const steps = v.pyramid[lvl].flatMap((m) => [{ m, p: 110 }, { m, p: 50 }]);
-    blocks.push({ title: v.label, steps: spin(steps) });
+    blocks.push({ title: ctx.words ? 'Korte felle blokken' : v.label, steps: spin(steps) });
   } else {
     if (v.start) blocks.push({ title: 'Harde start', steps: spin([v.start]) });
     for (let s = 0; s < v.sets[lvl]; s++) {
-      blocks.push({ title: `${v.label}, blok ${s + 1}`, n: v.reps[lvl], steps: spin(v.steps) });
+      blocks.push({ title: `${ctx.words ? 'Korte felle blokken' : v.label}, blok ${s + 1}`, n: v.reps[lvl], steps: spin(v.steps) });
       if (s < v.sets[lvl] - 1) blocks.push({ title: 'Herstel', steps: [{ m: 4, p: 55 }] });
     }
   }
@@ -227,7 +228,7 @@ function hiitSession(spec) {
   const reps = v.pyramid ? v.pyramid[lvl].join('-') : `${v.sets[lvl] > 1 ? `${v.sets[lvl]}x` : ''}${v.reps[lvl]}`;
   return ride({
     key: 'hiit', kind: 'quality', hard: true, indoor: spec.indoor, spec,
-    name: `HIIT ${v.label} ${reps}`, notes: [v.goal, NOTE_HIIT], blocks,
+    name: `HIIT ${v.label} ${reps}`, notes: [ctx.words ? v.plain || v.goal : v.goal, NOTE_HIIT], blocks,
   });
 }
 
@@ -337,7 +338,7 @@ const LIB = {
     const lvl = spec.lvl || 0;
     return intervalSession(spec, {
       title: 'VO2max', name: 'VO2max', work: lvl >= 2 ? 4 : 3, rest: 3, pWork: lvl >= 2 ? 108 : 110, pRest: 50, nMax: lvl === 1 ? 6 : 5,
-      note: 'Blijf zitten, ook als het zwaar wordt. Zakt je vermogen ver weg, stop dan na dat blok: beter vier goede dan zes halve.',
+      note: 'Blijf zitten, ook als het zwaar wordt. Zakt je vermogen ver weg, stop dan na dat blok: een paar goede blokken zijn meer waard dan veel halve.',
     });
   },
 

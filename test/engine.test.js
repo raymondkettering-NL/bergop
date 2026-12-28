@@ -1,4 +1,4 @@
-import { insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
+import { longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
@@ -2243,7 +2243,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Kracht erbij|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 15); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 16); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -2733,7 +2733,7 @@ t('Een compliment past bij wat je deed', () => {
   ok(/Sterke week/.test(w({ hours: 1 }))); ok(/anders dan gepland/.test(w({ hours: 1, missed: 3 }))); ok(/meeste is gelukt/.test(w({ hours: 0.86 }))); ok(/iets tussen/.test(w({ hours: 0.4, missed: 3 })));
 });
 t('Plan opent ook als je je langste rit zelf koos, met weinig en met veel uren', () => {
-  for (const x of planOpen) { ok(/Alle weken/.test(x.text), x.text.slice(0, 200)); ok(/Je langste rit van de laatste weken duurde 3u10/.test(x.text), x.text.slice(0, 400)); ok(/Je koos zelf 2 tot 3 uur/.test(x.text), x.text.slice(0, 400)); }
+  for (const x of planOpen) { ok(/Alle weken/.test(x.text), x.text.slice(0, 200)); ok(/Je langste rit van de laatste weken duurde 3u10/.test(x.text), x.text.slice(0, 400)); ok(!/Je koos zelf/.test(x.text) && /Daar begint je schema|bouwt je schema daarop verder/.test(x.text), 'na drie weken tellen je ritten'); }
   ok(!/wordt stap voor stap langer/.test(planOpen[0].text), 'geen groei beloven die niet past'); ok(!/undefined|NaN/.test(planOpen.map((x) => x.text).join()), 'geen losse eindjes');
 });
 t('gewone woorden: app en widget gebruiken dezelfde namen, en de vakterm blijft in de kalender', () => {
@@ -2821,19 +2821,18 @@ t('Weinig uren: de lange rit maakt geen grote sprong', () => {
 
 t('Binnen: een lange rit wordt hooguit zo lang als je binnen wilt', () => {
   const s = { ...DEFAULT_SETTINGS }; const long = { fn: 'long', min: 200, lvl: 1, phase: 'opbouw', indoor: false };
-  const a = insideRide(long, s); eq([a.fn, a.min, a.indoor, a.out, a.wasLong].join(), 'sweetspot,90,true,200,true'); ok(make(a).minutes <= 90, `${make(a).minutes} minuten`);
+  const a = insideRide(long, s); eq([a.fn, a.min, a.indoor, a.out, a.wasLong].join(), 'sweetspot,90,true,200,true'); eq(make(a).minutes, 90);
   eq(insideRide({ ...long, phase: 'basis' }, s).fn, 'tempo'); eq(insideRide(long, s, { calm: true }).fn, 'z2');
   eq(insideRide(long, { ...s, indoorMax: 60 }).min, 60); eq(insideRide(long, { ...s, indoorMax: 0 }).min, 200); eq(insideRide({ ...long, min: 80 }, s).fn, 'long');
   const z = insideRide({ ...long, fn: 'z2', min: 150 }, s); eq([z.fn, z.min, z.out, !!z.wasLong].join(), 'z2,90,150,false');
   ok(/lange rit/.test(make(a).notes[0]), 'zegt waarom');
 });
 
-t('Binnen: het veld begrenst elke binnenrit, behalve een test, en zonder keuze verandert er niets', () => {
+t('Binnen: geen binnenrit langer dan anderhalf uur of je eigen grens, behalve een test', () => {
   const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', eventDate: '2027-06-26', mids: [], kidsMode: 'alternate', avail: { free: [0, 120, 0, 120, 0, 75, 200], kids: [0, 120, 0, 90, 0, 60, 120] } };
   const rides = (x) => season(x).flatMap((w) => generateWeek(w, x, 1).days.flatMap((d) => d.sessions)).filter((y) => y.slot === 'ride' && y.spec.indoor && !['ramptest', 'ramptry', 'horntest'].includes(y.spec.fn));
-  ok(rides(s).some((y) => y.spec.min > 90), 'zonder keuze blijft alles zoals het was');
-  ok(rides({ ...s, indoorMax: 90 }).every((y) => !(y.spec.min > 90)), 'niets boven anderhalf uur');
-  const out = (x) => JSON.stringify(season(x).flatMap((w) => generateWeek(w, x, 1).days.flatMap((d) => d.sessions)).filter((y) => y.slot === 'ride' && !y.spec.indoor)); eq(out({ ...s, indoorMax: 90 }), out(s), 'buiten blijft gelijk');
+  ok(rides({ ...s, indoorMax: 0 }).some((y) => y.spec.min > 90), 'geen grens'); ok(rides(s).every((y) => !(y.spec.min > 90)), 'zonder keuze anderhalf uur'); ok(rides({ ...s, indoorMax: 60 }).every((y) => !(y.spec.min > 60)), 'een uur');
+  const out = (x) => JSON.stringify(season(x).flatMap((w) => generateWeek(w, x, 1).days.flatMap((d) => d.sessions)).filter((y) => y.slot === 'ride' && !y.spec.indoor)); eq(out({ ...s, indoorMax: 0 }), out(s), 'buiten blijft gelijk');
 });
 
 t('Binnen: na een geruilde lange rit springt de volgende niet', () => {
@@ -2850,6 +2849,24 @@ t('Binnen: na een geruilde lange rit springt de volgende niet', () => {
 t('Binnen: van knop tot kalender en weer terug', () => {
   const x = insideRun; ok(x.btn, x.menu); eq(x.btn.replace(/\u00a0/g, ' '), 'Kan niet buiten? 1,5 uur binnen'); eq([x.spec?.min, x.spec?.indoor, x.spec?.out, x.spec?.wasLong].join(), '90,true,200,true');
   eq(x.weeks.length, 1); ok(x.sent?.moving_time <= 90 * 60, `kalender: ${JSON.stringify(x.sent)?.slice(0, 200)}`); ok(!x.out, 'geen losse knop Toch buiten'); ok(x.back, x.menu2); eq(x.after, 0); eq(x.twice, true);
+});
+
+t('Een geplande lange rit telt hooguit een halfuur boven wat je echt reed, en je eigen antwoord drie weken', () => {
+  const T = '2027-02-01'; eq(longFrom([{ date: '2027-01-29', sport: 'Ride', min: 60 }], T, { planned: 195 }).long, 90);
+  const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', grow: '2020-01-06', rideBase: 'regular', rideNow: 165, eventDate: '2027-06-26', eventKm: 175, eventHm: 2000, mids: [] };
+  const at = (from) => { const x = { ...s, fit: [{ from, ride: 50, long: 60, step: 15, ease: [] }] }; return longGrown(x, season(x).find((w) => w.start === from)); };
+  eq(at('2027-01-18') > 160, true); eq(at('2027-02-01'), 75);
+  const own = (from) => ownStart({ ...s, fit: [{ from, ride: 50, long: 60, step: 15, ease: [] }] }); eq([own('2027-01-04'), own('2027-02-01')].join(), 'true,false');
+});
+
+t('Lopen: na een herstelweek geen sprong in de lange loop', () => {
+  const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', eventSport: 'Run', eventDate: '2027-05-30', eventKm: 42.2, eventHm: '', mids: [], runBase: 'weekly', fit: [{ from: '2027-01-04', run: 40, runWeek: 45, runTyp: 45, runBest: 45, week: 200 }] };
+  let last = 45; for (const w of season(s).filter((x) => !x.recovery && ['basis', 'opbouw'].includes(x.phase))) { const m = longRunMin(w, s); ok(m <= last + 15, `week ${w.number}: ${last} naar ${m}`); last = Math.max(last, m); }
+});
+
+t('Drukke week: de eerste vier weken korter, niet feller', () => {
+  const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', kidsMode: 'always', eventDate: '2027-06-26', mids: [], noTest: {} }; const fns = (w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).map((x) => x.spec.fn);
+  const ws = season(s); ok(ws.slice(0, 4).every((w) => !fns(w).includes('hiit')), 'niet feller'); ok(ws.slice(4).some((w) => fns(w).includes('hiit')), 'later wel');
 });
 
 t('Beginner: de eerste week heeft nog geen zware training, daarna wel', () => {
