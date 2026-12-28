@@ -2984,9 +2984,9 @@ function lastRideNote(t, { day, verdict, pain }) {
 }
 
 // Bovenaan Voortgang: hoe het met je gaat, in één zin, met daaronder waar de coach dat aan ziet.
-const WAY = { up: ['M5 17L17 5M8 5h9v9', 'omhoog'], flat: ['M4 11h14M12 5l6 6-6 6', 'gelijk'], down: ['M5 5l12 12M17 8v9H8', 'omlaag'] };
+const WAY = { rest: ['M8 4v14M14 4v14', 'rust'], up: ['M5 17L17 5M8 5h9v9', 'omhoog'], flat: ['M4 11h14M12 5l6 6-6 6', 'gelijk'], down: ['M5 5l12 12M17 8v9H8', 'omlaag'] };
 function progressCard(t) {
-  const p = progress({ acts: data.acts, well: wellBy, t, lthr: lthrFromAthlete(data.athlete), run: runGoal(), hours: fmtHours });
+  const p = progress({ acts: data.acts, well: wellBy, t, lthr: lthrFromAthlete(data.athlete), runLthr: runLthrFromAthlete(data.athlete), run: runGoal(), hours: fmtHours });
   if (!p.lines.length) return null;
   return h('section', { class: 'sec pg' }, h('h2', {}, 'Wat de coach ziet'), h('p', { class: 'pg-head' }, p.head),
     h('ul', { class: 'pg-list' }, p.lines.map((x) => h('li', { class: `pg-${x.way}` },
@@ -4162,7 +4162,8 @@ function viewProgress() {
   const hoursOf = (v) => fmtHours(Math.round((v || 0) * 60));
   if (items.length) out.push(card('Uren per week', weekChart(items, Math.max(0, items.filter((x) => !x.ahead).length - 1), hoursOf)));
   const fit = ctl.filter((x) => x != null); const fitAt = out.length;
-  out.push(nums, monthCard(t));
+  if (nums) out.push(card('Je cijfers', nums));
+  out.push(monthCard(t));
 
   const horn = hornCard(t);
   if (horn) out.push(horn);

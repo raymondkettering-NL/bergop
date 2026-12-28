@@ -2147,6 +2147,13 @@ t('openingsscherm: na een mislukte login komt het niet alsnog over de melding he
   eq(loginError.first, 'melding zonder openingsscherm'); eq(loginError.reload, 'geen openingsscherm');
 });
 
+t('widget: na middernacht staat er geen "Morgen" van gisteren', () => {
+  const part = widgetText.slice(widgetText.indexOf('const DAYS'), widgetText.indexOf('const lower ='));
+  const at = (h, m) => { const now = new Date(2026, 11, 28, h, m).getTime(); const D = class extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
+    return new Function('Date', `${part}; return [whenNice('2026-12-29'), nextLook()];`)(D); };
+  const show = ([x, d]) => `${x} ${d.getDate()} ${d.getHours()}:${d.getMinutes()}`;
+  eq(show(at(9, 0)), 'Morgen 28 9:30'); eq(show(at(18, 0)), 'di 29 dec 28 18:30'); eq(show(at(23, 45)), 'di 29 dec 29 0:1');
+});
 t('widget: inloggen met PKCE en dezelfde rechten als de app', () => {
   eq(wUrl.origin + wUrl.pathname, 'https://intervals.icu/oauth/authorize');
   eq(wUrl.searchParams.get('redirect_uri'), 'https://bergop.cc/widget/'); eq(wUrl.searchParams.get('scope'), SCOPE);
@@ -3356,9 +3363,10 @@ t('Voortgang: de coach zegt alleen wat gemeten is, en vergelijkt vier weken met 
   const T = '2026-12-29'; const a = (n, min, w, hr = 130) => ({ type: 'Ride', start_date_local: `${addDays(T, -n)}T10:00:00`, moving_time: min * 60, icu_weighted_avg_watts: w, average_heartrate: hr });
   const f = (acts, well = {}) => { const p = progress({ acts, well, t: T, lthr: 160, hours: (m) => `${m}m` }); return `${p.head} ${p.lines.map((x) => `${x.way}:${x.name}:${x.text}`).join(' ')}`; };
   eq(f([]).trim(), 'Je bent begonnen.');
-  eq(f([a(2, 60, 150)]), 'Je bent begonnen. flat:Regelmaat:1 training in vier weken.');
+  eq(f([a(2, 60, 150)]), 'Je bent begonnen. flat:Regelmaat:1 rit of loop in vier weken.');
   const up = f([a(1, 90, 165), a(5, 60, 165), a(9, 60, 165), a(12, 60, 165), a(35, 60, 150), a(40, 60, 150), a(45, 60, 150)], { [T]: { ctl: 45 }, [addDays(T, -28)]: { ctl: 38 } });
-  ok(/^Je gaat vooruit\..*van 38 naar 45.*10% meer watt.*90m, eerder was dat 60m.*4 trainingen in vier weken, in de vier weken ervoor 3/.test(up), up);
+  ok(/^Je gaat vooruit\..*van 38 naar 45.*10% meer watt.*90m, eerder was dat 60m.*4 ritten en lopen in vier weken, in de vier weken ervoor 3/.test(up), up);
+  ok(/rest:Herstel:/.test(f([], { [T]: { ctl: 50, atl: 80 } })) && !/Herstel/.test(f([], { [T]: { ctl: 50, atl: 60 } })), 'veel gedaan: dan zegt de coach dat ook');
   ok(/^Het ging even rustiger.*van 45 naar 38/.test(f([], { [T]: { ctl: 38 }, [addDays(T, -28)]: { ctl: 45 } })));
 });
 t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen <b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });

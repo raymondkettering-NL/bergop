@@ -289,7 +289,7 @@ export function lateBlocks(list = []) {
 
 // Wat de coach aan je voortgang ziet: de laatste vier weken naast de acht (of vier) ervoor. Alleen uit wat gemeten is;
 // wat er niet is, noemt hij niet. acts: activiteiten, well: metingen per dag, hours: minuten naar tekst.
-export function progress({ acts = [], well = {}, t, lthr = null, run = false, hours = String }) {
+export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null, run = false, hours = String }) {
   const back = (n) => { const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const day = (a) => (a.start_date_local || '').slice(0, 10); const isRun = (a) => /run/i.test(a.type || ''); const isRide = (a) => /ride|cyclocross/i.test(a.type || '');
   const moves = acts.filter((a) => (isRun(a) || isRide(a)) && a.moving_time > 0 && day(a) <= t);
@@ -302,16 +302,20 @@ export function progress({ acts = [], well = {}, t, lthr = null, run = false, ho
     else if (a - b >= 2) add('down', 'Fitheid', `In vier weken van ${a} naar ${b}. Na een paar rustige weken hoort dat erbij.`);
     else add('flat', 'Fitheid', `Al vier weken op peil, rond ${b}.`);
   }
+  // Ligt je vermoeidheid ver boven je fitheid, dan hoort dat erbij: anders lijkt het alleen maar goed te gaan.
+  const tired = [0, 1, 2, 3].map((i) => well[back(i)]).find((x) => x?.ctl != null && x?.atl != null);
+  if (tired && tired.atl - tired.ctl >= 25) add('rest', 'Herstel', 'Je hebt de laatste dagen veel gedaan. Van een paar rustige dagen word je nu sterker.');
   // Rustige trainingen van een half uur of langer: hoeveel vermogen (of snelheid) je per hartslag haalt.
   const middle = (l) => { const x = [...l].sort((p, q) => p - q); return x.length % 2 ? x[(x.length - 1) / 2] : (x[x.length / 2 - 1] + x[x.length / 2]) / 2; };
   for (const sport of run ? ['Run', 'Ride'] : ['Ride', 'Run']) {
-    const per = (list) => list.filter((x) => (sport === 'Run' ? isRun(x) : isRide(x)) && x.moving_time >= 1800 && x.average_heartrate > 80 && (!lthr || x.average_heartrate < lthr * 0.92))
+    const top = sport === 'Run' ? runLthr || lthr : lthr; const title = sport === 'Run' ? 'Snelheid bij dezelfde hartslag' : 'Vermogen bij dezelfde hartslag';
+    const per = (list) => list.filter((x) => (sport === 'Run' ? isRun(x) : isRide(x)) && x.moving_time >= 1800 && x.average_heartrate > 80 && (!top || x.average_heartrate < top * 0.92))
       .map((x) => (sport === 'Run' ? (x.distance || 0) / x.moving_time : power(x) || 0) / x.average_heartrate).filter((v) => v > 0);
     const [n, o] = [per(now), per(old)]; if (n.length < 3 || o.length < 3) continue;
-    const pct = Math.round((middle(n) / middle(o) - 1) * 100); const what = sport === 'Run' ? 'loop je' : 'trap je';
-    if (pct >= 3) add('up', 'Zelfde hartslag', sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor.` : `Op rustige ritten trap je ${pct}% meer watt dan in de weken ervoor.`);
-    else if (pct > -3) add('flat', 'Zelfde hartslag', `Op rustige trainingen ${what} net zo ${sport === 'Run' ? 'snel' : 'sterk'} als in de weken ervoor.`);
-    else add('down', 'Zelfde hartslag', `Op rustige trainingen ${what} iets ${sport === 'Run' ? 'langzamer' : 'minder watt'}. Slaap, warmte en vermoeidheid tellen daarin mee.`);
+    const pct = Math.round((middle(n) / middle(o) - 1) * 100);
+    if (pct >= 3) add('up', title, sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor.` : `Op rustige ritten trap je ${pct}% meer watt dan in de weken ervoor.`);
+    else if (pct > -3) add('flat', title, sport === 'Run' ? 'Op rustige lopen ga je net zo snel als in de weken ervoor.' : 'Op rustige ritten trap je net zoveel watt als in de weken ervoor.');
+    else add('down', title, `${sport === 'Run' ? 'Op rustige lopen ga je iets langzamer' : 'Op rustige ritten trap je iets minder watt'} dan in de weken ervoor. Slaap, warmte en vermoeidheid tellen daarin mee.`);
   }
   const best = (list, is) => Math.round(Math.max(0, ...list.filter(is).map((x) => x.moving_time)) / 60);
   for (const [is, w] of run ? [[isRun, 'loop'], [isRide, 'rit']] : [[isRide, 'rit'], [isRun, 'loop']]) {
@@ -319,9 +323,9 @@ export function progress({ acts = [], well = {}, t, lthr = null, run = false, ho
     if (o && n >= o + 10) add('up', `Langste ${w}`, `${hours(n)}, eerder was dat ${hours(o)}.`);
   }
   const before = old.filter((x) => day(x) > back(56)).length;
-  if (now.length) add(before && now.length > before ? 'up' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'training' : 'trainingen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
+  if (now.length) add(before && now.length > before ? 'up' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
-  const known = lines.some((x) => x.name !== 'Regelmaat') || before > 0;
+  const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name)) || before > 0;
   const head = !known ? 'Je bent begonnen.' : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger. Dat bouw je weer op.' : 'Je houdt je conditie goed vast.';
   return { head, lines, known };
 }

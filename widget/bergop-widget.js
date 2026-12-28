@@ -58,11 +58,15 @@ const daysTo = (iso) => {
   const a = new Date(); a.setHours(0, 0, 0, 0);
   return Math.round((parseYmd(iso) - a) / 864e5);
 };
+// iOS bepaalt zelf wanneer de widget ververst, 's nachts vaak later. Daarom staat er vanaf 18 uur de dag zelf:
+// "Morgen" zou na middernacht niet meer kloppen.
 const whenNice = (iso) => {
-  if (daysTo(iso) === 1) return 'Morgen';
+  if (daysTo(iso) === 1 && new Date().getHours() < 18) return 'Morgen';
   const d = parseYmd(iso);
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
+// Elk half uur, en in elk geval net na middernacht: dan begint er een nieuwe dag.
+const nextLook = () => { const x = new Date(); x.setHours(24, 1, 0, 0); return new Date(Math.min(Date.now() + 30 * 60e3, x.getTime())); };
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, '0')}`);
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -616,7 +620,7 @@ function home(d, fam) {
   w.backgroundColor = C.paper;
   w.setPadding(0, EDGE, EDGE, EDGE);
   w.url = CONFIG.appUrl;
-  w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
+  w.refreshAfterDate = nextLook();
 
   // Kop: het woordmerk en het aftellen, met het getal groot zoals in de app.
   const head = w.addStack(); head.setPadding(9, 16 - EDGE, 4, 16 - EDGE); head.centerAlignContent();
@@ -722,7 +726,7 @@ function home(d, fam) {
 function lock(d, fam) {
   const w = new ListWidget();
   w.url = CONFIG.appUrl;
-  w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
+  w.refreshAfterDate = nextLook();
   const white = Color.white();
   // Wat je buiten je schema deed gaat voor, tenzij je training van vandaag nog komt.
   const x = d.extra && (!d.ride || d.done) ? d.extra : null;
