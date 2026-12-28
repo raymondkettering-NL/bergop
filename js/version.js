@@ -26,7 +26,7 @@ export const VERSION_NOTE = {
 
 // Wat er nieuw is: één keer na een grote verandering, in hooguit drie punten. Kleine verbeteringen komen er stil in.
 // Iets nieuws melden: zet een regel boven in LOG, met de versie en hooguit drie punten. Iedereen ziet alleen wat hij nog niet zag.
-export const NEWS = 108;
+export const NEWS = 109;
 // other = je traint met een andere app; linked = er zijn metingen; rouvy = je kunt ritten ruilen; run = je doel is een loop.
 function points101({ other = false, linked = true, rouvy = false, run = false }) {
   const words = linked ? 'Slaap, herstel en vorm in één woord' : null;
@@ -56,7 +56,16 @@ function points107({ other = false, hurt = false }) {
 function points108({ other = false, run = false }) {
   return other || run ? [] : [['Je lange rit stap voor stap langer', 'Hij begint bij wat je nu kunt, binnen de uren die je opgaf. Bij Plan kies je tussen deze opbouw en de vaste.']];
 }
-const LOG = [[NEWS, points108], [107, points107], [101, points101]];
+// Gaat over het schema van Bergop, dus niet voor wie met een andere app traint. gym = er staat kracht in je schema.
+function points109({ other = false, run = false, gym = false }) {
+  return other ? [] : [
+    ['Kies je eigen dagen', 'Tik aan wanneer je kunt en hoeveel tijd je hebt. Bergop maakt er je week van. Je vindt het bij Instellen, onder Week en tijd.'],
+    ['Train zo vaak als jij wilt', 'Kun je vijf dagen, maar wil je er drie? Dan kiest Bergop dagen met rust ertussen.'],
+    gym && [`Fris aan je lange ${run ? 'loop' : 'rit'}`, 'Staat er kracht op de dag ervoor, dan verplaats je die met één tik.'],
+    ['Advies over je doel', 'Na 2 tot 3 weken lees je hoe je het beste haalt.'],
+  ].filter(Boolean);
+}
+const LOG = [[NEWS, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

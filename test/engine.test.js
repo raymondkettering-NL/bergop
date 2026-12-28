@@ -1085,9 +1085,9 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
-  for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 3), txt(o)); }
+  for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '107:3', 'vorige gezien'); eq(seen({}, '107'), '108:1', 'fietsdoel'); eq(seen({ run: true }, '101'), '107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });

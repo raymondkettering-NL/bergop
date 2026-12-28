@@ -503,6 +503,14 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('p', { class: 'l-fine' }, 'Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.'))),
 
     h('section', { class: 'l-band l-steps-b' },
+      h('h2', { class: 'l-h2' }, 'Het past in jouw week.'),
+      h('ul', { class: 'l-fits' },
+        h('li', {}, h('b', {}, 'Kies je eigen dagen'), h('span', {}, 'Tik aan wanneer je kunt en hoeveel tijd je hebt. Bergop maakt er je week van.')),
+        h('li', {}, h('b', {}, 'Train zo vaak als jij wilt'), h('span', {}, 'Kun je vijf dagen, maar wil je er drie? Dan kiest Bergop dagen met rust ertussen.')),
+        h('li', {}, h('b', {}, 'Kracht erbij, als je wilt'), h('span', {}, 'Kies zelf de dagen. Staat er de dag erna iets zwaars, dan krijg je een tip.')),
+        h('li', {}, h('b', {}, 'Advies over je doel'), h('span', {}, 'Na 2 tot 3 weken lees je hoe je het beste haalt.')))),
+
+    h('section', { class: 'l-band l-steps-b' },
       h('h2', { class: 'l-h2' }, 'Zo begin je.'),
       h('ol', { class: 'l-steps' },
         h('li', {}, h('b', {}, 'Kies je tocht of loop'), h('span', {}, 'Uit de bordjes, of vul je eigen doel in.')),

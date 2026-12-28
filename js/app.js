@@ -2009,7 +2009,7 @@ const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
 // seen: wat je al zag. Tik je zelf op de versie, dan zie je alles.
 function newsSheet(seen = 0) {
-  const log = newsLog({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal(), hurt: !!inj() && !state.demo }, seen);
+  const log = newsLog({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', hurt: !!inj() && !state.demo }, seen);
   if (!log.length) return newsSeen(); // niets wat jou aangaat
   const list = (points) => h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text))));
   const d = h('dialog', { class: 'sheet news-sheet', 'aria-labelledby': 'news-t' },
