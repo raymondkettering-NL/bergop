@@ -85,7 +85,7 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 .segl { font-family: var(--num); font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
 .segb[class*="rug-"] .segl::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
 .segh { font-size: 13px; line-height: 1.3; color: var(--slate); }
-.segb.on { background: var(--paper); box-shadow: 0 1px 2px #1f2a2c26, inset 0 -3px 0 var(--c); }
+.segb.on { background: var(--paper); box-shadow: inset 0 0 0 1px var(--slate), inset 0 -4px 0 var(--c); }
 .segb:active { background: #ffffff99; }
 
 /* ------------------------------------------------------------ advies */
@@ -1275,7 +1275,7 @@ p, small, li { text-wrap: pretty; }
 
 .hero-day:focus { outline: none; }
 dialog.sheet .stepper[hidden], dialog.sheet .seg3[hidden] { display: none; }
-.day-pick .we-chips { grid-template-columns: 1fr 1fr; }
+.day-pick .we-chips { grid-template-columns: 1.55fr 1.15fr .8fr; }
 .busy-pick { margin-bottom: 14px; } .busy-pick > .linkbtn { display: block; width: auto; margin: 6px 0 0; padding-left: 0; text-align: left; }
 .hero-acts:empty { display: none; }
 .brand-b.under { overflow: visible; pointer-events: none; } .brand-tail { fill: #5b7175; }
@@ -1286,3 +1286,11 @@ dialog.sheet .stepper[hidden], dialog.sheet .seg3[hidden] { display: none; }
   .hero:not(.feest-nieuw) .brand-tile, .hero:not(.feest-nieuw) .brand-way.tiled { display: inline; } .hero:not(.feest-nieuw) .brand-way.plain { display: none; }
   .hero:not(.feest-nieuw) .brand-b.under { fill: #f3c31b; margin: 0 .165em 0 .117em; }
 }
+/* Vanaf wanneer je wijziging geldt: blijft onderin staan terwijl je je week instelt. */
+.late-line { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 10px 10px 14px; border: 1px solid var(--slate); border-radius: 12px; background: var(--paper); font-size: 15px; }
+.late-line p { flex: 1; margin: 0; } .late-line .btn { flex: none; }
+.late-line.stick { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; margin: 14px 0 0; }
+@media (min-width: 900px) { .late-line.stick { bottom: 16px; } }
+/* Een half uur erbij is een smal getal: iets kleiner, zodat het binnen zijn vak blijft. */
+.mtn-hrs.half { font-size: 11.6px; letter-spacing: -.03em; }
+@media (max-width: 350px) { .mtn-hrs.half { font-size: 12.4px; letter-spacing: -.05em; } }

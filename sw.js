@@ -1,18 +1,18 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-111';
+const VERSION = 'kbm-112';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
   './': '981c40b9e071',
   'index.html': '981c40b9e071',
-  'css/app.css': '4324cce8fced',
+  'css/app.css': '5bad7b9338e3',
   'manifest.webmanifest': '0dc9473a546c',
   'js/brand.js': 'b26393c30d3e',
   'icon.svg': '4d1a100f6b3e',
   'icon-180.png': '99f6930b92ff',
   'icon-512.png': 'a6128a88fa31',
-  'js/app.js': '558ed8d7a7e7',
+  'js/app.js': 'f339ca537b35',
   'js/engine.js': '7e17620aaad0',
   'js/workouts.js': '4b5ad9a85006',
   'js/exercises.js': 'f8c97a474d73',
@@ -27,14 +27,14 @@ const SHELL = {
   'js/events.js': 'fad01be0d328',
   'js/courses.js': 'a867c4f8066d',
   'js/dayplan.js': '7af5b7887a8b',
-  'js/coach.js': 'ec02116f9e6a',
-  'js/mountain.js': 'a7b7b6db4e7f',
-  'js/landing.js': 'af694df29435',
+  'js/coach.js': '653c103d382e',
+  'js/mountain.js': '7577a69ae3ab',
+  'js/landing.js': '4b4489ab018d',
   'js/feest.js': '3af8410d4e72',
   'js/signs.js': '83263be038f4',
-  'js/version.js': 'a64c33f31a18',
+  'js/version.js': 'e3988b543098',
   'js/install.js': 'a35d75daac39',
-  'css/landing.css': 'f186ab3a3ad6',
+  'css/landing.css': '73ab98500e60',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
   'img/land/roest.png': '77b4e7334f3b',
   'img/land/kras.png': '39bf9b00d6e7',
@@ -103,6 +103,6 @@ self.addEventListener('fetch', (e) => {
       .then((hit) => hit || fromNetwork(e.request)));
     return;
   }
-  // De rest (kudo's, privacy): eerst het netwerk, anders de bewaarde kopie.
+  // De rest (privacy): eerst het netwerk, anders de bewaarde kopie.
   e.respondWith(fromNetwork(e.request, { cache: 'no-cache' }).catch(() => caches.match(e.request)));
 });

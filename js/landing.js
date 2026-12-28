@@ -91,92 +91,6 @@ const photo = (name, alt) => h('picture', {},
   h('source', { media: '(max-width: 500px)', srcset: PHOTOS[`${name}M`] }),
   h('img', { src: PHOTOS[name], alt, loading: 'lazy', decoding: 'async' }));
 
-// Adres van de kudo-Worker bij Cloudflare (worker/kudo-worker.js). Leeg = geen formulier.
-// Staat het adres erin, zet het dan ook in connect-src van de CSP in index.html.
-const KUDO_URL = '';
-
-// Rolodex: één kaartje tegelijk, met een rugnummer, dat om de paar seconden omslaat naar de
-// volgende renner. Tikken slaat zelf om. Stilstaand als hij niet in beeld is of als je erboven
-// hangt; zonder animatie bij "minder beweging".
-function rolodex() {
-  let list = []; let i = 0; let timer = 0; let visible = false; let hover = false; let busy = false;
-  const num = h('span', { class: 'l-rolo-n' });
-  const name = h('b', { class: 'l-rolo-name' });
-  const goal = h('span', { class: 'l-rolo-goal' });
-  const card = h('button', { class: 'l-rolo-card', type: 'button', 'aria-live': 'polite', onclick: () => { step(1); restart(); } },
-    h('span', { class: 'l-rolo-rings', 'aria-hidden': 'true' }), num, name, goal);
-  const count = h('p', { class: 'l-rolo-count' });
-  const el = h('div', { class: 'l-rolo', hidden: true }, h('div', { class: 'l-rolo-stack' }, card), count);
-  const fill = () => {
-    const k = list[i];
-    num.textContent = `Nº ${i + 1}`;
-    name.textContent = k.name;
-    goal.textContent = k.goal || '';
-    card.setAttribute('aria-label', `${k.name}${k.goal ? `, ${k.goal}` : ''}. Tik voor de volgende.`);
-    count.textContent = list.length > 1 ? `${i + 1} van ${list.length} renners` : '1 renner';
-  };
-  function step(d) {
-    if (list.length < 2 || busy) return;
-    if (still()) { i = (i + d + list.length) % list.length; fill(); return; }
-    busy = true;
-    card.classList.add('out');
-    setTimeout(() => {
-      i = (i + d + list.length) % list.length; fill();
-      card.classList.remove('out'); card.classList.add('in');
-      void card.offsetWidth; // eerst de begin-stand neerzetten, dan terugdraaien naar plat
-      card.classList.remove('in');
-      setTimeout(() => { busy = false; }, 260);
-    }, 230);
-  }
-  function restart() {
-    clearInterval(timer); timer = 0;
-    if (list.length > 1 && visible && !hover) timer = setInterval(() => step(1), still() ? 5000 : 3200);
-  }
-  card.addEventListener('pointerenter', () => { hover = true; restart(); });
-  card.addEventListener('pointerleave', () => { hover = false; restart(); });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; restart(); }, { threshold: 0.4 }).observe(el);
-  } else visible = true;
-  return {
-    el,
-    set(l) { list = l; i = Math.floor(Math.random() * l.length); fill(); el.hidden = false; restart(); },
-  };
-}
-
-// Twee velden en een knop. Een verborgen derde veld vangt spambots (mensen zien het niet).
-function kudoForm() {
-  const name = h('input', { id: 'k-name', type: 'text', maxlength: 30, autocomplete: 'given-name', required: true });
-  const goal = h('input', { id: 'k-goal', type: 'text', maxlength: 40, list: 'k-goals', required: true, placeholder: 'Bijvoorbeeld Marmotte' });
-  const trap = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'l-trap', 'aria-hidden': 'true' });
-  const btn = h('button', { class: 'l-btn primary', type: 'submit' }, 'Geef een kudo');
-  const msg = h('p', { class: 'l-kmsg', role: 'status' });
-  const goals = h('datalist', { id: 'k-goals' }, ...EVENTS.map((e) => h('option', { value: chipName(e) })));
-  return h('form', { class: 'l-kform', noValidate: true, onsubmit: async (e) => {
-    e.preventDefault();
-    msg.className = 'l-kmsg';
-    if (name.value.trim().length < 2) { msg.textContent = 'Vul je naam in.'; msg.classList.add('bad'); name.focus(); return; }
-    if (goal.value.trim().length < 2) { msg.textContent = 'Vul je doel in.'; msg.classList.add('bad'); goal.focus(); return; }
-    btn.disabled = true; msg.textContent = 'Versturen…';
-    try {
-      const r = await fetch(KUDO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.value, goal: goal.value, website: trap.value }) });
-      const out = await r.json().catch(() => ({}));
-      if (!r.ok || !out.ok) throw new Error(out.error || 'Versturen lukte niet. Probeer het later nog eens.');
-      msg.textContent = `Dank je, ${name.value.trim()}! Je komt in het peloton zodra Ketje je kudo heeft gezien.`;
-      msg.classList.add('good'); name.value = ''; goal.value = '';
-    } catch (err) {
-      msg.textContent = err.message === 'Failed to fetch' ? 'Geen verbinding. Probeer het later nog eens.' : err.message;
-      msg.classList.add('bad');
-    } finally { btn.disabled = false; }
-  } },
-    h('p', { class: 'l-kform-t' }, 'Ook in het peloton?'),
-    h('div', { class: 'l-kfields' },
-      h('label', { class: 'l-kfield', for: 'k-name' }, h('span', {}, 'Je naam'), name),
-      h('label', { class: 'l-kfield', for: 'k-goal' }, h('span', {}, 'Je doel'), goal)),
-    trap, goals, btn, msg,
-    h('p', { class: 'l-kudos-s small' }, 'Je naam en doel komen op deze openbare pagina, na een korte controle.'));
-}
-
 // Voorbeeld uit het schema zelf: de eerste kwaliteitstraining binnen in de opbouwfase.
 function sampleWorkout(ev, r) {
   const st = settingsFor(ev, r);
@@ -438,27 +352,6 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
 
   const sample = list.length ? sampleWorkout(ev, r) : null; // voor "Geen goede dag?"
 
-  // Het peloton: kudo's uit kudos.txt in de repo ("naam, doel" per regel) als rolodex.
-  // Zonder namen blijft het blok weg. Alleen textContent, dus een naam kan geen HTML zijn.
-  // Met KUDO_URL ingesteld staat er ook een formulier onder: naam en doel gaan naar de
-  // Worker, en na goedkeuring in de rolodex.
-  const rolo = rolodex();
-  const kform = KUDO_URL ? kudoForm() : null;
-  const kudos = h('section', { class: 'l-kudos', hidden: !kform },
-    h('h2', { class: 'l-h2' }, 'Het peloton.'),
-    h('p', { class: 'l-kudos-s' }, 'Wie met Bergop naar de top trainde.'),
-    rolo.el,
-    kform);
-  fetch('kudos.txt', { cache: 'no-cache' }).then((x) => (x.ok ? x.text() : '')).then((txt) => {
-    const seen = new Set();
-    const names = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-      .map((l) => { const [n, ...g] = l.split(','); return { name: n.trim().slice(0, 30), goal: g.join(',').trim().slice(0, 40) }; })
-      .filter((k) => k.name && !seen.has(k.name.toLowerCase()) && seen.add(k.name.toLowerCase()));
-    if (!names.length) return;
-    rolo.set(names);
-    kudos.hidden = false;
-  }).catch(() => {});
-
   const planBox = h('section', { class: 'l-plan', 'aria-label': 'Het schema voor dit doel' },
     h('div', { class: 'l-plan-h' }, title, meta),
     peak,
@@ -518,7 +411,6 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
         h('li', {}, h('b', {}, 'Koppel je horloge'), h('span', {}, 'Mag later. Via intervals.icu, een gratis dienst, staan je trainingen op je Garmin of Wahoo of in MyWhoosh, en kijkt de coach elke week terug. Je hartslagband en vermogensmeter tellen vanzelf mee.'))),
       h('p', { class: 'l-free' }, h('strong', {}, 'Gratis.'), 'Geen abonnement en geen advertenties. Je trainingen staan alleen in je browser en in je eigen intervals.icu.')),
 
-    kudos,
     last,
 
     h('footer', { class: 'l-foot' },

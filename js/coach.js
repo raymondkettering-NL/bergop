@@ -23,7 +23,7 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
   if (verdict === 'zwaar') {
     const hard = said(/Te hard|Dat was zwaar|Belasting/);
     return { head: hard ? pick([`Stevig gewerkt ${when}.`, `Flink doorgetrokken ${when}.`]) : `Je hebt doorgezet ${when}.`,
-      text: next ? `Knap volgehouden. Volgende keer maken we je ${next} wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Hij kostte meer dan gepland, zulke dagen horen erbij.', small };
+      text: next ? `Knap volgehouden. Volgende keer maken we je ${next} wat lichter.` : said(/Te hard/) ? 'De volgende mag rustiger, dan haal je er nog meer uit.' : hard ? 'Daar word je sterker van.' : 'Deze training kostte meer dan gepland, zulke dagen horen erbij.', small };
   }
   return null;
 }
