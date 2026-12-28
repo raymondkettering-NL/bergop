@@ -158,7 +158,7 @@ const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', au
   go('instellingen'); r.menu = [...doc().querySelectorAll('[data-set]')].map((x) => x.dataset.set);
   // De hele wizard door: welke stappen horen erbij, en terug naar Bergop geeft het schema terug.
   const steps = async () => { const out = []; for (;;) { const d = doc().querySelector('#wizard'); if (!d) return out; out.push(d.querySelector('h2').textContent); d.querySelector('.wiz-nav .primary').click(); await new Promise((x) => { setTimeout(x, 20); }); } };
-  const open = () => { go('instellingen'); [...doc().querySelectorAll('.set-row')].find((x) => /wizard opnieuw/.test(x.textContent)).click(); };
+  const open = () => { go('instellingen'); [...doc().querySelectorAll('.set-row')].find((x) => /vragen opnieuw/.test(x.textContent)).click(); };
   open(); r.steps = await steps();
   go('instellingen'); doc().querySelector('[data-set=planner]').click(); r.page = doc().querySelector('.set-body').textContent;
   doc().querySelector('.who').click(); r.back = w.kbm.weekPlan(w.kbm.weeks()[0]).days.flatMap((d) => d.sessions).length;
@@ -2176,7 +2176,7 @@ t('andere app: niets gepland, alleen eigen trainingen gaan uit de kalender', () 
   eq(otherRes.planned.join(), 'event'); eq(otherRes.calendar.join(), 'DELETE 1');
 });
 t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
-  ok(otherRes.today.includes('Je training staat in JOIN'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
+  ok(otherRes.today.includes('Vandaag nog niets binnen'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
   ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Niveau/.test(otherRes.week), otherRes.week);
   ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
   ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,feest,injury,body,link,name,backup,wipe');
@@ -2185,7 +2185,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Nog iets?|FTP en gewicht|Je dashboard staat klaar');
   ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
   ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
-  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
+  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Kracht erbij|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
   eq(appMenu.bad, ''); eq(appMenu.n, 15); ok(appMenu.swipe, 'terugvegen');
@@ -2678,6 +2678,22 @@ t('gewone woorden: app en widget gebruiken dezelfde namen, en de vakterm blijft 
   ok(/^Sweet spot/.test(make({ fn: 'sweetspot', min: 75, lvl: 1 }).name), 'vakterm in de kalender');
 });
 
+t('twee tussendoelen in dezelfde week staan er allebei in', () => {
+  for (const x of [{}, { eventSport: 'Run', eventKm: 21.1, eventDate: '2027-06-06', mids2: true }]) {
+    const { mids2, ...own } = x;
+    const s = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-12-28', eventDate: '2027-09-05', ...own, mids: [{ name: 'Halve', date: '2027-03-29', km: 21.1, sport: 'Run' }, { name: 'Ronde', date: '2027-04-03', km: 150 }] };
+    const w = season(s).find((y) => y.start === '2027-03-29'); const days = generateWeek(w, s, 1).days;
+    const ev = days.filter((d) => d.sessions.some((y) => y.spec.fn === 'event'));
+    eq(ev.map((d) => d.date).join(), '2027-03-29,2027-04-03', JSON.stringify(own)); ev.forEach((d) => eq(d.sessions.filter((y) => y.slot === 'ride').length, 1));
+    ok(!days.some((d) => d.sessions.some((y) => y.slot === 'ride' && y.spec.fn !== 'event' && hardFn(y.spec.fn, y.spec.phase) && ev.some((e) => Math.abs(e.d - d.d) === 1))), 'geen zware dag naast een tocht');
+  }
+});
+t('feestdagen: geen twee krachtdagen achter elkaar', () => {
+  const s = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-11-30', eventDate: '2027-09-05', holidays: true, gymMode: 'gym', gymDays: [0, 4] };
+  const w = season(s).find((y) => y.start === '2026-12-28'); const g = generateWeek(w, s, 1).days.filter((d) => d.sessions.some((y) => y.spec.fn === 'gym')).map((d) => d.d);
+  ok(g.length >= 1 && !g.some((d) => g.includes(d + 1)), g.join());
+});
+t('veertig minuten is geen drie kwartier', () => { eq(roughly(40), 'veertig minuten'); eq(roughly(45), 'drie kwartier'); });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

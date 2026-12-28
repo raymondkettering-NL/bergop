@@ -18,7 +18,6 @@ const nextMonday = (t = localToday()) => (dow(t) === 0 ? t : addDays(weekStart(t
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const year = (d) => toD(d).getUTCFullYear();
 const MONTH_LONG = { jan: 'januari', feb: 'februari', mrt: 'maart', apr: 'april', mei: 'mei', jun: 'juni', jul: 'juli', aug: 'augustus', sep: 'september', okt: 'oktober', nov: 'november', dec: 'december' };
-const halfHours = (min) => { const x = Math.round(min / 30) / 2; const whole = Math.floor(x); return `${whole || ''}${x % 1 ? '½' : ''} uur`.trim(); };
 const longMonth = (d) => dateNice(d).replace(/ (\w+)$/, (m, mo) => ` ${MONTH_LONG[mo] || mo}`);
 const longDate = (d) => `${dayShort(d)} ${dateNice(d)} ${year(d)}`;
 // Op de knoppen de herkenbare naam, zonder toevoegingen als "Cyclo" of "toerversie".
@@ -69,7 +68,7 @@ export function dayLine(plan, date) {
   const x = list.find((k) => k.slot === 'ride') || list[0];
   if (!x) return { week: w, name: 'Rustdag', min: 0 };
   const m = make(x.spec);
-  return m.kind === 'event' ? null : { week: w, name: plain(m), min: m.minutes || 0, also: list.filter((k) => k !== x).map((k) => { const g = make(k.spec); return `${plain(g)}, ${fmtHours(g.minutes || 0)}`; }).join(' en ') };
+  return m.kind === 'event' ? null : { week: w, name: plain(m), min: m.minutes || 0, gym: x.slot === 'gym', also: list.filter((k) => k !== x).map((k) => { const g = make(k.spec); return `${plain(g)}, ${fmtHours(g.minutes || 0)}`; }).join(' en ') };
 }
 
 // ---------------------------------------------------------------- de dag zelf
@@ -369,9 +368,9 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     count.replaceChildren(h('b', {}, String(n)), h('span', {}, `${n === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`));
     if (!text) return;
     // Aan het begin staat je eerste training, ook als het schema met een rustdag opent.
-    let k = 0; if (!i) while (k < 6 && dayLine(plan, addDays(date, k))?.name === 'Rustdag') k++;
+    let k = 0; if (!i) { const no = (n) => { const x = dayLine(plan, addDays(date, n)); return x?.name === 'Rustdag' || x?.gym; }; while (k < 9 && no(k)) k++; }
     const on = addDays(date, k); const d = dayLine(plan, on); const big = `${cap(dayLong(on))} ${longMonth(on)}`;
-    dayW.textContent = !d ? big : i ? `${big}, week ${Math.min(d.week.number, trainWeeks(plan, ev))} van ${trainWeeks(plan, ev)}` : `Je eerste training, ${dayLong(on).toLowerCase()} ${longMonth(on)}`;
+    dayW.textContent = !d ? big : i ? `${big}, week ${Math.min(d.week.number, trainWeeks(plan, ev))} van ${trainWeeks(plan, ev)}` : `Je eerste ${ev.sport === 'Run' ? 'loop' : 'rit'}, ${dayLong(on).toLowerCase()} ${longMonth(on)}`;
     dayN.textContent = d ? `${d.name}${d.min ? `, ${fmtHours(d.min)}` : ''}${d.also ? ` en ${d.also}` : ''}` : `${chipName(ev)}. Hier deed je het voor.`;
     slide.setAttribute('aria-valuetext', `${dayW.textContent}: ${dayN.textContent}`);
   };
@@ -425,7 +424,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
-    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week ${halfHours(Math.max(...plan.map((w) => w.min)))}, met gym erbij.`;
+    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week zo'n ${Math.round(Math.max(...plan.map((w) => w.min)) / 60)} uur, met gym erbij.`;
     waiting = true;
     if (!animate) return;
     reveal(false); ridePeak();

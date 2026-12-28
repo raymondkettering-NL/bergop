@@ -32,6 +32,7 @@ export function lookBack({ when, kind, verdict, reasons = [], next = '', pick })
 export function roughly(min) {
   if (min < 25) return 'een kwartiertje';
   if (min < 38) return 'een halfuurtje';
+  if (min < 43) return 'veertig minuten';
   if (min < 48) return 'drie kwartier';
   if (min < 58) return 'bijna een uur';
   if (min < 68) return 'een uur';
@@ -73,7 +74,7 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
   if (c == null) return 'Een week zonder plan.';
   if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
-  if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland, en het was een herstelweek. Neem nu echt even rust.';
+  if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Houd je rustdagen nu echt vrij.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
   if (compliance < 0.85) return 'Het meeste is gelukt. De week erna is iets lichter.';

@@ -174,7 +174,8 @@ export function season(settings) {
   const midIdx = [];
   for (const g of midGoals(settings)) {
     const mi = weeks.findIndex((w) => w.start === weekStart(g.date));
-    if (mi < 0 || weeks[mi].mid || weeks[mi].phase === 'race') continue;
+    if (mi < 0 || weeks[mi].phase === 'race') continue;
+    if (weeks[mi].mid) { if (weeks[mi].midGoal.date !== g.date) (weeks[mi].also ||= []).push(g); continue; } // nog een doel in dezelfde week
     weeks[mi].mid = true; weeks[mi].midGoal = g; weeks[mi].recovery = false;
     midIdx.push(mi);
   }
@@ -792,6 +793,12 @@ function withinHours(days, main) {
 
 export function generateWeek(week, settings, level = 1) {
   const plan = isRunGoal(settings) ? generateRunWeek(week, settings, level) : generateRideWeek(week, settings, level);
+  // Twee tussendoelen in één week: de tweede staat er ook in, en de dagen eromheen blijven rustig.
+  for (const g of week.also || []) {
+    const d = dow(g.date);
+    for (const x of plan.days) if (Math.abs(x.d - d) === 1) x.sessions = x.sessions.filter((y) => ['event', 'recovery', 'mat'].includes(y.spec.fn));
+    plan.days[d].sessions = [{ slot: 'ride', spec: { lvl: lvlFor(week, settings), phase: week.phase, fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'je einddoel', indoor: false, sport: g.sport, ...(g.cross ? { cross: true } : {}) } }];
+  }
   if (!plan.days.some((x) => x.free)) return plan;
   // Op een vrije feestdag blijft alleen een tocht of wedstrijd staan die je zelf koos.
   for (const x of plan.days) if (x.free) x.sessions = x.sessions.filter((y) => y.spec.fn === 'event');
@@ -853,7 +860,9 @@ function generateRideWeek(week, settings, level) {
   const own = usable.filter((x) => (settings.avail[type][x.d] || 0) >= 30);
   const weekend = own.filter((x) => x.d >= 5);
   const pool = weekend.length ? weekend : own.length ? own : usable;
-  const longDay = pool.reduce((a, b) => (b.avail >= a.avail ? b : a));
+  // Valt het weekend weg door feestdagen, dan liever niet op maandag, met de lange rit van zondag nog in je benen.
+  const later = days.some((x) => x.free) && week.idx > 0 ? pool.filter((x) => x.d > 0) : pool;
+  const longDay = (later.length ? later : pool).reduce((a, b) => (b.avail >= a.avail ? b : a));
   let longMin = r5(longDay.avail * f);
   const target = longTarget(week, settings);
   if (target) longMin = Math.max(longMin, target);
@@ -1011,6 +1020,7 @@ function placeGym(week, days, settings, hard, add) {
         d = alt.length ? alt[0] : null;
       }
       if (d == null) continue;
+      if (fn === 'gym' && days.some((x) => x.free) && (taken.has(d - 1) || taken.has(d + 1))) continue; // door vrije dagen te weinig ruimte: dan één keer kracht
       taken.add(d); left--;
       add(days[d], 'gym', { fn });
     }

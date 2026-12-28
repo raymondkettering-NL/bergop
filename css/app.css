@@ -134,7 +134,7 @@ select.btn { appearance: auto; }
 .profile .z { opacity: 1; }
 .profile .guide { stroke: #1f2a2c14; stroke-width: 1; }
 .profile .ftp { stroke: var(--granite); stroke-width: 1; stroke-dasharray: 2 3; opacity: .55; }
-.profile .ftp-l { fill: var(--slate); font: 600 11.5px var(--text); }
+.profile .ftp-l { fill: var(--slate); font: 600 11.5px var(--text); paint-order: stroke; stroke: var(--firn); stroke-width: 4px; stroke-linejoin: round; }
 .profile .axis { fill: var(--slate); font: 11.5px var(--text); }
 .z1 { fill: var(--z1); background: var(--z1); }
 .z2 { fill: var(--z2); background: var(--z2); }
