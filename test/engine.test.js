@@ -305,6 +305,13 @@ const tiredRide = await inApp({ token: '', settings: { planStart: addDays(weekSt
   const wait = () => new Promise((r) => { setTimeout(r, 80); }); const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent));
   btn(/^Slecht/)?.click(); await wait(); const r = { row: doc().querySelector('.next-row .nx')?.textContent || '' }; btn(/^Rustiger$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; return r;
 } });
+const lockBusy = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -28), eventDate: addDays(weekStart(localToday()), 202), kidsMode: 'never', mids: [], holidays: false, gymMode: 'none', avail: { free: [75, 75, 75, 75, 75, 90, 180], kids: [30, 30, 30, 30, 30, 45, 60] } }, notes: [], act: async ({ doc, w }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 80); }); const t = localToday();
+  const now = () => JSON.stringify(w.kbm.dayPlan(t).sessions.map((x) => [x.spec.fn, x.spec.min]));
+  const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent)); const r = { had: w.kbm.dayPlan(t).sessions.length };
+  btn(/^Gedaan$/)?.click(); await wait(); r.a = now(); doc().querySelector('#nav [data-tab=week]').click(); await wait();
+  btn(/^Drukke week/)?.click(); await wait(); r.b = now(); btn(/^Gewone week/)?.click(); await wait(); r.c = now(); return r;
+} });
 const planOpen = [];
 for (const avail of [[0, 45, 0, 45, 0, 0, 90], [0, 90, 60, 90, 0, 150, 210]]) {
   const start = addDays(weekStart(localToday()), -28);
@@ -1373,7 +1380,7 @@ t('Feestdagen in de app: vrij in je week, een extra rit met één tik, en één 
 t('Plan: elke week op de berg en als balk in dezelfde kleur, per fase, en je klimmeters als klim', () => {
   const m = planRes; eq(m.rows, m.weeks, 'elke week een rij'); eq(m.cur, 1); eq(m.bars.join(), m.mtn.join(), 'balk en berg hebben dezelfde kleur');
   ok(m.phases >= 2 && m.labels.every((x) => /^Week \d+, .*\d/.test(x)), m.labels[0]); ok(m.opened, 'tik opent de week');
-  ok(/Bewaar een kopie/.test(m.progress) && !/JSON/.test(m.progress));
+  ok(!/Bewaar een kopie/.test(m.progress), 'de kopie staat bij Instellen');
 });
 t('Dag van je tocht: "Vandaag" in plaats van 0 dagen, het vak kleurt geel, en geen vraag over je gewicht', () => {
   ok(/^Vandaag/.test(bigDay.count), bigDay.count); ok(bigDay.goal, 'geel vak'); ok(!/Klopt je gewicht|Rustiger aan vandaag/.test(bigDay.text), bigDay.text.slice(0, 300));
@@ -2151,7 +2158,7 @@ t('andere app: schermen tonen wat je deed, zonder schema of oordeel', () => {
   ok(otherRes.today.includes('Je training staat in JOIN'), otherRes.today); ok(!/Rustdag|Morgen|herstelweek|basis|Je plan/.test(otherRes.today), otherRes.today);
   ok(otherRes.week.includes('Deze week'), otherRes.week); ok(!/Gepland|Niveau/.test(otherRes.week), otherRes.week);
   ok(otherRes.progress.includes('Je laatste trainingen'), otherRes.progress); ok(!/Terugblik|gepland/.test(otherRes.progress), otherRes.progress);
-  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,feest,injury,body,link,name,wipe');
+  ok(otherRes.planTab, 'tabblad Plan weg'); eq(otherRes.menu.join(), 'planner,goal,mids,feest,injury,body,link,name,backup,wipe');
 });
 t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug', () => {
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Nog iets?|FTP en gewicht|Je dashboard staat klaar');
@@ -2160,7 +2167,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 13); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 14); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -2598,6 +2605,18 @@ t('Wie nog niet elke week loopt: de lange loop is de langste, en alleen rustig',
   }
 });
 t('Na "Rustiger" zegt de coach niet dat je plan blijft staan', () => { ok(/Rustige rit/.test(tiredRide.after), tiredRide.after.slice(0, 400)); ok(!/plan blijft staan/.test(tiredRide.after)); });
+t('Een afgevinkte training verandert niet als je de week druk maakt', () => { eq(lockBusy.b, lockBusy.a); eq(lockBusy.c, lockBusy.a); });
+t('Na een lange zondag is maandag nooit zwaar', () => {
+  for (const free of [[60, 0, 60, 0, 0, 75, 150], [60, 60, 60, 60, 60, 90, 180], [90, 0, 90, 0, 60, 0, 240]]) {
+    const s = { ...DEFAULT_SETTINGS, eventSport: 'Ride', eventDate: '2027-06-06', eventKm: 200, planStart: '2027-01-04', gymMode: 'none', mids: [], holidays: false, avail: { free, kids: free } };
+    let before = null;
+    for (const w of season(s)) {
+      const days = generateWeek(w, s).days; const mon = days[0].sessions.find((x) => x.slot === 'ride')?.spec;
+      if (before && hardFn(before.spec.fn, before.phase) && mon && !w.ftpTest && !w.ftpTry) ok(!hardFn(mon.fn, w.phase), `week ${w.number}: ${before.spec.fn} op zondag, ${mon.fn} op maandag`);
+      const sun = days[6].sessions.find((x) => x.slot === 'ride')?.spec; before = sun ? { spec: sun, phase: w.phase } : null;
+    }
+  }
+});
 t('Rustiger is nooit langer dan wat er stond', () => {
   for (const min of [45, 60, 70, 90, 120]) for (const fn of ['sweetspot', 'threshold', 'vo2']) {
     const day = { sessions: [{ slot: 'ride', spec: { fn, min, lvl: 1, phase: 'opbouw', indoor: true } }] };

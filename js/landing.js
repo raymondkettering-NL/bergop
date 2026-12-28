@@ -69,7 +69,7 @@ export function dayLine(plan, date) {
   const x = list.find((k) => k.slot === 'ride') || list[0];
   if (!x) return { week: w, name: 'Rustdag', min: 0 };
   const m = make(x.spec);
-  return m.kind === 'event' ? null : { week: w, name: plain(m), min: m.minutes || 0 };
+  return m.kind === 'event' ? null : { week: w, name: plain(m), min: m.minutes || 0, also: list.filter((k) => k !== x).map((k) => { const g = make(k.spec); return `${plain(g)}, ${fmtHours(g.minutes || 0)}`; }).join(' en ') };
 }
 
 // ---------------------------------------------------------------- de dag zelf
@@ -372,7 +372,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     let k = 0; if (!i) while (k < 6 && dayLine(plan, addDays(date, k))?.name === 'Rustdag') k++;
     const on = addDays(date, k); const d = dayLine(plan, on); const big = `${cap(dayLong(on))} ${longMonth(on)}`;
     dayW.textContent = !d ? big : i ? `${big}, week ${d.week.number} van ${plan.length}` : `Je eerste training, ${dayLong(on).toLowerCase()} ${longMonth(on)}`;
-    dayN.textContent = d ? `${d.name}${d.min ? `, ${fmtHours(d.min)}` : ''}` : `${chipName(ev)}. Hier deed je het voor.`;
+    dayN.textContent = d ? `${d.name}${d.min ? `, ${fmtHours(d.min)}` : ''}${d.also ? ` en ${d.also}` : ''}` : `${chipName(ev)}. Hier deed je het voor.`;
     slide.setAttribute('aria-valuetext', `${dayW.textContent}: ${dayN.textContent}`);
   };
   // Eén keer het hele seizoen in een paar tellen: van vandaag naar de top, en weer terug naar het begin.
@@ -423,12 +423,9 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     title.textContent = ev.name;
     meta.textContent = [longDate(ev.date), `${nl(r.km)} km`, r.hm ? `${nl(r.hm)} hm` : null,
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
-    const hard = Math.max(...plan.map((w) => w.sport));
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
-    const nTrain = plan.filter((w) => w.phase !== 'race').length || 1;
-    const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.sport, 0) / nTrain;
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
-    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week ${ev.sport === 'Run' ? 'lopen en rustig fietsen' : 'op de fiets'}, in de zwaarste week ${halfHours(hard)}.`;
+    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week ${halfHours(Math.max(...plan.map((w) => w.min)))}, met gym erbij.`;
     waiting = true;
     if (!animate) return;
     reveal(false); ridePeak();

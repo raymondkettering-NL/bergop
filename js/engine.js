@@ -78,8 +78,8 @@ export const MAIN_HM = 4400;
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één zwaardere training per week, nog zonder haast.' },
   opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Een of twee zwaardere trainingen per week.' },
-  specifiek: { name: 'Specifiek', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.' },
-  taper: { name: 'Afbouw', goal: 'Minder uren, scherp blijven. Je komt fris aan de start.' },
+  specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.' },
+  taper: { name: 'Afbouw', goal: 'Kortere trainingen, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
 };
@@ -881,7 +881,8 @@ function generateRideWeek(week, settings, level) {
   const bigLong = longMin > longDay.avail + 30;
 
   // Kwaliteit: nooit twee zware dagen achter elkaar.
-  const hard = new Set(!swap && hardFn('long', week.phase) ? [longDay.d] : []);
+  // Een lange rit op zondag telt ook voor de maandag erna: die blijft rustig (dag -1 is de zondag van vorige week).
+  const hard = new Set(!swap && hardFn('long', week.phase) ? [longDay.d, ...(longDay.d === 6 && week.idx > 0 ? [-1] : [])] : []);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   const fns = bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
@@ -913,7 +914,8 @@ function generateRideWeek(week, settings, level) {
   const qDays = [];
   for (const item of fns) {
     const q = typeof item === 'string' ? { fn: item } : item;
-    const day = cands.find((x) => !qDays.includes(x) && !hard.has(x.d - 1) && !hard.has(x.d + 1) && !hard.has(x.d));
+    const fits = (x) => !qDays.includes(x) && !hard.has(x.d + 1) && !hard.has(x.d);
+    const day = cands.find((x) => fits(x) && !hard.has(x.d - 1)) || (week.ftpTest && !qDays.length ? cands.find((x) => fits(x) && x.d === 0) : null);
     if (!day) break;
     qDays.push(day);
     hard.add(day.d);
@@ -1004,7 +1006,7 @@ function placeGym(week, days, settings, hard, add) {
       if (days[pref].free) continue; // vrij is vrij: kracht schuift niet door
       let d = pref;
       if (!best(d) || taken.has(d)) {
-        const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10 + (taken.has(x - 1) || taken.has(x + 1) ? 1.5 : 0); // liever geen twee dagen achter elkaar kracht
+        const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10 + ([x - 1, x + 1].some((y) => taken.has(y) || (prefs.includes(y) && y !== pref && best(y))) ? 3 : 0); // liever geen twee dagen achter elkaar kracht
         const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x) && !days[x].free && !(fn === 'gym' && days[x].sessions.some((y) => isLongFn(y.spec.fn)))).sort((a, b) => score(a) - score(b));
         d = alt.length ? alt[0] : null;
       }

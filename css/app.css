@@ -1187,7 +1187,7 @@ details.tips { margin-top: 0; }
 .row.wrap:has(> .check:nth-child(7)) .check { flex-direction: column; gap: 4px; }
 .day-p details.acts > .row { margin-top: 10px; }
 .hint a, .small a { color: inherit; }
-@media (max-width: 350px) { .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon { font-size: 14px; } .mtn-label, .mtn-sign text { font-size: 14px; } .profile .ftp-l { font-size: 14px; } .chart .axis, .course .axis, .profile .axis { font-size: 15px; } .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon, .wiz-peak .mtn-label { font-size: 15.5px; } }
+@media (max-width: 350px) { .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon { font-size: 14px; } .mtn-label, .mtn-label.km, .mtn-sign text { font-size: 15px; } .profile .ftp-l { font-size: 15px; } .chart .axis, .course .axis, .profile .axis { font-size: 15px; } .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon, .wiz-peak .mtn-label { font-size: 15.5px; } }
 .next-row .nx { flex: 1; min-width: 0; color: inherit; }
 .next-row small { display: block; margin-top: 3px; color: var(--slate); font-size: 13px; font-weight: 400; }
 .plan-mtn ~ .btn { margin-top: 6px; }
