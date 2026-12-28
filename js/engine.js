@@ -799,6 +799,8 @@ export function generateWeek(week, settings, level = 1) {
     for (const x of plan.days) if (Math.abs(x.d - d) === 1) x.sessions = x.sessions.filter((y) => ['event', 'recovery', 'mat'].includes(y.spec.fn));
     plan.days[d].sessions = [{ slot: 'ride', spec: { lvl: lvlFor(week, settings), phase: week.phase, fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'je einddoel', indoor: false, sport: g.sport, ...(g.cross ? { cross: true } : {}) } }];
   }
+  // Loop je al regelmatig, dan is de tip over lopen en wandelen niet voor jou.
+  if (isRunGoal(settings) && !['new', 'some'].includes(settings.runBase) && runTier(settings, week) !== 'starter') for (const x of plan.days) for (const y of x.sessions) if (y.spec.fn === 'run') y.spec.steady = true;
   if (!plan.days.some((x) => x.free)) return plan;
   // Op een vrije feestdag blijft alleen een tocht of wedstrijd staan die je zelf koos.
   for (const x of plan.days) if (x.free) x.sessions = x.sessions.filter((y) => y.spec.fn === 'event');
@@ -830,6 +832,11 @@ function daysOf(week, settings, extra = false) {
       sessions: [],
     };
   });
+}
+// Was de lange training van vorige week op zondag? Dan is maandag geen dag voor iets zwaars, ook niet als feestdagen de week verschuiven.
+function sundayLong(week, settings) {
+  const a = settings.avail.free;
+  return week.idx > 0 && a[6] >= 30 && a[6] >= a[5];
 }
 function generateRideWeek(week, settings, level) {
   const type = week.kids ? 'kids' : 'free';
@@ -892,6 +899,7 @@ function generateRideWeek(week, settings, level) {
   // Kwaliteit: nooit twee zware dagen achter elkaar.
   // Een lange rit op zondag telt ook voor de maandag erna: die blijft rustig (dag -1 is de zondag van vorige week).
   const hard = new Set(!swap && hardFn('long', week.phase) ? [longDay.d, ...(longDay.d === 6 && week.idx > 0 ? [-1] : [])] : []);
+  if (hardFn('long', week.phase) && days.some((x) => x.free) && sundayLong(week, settings)) hard.add(-1);
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   const fns = bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
@@ -1004,7 +1012,7 @@ function placeGym(week, days, settings, hard, add) {
   // sportschool (gymDays) of thuis (matDays), 'none' = geen.
   const mode = settings.gymMode || 'gym';
   const easyWeek = week.recovery || week.phase === 'taper';
-  const isHard = (d) => hard.has(d);
+  const isHard = (d) => hard.has(d) || !!days[d]?.sessions.some((x) => x.slot === 'ride' && isLongFn(x.spec.fn));
   const taken = new Set();
   let left = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : Infinity;
   const place = (prefs, fn) => {
@@ -1128,8 +1136,10 @@ function generateRunWeek(week, settings, level) {
   const weekend = usable.filter((x) => x.d >= 5);
   // De lange duurloop houdt een weekenddag, liefst een die je niet als fietsdag koos.
   const pool = weekend.length ? weekend : usable;
-  const own = settings.bikeMode === 'days' ? pool.filter((x) => !(settings.bikeDays || []).includes(x.d)) : pool;
-  const longDay = (own.length ? own : pool).reduce((a, b) => (b.avail >= a.avail ? b : a));
+  const late = days.some((x) => x.free) && sundayLong(week, settings) ? pool.filter((x) => x.d > 0) : pool;
+  const open = late.length ? late : pool;
+  const own = settings.bikeMode === 'days' ? open.filter((x) => !(settings.bikeDays || []).includes(x.d)) : open;
+  const longDay = (own.length ? own : open).reduce((a, b) => (b.avail >= a.avail ? b : a));
   const bikes = bikeDaysFor(settings, usable, longDay.d);
   let longMin = longRunMin(week, settings, level);
   if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail));
@@ -1318,7 +1328,9 @@ function midWeek(week, days, settings, add) {
   const last = before[before.length - 1];
   if (last) add(last, 'ride', g.sport === 'Run' ? { fn: 'runopen', min: 25, indoor: false } : { fn: 'openers', min: 40 });
   const early = before.filter((x) => last && x.d <= last.d - 2);
-  if (early.length) add(early[0], 'ride', { fn: 'sweetspot', min: Math.min(60, early[0].avail) });
+  // Niet op maandag als de lange rit van zondag nog in je benen zit; dan een andere dag, of rustig.
+  const sharp = sundayLong(week, settings) ? early.find((x) => x.d > 0) : early[0];
+  if (early.length) add(sharp || early[0], 'ride', { fn: sharp ? 'sweetspot' : 'z2', min: Math.min(60, (sharp || early[0]).avail) });
   add(days[ev], 'ride', { fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'de grote tocht', indoor: false, ...(g.cross ? { sport: g.sport, cross: true } : {}) });
   const after = days.find((x) => x.d > ev && x.avail >= 30);
   if (after) add(after, 'ride', { fn: 'recovery', min: 45 });

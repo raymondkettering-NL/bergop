@@ -627,7 +627,7 @@ const OTHER = {
       { title: 'Rustig lopen', steps: [{ m: min - 10, p: 72 }] },
       { title: 'Uitlopen', steps: [{ m: 5, p: 55 }] },
     ];
-    const notes = ['Praattempo: je kunt in hele zinnen praten. Loop je nog niet lang, wissel dan 4 minuten lopen af met 1 minuut wandelen.'];
+    const notes = [`Praattempo: je kunt in hele zinnen praten.${spec.steady ? '' : ' Loop je nog niet lang, wissel dan 4 minuten lopen af met 1 minuut wandelen.'}`];
     return {
       key: 'run', kind: 'run', hard: false, indoor: false, sport: 'Run', onHr: true, spec, blocks, notes,
       minutes: min, load: Math.round(blocksLoad(blocks)), name: `Hardlopen ${min}'`,

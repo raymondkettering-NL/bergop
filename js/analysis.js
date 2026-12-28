@@ -128,7 +128,7 @@ export function nextAdj(adj = 0, verdict) {
 // Het oordeel over dezelfde training veranderde, omdat je blokken later binnenkwamen: oude stap eraf, nieuwe erbij.
 export const swapAdj = (adj = 0, was, now) => Math.max(-2, Math.min(2, Math.round((adj - (STEP[was] ?? 0) + (STEP[now] ?? 0)) * 10) / 10));
 
-export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Stevig', vrij: 'Eigen keuze' };
+export const VERDICT_TEXT = { licht: 'Makkelijk', goed: 'Goed', zwaar: 'Zwaarder', vrij: 'Eigen keuze' };
 
 // ---------------------------------------------------------------- wat je lichaam aankan
 

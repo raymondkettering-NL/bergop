@@ -1855,7 +1855,7 @@ const fitStep = (acts) => inApp({ notes: [], acts, extra: { setup: { step: 2 } }
   if (!doc().getElementById('wizard')) { [...doc().querySelectorAll('button')].find((b) => /^Verder met de wizard/.test(b.textContent)).click(); await tick(); }
   const z = () => doc().getElementById('wizard'); const go = () => [...z().querySelectorAll('.wiz-nav button')].pop();
   const title = z().querySelector('h2').textContent; const text = z().querySelector('.wiz-body').textContent; const link = z().querySelector('.old-rides a')?.href; const on = z().querySelectorAll('.wiz-body [aria-checked=true]').length;
-  go().click(); await tick(); return { title, text, link, on, next: z().querySelector('h2').textContent, toast: !!z().querySelector('.toast'), fit: w.kbm.state.settings.fit?.slice(-1)[0] };
+  go().click(); await tick(); return { title, text, link, on, next: z().querySelector('h2').textContent, toast: !!z().querySelector('.toast, .miss-t'), fit: w.kbm.state.settings.fit?.slice(-1)[0] };
 } });
 const act = (n, min, type = 'Ride') => ({ id: `f${n}${type}`, type, start_date_local: `${addDays(localToday(), -n)}T10:00:00`, moving_time: min * 60, distance: min * 400 });
 const fitFull = await fitStep([...Array(10).keys()].flatMap((i) => [act(i * 7 + 1, 150), act(i * 7 + 3, 60), act(i * 7 + 4, 45, 'WeightTraining'), act(i * 7 + 5, 200, 'Walk')]));
@@ -2694,6 +2694,18 @@ t('feestdagen: geen twee krachtdagen achter elkaar', () => {
   ok(g.length >= 1 && !g.some((d) => g.includes(d + 1)), g.join());
 });
 t('veertig minuten is geen drie kwartier', () => { eq(roughly(40), 'veertig minuten'); eq(roughly(45), 'drie kwartier'); });
+t('paasweek: na een lange zondag geen zware of lange maandag, en geen kracht voor een lange training', () => {
+  for (const own of [{}, { eventSport: 'Run', eventKm: 42.2, eventDate: '2027-04-11' }, { eventDate: '2027-06-27', eventKm: 177, avail: { free: [60, 60, 0, 60, 60, 0, 180], kids: [45, 45, 0, 45, 45, 0, 60] } }]) {
+    const s = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-11-30', eventDate: '2027-04-17', eventKm: 240, holidays: true, gymMode: 'gym', gymDays: [0, 4], avail: { free: [60, 45, 0, 45, 0, 0, 120], kids: [45, 45, 0, 45, 0, 0, 60] }, ...own };
+    const days = season(s).flatMap((w) => generateWeek(w, s, 1).days);
+    const long = (d) => d?.sessions.some((y) => ['long', 'runlong'].includes(y.spec.fn)); const hard = (d) => d?.sessions.some((y) => y.slot === 'ride' && hardFn(y.spec.fn, y.spec.phase));
+    days.forEach((d, i) => {
+      const n = days[i + 1];
+      if (long(d) && hard(d)) ok(!hard(n) && !n?.sessions.some((y) => y.spec.fn === (own.eventSport ? 'runlong' : 'long')), `${d.date} lang, ${n?.date} weer`);
+      if (d.sessions.some((y) => y.spec.fn === 'gym') && d.d !== 6) ok(!long(n), `kracht op ${d.date} voor lang`);
+    });
+  }
+});
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
