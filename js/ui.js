@@ -49,7 +49,7 @@ export function niceTicks(lo, hi, minStep = 1) {
 
 // Lijngrafiek. series: [{ name, color, values: [getal|null] }], labels: een datum per punt.
 // name: waar de grafiek over gaat, voor wie hem laat voorlezen.
-export function lineChart(series, { labels = [], height = 160, zeroLine = false, dec = 0, name = '' } = {}) {
+export function lineChart(series, { labels = [], height = 160, zeroLine = false, dec = 0, name = '', now = false } = {}) {
   const W = 340;
   const H = height;
   const pl = 34; const pr = 6; const pt = 8; const pb = 22;
@@ -89,11 +89,47 @@ export function lineChart(series, { labels = [], height = 160, zeroLine = false,
     });
     svg.append(s('path', { d, fill: 'none', stroke: ser.color, 'stroke-width': ser.width || 2, 'stroke-linejoin': 'round' }));
   }
-  const legend = h('div', { class: 'legend' }, series.map((ser) => h('span', {}, h('i', { style: `background:${ser.color}` }), ser.name)));
+  const legend = h('div', { class: 'legend' }, series.map((ser) => h('span', {}, h('i', { style: `background:${ser.color}` }), ser.name, now ? [' ', h('b', {}, num([...ser.values].reverse().find((v) => v != null), dec))] : null)));
   return h('div', {}, svg, legend);
 }
 
 // Staafgrafiek gepland tegenover gedaan. items: [{ label, plan, done }]
+// Uren per week: gepland als lichte balk, gedaan ervoor, en de weken die nog komen. Erboven staat de gekozen week in cijfers:
+// tik of sleep over de grafiek, of gebruik de pijltjes. items: { label, name, plan, done, ahead } in uren.
+export function weekChart(items, now, say) {
+  const W = 340; const H = 168; const pl = 28; const pr = 2; const pt = 8; const pb = 22; const n = items.length;
+  const ticks = niceTicks(0, Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0]))); const hi = ticks[ticks.length - 1];
+  const bw = (W - pl - pr) / n; const y = (v) => pt + ((hi - v) * (H - pt - pb)) / hi; const wide = Math.min(20, bw * 0.72); const thin = wide * 0.56;
+  const mid = (i) => pl + (i + 0.5) * bw;
+  const bar = (i, v, w, cls) => { const top = y(v); const r = Math.min(3, w / 2, H - pb - top); const x = mid(i) - w / 2;
+    return s('path', { class: cls, d: `M${x} ${H - pb}V${top + r}Q${x} ${top} ${x + r} ${top}H${x + w - r}Q${x + w} ${top} ${x + w} ${top + r}V${H - pb}Z` }); };
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', 'aria-hidden': 'true' });
+  const mark = s('rect', { class: 'uw-pick', y: 0, width: bw, height: H, rx: 6 }); svg.append(mark);
+  for (const v of ticks) svg.append(s('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), class: 'grid' }), s('text', { x: pl - 6, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, `${v}u`));
+  items.forEach((it, i) => {
+    if (it.plan > 0) svg.append(bar(i, it.plan, wide, `bar-plan${it.ahead ? ' ahead' : ''}`));
+    if (it.done > 0) svg.append(bar(i, it.done, it.plan > 0 ? thin : wide, 'bar-done'));
+    if (i === now || (Math.abs(i - now) % 2 === 0 && n > 7) || n <= 7) svg.append(s('text', { x: mid(i), y: H - 5, class: `axis${i === now ? ' is-now' : ''}`, 'text-anchor': 'middle' }, it.label));
+  });
+  const big = h('b', {}); const rest = h('span', {}); const name = h('p', { class: 'uw-name' });
+  const box = h('div', { class: 'uw-box', role: 'slider', tabindex: '0', 'aria-label': 'Uren per week, kies een week', 'aria-valuemin': '1', 'aria-valuemax': String(n) }, svg);
+  let at = -1;
+  const pick = (i) => {
+    const k = Math.min(n - 1, Math.max(0, i)); if (k === at) return; at = k; const it = items[k];
+    const [a, b] = it.ahead ? [say(it.plan), ' gepland'] : [say(it.done), it.plan > 0 ? ` van ${say(it.plan)}` : ' gedaan'];
+    big.textContent = a; rest.textContent = b; name.textContent = it.name; mark.setAttribute('x', pl + k * bw);
+    box.setAttribute('aria-valuenow', String(k + 1)); box.setAttribute('aria-valuetext', `${it.name}: ${a}${b}`);
+  };
+  const from = (e) => { const r = svg.getBoundingClientRect(); pick(Math.floor((((e.clientX - r.left) / r.width) * W - pl) / bw)); };
+  box.addEventListener('pointerdown', from);
+  box.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) from(e); });
+  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') pick(now); });
+  box.addEventListener('keydown', (e) => { const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: 0, End: n - 1 }[e.key]; if (to == null) return; e.preventDefault(); pick(to); });
+  pick(now);
+  const has = (k) => items.some((it) => it[k] > 0);
+  return h('div', { class: 'uw' }, h('div', { class: 'uw-now' }, h('p', { class: 'uw-n' }, big, rest), name), box,
+    has('plan') ? h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan')) : null);
+}
 export function barChart(items, { height = 160, unit = '', planned = true, name = '' } = {}) {
   const W = 340; const H = height; const pl = unit.length > 1 ? 46 : 34; const pr = 6; const pt = 8; const pb = 22;
   const ticks = niceTicks(0, Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0])));

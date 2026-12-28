@@ -1306,10 +1306,33 @@ html:has(.late-line.stick) { scroll-padding-bottom: calc(190px + env(safe-area-i
 }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) { nav, nav:is(nav) { background: #1e1e1e !important; } }
 /* De bordjes van je doelen, onderin de zijbalk (js/signs.js). Op een laag scherm alleen je einddoel. */
-.side-signs { display: none; --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; --h: 148px; }
+.side-signs { display: none; --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; --h: 144px; }
+.side-signs p { margin: 0 0 7px; color: #c6cfcc; font-size: 13px; font-weight: 600; }
 @media (min-width: 1000px) and (min-height: 600px) {
-  .side-signs { position: fixed; left: 0; bottom: 24px; width: 232px; display: grid; gap: 18px; justify-items: center; }
+  .side-signs { position: fixed; left: 0; bottom: 20px; width: 232px; display: grid; gap: 14px; justify-items: center; }
   .side-signs .sg:focus-visible { outline-color: #f3c31b; }
 }
-@media (max-height: 779px) { .side-signs .sg:not(:last-child) { display: none; } }
+@media (max-height: 779px) { .side-signs > :not(:last-child) { display: none; } }
 body.boot > .side-signs { visibility: hidden; }
+/* Voortgang: je totaal in vakken, de weken met de gekozen week in cijfers, de coach als lijst. */
+.fields.done-all { grid-template-columns: 1fr 1fr; } .done-all > :nth-child(odd):last-child { grid-column: 1 / -1; }
+.f3.kinds { flex-direction: row; justify-content: space-evenly; gap: 6px; } .kinds > span { display: grid; justify-items: center; }
+.recent > .muted { margin: -4px 0 10px; } .recent > .fields { margin-bottom: 0; }
+.uw-now { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.uw-n, .uw-name { margin: 0; } .uw-n { white-space: nowrap; } .uw-n b { font: 700 34px/1 var(--num); } .uw-name { color: var(--slate); font-size: 14px; text-align: right; }
+.uw-box { touch-action: pan-y; cursor: pointer; border-radius: 8px; } .uw-box:focus-visible { outline: 2px solid var(--larch); outline-offset: 4px; }
+.uw-pick { fill: #1f2a2c0d; } .uw .bar-plan { fill: #b9c2be; } .uw .bar-plan.ahead { fill: #d5dbd8; } .uw .bar-plan-i { background: #b9c2be; } .chart .axis.is-now { fill: var(--granite); font-weight: 700; }
+.legend b { color: var(--granite); font-variant-numeric: tabular-nums; }
+.ana-row { grid-template-columns: 56px minmax(0, 1fr); gap: 0 8px; padding: 12px 0; }
+.ana-row .ana-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; } .ana-row .ana ul { font-size: 14.5px; }
+@media (prefers-color-scheme: dark) { .uw-pick { fill: #ffffff12; } .uw .bar-plan, .uw .bar-plan-i { fill: #5f6462; background: #5f6462; } .uw .bar-plan.ahead { fill: #3f4342; } }
+@media (min-width: 1000px) {
+  main[data-tab="voortgang"] { columns: 2; column-gap: 48px; }
+  main[data-tab="voortgang"] > * { break-inside: avoid; } main[data-tab="voortgang"] > :first-child, main[data-tab="voortgang"] > .sr + * { margin-top: 0; }
+  main[data-tab="voortgang"] .chart .axis { font-size: 9.5px; }
+}
+.pg-head { margin: 0 0 8px; font: 700 26px/1.15 var(--num); text-wrap: balance; }
+.pg-list { list-style: none; margin: 0; padding: 0; } .pg-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--rule); }
+.pg-list svg { width: 22px; height: 22px; margin-top: 1px; fill: none; stroke: var(--slate); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .pg-list .pg-up svg { stroke: #2f8a57; }
+.pg-list p { margin: 1px 0 0; color: var(--slate); font-size: 15px; } .pg-list b { font-weight: 700; }
+@media (prefers-color-scheme: dark) { .pg-list .pg-up svg { stroke: #62bb6c; } }

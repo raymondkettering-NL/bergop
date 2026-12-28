@@ -286,3 +286,42 @@ export function lateBlocks(list = []) {
   if (heart >= 0.08) return 'Je hield je vermogen vast, maar je hart moest er aan het eind harder voor werken. Dat went met elke lange rit.';
   return watts > -0.05 ? 'Je blokken aan het eind bleven even sterk, ook met vermoeide benen. Precies wat je op de dag zelf nodig hebt.' : null;
 }
+
+// Wat de coach aan je voortgang ziet: de laatste vier weken naast de acht (of vier) ervoor. Alleen uit wat gemeten is;
+// wat er niet is, noemt hij niet. acts: activiteiten, well: metingen per dag, hours: minuten naar tekst.
+export function progress({ acts = [], well = {}, t, lthr = null, run = false, hours = String }) {
+  const back = (n) => { const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const day = (a) => (a.start_date_local || '').slice(0, 10); const isRun = (a) => /run/i.test(a.type || ''); const isRide = (a) => /ride|cyclocross/i.test(a.type || '');
+  const moves = acts.filter((a) => (isRun(a) || isRide(a)) && a.moving_time > 0 && day(a) <= t);
+  const now = moves.filter((a) => day(a) > back(28)); const old = moves.filter((a) => day(a) <= back(28) && day(a) > back(84));
+  const lines = []; const add = (way, name, text) => lines.push({ way, name, text });
+  const fit = (from) => { for (let i = 0; i < 4; i++) { const v = well[back(from + i)]?.ctl; if (v != null) return Math.round(v); } return null; };
+  const [b, a] = [fit(0), fit(28)];
+  if (b != null && a != null) {
+    if (b - a >= 2) add('up', 'Fitheid', `In vier weken van ${a} naar ${b}. Je kunt meer aan dan een maand geleden.`);
+    else if (a - b >= 2) add('down', 'Fitheid', `In vier weken van ${a} naar ${b}. Na een paar rustige weken hoort dat erbij.`);
+    else add('flat', 'Fitheid', `Al vier weken op peil, rond ${b}.`);
+  }
+  // Rustige trainingen van een half uur of langer: hoeveel vermogen (of snelheid) je per hartslag haalt.
+  const middle = (l) => { const x = [...l].sort((p, q) => p - q); return x.length % 2 ? x[(x.length - 1) / 2] : (x[x.length / 2 - 1] + x[x.length / 2]) / 2; };
+  for (const sport of run ? ['Run', 'Ride'] : ['Ride', 'Run']) {
+    const per = (list) => list.filter((x) => (sport === 'Run' ? isRun(x) : isRide(x)) && x.moving_time >= 1800 && x.average_heartrate > 80 && (!lthr || x.average_heartrate < lthr * 0.92))
+      .map((x) => (sport === 'Run' ? (x.distance || 0) / x.moving_time : power(x) || 0) / x.average_heartrate).filter((v) => v > 0);
+    const [n, o] = [per(now), per(old)]; if (n.length < 3 || o.length < 3) continue;
+    const pct = Math.round((middle(n) / middle(o) - 1) * 100); const what = sport === 'Run' ? 'loop je' : 'trap je';
+    if (pct >= 3) add('up', 'Zelfde hartslag', sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor.` : `Op rustige ritten trap je ${pct}% meer watt dan in de weken ervoor.`);
+    else if (pct > -3) add('flat', 'Zelfde hartslag', `Op rustige trainingen ${what} net zo ${sport === 'Run' ? 'snel' : 'sterk'} als in de weken ervoor.`);
+    else add('down', 'Zelfde hartslag', `Op rustige trainingen ${what} iets ${sport === 'Run' ? 'langzamer' : 'minder watt'}. Slaap, warmte en vermoeidheid tellen daarin mee.`);
+  }
+  const best = (list, is) => Math.round(Math.max(0, ...list.filter(is).map((x) => x.moving_time)) / 60);
+  for (const [is, w] of run ? [[isRun, 'loop'], [isRide, 'rit']] : [[isRide, 'rit'], [isRun, 'loop']]) {
+    const [n, o] = [best(now, is), best(old, is)];
+    if (o && n >= o + 10) add('up', `Langste ${w}`, `${hours(n)}, eerder was dat ${hours(o)}.`);
+  }
+  const before = old.filter((x) => day(x) > back(56)).length;
+  if (now.length) add(before && now.length > before ? 'up' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'training' : 'trainingen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
+  const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
+  const known = lines.some((x) => x.name !== 'Regelmaat') || before > 0;
+  const head = !known ? 'Je bent begonnen.' : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger. Dat bouw je weer op.' : 'Je houdt je conditie goed vast.';
+  return { head, lines, known };
+}
