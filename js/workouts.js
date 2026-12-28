@@ -667,11 +667,15 @@ const OTHER = {
   },
 };
 
+const NOTE_INSIDE = 'Dit is je lange rit, maar dan binnen. Zo houd je je conditie goed op peil.';
+const NOTE_AGAIN = 'Weer je lange rit binnen: goed dat je blijft fietsen. Kan het volgend weekend buiten, doe dat dan. Lang in het zadel zitten oefen je alleen daar.';
 export function make(asked) {
   const spec = ctx.noTrainer && asked.indoor ? { ...asked, indoor: false } : asked; // geen trainer: ook een ingekorte rit is buiten
   const f = LIB[spec.fn] || OTHER[spec.fn];
   if (!f) throw new Error(`Onbekende workout: ${spec.fn}`);
-  return isSwapped(spec) ? fromRouvy(f(spec), spec) : f(spec);
+  const w = isSwapped(spec) ? fromRouvy(f(spec), spec) : f(spec);
+  if (spec.wasLong) w.notes = [spec.again ? NOTE_AGAIN : NOTE_INSIDE, ...(w.notes || [])];
+  return w;
 }
 
 // Geruild voor een workout uit ROUVY (spec.ext). De soort training blijft die van Bergop, zodat de rest van

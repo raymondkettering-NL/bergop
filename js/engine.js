@@ -60,6 +60,8 @@ export const DEFAULT_SETTINGS = {
   feest: true, // de bovenkant kleurt mee met kerst, oud en nieuw en Pasen
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
+  indoorMax: null, // langste rit binnen, in minuten. 0 = geen grens. null = nooit gekozen: dan geldt INDOOR_MAX alleen als je zelf een rit naar binnen haalt
+  insideWeeks: [], // weken waarin de lange rit binnen werd gedaan; de app houdt dit bij
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
   ready: [], // [{ from, ok, why }]: kan je lichaam het hardere blok aan, per maandag (zie readiness)
   extraDays: {}, // 'YYYY-MM-DD' -> minuten: extra tijd in de aanloop naar de eerste test (zie leadExtra)
@@ -118,7 +120,7 @@ const RUN_NEW_GOAL = {
 };
 export const phaseGoal = (p, settings) => (isRunGoal(settings) ? (runBase(settings, {}) && RUN_NEW_GOAL[p]) || RUN_PHASE_GOAL[p] : (p === 'specifiek' && LAND_GOAL[goalLand(settings)]) || PHASES[p].goal);
 export const isRunFn = (fn) => /^run/.test(fn || '');
-const isLongFn = (fn) => fn === 'long' || fn === 'runlong';
+export const isLongFn = (fn) => fn === 'long' || fn === 'runlong';
 
 const r5 = (m) => Math.max(5, Math.round(m / 5) * 5);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -225,8 +227,8 @@ export function season(settings) {
     for (const w of can) if (pick.size < 3) pick.add(w); // te weinig weken ertussen: dan ook twee weken achter elkaar
     can.filter((w) => pick.has(w)).forEach((w, i) => { w.hill = i + 1; });
   }
-  // Weken waarin de lange rit niet groeit: herstel en de week van een tocht. Eén lijst voor alle weken.
-  const still = weeks.filter((w) => w.recovery || w.mid).map((w) => w.start);
+  // Weken waarin de lange rit niet groeit: herstel, de week van een tocht, en een lange rit die je ruilde voor binnen. Eén lijst voor alle weken.
+  const still = weeks.filter((w) => w.recovery || w.mid || settings.insideWeeks?.includes(w.start)).map((w) => w.start);
   for (const w of weeks) w.still = still;
   extraTests(weeks);
   if (!isRunGoal(settings)) pickDress(weeks.slice(0, n), settings);
@@ -253,7 +255,7 @@ function evenLongs(weeks, settings) {
     const b = growBase(settings, w); if (w.start < b.from) continue;
     if (b.from !== from) { from = b.from; best = b.long; }
     if (w.start >= EVEN_FROM) w.longMax = best + STRETCH;
-    for (const d of generateWeek(w, settings, 1).days) for (const x of d.sessions) if (x.spec.fn === 'long') best = Math.max(best, x.spec.min);
+    for (const d of generateWeek(w, settings, 1).days) for (const x of d.sessions) if (x.spec.fn === 'long' && !settings.insideWeeks?.includes(w.start)) best = Math.max(best, x.spec.min);
   }
 }
 
@@ -826,6 +828,17 @@ function withinHours(days, main) {
   }
 }
 
+// Kan een rit niet buiten? Dan binnen, en niet langer dan je daar wilt fietsen. Een lange rit die niet past, wordt een
+// kortere rit met stevige blokken, of blijft rustig als er al zwaar werk omheen staat (calm). out: hoe lang hij buiten was.
+export const INDOOR_MAX = 90;
+const NO_CAP = new Set(['event', 'ramptest', 'ramptry', 'horntest']);
+export const indoorLimit = (settings) => settings.indoorMax ?? INDOOR_MAX;
+export function insideRide(spec, settings, { calm = false, lvl = spec.lvl ?? 1 } = {}) {
+  const max = indoorLimit(settings);
+  if (!max || !(spec.min > max) || NO_CAP.has(spec.fn)) return { ...spec, indoor: true };
+  if (spec.fn !== 'long') return { ...spec, indoor: true, min: max, out: spec.min };
+  return { fn: calm ? 'z2' : spec.phase === 'basis' ? 'tempo' : 'sweetspot', min: max, lvl: calm ? spec.lvl ?? 1 : lvl, phase: spec.phase, indoor: true, out: spec.min, wasLong: true };
+}
 export function generateWeek(week, settings, level = 1) {
   const plan = isRunGoal(settings) ? generateRunWeek(week, settings, level) : generateRideWeek(week, settings, level);
   // Twee tussendoelen in één week: de tweede staat er ook in, en de dagen eromheen blijven rustig.
@@ -836,6 +849,10 @@ export function generateWeek(week, settings, level = 1) {
   }
   // Loop je al regelmatig, dan is de tip over lopen en wandelen niet voor jou.
   if (isRunGoal(settings) && !['new', 'some'].includes(settings.runBase) && runTier(settings, week) !== 'starter') for (const x of plan.days) for (const y of x.sessions) if (y.spec.fn === 'run') y.spec.steady = true;
+  // Zelf gekozen hoe lang je hooguit binnen fietst: dan is geen binnenrit langer. Een test houdt zijn eigen duur.
+  if (settings.indoorMax > 0 && settings.trainer !== false) for (const x of plan.days) for (const y of x.sessions) {
+    if (y.slot === 'ride' && y.spec.indoor && y.spec.min > settings.indoorMax && !NO_CAP.has(y.spec.fn)) y.spec = { ...y.spec, min: settings.indoorMax };
+  }
   if (!plan.days.some((x) => x.free)) return plan;
   // Op een vrije feestdag blijft alleen een tocht of wedstrijd staan die je zelf koos.
   for (const x of plan.days) if (x.free) x.sessions = x.sessions.filter((y) => y.spec.fn === 'event');

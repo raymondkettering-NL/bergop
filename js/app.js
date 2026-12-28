@@ -2,6 +2,7 @@ import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, daySho
 import {
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
   sessionDone, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
+  insideRide, indoorLimit, isLongFn,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName } from './workouts.js';
 import { courseFor } from './courses.js';
@@ -258,6 +259,9 @@ const today = () => (state.demo ? state.demoToday : localToday());
 
 let cache = { key: '', weeks: [] };
 function weeks() {
+  // Een lange rit die je binnen deed, telt niet als stap: de volgende lange rit springt dan niet te ver.
+  const inside = Object.keys(state.overrides || {}).filter((d) => state.overrides[d]?.ride?.wasLong).map(weekStart).sort();
+  if (inside.join() !== (state.settings.insideWeeks || []).join()) state.settings.insideWeeks = inside;
   const key = JSON.stringify(state.settings);
   if (cache.key !== key) cache = { key, weeks: season(state.settings) };
   return cache.weeks;
@@ -1773,7 +1777,7 @@ function changes(t, day, extra) {
   const main = own && own.spec.fn !== 'event' && !rideDone(t, own.spec) ? own : null;
   const [easy, ...feller] = ride ? easierBtns(day) : []; const swaps = ride ? swapBtns(day) : [];
   const first = [
-    ride ? longerBlock(day) : null, easy,
+    ride ? longerBlock(day) : null, ride ? insideBtn(day) : null, easy,
     main ? [h('button', { type: 'button', class: 'btn', onclick: () => skipAhead(t) }, isRunFn(main.spec.fn) ? 'Loop overslaan' : 'Rit overslaan'), moveMenu(day, main)] : null, extra,
   ].flat().filter(Boolean);
   const rest = [state.overrides[t] && !state.overrides[t].frozen ? h('button', { type: 'button', class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan') : null, feller, swaps,
@@ -2909,8 +2913,7 @@ function dayActs(day) {
     btns.append(...[
       ...easierBtns(day),
       h('button', { class: 'btn', onclick: () => skipAhead(day.date) }, 'Rit overslaan'),
-      isSwapped(ride.spec) || !inside() ? null : h('button', { class: 'btn', onclick: () => change(day.date, { ride: { ...ride.spec, indoor: !ride.spec.indoor } }, `${make(ride.spec).name}: ${ride.spec.indoor ? 'buiten' : 'binnen'} in plaats van ${ride.spec.indoor ? 'binnen' : 'buiten'}`) }, ride.spec.indoor ? 'Toch buiten' : 'Toch binnen'),
-
+      insideBtn(day) || outsideBtn(day),
       ...(canRun(day) ? swapBtns(day) : []),
       moveMenu(day, ride)].filter(Boolean));
   }
@@ -2921,6 +2924,36 @@ function dayActs(day) {
       h('button', { class: 'btn', onclick: () => change(day.date, { gym: null }, `${make(gym.spec).name} overgeslagen`) }, gym.spec.fn === 'gym' ? 'Kracht overslaan' : 'Overslaan'), moveGym(day, gym), !ride && undo)) : null,
     rest: !ride && !gym && undo ? h('div', { class: 'row wrap' }, undo) : null,
   };
+}
+
+// Slecht weer, of geen kans om buiten te rijden: de rit naar binnen, nooit langer dan je daar wilt fietsen.
+const hoursWord = (m) => (m % 60 === 0 || m % 60 === 30 ? `${num(m / 60, m % 60 ? 1 : 0)} uur` : fmtHours(m));
+function insideSpec(day) {
+  const { spec } = rideOf(day); const w = weekFor(weeks(), day.date);
+  const hard = (d) => { const x = rideOf(dayPlan(d)); return !!x && (hardFn(x.spec.fn, x.spec.phase) || isLongFn(x.spec.fn) || x.spec.fn === 'event'); };
+  const heavy = w ? weekPlan(w).days.filter((d) => d.date !== day.date && d.sessions.some((x) => x.slot === 'ride' && hardFn(x.spec.fn, x.spec.phase))).length : 0;
+  const calm = !w || easyWeek(w) || !!w.mid || !!w.after || hurtNow() || (day.date === today() && !freshToday) || heavy >= 3
+    || hard(addDays(day.date, -1)) || hard(addDays(day.date, 1)) || (rideTier(state.settings, w) === 'starter' && w.idx < 4);
+  const fam = spec.phase === 'basis' ? 'tempo' : 'sweetspot';
+  const neu = insideRide(spec, state.settings, { calm, lvl: w ? Math.min(adjustedLvl(fam, spec.lvl ?? 1), capFor(fam, w)) : spec.lvl ?? 1 });
+  // Twee weekenden achter elkaar binnen: dan zegt de coach er één keer iets over.
+  const went = (n) => (state.settings.insideWeeks || []).includes(addDays(weekStart(day.date), -7 * n));
+  return neu.wasLong && went(1) && !went(2) ? { ...neu, again: true } : neu;
+}
+function insideBtn(day) {
+  if (!inside() || !canRun(day)) return null;
+  const { spec } = rideOf(day);
+  if (spec.indoor || isRunFn(spec.fn) || isSwapped(spec)) return null;
+  const neu = insideSpec(day);
+  return h('button', { type: 'button', class: 'btn', onclick: () => change(day.date, { ride: neu }, neu.out
+    ? `${showName(make(spec).name)} (${fmtHours(make(spec).minutes)}) wordt binnen ${showName(make(neu).name)} (${fmtHours(make(neu).minutes)})` : `${make(spec).name}: binnen in plaats van buiten`) },
+  neu.out ? `Kan niet buiten? ${hoursWord(neu.min).replace(' ', '\u00a0')}\u00a0binnen` : 'Toch binnen');
+}
+function outsideBtn(day) {
+  const { spec } = rideOf(day);
+  if (!inside() || !spec.indoor || spec.wasLong || isSwapped(spec)) return null; // een geruilde lange rit zet je terug met "Terug naar het plan"
+  const { out, ...rest } = spec;
+  return h('button', { type: 'button', class: 'btn', onclick: () => change(day.date, { ride: { ...rest, indoor: false, min: out || spec.min } }, `${make(spec).name}: buiten in plaats van binnen`) }, 'Toch buiten');
 }
 
 // De lange training is ingekort op je weekuren. Komt het een keer uit, dan maak je hem met één
@@ -3113,7 +3146,7 @@ async function rouvySheet(day, spec) {
   d.addEventListener('close', () => {
     d.remove();
     if (d.returnValue !== 'ja' || !pick) return;
-    const neu = swapSpec(spec, pick, was);
+    const neu = { ...swapSpec(spec, pick, was), ...(spec.wasLong ? { wasLong: true, out: spec.out } : {}) };
     change(day.date, { ride: neu }, `${showName(old.name)} wordt ${make(neu).name}, op eigen verzoek`, { noteTitle: 'Coach: geruild voor ROUVY' });
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
@@ -4791,6 +4824,18 @@ function trainerField() {
       : 'Al je ritten staan buiten, ook in de winter.'));
 }
 
+// Hoe lang houd je het binnen vol? Zolang je niets kiest, geldt anderhalf uur alleen voor een rit die je zelf naar binnen haalt.
+function indoorField() {
+  const s = state.settings; const now = indoorLimit(s);
+  return h('div', { class: 'field' }, h('span', { id: 'in-q' }, 'Hoe lang wil je hooguit binnen fietsen?'),
+    h('div', { class: 'seg3 seg4', role: 'radiogroup', 'aria-labelledby': 'in-q' }, [[60, '1 uur'], [90, '1,5 uur'], [120, '2 uur'], [0, 'Geen grens']].map(([v, l]) => h('button', {
+      type: 'button', class: `segb${now === v ? ' on' : ''}`, role: 'radio', 'aria-checked': now === v ? 'true' : 'false',
+      onclick: () => { if (s.indoorMax !== v) { s.indoorMax = v; settingsChanged(); lastAutoSync = 0; autoSync(); } },
+    }, h('span', { class: 'segl' }, l)))),
+    h('small', { class: 'muted' }, s.indoorMax == null ? 'Kan je lange rit niet buiten, dan maak je er bij "Vandaag anders" of in Week een binnenrit van deze lengte van. Tik een tijd aan, dan geldt hij voor al je binnenritten.'
+      : now ? 'Geen binnenrit duurt langer. Alleen een test houdt zijn eigen duur.' : 'Een rit die je naar binnen haalt, blijft even lang.'));
+}
+
 // Meet je fiets vermogen? Dan kunnen intervallen buiten op watt, en zonder trainer ook de FTP-test.
 function powerField() {
   const s = state.settings; const on = wiz && s.powerOpen ? null : !!s.outdoorPower;
@@ -4816,6 +4861,7 @@ function partTrainer() {
     watch && !hasLink() && !state.demo ? h('button', { type: 'button', class: 'btn', onclick: openLink }, 'Koppel intervals.icu') : null,
     watch && !foot ? h('h3', { class: 'set-sub' }, 'Voor je ritten') : null,
     wiz || foot ? null : trainerField(),
+    wiz || foot || !inside() ? null : indoorField(),
     foot || !inside() ? null : h('div', { class: 'field' }, h('span', {}, 'Trainerapp'), appSeg,
       h('small', { class: 'muted' }, !hasLink() && !state.demo && s.trainerApp !== 'geen' ? `Koppel je intervals.icu, dan zet Bergop je trainingen klaar voor ${TRAINER_APPS[s.trainerApp]}.` : s.trainerApp === 'mywhoosh'
         ? 'Zet in intervals.icu bij de MyWhoosh-koppeling het versturen van geplande trainingen aan. MyWhoosh krijgt de komende 7 dagen.'
