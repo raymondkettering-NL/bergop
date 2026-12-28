@@ -69,7 +69,7 @@ export function lineChart(series, { labels = [], height = 160, zeroLine = false,
     if (!known.length) return null;
     const [a, ai] = known[0]; const [b] = known[known.length - 1];
     const way = Number(num(b, dec).replace(',', '.')) - Number(num(a, dec).replace(',', '.'));
-    return `${ser.name} ${num(b, dec)}, ${known.length < 2 || !way ? 'gelijk gebleven' : `${way > 0 ? 'gestegen' : 'gedaald'} van ${num(a, dec)}${labels[ai] ? ` op ${labels[ai]}` : ''}`}`;
+    return `${ser.name} ${ser.word ? `${ser.word}, ` : ''}${num(b, dec)}, ${known.length < 2 || !way ? 'gelijk gebleven' : `${way > 0 ? 'gestegen' : 'gedaald'} van ${num(a, dec)}${labels[ai] ? ` op ${labels[ai]}` : ''}`}`;
   }).filter(Boolean).join('; ');
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `${name ? `${name}: ` : ''}${said}.` });
   for (const v of ticks) {
@@ -89,7 +89,7 @@ export function lineChart(series, { labels = [], height = 160, zeroLine = false,
     });
     svg.append(s('path', { d, fill: 'none', stroke: ser.color, 'stroke-width': ser.width || 2, 'stroke-linejoin': 'round' }));
   }
-  const legend = h('div', { class: 'legend' }, series.map((ser) => h('span', {}, h('i', { style: `background:${ser.color}` }), ser.name, now ? [' ', h('b', {}, num([...ser.values].reverse().find((v) => v != null), dec))] : null)));
+  const legend = h('div', { class: 'legend' }, series.map((ser) => h('span', {}, h('i', { style: `background:${ser.color}` }), ser.name, now ? [' ', h('b', {}, ser.word || num([...ser.values].reverse().find((v) => v != null), dec))] : null)));
   return h('div', {}, svg, legend);
 }
 

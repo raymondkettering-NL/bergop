@@ -93,9 +93,22 @@ let pen = null;
 const widest = (lines) => { pen ||= document.createElement('canvas').getContext('2d'); pen.font = FONT; return Math.max(...lines.map((t) => pen.measureText(t).width)) / 100; };
 const fit = (lines, room, max) => Math.min(max, room / widest(lines)).toFixed(4);
 
+// Een eigen naam over hooguit drie regels, zo verdeeld dat de letters het grootst blijven.
+const ROWS = [0, 0.27, 0.2, 0.165];
+export function nameLines(name) {
+  const text = name.trim().replace(/\s+/g, ' '); const w = (text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text).split(' ');
+  const all = [[w.join(' ')]];
+  for (let a = 1; a < w.length; a++) {
+    all.push([w.slice(0, a).join(' '), w.slice(a).join(' ')]);
+    for (let b = a + 1; b < w.length; b++) all.push([w.slice(0, a).join(' '), w.slice(a, b).join(' '), w.slice(b).join(' ')]);
+  }
+  const size = (x) => Number(fit(x, 1.08, ROWS[x.length]));
+  return all.reduce((best, x) => (size(x) > size(best) ? x : best));
+}
+
 const plate = (d, foot, attrs) => {
   const room = d.wide ? 1.08 : 0.65;
-  const max = d.wide ? (d.icon || d.big.length > 1 ? 0.2 : 0.27) : d.big.length > 2 ? 0.135 : 0.165;
+  const max = d.wide ? d.big.length > 2 ? ROWS[3] : (d.icon || d.big.length > 1 ? 0.2 : 0.27) : d.big.length > 2 ? 0.135 : 0.165;
   return h('button', { type: 'button', translate: 'no', ...attrs, class: `sg sg-${d.look}${d.wide ? ' wide' : ''}` },
     h('span', { class: 'sg-in' },
       h('span', { class: `sg-top${d.small ? ' small' : ''}` }, d.top),
@@ -105,10 +118,11 @@ const plate = (d, foot, attrs) => {
 };
 
 const km = (n) => `${n.toLocaleString('nl-NL')}\u00a0km`;
+// Een eigen doel (own: de sport) heeft geen bordje: dan staat de naam er groot op.
 // De afstand op het bord is de afstand die je koos; anders de langste.
 export function goalSign(e, i, attrs) {
   const dist = h('span', {}, km(e.routes[0].km));
-  const el = plate(signOf(e), [h('span', {}, dateNice(e.date)), h('span', { 'aria-hidden': 'true' }, '-'), dist], { ...attrs, 'aria-label': `${e.name}, ${dateNice(e.date)}` });
+  const el = plate(e.own ? { look: 'nl', wide: true, top: e.own, big: nameLines(e.name) } : signOf(e), [h('span', {}, dateNice(e.date)), h('span', { 'aria-hidden': 'true' }, '-'), dist], { ...attrs, 'aria-label': `${e.name}, ${dateNice(e.date)}` });
   el.style.setProperty('--at', `${-i * 97}px ${-i * 61}px`); // elk bord een ander stuk van dezelfde roest
   return { el, setKm: (n) => { dist.textContent = km(n); } };
 }

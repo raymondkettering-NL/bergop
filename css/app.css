@@ -237,7 +237,7 @@ select.btn { appearance: auto; border-color: var(--edge); }
 .chart { overflow: visible; } /* de laatste datum steekt op een smal scherm iets uit */
 .chart .bar-plan { fill: #8a9692; }
 .chart .bar-done { fill: var(--larch); }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--slate); margin-top: 8px; }
+.legend { display: flex; justify-content: center; gap: 4px 16px; flex-wrap: wrap; font-size: 13px; color: var(--slate); margin-top: 8px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 .legend .bar-plan-i { background: #8a9692; }
 .legend .bar-done-i { background: var(--larch); }

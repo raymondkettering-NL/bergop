@@ -1076,7 +1076,7 @@ function sideSigns() {
   if (key === signsDrawn) return;
   signsDrawn = key; document.querySelector('.side-signs')?.remove(); if (!list.length) return;
   document.body.append(h('aside', { class: 'side-signs', 'aria-label': 'Je doelen' }, list.map((g, i) => {
-    const e = EVENTS.find((x) => x.name === g.name); const { el } = goalSign({ name: g.name, short: e?.short || g.short || g.name, finish: e?.finish, date: g.date, routes: [{ km: Number(g.km) || 0 }] }, i * 3 + 2, {
+    const e = EVENTS.find((x) => x.name === g.name); const { el } = goalSign({ name: g.name, short: e?.short || g.short || g.name, finish: e?.finish, date: g.date, own: e ? '' : (g.sport || (g.date === s.eventDate && s.eventSport)) === 'Run' ? 'Hardlopen' : 'Fietsen', routes: [{ km: Number(g.km) || 0 }] }, i * 3 + 2, {
       onclick: () => { const map = dayGoals(today()).find((x) => x.date === g.date); if (map) openCourse(map); else $nav.querySelector('[data-tab=plan]:not([hidden])')?.click(); } });
     if (!Number(g.km)) for (const x of [...el.querySelectorAll('.sg-foot > span')].slice(1)) x.remove();
     return h('div', {}, h('p', {}, i === list.length - 1 && g.date === s.eventDate ? 'Hoofddoel' : next.length > 2 ? 'Eerstvolgende tussendoel' : 'Tussendoel'), el);
@@ -1712,7 +1712,7 @@ function viewToday() {
         now: hrv, prev: wy.hrv ?? null, lo: base * 0.6, hi: base * 1.4, low: base * (1 - limits.hrv), mid: base })
       : meter({ label: 'Herstel', key: 'rhr', word: !rhrBase ? 'Gemeten' : rhr >= rhrBase + limits.rust ? 'Minder' : rhr <= rhrBase ? 'Goed' : 'Normaal', sub: `rustpols ${Math.round(rhr)}${wl.restingHR ? '' : ', gisteren'}`,
         now: rhr, prev: wl.restingHR ? wy.restingHR ?? null : null, ...(rhrBase ? { lo: rhrBase - 12, hi: rhrBase + 12, high: rhrBase + limits.rust, mid: rhrBase } : {}) }),
-    meter({ label: 'Vorm', key: 'form', word: tsb == null ? '–' : tsb < -20 ? 'Vermoeid' : tsb > 5 ? 'Fris' : 'In balans', sub: tsb == null ? 'geen data' : `${tsb > 0.5 ? '+' : ''}${num(tsb)}`,
+    meter({ label: 'Vorm', key: 'form', word: formWord(tsb), sub: tsb == null ? 'geen data' : `${tsb > 0.5 ? '+' : ''}${num(tsb)}`,
       now: tsb, prev: ctl?.date === t && wy.ctl != null && wy.atl != null ? wy.ctl - wy.atl : null, lo: -40, hi: 20, low: -20 }));
   // Komen rusthartslag en slaap niet binnen, zeg dan waar je dat aanzet: daar stuurt de coach op.
   const recent = data.wellness.filter((x) => x.id <= t && x.id > addDays(t, -14));
@@ -2513,7 +2513,9 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
 // Korte naam van het tussendoel voor labels: "Amstel Gold Race" wordt "Amstel".
 // Korte naam van een doel: uit de lijst met tochten als hij daar in staat, anders de
 // eerste twee woorden zonder toevoegingen als "Challenge" of "toerversie".
-const FILLER = /^(challenge|cyclo|toerversie|toertocht|rundfahrt|radmarathon|granfondo|gran|fondo|toer|tour|de|van|voor|wielertoeristen)$/i;
+// Je vorm in een woord: fitheid min vermoeidheid. Een getal onder nul leest als slecht, en dat is het meestal niet.
+const formWord = (v) => (v == null ? '–' : v < -20 ? 'Vermoeid' : v > 5 ? 'Fris' : 'In balans');
+const FILLER = /^(challenge|cyclo|toerversie|toertocht|rundfahrt|radmarathon|granfondo|gran|fondo|toer|tour|de|het|een|van|voor|om|rond|rondom|door|langs|naar|met|in|op|en|wielertoeristen)$/i;
 function midShort(name) {
   const n = (name || '').trim();
   if (!n) return 'Tussendoel';
@@ -4190,8 +4192,8 @@ function viewProgress() {
 
   // Is er iets te zien, dan hoort je fitheid bovenaan; anders blijft hij achteraan staan.
   out.splice(fit.length > 13 ? fitAt : out.length, 0, card('Fitheid en vermoeidheid',
-    lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#c98a00', values: tsb, width: 1.5 }], { labels: lab, zeroLine: true, now: true, name: 'Fitheid, vermoeidheid en vorm' }),
-    fit.length ? h('p', { class: 'small muted' }, 'Vorm is je fitheid min je vermoeidheid. In een trainingsperiode zit die vaak iets onder nul. Rust je uit, dan loopt hij op.') : null));
+    lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#c98a00', values: tsb, width: 1.5, word: formWord([...tsb].reverse().find((v) => v != null) ?? null).toLowerCase() }], { labels: lab, zeroLine: true, now: true, name: 'Fitheid, vermoeidheid en vorm' }),
+    fit.length ? h('p', { class: 'small muted' }, 'Vorm is je fitheid min je vermoeidheid. Iets onder nul hoort bij trainen. Rust je uit, dan loopt hij op en word je fris.') : null));
   out.push(...dayGoals(t).map((g) => dayCard(g, t)));
 
   let lastWord = ''; // dezelfde zin niet twee keer onder elkaar

@@ -12,7 +12,7 @@ import { timeTalk, roughly, plainReason, lookBack, missedLine, flowLine, onSched
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
-import { hasSign, goalSign } from '../js/signs.js';
+import { hasSign, goalSign, nameLines } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf, EFFORTS, progress } from '../js/analysis.js';
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
@@ -2434,6 +2434,11 @@ t('voorpagina: elke tocht en loop heeft een eigen bordje, met de afstand die je 
   x.setKm(150); ok(/150\skm/.test(x.el.textContent), 'gekozen afstand');
   const plain2 = goalSign({ ...amstel, short: 'Nieuw', name: 'Nieuwe tocht', finish: 'Ergens' }, 0, {}); ok(/Nieuwe tocht/.test(plain2.el.textContent) && /Ergens/.test(plain2.el.textContent), 'zonder eigen bordje');
 });
+t('bordje van een eigen doel: de naam staat er één keer op, over hooguit drie regels', () => {
+  const s = goalSign({ name: 'Eiberrun', own: 'Hardlopen', date: '2091-06-06', routes: [{ km: 10 }] }, 0, {}).el; eq([...s.querySelectorAll('.sg-top, .sg-big')].map((x) => x.textContent).join('|'), 'Hardlopen|Eiberrun');
+  const l = nameLines('Ronde om het Veluwemeer met de buurtvereniging'); ok(l.length === 3 && l.join(' ') === 'Ronde om het Veluwemeer met de buurtvereniging', l.join('|'));
+  ok(nameLines('x '.repeat(80)).join(' ').length <= 60, 'heel lang wordt afgekapt'); eq(nameLines('Eiberrun').join('|'), 'Eiberrun');
+});
 t('voorpagina: trainingen in gewone woorden, zonder dubbele tijden', () => {
   const p = (name) => plain({ name });
   eq(p("Sweet spot 3x10' (binnen)"), "Stevige blokken"); eq(p("Z2 duur 45'"), 'Rustige rit'); eq(p('Lange rit 2u30'), 'Lange rit');
@@ -3369,7 +3374,7 @@ t('Voortgang: de coach zegt alleen wat gemeten is, en vergelijkt vier weken met 
   ok(/rest:Herstel:/.test(f([], { [T]: { ctl: 50, atl: 80 } })) && !/Herstel/.test(f([], { [T]: { ctl: 50, atl: 60 } })), 'veel gedaan: dan zegt de coach dat ook');
   ok(/^Het ging even rustiger.*van 45 naar 38/.test(f([], { [T]: { ctl: 38 }, [addDays(T, -28)]: { ctl: 45 } })));
 });
-t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen <b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
+t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen ?<b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
 t('Op zondag een dag eraf: de regel zegt dat het een dag minder is', () => { ok(/^Je week met een trainingsdag minder begint/.test(sunLess.ask), sunLess.ask); });
 t('Op zondag: morgen al', () => { ok(sunYes.next[0], `morgen al: ${sunYes.next.join('|')}`); });
 t('Op zondag: vaker tikken geeft één regel, en terugdraaien haalt hem weg', () => {
