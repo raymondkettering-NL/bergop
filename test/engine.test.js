@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '111:1,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '111:1,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '111:1,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '111:1,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '111:1,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3284,6 +3284,27 @@ const holiPick = await inApp({ token: '', settings: { planStart: weekStart(local
   return r;
 } });
 t('Instellen, Feestdagen: elke dag los te kiezen', () => { eq([holiPick.n, holiPick.train, holiPick.left].join(), '13,Koningsdag,12'); ok(/behalve 1 dag/.test(holiPick.sum), `samenvatting: ${holiPick.sum}`); });
+// Je dagen aanpassen op maandag, om `hour` uur. free: je dagen ervoor. Elke tik zet maandag aan of uit.
+const lateChange = (hour, free, taps, busy = false, pick = null) => inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', holidays: false, avail: { free, kids: [60, 60, 0, 0, 0, 0, 90] } }, act: async ({ doc: page, w }) => {
+  const doc = page(); const wait = () => new Promise((r) => { setTimeout(r, 120); }); const D = w.Date; const [y, m, d] = weekStart(localToday()).split('-').map(Number); const off = new Date(y, m - 1, d, hour).getTime() - Date.now();
+  w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } };
+  const mon = weekStart(localToday()); const tab = async (x) => { doc.querySelector(`[data-tab=${x}]`).click(); await wait(); };
+  const plan = (i) => w.kbm.weekPlan(w.kbm.weeks()[i]).days.map((x) => x.sessions.map((y2) => `${y2.spec.fn}${y2.spec.min}`).join('+')); await tab('week'); const r = { before: plan(0) };
+  if (busy) { [...doc.querySelectorAll('button')].find((b) => /^Drukke week/.test(b.textContent)).click(); await wait(); }
+  else { await tab('instellingen'); doc.querySelector('[data-set=week]').click(); await wait(); for (let i = 0; i < taps; i++) { doc.querySelector('.day-pick .daychip').click(); await wait(); } }
+  const dlg = doc.querySelector('dialog.sheet'); r.ask = dlg?.textContent || ''; r.first = dlg?.querySelector('.primary')?.textContent;
+  if (pick) { [...dlg.querySelectorAll('button')].find((b) => b.textContent === pick).click(); await wait(); for (const x of doc.querySelectorAll('dialog.sheet:not([open])')) x.dispatchEvent(new w.Event('close')); await wait(); }
+  r.after = plan(0); r.next = plan(1); r.late = (w.kbm.state.settings.lateDays || []).join() === mon; await tab('vandaag'); r.any = [...doc.querySelectorAll('button')].some((b) => /Toch trainen/.test(b.textContent)); return r;
+} });
+const noMon = [0, 60, 0, 60, 0, 0, 150]; const withMon = [60, 60, 0, 60, 0, 0, 150];
+const lateEve = await lateChange(20, noMon, 1); const lateMorn = await lateChange(9, noMon, 1); const lateTwice = await lateChange(20, withMon, 2); const lateBusy = await lateChange(20, noMon, 0, true); const lateYes = await lateChange(20, noMon, 1, false, 'Ook vandaag');
+t('Na 12 uur je dagen aangepast: vandaag komt er niets meer bij, volgende week wel', () => {
+  eq(lateEve.before[0], ''); eq(lateEve.after.join('|'), lateEve.before.join('|'), 'deze week blijft zoals hij was'); ok(lateEve.next[0], `volgende week maandag: ${lateEve.next.join('|')}`); ok(/Vandaag ook al\?.*komt er vandaag nog .* training bij/.test(lateEve.ask) && lateEve.first === 'Vanaf morgen' && lateEve.late && lateEve.any, JSON.stringify(lateEve));
+  ok(lateMorn.after[0] && !lateMorn.ask, `voor 12 uur telt vandaag mee: ${lateMorn.after.join('|')}`);
+  eq(lateYes.after.join('|'), lateMorn.after.join('|'), 'ook vandaag: hetzelfde als voor 12 uur'); ok(!lateYes.late, 'niets vastgezet');
+  ok(lateTwice.before[0] && !lateTwice.ask, 'stond er al, dus geen vraag'); eq(lateTwice.after.join('|'), lateTwice.before.join('|'), 'uit en weer aan: de training van vandaag blijft');
+  eq(lateBusy.after[0], '', `drukke week: ${lateBusy.after.join('|')}`); ok(lateBusy.after[1], 'dinsdag wel');
+});
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS = {
   headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
   holidays: null, // feestdagen vrij houden: true, false, of null als we het nog niet vroegen (zie freeDay)
+  lateDays: [], // dagen waarop je na 12 uur je week aanpaste: daar komt geen training meer bij
   holidayTrain: [], // feestdagen waarop je toch gewoon traint, op naam
   feest: true, // de bovenkant kleurt mee met kerst, oud en nieuw en Pasen
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
@@ -901,7 +902,7 @@ function daysOf(week, settings, extra = false) {
     const free = freeFor(settings, date);
     return {
       date, d, ...(free ? { free } : {}),
-      avail: free || (eve && d === 6) ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),
+      avail: free || (eve && d === 6) || (settings.lateDays || []).includes(date) ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),
       indoor: settings.trainer !== false && (week.kids || (d < 5 && winter)),
       sessions: [],
     };

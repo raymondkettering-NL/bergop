@@ -67,7 +67,7 @@ function points109({ other = false, run = false, gym = false, advice = true }) {
 }
 // 'Toch trainen' is er niet voor wie met een andere app traint.
 const points110 = ({ other = false }) => (other ? [] : [['Toch trainen op een rustdag', 'Je kiest zelf: fietsen, lopen of naar de gym.'], ['Je weekend is één keuze', 'Zaterdag of zondag, of beide dagen. Komt de andere dag beter uit, dan wissel je in Week met één tik.'], ['Drukke week, eigen dagen', 'Kies zelf op welke dagen je dan traint, bijvoorbeeld vaker en korter. Je vindt het bij Instellen, onder Week en tijd.']]);
-const points111 = ({ other = false }) => (other ? [] : [['Kies je vrije feestdagen', 'Per dag kies je of je vrij bent of gewoon traint. Je vindt het bij Instellen, onder Feestdagen.']]);
+const points111 = ({ other = false }) => (other ? [] : [['Kies je vrije feestdagen', 'Per dag kies je of je vrij bent of gewoon traint. Je vindt het bij Instellen, onder Feestdagen.'], ['Na 12 uur je week aangepast?', 'Dan gaat je nieuwe week morgen in. Komt er vandaag een training bij, dan vraagt Bergop of je die nog wilt.']]);
 const LOG = [[NEWS, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
