@@ -171,3 +171,17 @@ export function versus(now, prev, { minutes = false } = {}) {
   const len = n < 60 ? `${n} min` : `${Math.floor(n / 60)}u${String(n % 60).padStart(2, '0')}`;
   return `${len} ${d > 0 ? 'langer' : 'korter'} dan gisteren`;
 }
+
+// Wat je watt per kilo zegt over je doel, na een FTP-test. Eerst wat kan. Nooit een advies om af te vallen.
+export function wkgAdvice({ wkg, land, goal, km, shorter = null, long = false, tight = false, best = '', help = '' }) {
+  const now = `Je rijdt nu ${wkg.toFixed(1).replace('.', ',')} watt per kilo.`;
+  const climb = wkg < 2.2 ? 'Met een licht verzet blijf je bergop soepel trappen, ook als het steil wordt.'
+    : wkg < 3.2 ? 'Daar kom je goed mee omhoog. Begin elke klim rustiger dan je denkt te kunnen, dan houd je over voor de laatste.'
+      : 'Daarmee klim je vlot. De meeste winst zit nu in je lange ritten en in goed eten onderweg.';
+  const first = land === 'vlak' ? `${now} Op het vlakke telt vooral wat je lang volhoudt, en dat bouw je op met je lange ritten.` : `${now} ${climb}`;
+  if (shorter) return [first, tight ? `Je lange rit groeit tot ${best}. Daar past ${shorter} km mooi bij. Wil je ${km} km blijven rijden, dan kan dat ook.${help ? ` ${help}` : ''}`
+    : `${goal} wordt met ${km} km een heel lange dag. ${shorter} km past nu mooi bij je, en je kunt later nog wisselen.`];
+  if (tight) return [first, `Je lange rit groeit tot ${best}.${help ? ` ${help}` : ''}`];
+  if (long) return [first, `${goal} wordt een lange dag. Houd je stops kort en kijk hoe laat je uiterlijk binnen mag zijn.`];
+  return [first, `Je lange ritten liggen op koers voor ${goal}.`];
+}

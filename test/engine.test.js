@@ -1,4 +1,4 @@
-import { longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
+import { keepDays, rideHours, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
@@ -3012,11 +3012,63 @@ const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(
   return out;
 } });
 t('Je weekend: één dag of allebei, met uitleg', () => {
-  ok(/Zondag krijgt je lange rit, want daar heb je de meeste tijd. Op zaterdag komt een kortere/.test(wkEnd.both), wkEnd.both);
+  ok(/Zondag krijgt je lange rit, want daar heb je de meeste tijd. Op zaterdag komt meestal een kortere/.test(wkEnd.both), wkEnd.both);
   eq(wkEnd.swapped, wkEnd.before.split(',').reverse().join(), 'in één tik geruild'); ok(/^long,/.test(wkEnd.before) && wkEnd.back === wkEnd.before, `${wkEnd.before} ${wkEnd.back}`);
   ok(/In \d+ weken duurt hij langer dan 2u45, tot \du/.test(wkEnd.one), `hoeveel langer staat erbij: ${wkEnd.one}`);
   ok(/zaterdag blijft vrij/.test(wkEnd.one), wkEnd.one); ok(!wkEnd.oneDays.includes(5) && wkEnd.oneDays.includes(6), String(wkEnd.oneDays)); ok(wkEnd.satDays.includes(5) && !wkEnd.satDays.includes(6), String(wkEnd.satDays));
 });
+t('Een beginner begint rustig, ook in een korte week', () => {
+  for (const planStart of ['2026-12-28', '2027-01-04']) for (const trainer of [false, true]) {
+    const s = { ...ownBase, planStart, eventDate: '2027-04-17', holidays: true, rideBase: 'starter', rideNow: 45, trainer, grow: '2020-01-06', avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] } };
+    const fns = generateWeek(season(s)[0], s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec.fn);
+    ok(!fns.some((x) => ['tempo', 'sweetspot', 'threshold', 'vo2', 'hiit', 'climb'].includes(x)), `${planStart} ${trainer}: ${fns}`);
+  }
+});
+t('De andere weekenddag blijft korter dan je lange rit', () => {
+  for (const m of [120, 240]) for (const w of daysOn({ ...ownBase, avail: { free: [60, 0, 60, 0, 0, m, m], kids: [60, 0, 60, 0, 0, m, m] } })) {
+    const [a, b] = [5, 6].map((i) => w.d[i].sessions.find((x) => x.slot === 'ride')?.spec);
+    if (a?.fn === 'z2' && b?.fn === 'long') ok(a.min < b.min || b.min <= 45, `${m} week ${w.w.number}: ${a.min} ${b.min}`);
+  }
+});
+t('Een loper met veel tijd en een heel weekend loopt ook op zaterdag', () => {
+  const s = { ...ownBase, eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', bikeMode: 'none', holidays: false, avail: { free: [0, 90, 60, 90, 0, 150, 210], kids: [0, 90, 60, 90, 0, 150, 210] } };
+  const list = daysOn(s).filter((x) => ['opbouw', 'specifiek'].includes(x.w.phase) && !x.w.recovery && !x.w.mid);
+  ok(list.length > 3 && list.every((x) => x.d[5].sessions.some((q) => q.slot === 'ride')), String(list.map((x) => x.d.map((d) => d.sessions.filter((q) => q.slot === 'ride').length).join(''))));
+});
+t('Is je tocht op maandag, dan is de zondag ervoor vrij', () => {
+  for (const eventSport of ['Run', 'Ride']) { const s = { ...ownBase, eventSport, eventDate: '2027-03-29', eventKm: 21.1, eventHm: '', holidays: false, avail: { free: days3, kids: days3 } };
+    const d = daysOn(s).flatMap((x) => x.d).find((x) => x.date === '2027-03-28'); ok(!d.sessions.some((x) => x.slot === 'ride'), eventSport); }
+});
+t('Andere uren kiezen houdt je eigen dagen', () => {
+  for (const want of [180, 360, 480, 600]) for (const own of [[60, 0, 60, 0, 0, 0, 240], [45, 0, 0, 45, 0, 60, 90], [0, 90, 0, 90, 0, 0, 0]]) {
+    const x = keepDays(own, want); eq(x.map((m) => (m > 0 ? 1 : 0)).join(''), own.map((m) => (m > 0 ? 1 : 0)).join('')); eq(x.reduce((a, b) => a + b, 0), want, String(x));
+  }
+  eq(keepDays([0, 0, 0, 0, 0, 0, 0], 360).join(), '0,0,0,0,0,0,0');
+});
+t('Advies na je FTP-test: watt per kilo, eerst wat kan', () => {
+  const say = (x) => coachModule.wkgAdvice({ wkg: 2.6, land: 'berg', goal: 'Kitzbühel', km: '216', ...x }).join(' ');
+  ok(/2,6 watt per kilo/.test(say({})) && /op koers/.test(say({}))); ok(/licht verzet/.test(say({ wkg: 1.9 }))); ok(/vlot/.test(say({ wkg: 3.6 }))); ok(/Op het vlakke/.test(say({ land: 'vlak' })));
+  ok(/65 km mooi/.test(say({ tight: true, best: '1u25', shorter: '65' }))); ok(/heel lange dag/.test(say({ long: true, shorter: '103' }))); ok(/stops kort/.test(say({ long: true })));
+  for (const wkg of [1.5, 2.6, 4]) for (const tight of [false, true]) ok(!/afvallen|gewicht kwijt|lichter worden|te ver|te snel/i.test(say({ wkg, tight, best: '3u' })));
+  ok(rideHours(216, 4400, 3) < 13 && rideHours(216, 4400, 1.8) > 14 && rideHours(100, 0, 3) < 4);
+});
+const wkgSet = { planStart: addDays(weekStart(localToday()), -21), eventDate: addDays(weekStart(localToday()), 180), eventName: 'Eigen bergtocht', eventKm: 150, eventHm: 3000, mids: [], kidsMode: 'never', gymMode: 'none', trainer: true, holidays: false, ftp: 250, weight: 80, avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 60, 90] } };
+const wkgDay = season({ ...DEFAULT_SETTINGS, ...wkgSet }).filter((w) => w.ftpTest).flatMap((w) => generateWeek(w, { ...DEFAULT_SETTINGS, ...wkgSet }, 1).days).find((d) => d.date < localToday() && d.sessions.some((x) => x.spec.fn === 'ramptest'))?.date;
+const wkgApp = (extra) => inApp({ token: '', settings: wkgSet, extra, act: async ({ doc: page }) => {
+  const tick = () => new Promise((r) => setTimeout(r, 120)); const doc = page(); const out = { text: doc.querySelector('[aria-labelledby=wkg-t]')?.textContent || '' };
+  [...doc.querySelectorAll('[aria-labelledby=wkg-t] button')].pop()?.click(); await tick(); out.after = !!doc.querySelector('[aria-labelledby=wkg-t]'); return out;
+} });
+const wkgDone = wkgDay && await wkgApp({ linkLater: localToday(), tickedRide: { [wkgDay]: true } }); const wkgNot = await wkgApp({ linkLater: localToday() });
+t('Na je FTP-test komt één keer het advies, en zonder test niets', () => {
+  ok(wkgDay, 'er was een test'); ok(/3,1 watt per kilo/.test(wkgDone.text), wkgDone.text); ok(!wkgDone.after, 'na Duidelijk weg'); eq(wkgNot.text, '');
+});
+
+const demoLeft = await inApp({ token: '', settings: { fit: [{ from: '2026-12-28', ride: 50, week: 105, rideWeek: 105 }], ready: [{ from: '2027-01-04', ok: false, why: 'weken' }] }, cloudSeen: false, act: async ({ w }) => ({ fit: w.kbm.state.settings.fit.length, acts: w.kbm.data.acts.length }) });
+t('De demo telt niet mee in je eigen plan', () => {
+  eq(demoLeft.fit, 0); eq(demoLeft.acts, 0);
+  const app = moduleTexts.find(([f]) => f === 'js/app.js')[1]; for (const fn of ['function dropExample', 'function stopDemo', 'function startFromLanding']) ok(/dropDemoData\(\)/.test(app.slice(app.indexOf(fn), app.indexOf(fn) + 900)), fn);
+});
+
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

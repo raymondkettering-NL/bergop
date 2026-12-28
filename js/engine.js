@@ -886,13 +886,15 @@ function addExtras(plan, week, settings, level) {
 // De dagen van een week met je tijd per dag. Houd je feestdagen vrij, dan is er op die dagen geen tijd.
 function daysOf(week, settings, extra = false) {
   const type = week.kids ? 'kids' : 'free';
+  // Is je tocht op maandag, dan is de zondag ervoor een rustdag, als je die week nog een andere dag hebt.
+  const next = addDays(week.start, 7); const eve = settings.eventDate === next && settings.avail[type].slice(0, 6).some((m) => Number(m) >= 30);
   return [...Array(7)].map((_, d) => {
     const date = addDays(week.start, d);
     const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
     const free = settings.holidays ? freeDay(date) : null;
     return {
       date, d, ...(free ? { free } : {}),
-      avail: free ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),
+      avail: free || (eve && d === 6) ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),
       indoor: settings.trainer !== false && (week.kids || (d < 5 && winter)),
       sessions: [],
     };
@@ -952,6 +954,7 @@ function generateRideWeek(week, settings, level) {
   const wish = longMin; // hoe druk de rest van de week mag zijn, hangt af van waar de lange rit naartoe wil
   if (week.longMax) longMin = Math.min(longMin, week.longMax); // geen grote sprong na een paar korte weken
   longMin = Math.max(grown < 60 ? 45 : 60, longMin);
+  if (settings.longFit) longMin = Math.min(longMin, Math.max(30, longDay.avail)); // je koos: nooit langer dan de tijd van die dag
   const land = week.phase === 'specifiek' ? goalLand(settings) : null; // het eind van de rit lijkt op je doel
   // Blijven er door feestdagen te weinig dagen over voor de test of de oefenrit, dan gaat die voor de lange rit.
   const swap = !week.calm && (week.ftpTest || week.ftpTry) && longDay.avail >= 45 && days.some((x) => x.free)
@@ -970,7 +973,7 @@ function generateRideWeek(week, settings, level) {
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   // Een beginner start zonder zware training: eerst een week rustig rijden.
-  const calmStart = fresh && growsAt(settings, week) && week.idx === 0 && week.start >= EVEN_FROM && !week.ftpTest && !week.ftpTry && !week.hornTest;
+  const calmStart = fresh && growsAt(settings, week) && week.idx === 0 && !week.ftpTest && !week.ftpTry && !week.hornTest;
   const fns = calmStart || week.calm ? [] : bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
@@ -1032,6 +1035,7 @@ function generateRideWeek(week, settings, level) {
     let min = Math.min(day.avail, r5(day.avail * f));
     if (week.kids) min = Math.min(min, 75);
     if (bigLong) min = Math.min(min, 45);
+    if (day.d >= 5 && longDay.d >= 5 && !swap) min = Math.min(min, Math.max(45, r5(longMin * 0.8))); // de andere weekenddag blijft korter dan je lange rit
     min = Math.min(min, soft);
     if (min < 30) continue;
     if (soft < Infinity && days.filter((x) => x.sessions.some((y) => y.slot === 'ride')).length >= (week.idx < 4 ? 3 : 4)) continue;
@@ -1243,7 +1247,8 @@ function generateRunWeek(week, settings, level) {
 
   const q = runQuality(week, settings);
   if (q) {
-    const day = rest().filter((x) => x.avail >= 40 && !near(x.d)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
+    const tired = days.some((x) => x.free) && sundayLong(week, settings); // gisteren liep je lang, ook al schuift deze week
+    const day = rest().filter((x) => x.avail >= 40 && !near(x.d) && !(tired && x.d === 0)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
     if (day) {
       const min = clamp(r5(day.avail * f), 40, week.phase === 'taper' ? 40 : 60);
       add(day, 'ride', { fn: q, min: Math.min(min, day.avail, Math.max(soft, 30)), rp });
@@ -1261,7 +1266,9 @@ function generateRunWeek(week, settings, level) {
   // Naast een andere loop of de lange duurloop blijft het bij een uur.
   const roomy = settled && cap > 100;
   while (runDays.size < want && rest().length) {
-    const day = rest().sort((a, b) => Number(near(a.d)) - Number(near(b.d)) || a.d - b.d)[0];
+    // Liefst los van je andere lopen, en anders naast zo min mogelijk.
+    const beside = (d) => Number(runDays.has(mod(d - 1, 7))) + Number(runDays.has(mod(d + 1, 7)));
+    const day = rest().sort((a, b) => beside(a.d) - beside(b.d) || a.d - b.d)[0];
     const more = tier === 'strong' ? 15 : 0; // wie veel loopt, kan ook langere rustige lopen aan
     const most = (week.recovery ? 40 : roomy && !near(day.d) ? 75 : 60) + more;
     // Loop je gewoonlijk langer, dan is dat het begin: korter dan je gewend bent levert niets op.
@@ -1714,3 +1721,17 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
 }
 
 export { hardFn, daysBetween };
+
+// Koos je zelf je dagen, dan houdt een andere urenkeuze die dagen: alleen de minuten schuiven mee. Op een doordeweekse
+// dag hooguit twee uur, de rest gaat naar je weekend.
+export function keepDays(list, want) {
+  const now = list.map((m) => Number(m) || 0); const sum = now.reduce((a, b) => a + b, 0); if (!sum) return now;
+  const end = now[5] + now[6] > 0; const out = now.map((m, d) => (m ? Math.max(30, Math.min(end && d < 5 ? 120 : 1440, Math.round((m * want) / sum / 15) * 15)) : 0));
+  const top = out.indexOf(Math.max(...(end ? out.slice(5) : out)), end ? 5 : 0);
+  out[top] = Math.max(30, out[top] + want - out.reduce((a, b) => a + b, 0));
+  return out;
+}
+
+// Ruwe schatting van je dag op de fiets in uren, uit afstand, hoogtemeters en watt per kilo. Bergop ongeveer 215
+// hoogtemeters per uur per watt per kilo (drie kwart van je FTP, met fiets en bagage), de rest op 27 km per uur.
+export const rideHours = (km, hm, wkg) => (wkg > 0 ? Math.max(0, km - hm / 60) / 27 + hm / (215 * wkg) : 0);

@@ -943,7 +943,8 @@ dialog.sheet .step-s { min-height: 4.5em; }
 /* De coach begint over je tijd. */
 .talk { margin: 0 0 22px; padding: 16px; border-radius: 12px; background: var(--paper); border: 1px solid var(--rule); }
 .talk h2 { margin: 0 0 6px; font: 700 18px/1.25 var(--text); color: var(--granite); }
-.talk p { margin: 0; }
+.talk p { margin: 0; } .talk p + p { margin-top: 8px; }
+.day-tab.only-climb tbody tr:not(.is-climb), .day-tab.only-food tbody tr:not(.is-food) { display: none; }
 .lead-day { display: block; margin-top: 10px; }
 .lead-day select { width: 100%; min-height: 48px; padding: 10px 12px; font: 600 16px/1.3 var(--text); color: var(--granite); background: var(--firn); border: 1px solid var(--rule); border-radius: 10px; }
 .time-note { margin: 0 0 16px; }
@@ -1217,7 +1218,7 @@ details.tips { margin-top: 0; }
 @media (max-width: 350px) { .row.wrap:has(> .check:nth-child(7)) { grid-template-columns: repeat(4, 1fr); } }
 .day-p details.acts > .row { margin-top: 10px; }
 .hint a, .small a { color: inherit; }
-@media (max-width: 350px) { .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon { font-size: 14px; } .mtn-label, .mtn-label.km, .mtn-sign text { font-size: 15px; } .profile .ftp-l { font-size: 15px; } .chart .axis, .course .axis, .profile .axis { font-size: 15px; } .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon, .wiz-peak .mtn-label { font-size: 15.5px; } }
+@media (max-width: 350px) { .mtn-hrs { font-size: 14.6px; } .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon { font-size: 14px; } .mtn-label, .mtn-label.km, .mtn-sign text { font-size: 15px; } .profile .ftp-l { font-size: 15px; } .chart .axis, .course .axis, .profile .axis { font-size: 15px; } .wiz-peak .mtn-hrs, .wiz-peak .mtn-mon, .wiz-peak .mtn-label { font-size: 15.5px; } }
 .next-row .nx { flex: 1; min-width: 0; color: inherit; }
 .next-row small { display: block; margin-top: 3px; color: var(--slate); font-size: 13px; font-weight: 400; }
 .plan-mtn ~ .btn { margin-top: 6px; }
