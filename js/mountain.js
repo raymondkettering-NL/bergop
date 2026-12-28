@@ -97,7 +97,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const names = mids.map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
-  const heat = (min) => { const r = min / most; return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
+  const heat = (min) => { const r = (Math.round(min / 60) * 60) / (Math.round(most / 60) * 60 || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
   // Overal een "u" achter het getal, of nergens. Bij een lang plan staat het om de week, zodat het leesbaar blijft.
   const wide = (hrs) => (hrs > 9 ? 19 : 14); const hrsOf = (w) => Math.round((w.min || 0) / 60);
   const unit = segs.every((x) => X(x.b) - X(x.a) >= wide(hrsOf(x.w)) || x === segs[segs.length - 1]);

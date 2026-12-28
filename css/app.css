@@ -234,11 +234,12 @@ select.btn { appearance: auto; }
 @media (max-width: 350px) { .day-h .day-prof { display: none; } .chart .axis, .profile .axis, .profile .ftp-l { font-size: 13.5px; } }
 @media (min-width: 700px) { .chart .axis { font-size: 7px; } }
 @media (min-width: 1000px) { .chart .axis { font-size: 5.5px; } }
-.chart .bar-plan { fill: #cfd6d3; }
+.chart { overflow: visible; } /* de laatste datum steekt op een smal scherm iets uit */
+.chart .bar-plan { fill: #8a9692; }
 .chart .bar-done { fill: var(--larch); }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--slate); margin-top: 8px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-.legend .bar-plan-i { background: #cfd6d3; }
+.legend .bar-plan-i { background: #8a9692; }
 .legend .bar-done-i { background: var(--larch); }
 
 .rugcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
@@ -338,6 +339,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .slept.done { display: flex; align-items: baseline; gap: 12px; margin: 0 0 18px; }
 .slept.done p { margin: 0; }
 .slept.done .linkbtn { white-space: nowrap; }
+.slept:not(.done) .linkbtn { padding-left: 0; }
 .segh { color: #4d595c; }
 
 /* duur per training in de week, kolomkop in het plan */
@@ -512,7 +514,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   .chip { background: #2b2b2b; color: var(--slate); }
   .chip.now { color: #141414; }
   .chip.hard { background: #e07b2426; color: #f2a161; }
-  .chart .bar-plan, .legend .bar-plan-i { fill: #3d3d3d; background: #3d3d3d; }
+  .chart .bar-plan, .legend .bar-plan-i { fill: #757575; background: #757575; }
   .rugcell { background: #2b2b2b; }
   nav, .nav, .tabs { background: #1e1e1ef2 !important; }
   .toast { color: #141414; }
@@ -672,12 +674,6 @@ details.more summary { cursor: pointer; min-height: 44px; padding: 11px 0; color
 
 /* vooruit overslaan: kruisje rechts in de dagregel */
 .day { position: relative; }
-.day-x {
-  position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center;
-  background: none; border: 0; border-radius: 10px; color: var(--slate); cursor: pointer;
-}
-.day-x:hover { color: var(--bad); background: #c23b2c12; }
-.day-x:focus-visible { outline: 2px solid var(--larch); outline-offset: -2px; }
 .skip-list { list-style: none; margin: 0 0 18px; padding: 0; }
 .skip-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--rule); }
 .skip-list li:first-child { border-top: 0; }
@@ -1036,7 +1032,8 @@ dialog.sheet .day-head h2 { margin: 0; }
 .dst.ok { color: #1f6b41; }
 .dst.bad { color: #a93023; }
 .day-prof { width: 68px; }
-.days.has-skips .day-h { padding-right: 52px; }
+.day-c { flex: none; margin-right: -6px; color: var(--slate); display: grid; transition: transform .2s; } .day-c.up { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .day-c { transition: none; } }
 /* Vandaag is een geel kilometerblokje, hier en in je plan. */
 .day.today .day-d, .wk.cur .wk-n { background: #f3c31b; color: #1f2a2c; border-radius: 5px; }
 .day.today .day-d { width: 48px; margin: -6px -4px; padding: 6px 4px; }
@@ -1165,7 +1162,7 @@ details.tips { margin-top: 0; }
 /* Een streng advies staat op de plek van je training. */
 .lens-adv { padding-top: 12px; }
 .lens-adv .advice { margin: 0; }
-.lens-adv .slept { margin: 0 0 16px; }
+.lens-adv .slept { margin: 20px 0 8px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .wiz-sub { margin: 28px 0 8px; }
 /* Het vak is ook in donkere modus licht, dus alles erin houdt de lichte kleuren. */
 .lens-adv { --paper: #fbfcfb; --firn: #edf0ee; --granite: #1f2a2c; --slate: #4c585b; --rule: #b9c3bf; color: var(--granite); }

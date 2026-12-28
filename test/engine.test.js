@@ -8,7 +8,7 @@ import { addDays, weekStart, localToday, easter, freeDay } from '../js/dates.js'
 import { EVENTS } from '../js/events.js';
 import { noAddress, drawMountain } from '../js/mountain.js';
 import { feestOn } from '../js/feest.js';
-import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus, scoreWord, sleptWell } from '../js/coach.js';
+import { timeTalk, roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, afterHeavy, greeting, proudLine, plainWeek, versus, scoreWord, sleptWell } from '../js/coach.js';
 import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
@@ -399,6 +399,19 @@ const keyOld = await moveKey({ wizardDone: false }, planB);
 const keyNewer = await moveKey({ athleteIcu: 'i1' }, { ...planB, updatedAt: 9000 });
 const keyOther = await moveKey({ athleteIcu: 'i2', athleteName: 'Ander' }, planB);
 // Instellen: elk onderwerp opent en gaat terug naar het menu; tussendoelen tonen hun kilometers.
+// Zelf gezegd dat je slecht sliep: dan staat rustiger vooraan. En op een rustdag klopt het antwoord ook.
+const feltBad = (ride) => inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none' }, extra: { overrides: { [localToday()]: { ride } }, checkins: { [localToday()]: { sleep: 'slecht' } } }, notes: [], act: async ({ doc }) => {
+  doc().querySelector('[data-tab=vandaag]').click();
+  return { first: doc().querySelector('main .btn.primary')?.textContent || '', coach: doc().querySelector('.coach')?.textContent || '' };
+} });
+const badRide = await feltBad({ fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true });
+const badRest = await feltBad(null);
+// Een loper met weinig tijd hoort het als de lange loop voor zijn afstand kort blijft. En in Week kun je per ongeluk niets overslaan.
+const shortRun = (min) => inApp({ token: '', settings: { eventName: 'Marathon', eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], avail: { free: [0, min, 0, min, 0, 0, min * 2], kids: [0, min, 0, min, 0, 0, min * 2] } }, notes: [], act: async ({ doc }) => {
+  doc().querySelector('[data-tab=plan]').click(); const reach = doc().querySelector('.reach')?.textContent || '';
+  doc().querySelector('[data-tab=week]').click(); return { reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
+} });
+const runLittle = await shortRun(30); const runEnough = await shortRun(90);
 const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: '2091-04-01', km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
   const rest = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const q = (s) => doc().querySelector(s);
@@ -2175,7 +2188,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Nog iets?|Je fiets en de trainer|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 14); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 15); ok(appMenu.swipe, 'terugvegen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -2297,6 +2310,12 @@ t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
   ok(!onSchedule([d(true, true)]), 'één rit is te weinig'); ok(!onSchedule([d(true, true), d(true, true), d(false, false, true)]), 'zelf overgeslagen'); ok(!onSchedule([]));
 });
 
+t('slecht geslapen, krappe loop en rustige week', () => {
+  eq(badRide.first, 'Rustiger'); ok(/Slecht geslapen/.test(badRest.coach) && !/knallen|gas erop/.test(badRest.coach), badRest.coach);
+  ok(/nog krap/.test(runLittle.reach), runLittle.reach); eq(runEnough.reach, ''); eq(runLittle.x, 0); ok(runLittle.arrows > 0);
+  ok(/herstelweek/.test(plainWeek({ compliance: 1.3, reasons: ['Je deed 130% van het plan in een herstelweek'] })));
+  ok(/om te lopen/.test(timeTalk({ kind: 'short', goal: 'X', run: true, span: '3 uur', extra: 'een uur', day: 'dinsdag', free: '', phase: 'opbouw' }).head));
+});
 t('coach: begroet op de tijd van de dag, prijst alleen wat echt gedaan is', () => {
   eq(greeting(8, 'Ketje'), 'Goedemorgen, Ketje'); eq(greeting(14), 'Goedemiddag'); eq(greeting(20), 'Goedenavond'); eq(greeting(2), 'Hallo');
   const pick = (a) => a[0]; const wk = (planned, done, missed = 0) => ({ planned, done, missed });

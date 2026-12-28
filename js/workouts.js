@@ -367,7 +367,7 @@ const LIB = {
       return ride({
         key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec,
         name: `Lange rit ${inName(min)}${extra}`, notes,
-        blocks: [WU(15, 50, 65), { title: 'Duur Z2', steps: fast ? [{ m: Math.floor((a - 25) / 2), p: 65 }, ...Array.from({ length: 5 }, () => [{ m: 1, p: 65, c: 100 }, { m: 4, p: 65 }]).flat(), { m: a - 25 - Math.floor((a - 25) / 2), p: 65 }] : [{ m: a, p: 65 }] }, CD(10, 50)],
+        blocks: [WU(15, 50, 65), ...(fast ? [{ title: 'Duur Z2', steps: [{ m: Math.floor((a - 25) / 2), p: 65 }] }, { title: 'Sneller rondtrappen', n: 5, steps: [{ m: 1, p: 65, c: 100 }, { m: 4, p: 65 }] }, { title: 'Duur Z2', steps: [{ m: a - 25 - Math.floor((a - 25) / 2), p: 65 }] }] : [{ title: 'Duur Z2', steps: [{ m: a, p: 65 }] }]), CD(10, 50)],
       });
     }
     const n = clamp(1 + lvl, 1, 3);
@@ -377,7 +377,7 @@ const LIB = {
     const end = LONG_END[spec.land] || LONG_END.gewoon;
     return ride({
       key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec,
-      name: `Lange rit ${inName(min)} ${end.name}${extra}`, notes: [...notes, end.note, end.pose],
+      name: `Lange rit ${inName(min)} ${end.name}${extra}`, notes: [end.note, ...notes, end.pose],
       blocks: [
         WU(15, 50, 65),
         { title: 'Duur Z2', steps: [{ m: a, p: 65 }] },

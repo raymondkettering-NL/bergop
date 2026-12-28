@@ -73,6 +73,7 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
   if (c == null) return 'Een week zonder plan.';
   if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
+  if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland, en het was een herstelweek. Neem nu echt even rust.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
   if (compliance < 0.85) return 'Het meeste is gelukt. De week erna is iets lichter.';
@@ -108,7 +109,7 @@ export function timeTalk({ kind, tight = false, goal, run, span, extra, day, fre
   const verb = run ? 'loop' : 'fiets';
   if (kind === 'less') return { head: 'Zullen we het wat passender maken?', text: 'De laatste twee weken kwam er vaak iets tussen. Dat gebeurt iedereen. Met wat kortere trainingen lukt het vaker, en regelmaat brengt je het verst.' };
   if (kind === 'more') return { head: 'Je doet al meer dan je schema', text: `Je ${run ? 'loopt' : 'fietst'} nu ${does} per week en houdt dat goed vol. Je schema rekent met ${span}.${day ? ` Zal ik ${extra} erbij zetten op ${day}${free}?` : ''}` };
-  return { head: tight ? 'Je doel is nu nog krap' : phase === 'basis' ? `${goal}, een mooi groot doel` : day ? `Zullen we je lange ${run ? 'loop' : 'rit'} langer maken?` : `${goal} komt dichterbij`,
+  return { head: tight ? 'Je doel is nu nog krap' : phase === 'basis' ? `${goal}, een mooi groot doel` : day ? (run ? 'Heb je wat meer tijd om te lopen?' : 'Zullen we je lange rit langer maken?') : `${goal} komt dichterbij`,
     text: `Met de tijd die je nu invult, ${verb} je straks ${span} per week. Daar word je sterker van. ${day ? `Met ${extra} extra op ${day}${free} ${run ? 'bouw je meer kilometers op' : 'worden je lange ritten langer'} en sta je met meer vertrouwen aan de start. Lukt dat?` : `Heb je een keer meer tijd, maak dan je lange ${run ? 'loop' : 'rit'} langer. Daar heb je op de dag zelf het meest aan.`}` };
 }
 
