@@ -69,9 +69,6 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 .date { font-size: 34px; font-weight: 700; }
 .count { margin: 0; font-size: 15px; color: var(--slate); }
 .count b { font-family: var(--num); font-size: 22px; color: var(--granite); }
-.season { position: relative; display: flex; gap: 2px; height: 5px; margin: 14px 0 8px; }
-.season .seg { border-radius: 1px; }
-.season-mark { position: absolute; top: -5px; width: 3px; height: 15px; margin-left: -1px; background: var(--granite); border-radius: 2px; }
 .where { margin: 0; font-size: 14px; color: var(--slate); }
 
 /* ------------------------------------------------------------ rug */
@@ -646,8 +643,6 @@ dialog.wizard:not([open]) { display: none; }
 .set-head h2 { font-size: 26px; outline: none; }
 @media (hover: hover) { .set-row:hover { background: var(--firn); } }
 
-.goal-scale { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 4px; font-size: 14px; color: var(--slate); }
-.goal-scale b { font: 700 24px var(--num); color: var(--granite); }
 .avail-sum { font-weight: 400; color: var(--slate); }
 
 .hours { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
@@ -1244,9 +1239,14 @@ details.tips { margin-top: 0; }
 .tick-all { width: 100%; margin-top: 14px; }
 .reach .btn + .hint { margin-top: 10px; }
 .gym-extra + div.time-note { margin-top: 14px; }
-.end-time { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 4px 0; }
-.end-time label { display: flex; flex-direction: column; gap: 5px; font-size: 15px; }
-.end-time select { width: 100%; }
+.day-times { display: grid; margin: 6px 0 2px; }
+.day-times label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--rule); font-size: 16px; }
+.day-times select { width: 112px; }
+.day-sum { margin: 8px 0 0; }
+.per-week { margin: 14px 0 6px; } .per-seg { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); }
+.daychip.on.spare { box-shadow: none; border: 1px dashed var(--slate); }
+.day-pick .daychip { min-height: 52px; }
+.day-group { margin-bottom: 10px; } .day-pick .daychips { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 /* Uitleg onder een veld is overal even groot als andere uitleg. */
 .field > small.muted { font-size: 14px; line-height: 1.45; }
 /* Een titel die de app zelf aanwijst (voor schermlezers) is geen knop en krijgt geen kader. */
@@ -1262,3 +1262,9 @@ p, small, li { text-wrap: pretty; }
 .end-swap { margin: 0 0 14px; }
 .week-sore { margin: 0 0 10px; }
 @media (max-width: 350px) and (prefers-color-scheme: dark) { .hero .profile .axis { font-size: 15.5px; } } /* smaller door de kaart met ronde hoeken */
+
+/* Smal scherm: "7½" past zo binnen zijn vak van de berg. */
+@media (max-width: 350px) { .mtn-hrs { letter-spacing: -.05em; } }
+
+/* Tip bij kracht op de dag voor iets zwaars. */
+.gym-tip { margin: 12px 0; } .gym-tip p { margin: 0 0 8px; } .gym-tip .row > * { flex: 1 1 140px; }

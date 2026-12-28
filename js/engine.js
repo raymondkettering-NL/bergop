@@ -42,6 +42,9 @@ export const DEFAULT_SETTINGS = {
   longFit: false, // de lange rit blijft binnen de tijd die je voor die dag invult
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
   powerOpen: false, // nog niet gezegd of de fiets vermogen meet
+  perWeek: null, // hoe vaak je wilt trainen, als dat minder is dan het aantal dagen dat je kunt. null = al je dagen
+  spare: null, // tijd op de dagen die je wel kunt, maar die nu niet in je schema staan
+  daysOpen: false, // nog geen trainingsdagen gekozen in de wizard: de uren hieronder zijn dan een voorbeeld
   gymOpen: false, // nog niet gekozen in de wizard: dan nog geen kracht in het schema
   trainer: null, // fietstrainer in huis? false = alles buiten. null = nooit gevraagd, dan zoals altijd
   runOn: false, // hardlopen: op runDays vervangt een rustige loop de rustige rit
@@ -129,7 +132,6 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mod = (a, n) => ((a % n) + n) % n;
 const round2 = (x) => Math.round(x * 100) / 100;
 
-export const HARD_KINDS = new Set(['quality', 'long', 'test', 'event']);
 const hardFn = (fn, phase) => {
   if (['hiit', 'tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest', 'horntest', 'event', 'runtempo', 'runint', 'runmp', 'runtest', 'runlong'].includes(fn)) return true;
   if (fn === 'long') return phase !== 'basis';
@@ -1186,7 +1188,8 @@ function runQuality(week, settings) {
 // lopen, met een dag ertussen als dat kan. De dagen die overblijven zijn rustig fietsen:
 // conditie zonder klappen. Bij drie dagen of minder is alles lopen.
 function generateRunWeek(week, settings, level) {
-  const f = week.factor * level;
+  const busy = week.kids && settings.kidsMode !== 'always'; // een drukke week geeft echt lucht
+  const f = week.factor * level * (busy ? 0.75 : 1);
   const days = daysOf(week, settings);
   const { rp } = RUN_DIST(Number(settings.eventKm) || 42.2);
   const novice = settings.runBase === 'new' && week.idx < 12 && !!runBase(settings, week); // lopen en wandelen om en om
@@ -1225,7 +1228,7 @@ function generateRunWeek(week, settings, level) {
   const longDay = (own.length ? own : open).reduce((a, b) => (b.avail >= a.avail ? b : a));
   const bikes = bikeDaysFor(settings, usable, longDay.d);
   let longMin = longRunMin(week, settings, level);
-  if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail));
+  if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail), busy ? Math.max(60, r5(longMin * 0.8)) : Infinity);
   if (goalReady(settings, week) || days.some((x) => x.free && (settings.avail[week.kids ? 'kids' : 'free'][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
   const { cap } = RUN_DIST(Number(settings.eventKm) || 42.2);
   // Om de week in de specifieke fase: het laatste deel van de lange duurloop op wedstrijdtempo.
@@ -1261,7 +1264,7 @@ function generateRunWeek(week, settings, level) {
   const base = runBase(settings, week); const tier = runTier(settings, week);
   const settled = tier === 'strong' || (longestRun(settings, week) >= 21 && (!base || tier)) || (tier !== 'starter' && (!base || week.idx >= base.noTest));
   const four = usable.length >= 5 || (usable.length === 4 && settings.bikeMode === 'none' && settled);
-  const want = four && !(fresh && week.idx < base.noTest) && (week.phase !== 'basis' || tier === 'strong') && week.phase !== 'taper' && !week.recovery ? 4 : 3;
+  const want = four && !(fresh && week.idx < base.noTest) && (week.phase !== 'basis' || tier === 'strong') && week.phase !== 'taper' && !week.recovery && !busy ? 4 : 3;
   // Rustige lopen: tot een uur, en op weg naar een (halve) marathon tot vijf kwartier als je die tijd hebt.
   // Naast een andere loop of de lange duurloop blijft het bij een uur.
   const roomy = settled && cap > 100;
@@ -1722,12 +1725,16 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
 
 export { hardFn, daysBetween };
 
-// Koos je zelf je dagen, dan houdt een andere urenkeuze die dagen: alleen de minuten schuiven mee. Op een doordeweekse
-// dag hooguit twee uur, de rest gaat naar je weekend.
-export function keepDays(list, want) {
-  const now = list.map((m) => Number(m) || 0); const sum = now.reduce((a, b) => a + b, 0); if (!sum) return now;
-  const end = now[5] + now[6] > 0; const out = now.map((m, d) => (m ? Math.max(30, Math.min(end && d < 5 ? 120 : 1440, Math.round((m * want) / sum / 15) * 15)) : 0));
-  const top = out.indexOf(Math.max(...(end ? out.slice(5) : out)), end ? 5 : 0);
-  out[top] = Math.max(30, out[top] + want - out.reduce((a, b) => a + b, 0));
-  return out;
+
+// Kun je op meer dagen dan je wilt trainen, dan kiest Bergop ze zo dat er rust tussen zit. De weekenddag met de meeste
+// tijd blijft altijd, voor je lange training. Bij gelijke rust winnen de dagen met de meeste tijd.
+export function pickDays(can, n) {
+  const on = can.map((m, i) => (m > 0 ? i : -1)).filter((i) => i >= 0); if (!n || n >= on.length) return on;
+  const pool = on.some((i) => i > 4) ? on.filter((i) => i > 4) : on; const long = pool.reduce((a, b) => (can[b] >= can[a] ? b : a));
+  const sets = (list, k) => (k ? list.flatMap((x, i) => sets(list.slice(i + 1), k - 1).map((y) => [x, ...y])) : [[]]);
+  const score = (set) => { const gaps = set.map((d, i) => (set[(i + 1) % set.length] - d + 7) % 7 || 7).sort((a, b) => a - b); return [...gaps, set.reduce((a, d) => a + can[d], 0)]; };
+  const better = (a, b) => { const i = a.findIndex((x, k) => x !== b[k]); return i >= 0 && a[i] > b[i]; };
+  // Tot drie keer: één weekenddag, en de rest doordeweeks als je daar genoeg dagen hebt.
+  const rest = on.filter((d) => d !== long); const mid = rest.filter((d) => d < 5);
+  return sets(n < 4 && mid.length >= n - 1 ? mid : rest, n - 1).map((x) => [...x, long].sort((a, b) => a - b)).reduce((a, b) => (better(score(b), score(a)) ? b : a));
 }

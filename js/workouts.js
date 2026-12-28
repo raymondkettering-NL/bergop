@@ -119,7 +119,7 @@ export function renderBlocks(blocks, hr = false) {
 const TEST_ROAD = 'Rijd dit buiten op je vermogensmeter, op een lange rustige weg of klim zonder kruispunten.';
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
-const NOTE_FUEL = 'Eten en drinken: vanaf het eerste halfuur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op.';
+const NOTE_FUEL = 'Eten en drinken: vanaf het eerste halfuur. Begin met ongeveer 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op.';
 
 function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const minutes = Math.round(blocksMinutes(blocks));
@@ -702,8 +702,6 @@ export function fmtHours(min) {
   if (!h) return `${m} min`;
   return m ? `${h}u${String(m).padStart(2, '0')}` : `${h}u`;
 }
-
-export const KINDS_HARD = new Set(['quality', 'long', 'test', 'event']);
 
 // Gewone woorden voor de namen van trainingen. In de kalender en op je horloge staat de vakterm; in de app staat die er klein bij.
 const PLAIN = [
