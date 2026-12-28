@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS = {
   kidsAnchor: '2027-01-04', // een maandag waarop een kidsweek begint
   avail: {
     kids: [0, 60, 0, 60, 0, 60, 90], // minuten per dag, ma t/m zo, binnen op de trainer
-    free: [0, 60, 0, 60, 0, 75, 150],
+    free: [0, 60, 0, 60, 0, 75, 165], // samen precies 6 uur
   },
   runBase: null, // hoeveel je nu loopt: 'new', 'some' of 'weekly' (alleen bij een loopdoel)
   runOwn: false, // je gegevens vulden runBase in, en je koos zelf iets anders
@@ -81,7 +81,7 @@ export const MAIN_HM = 4400;
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één zwaardere training per week, nog zonder haast.' },
   opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Een of twee zwaardere trainingen per week.' },
-  specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.' },
+  specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. De lange rit wordt langzaam langer, met af en toe een kortere ertussen.' },
   taper: { name: 'Afbouw', goal: 'Kortere trainingen, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
@@ -90,7 +90,7 @@ export const PHASES = {
 // Dezelfde fases, met hardlopen als doel.
 const RUN_PHASE_GOAL = {
   basis: 'Rustige kilometers en een sterke romp. De lange duurloop groeit langzaam; fietsen geeft conditie zonder klappen.',
-  opbouw: 'Eén tempo- of intervaltraining per week. De lange duurloop groeit stap voor stap.',
+  opbouw: 'Eén tempo- of intervaltraining per week. De lange duurloop wordt langzaam langer, met af en toe een kortere ertussen.',
   specifiek: 'Lopen op wedstrijdtempo, ook aan het eind van de lange duurloop. De langste loop is twee tot drie weken voor de wedstrijd.',
   taper: 'Minder lopen, scherp blijven. Je komt fris aan de start.',
   race: 'Kort losmaken, rust en de wedstrijd.',
@@ -107,13 +107,13 @@ export function terrain(km, hm) {
 }
 export const goalLand = (s) => (isRunGoal(s) ? null : terrain(s.eventKm, s.eventHm));
 const LAND_GOAL = {
-  heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.',
-  vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. In gewone weken groeit de lange rit, zo ver als je weekuren toelaten.',
+  heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. De lange rit wordt langzaam langer, met af en toe een kortere ertussen.',
+  vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. De lange rit wordt langzaam langer, met af en toe een kortere ertussen.',
 };
 // Wie nog niet elke week loopt, krijgt in het begin geen tempo of intervallen: dan moet de tekst dat ook niet beloven.
 const RUN_NEW_GOAL = {
   basis: 'Rustig lopen, zodat je benen wennen. De lange duurloop groeit langzaam.',
-  opbouw: 'Eerst alleen rustig lopen, zodat je benen wennen. Later komt er een vlottere loop per week bij.',
+  opbouw: 'Vooral rustig lopen, zodat je benen wennen, soms met een korte versnelling. Later komt er een vlottere loop per week bij.',
   specifiek: 'Je lange duurloop groeit verder. Zijn je benen eraan toe, dan loop je ook stukken in het tempo van je doel.',
 };
 export const phaseGoal = (p, settings) => (isRunGoal(settings) ? (runBase(settings, {}) && RUN_NEW_GOAL[p]) || RUN_PHASE_GOAL[p] : (p === 'specifiek' && LAND_GOAL[goalLand(settings)]) || PHASES[p].goal);
@@ -493,8 +493,8 @@ export function rodeShare(settings, week, km) {
 // Zonder gegevens telt wat je zelf zei over hoeveel uur je nu sport: ook dan gaat je lichaam voor de tijd die je hebt.
 const SAID_WEEK = { starter: 120, regular: 240, strong: 420 };
 const saidFit = (settings, week) => {
-  if (isRunGoal(settings) || !week.start || !growsAt(settings, week)) return null;
-  const v = SAID_WEEK[rideTier(settings, week)]; return v ? { from: weekStart(settings.planStart || week.start), week: v, said: true } : null;
+  if (!week.start || !growsAt(settings, week)) return null;
+  const v = isRunGoal(settings) ? { new: 75, some: 120 }[settings.runBase] : SAID_WEEK[rideTier(settings, week)]; return v ? { from: weekStart(settings.planStart || week.start), week: v, said: true } : null;
 };
 function easeIn(week, days, settings) {
   const f = fitAt(settings, week) || saidFit(settings, week); if (!f || (isRunGoal(settings) && settings.runOwn)) return;
@@ -1030,7 +1030,8 @@ function placeGym(week, days, settings, hard, add) {
   // sportschool (gymDays) of thuis (matDays), 'none' = geen.
   const mode = settings.gymMode || 'gym';
   const easyWeek = week.recovery || week.phase === 'taper';
-  const isHard = (d) => hard.has(d) || !!days[d]?.sessions.some((x) => x.slot === 'ride' && isLongFn(x.spec.fn));
+  // Zondag kijkt naar de maandag erna: is maandag een zware dag, dan is die dat volgende week meestal ook.
+  const isHard = (d) => hard.has(d % 7) || d < 7 && !!days[d]?.sessions.some((x) => x.slot === 'ride' && isLongFn(x.spec.fn));
   const taken = new Set();
   let left = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : Infinity;
   const place = (prefs, fn) => {
@@ -1094,7 +1095,7 @@ export function longRunMin(week, settings, level = 1) {
   // Je lichaam gaat voor het doel: hooguit twaalf minuten langer dan je langste loop van de laatste zes weken, en
   // daarna elke week twaalf erbij. Loop je minder dan je schema vroeg, dan springt de lange loop dus niet vooruit.
   const f = week.start && !settings.runOwn ? fitAt(settings, week) : null; const did = f ? f.runBest || (f.run ? f.run / 0.85 : 0) : 0;
-  if (did) m = Math.min(m, did + 12 * (1 + Math.max(0, weeksBetween(f.from, week.start))));
+  if (did) m = Math.min(m, (did + 12 * (1 + Math.max(0, weeksBetween(f.from, week.start)))) * (week.recovery ? 0.7 : 1)); // een herstelweek blijft korter
   return clamp(r5(m), base?.low ?? 40, cap);
 }
 
@@ -1595,6 +1596,8 @@ export function planSkip(days, date, today, closed = () => false) {
   }
 
   let budget = Math.floor((min * 0.5) / 5) * 5;
+  // Samen nooit meer dan de uren die je voor die week opgaf, ook als de lange rit al tijd van een andere dag leende.
+  const spare = (x) => days.filter((y) => weekStart(y.date) === weekStart(x.date)).reduce((n, y) => n + (y.avail || 0) - (y.date in changes ? changes[y.date].ride?.min || 0 : rideOf(y)?.spec.min || 0), 0);
   const easy = future
     .map((x) => ({ x, r: rideOf(x) }))
     .filter(({ r }) => r && ['z2', 'long', 'run'].includes(r.spec.fn) && !hardFn(r.spec.fn, r.spec.phase))
@@ -1604,7 +1607,7 @@ export function planSkip(days, date, today, closed = () => false) {
     const cur = r.spec.min || 60;
     // Een loop wordt hooguit 10 minuten langer, tot een uur.
     const room = r.spec.fn === 'run' ? Math.min(10, 60 - cur) : 30;
-    const add = Math.floor(Math.min(room, budget, x.avail - cur) / 5) * 5;
+    const add = Math.floor(Math.min(room, budget, x.avail - cur, spare(x)) / 5) * 5;
     if (add < 10) continue;
     changes[x.date] = { ride: { ...r.spec, min: cur + add } };
     steps.push({ date: x.date, type: 'longer', spec: changes[x.date].ride, add });
@@ -1617,7 +1620,7 @@ export function planSkip(days, date, today, closed = () => false) {
 // ---------------------------------------------------------------- terugblik per week
 
 // back: na een mindere tijd kom je met een gewone week vanzelf terug op niveau.
-export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug', back = false, rest = false }) {
+export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug', back = false, rest = false, other = false }) {
   const compliance = plannedLoad > 0 ? doneLoad / plannedLoad : null;
   const rugAvg = rugs.length ? rugs.reduce((a, b) => a + b, 0) / rugs.length : null;
   let f = 1;
@@ -1628,6 +1631,7 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
     if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je deed ${pct}% van het plan`); }
     else if (compliance < 0.85) { f = Math.min(f, 0.95); reasons.push(`Je deed ${pct}% van het plan`); }
     else if (compliance > 1.1 && rest && !(back && level < 1)) reasons.push(`Je deed ${pct}% van het plan in een herstelweek, dus er komt nu niets bij`); // meer doen dan herstel is geen teken dat het zwaarder kan
+    else if (compliance > 1.1 && other) reasons.push('Je deed genoeg, maar vooral andere sport dan gepland. Daarom komt er nu niets bij');
     else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je deed ${pct}% van het plan${rugAvg == null ? '' : ` en je ${label} was rustig`}`); }
   }
   if (rampRate != null && rampRate > 7) { f = Math.min(f, 0.9); reasons.push(`Je fitheid steeg te snel (+${Math.round(rampRate)} per week)`); }

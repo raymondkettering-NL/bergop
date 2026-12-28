@@ -97,7 +97,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const names = mids.map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
-  const heat = (min) => { const r = (Math.round(min / 60) * 60) / (Math.round(most / 60) * 60 || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
+  const heat = (min) => { const r = (Math.round((Math.round(min / 5) * 5) / 60) * 60) / (Math.round(most / 60) * 60 || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
   // Overal een "u" achter het getal, of nergens. Bij een lang plan staat het om de week, zodat het leesbaar blijft.
   const wide = (hrs) => (hrs > 9 ? 19 : 14); const hrsOf = (w) => Math.round((Math.round((w.min || 0) / 5) * 5) / 60); // eerst op 5 minuten, net als in de lijst eronder
   const unit = segs.every((x) => X(x.b) - X(x.a) >= wide(hrsOf(x.w)) || x === segs[segs.length - 1]);
@@ -106,7 +106,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     const x0 = X(a); const x1 = X(b); const n = heat(w.min || 0); const hrs = hrsOf(w);
     svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
-    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : 6.2) && !(slim && i % 2) && !(unit && x1 - x0 < 13)) { // past de "u" er niet bij, dan blijft het vak leeg
+    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : i === segs.length - 1 ? 4.6 : 6.2) && !(slim && i % 2) && !(unit && x1 - x0 < 13 && i !== segs.length - 1)) { // alleen de korte laatste week mag zonder "u"
       // Met "u" erachter als het past, bij een korter plan.
       svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${unit && (x1 - x0 >= wide(hrs) || (i === segs.length - 1 && x1 - x0 >= 13)) ? 'u' : ''}`));
     }

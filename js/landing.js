@@ -411,7 +411,8 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
     const c = courseFor(ev.short, r.km); const at = c && lastClimb(c);
-    when.textContent = at ? `${day} sta je ${at}, klaar voor de laatste klim.` : `${day} sta je aan de start.`;
+    when.textContent = ev.confirmed === false ? `Waarschijnlijk is het op ${dayLong(ev.date)} ${longMonth(ev.date)}. De datum is nog niet zeker.`
+      : at ? `${day} sta je ${at}, klaar voor de laatste klim.` : `${day} sta je aan de start.`;
   };
 
   const update = (animate) => {

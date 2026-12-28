@@ -267,7 +267,7 @@ export const EASY_FORMS = {
     blocks: (m) => loop(m, 'Snelle benen', [{ m: 5, p: 65 }, { m: 1, p: 65, c: 100 }]) },
   trap: { name: 'Trappenhuis', note: 'Drie treden omhoog en weer opnieuw. Ook de bovenste trede is nog rustig.',
     blocks: (m) => loop(m, 'Drie treden', [{ m: 3, p: 60 }, { m: 3, p: 65 }, { m: 3, p: 70 }]) },
-  zon: { name: 'Zonsopgang', note: 'Heel rustig beginnen en langzaam wakker worden: elk derde deel gaat het een tikje omhoog.',
+  zon: { name: 'Zonsopgang', note: 'Heel rustig beginnen en langzaam wakker worden: in drie stappen steeds een tikje zwaarder.',
     blocks: (m) => { const a = Math.floor(m / 3); return [{ title: 'Langzaam omhoog', steps: [{ m: a, p: 60 }, { m: a, p: 65 }, { m: m - 2 * a, p: 70 }] }]; } },
   peper: { name: 'Peper en zout', note: 'Rustig rijden met af en toe twee minuten iets steviger. Je moet daarna meteen weer kunnen kletsen.',
     blocks: (m) => loop(m, 'Rustig met een snufje', [{ m: 8, p: 63 }, { m: 2, p: 76 }]) },

@@ -77,12 +77,12 @@ const beer = () => {
 };
 const stickers = () => svg('svg', { viewBox: '0 0 254 200', class: 'sg-st', 'aria-hidden': 'true' },
   svg('g', { transform: 'translate(228 23) rotate(9)' },
-    el('rect', { x: -23, y: -10, width: 46, height: 20, rx: 3, fill: '#f0b323', stroke: '#111', 'stroke-width': 1.2 }), el('text', { y: 5.2, 'font-size': 15, fill: '#111' }, 'N590')),
+    el('rect', { x: -23, y: -10, width: 46, height: 20, rx: 3, fill: '#f0b323', stroke: '#111', 'stroke-width': 1.2 }), el('text', { y: 5.7, 'font-size': 16.5, fill: '#111' }, 'N590')),
   svg('g', { transform: 'translate(30 31)' },
     el('circle', { r: 16, fill: '#1f2a2c', stroke: '#f3c31b', 'stroke-width': 2 }),
     svg('g', { transform: 'translate(-6.6 -10) scale(.167)' }, el('path', { d: B, 'fill-rule': 'evenodd', fill: '#f3c31b' }), el('path', { d: LINE, class: 'brand-line small' }))),
-  svg('g', { transform: 'translate(214 141) scale(.93)' },
-    el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-14 14.5H14V5Z', fill: '#111' }), el('text', { y: 4.5, 'font-size': 9.5, fill: '#111' }, '12%')),
+  svg('g', { transform: 'translate(212 139) scale(1.1)' },
+    el('path', { d: 'M0-24L25 19H-25Z', fill: '#fff', stroke: '#c8261d', 'stroke-width': 5.5, 'stroke-linejoin': 'round' }), el('path', { d: 'M-15 16H15V8.5Z', fill: '#111' }), el('text', { y: 6.5, 'font-size': 11.5, fill: '#111' }, '12%')),
   svg('g', { transform: 'translate(37 132.5) scale(.3)' }, clubWheel()),
   svg('g', { transform: 'translate(88 137) rotate(9) scale(1.25)' }, beer()));
 

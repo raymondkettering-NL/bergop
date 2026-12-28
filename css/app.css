@@ -622,6 +622,7 @@ dialog.wizard:not([open]) { display: none; }
 .wizard h2 { margin: 0 0 6px; font: 700 30px/1.1 var(--num); }
 .wiz-lead { margin: 0 0 18px; color: var(--slate); }
 .wiz-body { flex: 1; }
+.tell-more { scroll-margin-bottom: calc(110px + env(safe-area-inset-bottom)); }
 .wiz-nav {
   position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); display: flex; justify-content: space-between; gap: 12px;
   margin: 20px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
@@ -1195,6 +1196,10 @@ details.tips { margin-top: 0; }
 /* Wat de coach voorstelt staat groot, wat er gepland stond klein erboven. */
 .lens-adv .swap-old { flex: 1 0 100%; font-size: 14px; }
 .lens-adv .swap b { font: 700 24px/1.15 var(--num); }
+.lens-adv .swap li + li b { font-size: 19px; }
+.lens-adv .swap { margin: 4px 0; }
+.lens-adv .effect.after { flex: 1 0 100%; margin: 4px 0 0; }
+@media (max-width: 500px) { .lens-adv .swap-prof { display: none; } } /* een herstelrit is een vlak streepje: op een telefoon zijn de knoppen belangrijker */
 @media (max-width: 350px) {
   .mtn-hrs, .mtn-mon { font-size: 13.5px; }
   .profile .axis, .course .axis { font-size: 14px; }
@@ -1216,3 +1221,6 @@ details.tips { margin-top: 0; }
 /* De tijdlijn onder een training. */
 .profile .axis-t { stroke: currentColor; stroke-width: 1; opacity: .55; }
 .wk-b small { text-wrap: pretty; }
+/* Op de helling van de tekening blijven, zodat letters in de grafiek niet worden ingedrukt. */
+.detail .profile:not(.mini) { height: auto; aspect-ratio: 340 / 120; }
+@media (max-width: 350px) { .avail, .daychips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } }
