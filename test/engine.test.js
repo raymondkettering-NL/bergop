@@ -2193,13 +2193,13 @@ t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je vo
   ok(/Rustdag.*\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit\|50 min/.test(wLook.rest), wLook.rest);
   ok(/Rondje bos\|1u32\|Rustig, 28,3 km, 240 hm\|gedaan\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(wLook.extra) && !/Rustdag/.test(wLook.extra), wLook.extra);
   ok(/Rondje bos/.test(wLook.extraSmall) && /Gevarieerde rit/.test(wLook.extraSmall), wLook.extraSmall);
-  ok(/Rustige rit\|50 min\|(Vandaag|[A-Z][a-z] \d+ [a-z]+), buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
+  ok(/Rustige rit\|50 min\|(Vandaag|[A-Z][a-z] \d+ [a-z]+)\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
   ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Rustige rit\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Rustige rit\|gedaan/.test(wLook.both), wLook.both);
   ok(/Rondje bos.*gedaan\|Krachttraining\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Krachttraining\|29 min\|gedaan/.test(wLook.gymDone), wLook.gymDone); ok(/Gevarieerde rit/.test(wLook.large), wLook.large);
   ok(/^iVBOR/.test(wIn1.logo) && !wIn1.texts.includes('B') && wIn1.texts.includes('ergop'), 'het logo staat in de kop');
   const T = Object.fromEntries(Object.entries(wNew).map(([k, v]) => [k, v.text]));
   ok(/Krachttraining\|50 min\|(Vandaag|[A-Z][a-z] \d+ [a-z]+)\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.gym), T.gym); ok(/Krachttraining\|(Vandaag|[A-Z][a-z] \d+ [a-z]+), 50 min.*Gevarieerde rit/.test(T.gymSmall), T.gymSmall);
-  ok(/Rustige rit\|50 min\|(Vandaag|[A-Z][a-z] \d+ [a-z]+), buiten, en gym/.test(T.both), T.both); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan\|(Vandaag|[A-Z][a-z] \d+ [a-z]+)\|Krachttraining/.test(T.rode) && /Gevarieerde rit/.test(T.rode), T.rode);
+  ok(/Rustige rit\|50 min\|(Vandaag|[A-Z][a-z] \d+ [a-z]+)\|Buiten, en gym/.test(T.both), T.both); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan\|(Vandaag|[A-Z][a-z] \d+ [a-z]+)\|Krachttraining/.test(T.rode) && /Gevarieerde rit/.test(T.rode), T.rode);
   ok(/gedaan\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.ticked) && !/Gym/.test(T.ticked), T.ticked); ok(/gedaan/.test(T.own) && !/gedaan/.test(T.open), `zelf afgevinkte rit: ${T.own} / ${T.open}`); ok(/Rustige rit\|1u32\|gedaan\|.*Gevarieerde rit/.test(T.small), T.small);
   ok(/Radmarathon\|216\|km\|4\.400\|hm/.test(T.race) && !/Rustdag/.test(T.race), T.race); ok(/216\|km\|4\.400\|hm/.test(T.raceSmall), T.raceSmall);
   ok(/Radmarathon\|216 km, 4\.400 hm/.test(T.raceLock), T.raceLock); ok(/Radmarathon\|1u32\|gedaan\|28\|km\|240\|hm/.test(T.raced) && !/216/.test(T.raced), T.raced); ok(/Heuvelrit\|150\|km\|1\.500\|hm/.test(T.mid), T.mid);

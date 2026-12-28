@@ -702,12 +702,13 @@ function home(d, fam) {
   const where = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
   // Op klein past de dag alleen als er verder niets bij staat.
   const day = small && (gym || r.status) ? '' : todayWord();
-  const about = [day, day ? lower(where) : where, gym ? (day || where ? 'en gym' : 'Ook gym') : ''].filter(Boolean).join(', ');
+  const about = !gym ? where : where ? `${where}, en gym` : 'Ook gym';
+  if (day) { plate(meta, day, C.sign, 12, 3); if (about || r.status) meta.addSpacer(7); }
   if (about) text(meta, about, 13, C.inkSoft, 'semibold');
   if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
   if (large) s.addSpacer(12); else s.addSpacer();
-  profile(s, r, width, large ? 96 : forProfile(small ? 15 + 2 * 17 * TITLE + 13 * SYS : 18 + 24 * TITLE + 13 * SYS));
+  profile(s, r, width, large ? 96 : forProfile(small ? 15 + 2 * 17 * TITLE + 12 * SYS + 2 : 18 + 24 * TITLE + 12 * SYS + 2));
 
   if (large) {
     s.addSpacer(12);
