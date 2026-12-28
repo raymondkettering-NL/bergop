@@ -359,7 +359,7 @@ const ranRes = await inApp({ settings: { eventSport: 'Run', eventKm: 42.2, event
   const wait = () => new Promise((r) => { setTimeout(r, 200); });
   await w.kbm.loadData(); await wait(); await w.kbm.loadData(); await wait();
   doc().querySelector('#nav [data-tab=plan]').click();
-  return { km: w.kbm.state.settings.ran?.km, asked, text: doc().querySelector('#main').textContent.slice(0, 600) };
+  return { km: w.kbm.state.settings.ran?.km, asked, text: doc().querySelector('#main').textContent.slice(0, 900) };
 } });
 // Wat je al kunt: zelfde plan, met een halve marathon van drie weken terug in intervals.icu.
 const fitRes = await inApp({ settings: { eventSport: 'Run', eventKm: 42.2, eventHm: '', planStart: addDays(weekStart(localToday()), 7) }, notes: [], act: async ({ doc, w }) => {
@@ -1841,7 +1841,7 @@ t('Conditie: al een halve marathon gelopen', () => {
   ok(grow[0] <= 57 && grow.every((m, i) => m <= 45 + 12 * (i + 1) + 5), `nooit een sprong: ${grow}`); eq(Math.max(...grow), 165, 'en de piek blijft haalbaar');
   eq(long({ runBase: 'weekly', ran: { km: 21.3 } })[0], 90, 'ingevuld uit je activiteiten'); eq(long({ ran: { km: 21.3 } })[0], 60, 'nu niet bekend'); eq(long({ runBase: 'weekly', runKm: 21, fit: fit(40) })[0], 60, 'uit vorm');
   eq(long({ runBase: 'weekly', ran: { km: 12 }, fit: fit(100) })[0], 60);
-  eq(ranRes.km, 21.3, 'verder terug gevonden'); ok(/21,3 km/.test(ranRes.text), ranRes.text); eq(ranRes.asked, 1, 'één keer per maand');
+  eq(ranRes.km, 21.3, 'verder terug gevonden'); ok(/21,3 km/.test(ranRes.text), ranRes.text); ok(!/langste loop komt[^:]*: [3-9]u/.test(ranRes.text), 'een lange rit is geen lange loop'); eq(ranRes.asked, 1, 'één keer per maand');
 });
 
 t('Conditie: je verste tocht telt mee', () => {
@@ -2874,6 +2874,26 @@ const anyway = await (async () => {
     const x = now(); r.ride = x.sessions.find((y) => y.slot === 'ride')?.spec || null; r.after = doc().querySelector('.hero-acts')?.textContent || ''; return r;
   } });
 })();
+const weekBack = await (async () => {
+  const start = addDays(weekStart(localToday()), -28); const mon = addDays(start, 35); const free = [60, 60, 60, 60, 60, 60, 120];
+  return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, holidays: false, gymMode: 'none', kidsMode: 'never', mids: [], busyWeeks: { [mon]: true }, avail: { free, kids: [30, 0, 30, 0, 30, 0, 45] } }, extra: { overrides: { [mon]: { ride: { fn: 'recovery', min: 30, lvl: 0, phase: 'opbouw' } } } }, notes: [], act: async ({ doc, w }) => {
+    const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const wk = () => w.kbm.weeks().find((x) => x.start === mon);
+    doc().querySelector('#nav [data-tab=week]').click(); await wait(80); doc().querySelector('[aria-label="Week vooruit"]')?.click(); await wait(80);
+    const r = { was: wk().kids }; byText(doc, /^Hele week terug/)?.click(); await wait(80); r.text = doc().querySelector('dialog[open]')?.textContent || '';
+    byText(doc, /^Terug naar het plan$/, 'dialog')?.click(); for (let k = 0; k < 40 && wk().kids; k++) await wait(100);
+    r.now = wk().kids; r.left = Object.values(w.kbm.state.overrides).filter((x) => !x.frozen).length; return r;
+  } });
+})();
+t('Hele week terug naar het plan: ook een drukke week wordt weer gewoon', () => {
+  eq([weekBack.was, weekBack.now, weekBack.left].join(), 'true,false,0'); ok(/gewone week/.test(weekBack.text), weekBack.text);
+});
+
+t('Een korter tussendoel houdt de weg naar een verder einddoel niet tegen', () => {
+  const s = (km) => ({ ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-11-30', eventDate: '2027-04-17', eventKm: 240, eventHm: 2700, mids: km ? [{ name: 'Tussen', date: '2027-04-03', km, hm: 1500 }] : [] });
+  const top = (x) => Math.max(...season(x).filter((w) => !w.mid && !w.after).flatMap((w) => generateWeek(w, x, 1).days).flatMap((d) => d.sessions).filter((y) => y.spec.fn === 'long').map((y) => y.spec.min));
+  const none = top(s(0)); for (const km of [80, 160]) ok(top(s(km)) >= none - 30, `${km} km: ${top(s(km))} in plaats van ${none}`);
+});
+
 t('Rustdag: Toch trainen zet een rustige rit in je schema', () => {
   ok(/Toch trainen/.test(anyway.menu), anyway.menu); ok(!/Vandaag anders/.test(anyway.menu), 'geen venster met een keuze'); ok(/eigen route/.test(anyway.sheet), anyway.sheet);
   eq([anyway.ride?.fn, anyway.ride?.min].join(), 'recovery,40'); ok(!/Toch trainen/.test(anyway.after), anyway.after);

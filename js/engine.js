@@ -658,20 +658,18 @@ export function weekFor(weeks, date) {
 function longTarget(week, settings) {
   if (week.kids || week.recovery) return 0;
   if (goalReady(settings, week)) return 0; // kun je al: gewoon binnen je tijd
-  if (week.toMid) {
-    // Naar de tussentocht toe: de lange rit groeit naar ongeveer 75% van de verwachte tijd.
-    const goal = eventMinutes(week.toMidKm || 150) * 0.75;
-    const t = goal * (1 - (week.toMid - 1) * 0.12);
-    return Math.round(Math.max(150, t) / 15) * 15;
-  }
+  // Naar de tussentocht toe: de lange rit groeit naar ongeveer 75% van de verwachte tijd. Is je einddoel verder,
+  // dan houdt een kortere tussentocht de weg daarheen niet tegen. Alleen de laatste week ervoor telt de tussentocht.
+  const mid = week.toMid ? Math.round(Math.max(150, eventMinutes(week.toMidKm || 150) * 0.75 * (1 - (week.toMid - 1) * 0.12)) / 15) * 15 : 0;
+  if (mid && (week.toMid === 1 || (week.toMidKm || 150) >= (Number(settings.eventKm) || MAIN_KM))) return mid;
   // De langste rit groeit naar ongeveer 70% van de verwachte tijd van de tocht, hooguit 6 uur.
   const cap = longCap(settings.eventKm || MAIN_KM);
   // Reed je al minstens twee derde van je afstand of ben je een ervaren fietser, dan beginnen je lange
   // ritten een halfuur langer. De langste rit verandert niet: je bent er alleen eerder.
   const more = rideTier(settings, week) === 'strong' || rodeShare(settings, week, Number(settings.eventKm) || MAIN_KM) >= 0.66 ? 30 : 0;
-  if (week.phase === 'specifiek') return Math.min(cap, 180 + more + 30 * week.hardIdx);
-  if (week.phase === 'opbouw') return Math.min(cap, 210, 150 + more + 15 * week.hardIdx);
-  return 0;
+  if (week.phase === 'specifiek') return Math.max(mid, Math.min(cap, 180 + more + 30 * week.hardIdx));
+  if (week.phase === 'opbouw') return Math.max(mid, Math.min(cap, 210, 150 + more + 15 * week.hardIdx));
+  return mid;
 }
 
 // Welke HIIT past bij welke fase. De app wisselt per week, zodat het niet steeds hetzelfde is.
