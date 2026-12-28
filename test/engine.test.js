@@ -42,7 +42,7 @@ async function afterFailedLogin() {
   localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ settings: { eventName: 'Test', eventShort: 'Test', eventDate: '2027-09-05', eventKm: 200, eventHm: 3000 } }));
   sessionStorage.setItem('bergop.landed', '1');
   const f = document.createElement('iframe'); f.src = '../index.html?error=access_denied';
-  const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
+  const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 100 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
   const doc = () => f.contentDocument;
   let p = loaded(); document.body.append(f); await p;
   const first = `${doc().querySelector('.link-msg.bad') ? 'melding' : 'geen melding'}${doc().getElementById('splash') ? ' met' : ' zonder'} openingsscherm`;
@@ -86,14 +86,24 @@ const openSteps = (doc) => { if (!doc().querySelector('.roadbook')) byText(doc, 
 const openOther = (doc) => byText(doc, /^Vandaag anders$/, '.hero-acts')?.click();
 
 // Uitloggen en wissen in de echte app, met een nagebootst intervals.icu.
-async function inApp({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, acts = [], act }) {
+// Met ?deel=1 en ?deel=2 naast elkaar (elk op een eigen poort, want ze delen anders de opslag) zijn de tests sneller klaar.
+// Een test die de app van het andere deel nodig heeft, telt als overgeslagen. Samen dekken de delen alles.
+const PART = Number(new URLSearchParams(location.search).get('deel')) || 0; const CUT = Number(new URLSearchParams(location.search).get('knip')) || 60;
+addEventListener('error', (e) => { window.testResult ||= { pass: 0, fail: 1, results: [`✗ gestopt bij app-start ${appNo}: ${e.message}\n${e.error?.stack?.slice(0, 300)}`], skipped: [], times: [] }; }); // anders lijkt hij te hangen
+let appNo = 0; const times = []; let touched = false;
+const SKIP = new Proxy(function none() {}, { get: (_, k) => { touched = true; return k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* it() {} : SKIP; }, apply: () => { touched = true; return SKIP; } });
+async function inApp(opts) {
+  const n = ++appNo; if (PART && (PART === 1 ? n > CUT : n <= CUT - 5)) return SKIP; // vijf doen dubbel mee, anders valt een test op de grens buiten beide delen
+  const t0 = performance.now(); try { return await inAppNow(opts); } finally { times.push([n, Math.round(performance.now() - t0)]); window.testAt = n; }
+}
+async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, notes, fail = false, extra = {}, pick = 'Verder met dit plan', token = 'nep', gate = null, acts = [], act }) {
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: '2091-09-05', eventKm: 200, eventHm: 3000, autoSync: false, holidays: false, ...settings };
   localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
-  const loaded = () => new Promise((r) => { f.onload = () => setTimeout(r, 300); });
+  const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 100 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
   let p = loaded(); document.body.append(f); await p;
   const w = f.contentWindow; const calls = [];
   const events = [{ id: 1, category: 'WORKOUT', external_id: 'kbm-x-ride', description: '#kbm', start_date_local: '2090-01-01T00:00:00' }, { id: 2, category: 'WORKOUT', name: 'Van mij', description: 'zelf', start_date_local: '2090-01-01T00:00:00' }];
@@ -460,7 +470,7 @@ const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings:
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 // Halverwege de wizard: nog geen plan en niets bewaard in je account. Pas na Klaar.
 let setupAsks = '';
-const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymOpen: true, powerOpen: true }, extra: { setup: { step: 0 } }, act: async ({ doc, w, calls }) => {
+const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymDays: [], gymOpen: true, powerOpen: true }, extra: { setup: { step: 0 } }, act: async ({ doc, w, calls }) => {
   const tick = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const btn = (re, root) => [...(root || doc()).querySelectorAll('button')].find((b) => re.test(b.textContent));
   const wz = () => doc().getElementById('wizard');
@@ -485,6 +495,7 @@ const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymOpen: 
     if (/Kracht erbij/.test(wz().querySelector('h2').textContent)) {
       asks.push(wz().querySelectorAll('[aria-labelledby=gym-q] [aria-checked=true]').length); btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
       btn(/^Thuis$/, wz()).click(); await tick(); asks.push(w.kbm.state.settings.gymMode);
+      btn(/^Volgende/, wz()).click(); await tick(); asks.push(/minstens één dag/.test(wz().querySelector('.miss-t')?.textContent)); wz().querySelectorAll('.wiz-body input[type=checkbox]')[1].click(); await tick();
     }
     btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick();
   }
@@ -735,10 +746,10 @@ const versions = [
   await checkVersion(answer('', false)), await checkVersion(async () => { throw new TypeError('Failed to fetch'); }),
 ].join();
 const out = document.getElementById('out');
-let pass = 0; let fail = 0;
+let pass = 0; let fail = 0; const skipped = [];
 const results = [];
 function t(name, fn) {
-  try { fn(); pass++; results.push(`✓ ${name}`); } catch (e) { fail++; results.push(`✗ ${name}\n    ${e.message}`); }
+  touched = false; try { fn(); if (touched) { skipped.push(name); return; } pass++; results.push(`✓ ${name}`); } catch (e) { if (touched) { skipped.push(name); return; } fail++; results.push(`✗ ${name}\n    ${e.message}`); }
 }
 const eq = (a, b, msg = '') => { if (a !== b) throw new Error(`${msg} verwacht ${JSON.stringify(b)}, kreeg ${JSON.stringify(a)}`); };
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
@@ -1339,7 +1350,7 @@ t('vastgelegde dagen tellen niet als aanpassing', () => {
 
 // ---------------------------------------------------------------- inloggen (async)
 const at = async (name, fn) => {
-  try { await fn(); pass++; results.push(`✓ ${name}`); } catch (e) { fail++; results.push(`✗ ${name}\n    ${e.message}`); }
+  touched = false; try { await fn(); if (touched) { skipped.push(name); return; } pass++; results.push(`✓ ${name}`); } catch (e) { if (touched) { skipped.push(name); return; } fail++; results.push(`✗ ${name}\n    ${e.message}`); }
 };
 const memStore = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
 const fakeLoc = (search) => ({ origin: 'https://x.example', pathname: '/bergop/index.html', search, hash: '' });
@@ -2790,7 +2801,7 @@ t('paasweek: na een lange zondag geen zware of lange maandag, en geen kracht voo
     });
   }
 });
-t('wizard: trainer en kracht kies je zelf, niets staat al aan', () => eq(setupAsks, 'Kies ja of nee|false|Kies ja of nee|true|0|Tik er één aan. Geen kracht? Kies dan Geen|mat'));
+t('wizard: trainer en kracht kies je zelf, niets staat al aan', () => { String(setupRes); eq(setupAsks, 'Kies ja of nee|false|Kies ja of nee|true|0|Tik er één aan. Geen kracht? Kies dan Geen|mat|true'); });
 t('geen trainer: alles buiten, FTP-test alleen met een vermogensmeter, en zonder antwoord verandert er niets', () => {
   const base = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-12-28', eventDate: '2027-09-05' };
   const all = (x) => { const s = { ...base, ...x }; return season(s).flatMap((w) => generateWeek(w, s, 1).days); };
@@ -3067,7 +3078,40 @@ t('De demo telt niet mee in je eigen plan', () => {
   const app = moduleTexts.find(([f]) => f === 'js/app.js')[1]; for (const fn of ['function dropExample', 'function stopDemo', 'function startFromLanding']) ok(/dropDemoData\(\)/.test(app.slice(app.indexOf(fn), app.indexOf(fn) + 900)), fn);
 });
 
+// Een blessure mag een schema nooit zwaarder maken.
+const soreRuns = async (pain) => {
+  const t = localToday(); const at = weekStart(t); const acts = []; for (let i = 1; i < 40; i += 3) acts.push({ id: `r${i}`, type: 'Run', name: 'Loop', start_date_local: `${addDays(t, -i)}T09:00:00`, moving_time: (i % 2 ? 45 : 60) * 60, icu_training_load: 40, distance: 8000 });
+  return inApp({ notes: [], acts, settings: { eventSport: 'Run', eventKm: 42.2, eventDate: addDays(at, 100), planStart: addDays(at, -28), grow: '2020-01-06', runBase: 'weekly', injury: { on: true, kind: 'knie', name: '' }, avail: { free: [60, 60, 0, 60, 0, 75, 150], kids: [45, 45, 0, 45, 0, 45, 60] } },
+    extra: { checkins: { [t]: { rug: pain } } },
+    act: ({ w }) => { const all = w.kbm.weeks(); const next = all.filter((x) => x.start > t && x.phase !== 'race').slice(0, 5); return { fit: (w.kbm.state.settings.fit || []).slice(-1)[0], mins: next.map((x) => w.kbm.weekPlan(x).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride').reduce((n, y) => n + (y.spec.min || 0), 0)) }; } });
+};
+const soreNo = await soreRuns(0); const soreYes = await soreRuns(7);
+t('Een blessure die opspeelt maakt je loopschema nooit zwaarder', () => {
+  ok(soreYes.fit.runBest > 0 && soreYes.fit.runTyp > 0, JSON.stringify(soreYes.fit)); eq(soreYes.fit.run, 0, 'telt niet als bewijs dat je de afstand aankunt');
+  soreYes.mins.forEach((m, i) => ok(m <= soreNo.mins[i], `week ${i}: ${soreNo.mins} zonder, ${soreYes.mins} met blessure`));
+});
+const tickEased = await inApp({ token: '', notes: [], settings: { planStart: addDays(weekStart(localToday()), -28), avail: { free: Array(7).fill(75), kids: Array(7).fill(45) } }, act: async ({ w, doc }) => {
+  const t = localToday(); const st = w.kbm.state; const ride = w.kbm.dayPlan(t).sessions.find((x) => x.slot === 'ride').spec; const eased = { ride: { ...ride, fn: 'z2', min: 50 }, why: 'rustiger' };
+  st.overrides[t] = eased; const wait = () => new Promise((r) => { setTimeout(r, 120); });
+  const go = async (n) => { doc().querySelector(`[data-tab=${n}]`).click(); await wait(); }; await go('week'); await go('vandaag');
+  const tick = () => [...doc().querySelectorAll('main button')].find((b) => /^Gedaan/.test(b.textContent.trim())); if (!tick()) return { none: doc().querySelector('main').textContent.slice(0, 300) }; tick().click(); await wait();
+  return { frozen: st.overrides[t]?.frozen, min: st.overrides[t]?.ride?.min, was: st.overrides[t]?.was?.why };
+} });
+t('Afvinken legt ook een aangepaste training vast', () => { ok(tickEased.frozen, JSON.stringify(tickEased)); eq(tickEased.min, 50); eq(tickEased.was, 'rustiger'); });
+const moreTimeRes = await inApp({ token: '', notes: [], extra: { setup: { step: 6 } }, settings: { gymMode: 'none', longFit: true, grow: '2020-01-06', rideBase: 'starter', eventDate: addDays(weekStart(localToday()), 180), eventKm: 240, avail: { free: [0, 45, 0, 45, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 45] } }, act: async ({ w, doc }) => {
+  const wait = (ms = 150) => new Promise((r) => { setTimeout(r, ms); }); [...doc().querySelectorAll('button')].find((b) => /^Verder met de wizard/.test(b.textContent))?.click(); await wait(400);
+  const wz = () => doc().getElementById('wizard'); const btn = (re) => [...wz().querySelectorAll('.wiz-body button')].find((b) => re.test(b.textContent)); for (let i = 0; i < 8 && !btn(/^Ja, voeg toe/); i++) {
+    for (let k = 0; k < 5; k++) { const g = [...wz().querySelectorAll('.wiz-body [role=radiogroup]')].find((x) => !x.closest('details') && !x.querySelector('[aria-checked=true]')); if (!g) break; g.querySelector('button').click(); await wait(60); }
+    [...wz().querySelectorAll('.wiz-nav button')].pop().click(); await wait(); }
+  const a = wz()?.textContent || ''; const old = w.kbm.state.settings.avail.free[6]; btn(/^Ja, voeg toe/)?.click(); await wait(300); const neu = w.kbm.state.settings.avail.free[6]; const b = wz()?.textContent || ''; btn(/^Toch niet/)?.click(); await wait(300);
+  return { a, b, old, neu, back: w.kbm.state.settings.avail.free[6] };
+} });
+t('Slot van de wizard: je groei, en een uur erbij geeft echt die langste rit', () => {
+  const said = /wordt je langste rit ([\du]+)\./.exec(moreTimeRes.a)?.[1]; ok(said, moreTimeRes.a.slice(-400)); ok(/Zo groeit je lange rit/.test(moreTimeRes.a)); ok(moreTimeRes.neu > moreTimeRes.old); ok(moreTimeRes.b.includes(`naar ${said}`), `${said}: ${moreTimeRes.b.slice(-400)}`);
+  eq(moreTimeRes.back, moreTimeRes.old); ok(!/te ver|te weinig|flinke stap|kun je goed/.test(moreTimeRes.a));
+});
+
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
-window.testResult = { pass, fail, results };
+window.testResult = { pass, fail, results, skipped, times, apps: appNo };

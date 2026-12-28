@@ -1260,3 +1260,5 @@ p, small, li { text-wrap: pretty; }
 .hint + p.time-note { margin-top: 8px; }
 .climb-tip { margin: 14px 0; }
 .end-swap { margin: 0 0 14px; }
+.week-sore { margin: 0 0 10px; }
+@media (max-width: 350px) and (prefers-color-scheme: dark) { .hero .profile .axis { font-size: 15.5px; } } /* smaller door de kaart met ronde hoeken */

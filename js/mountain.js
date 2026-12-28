@@ -108,9 +108,10 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Raken de cijfers elkaar, dan om de week een getal, met de drukste week er altijd bij.
   const need = fine ? (all5.some((n) => n >= 10 && n % 1) ? 24 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8;
   const slim = segs.length > 1 && cell < need; const peak = Math.max(0, all5.indexOf(Math.max(...all5)));
-  // Deze week krijgt zijn getal ook, tenzij de drukste week ernaast staat.
+  // Deze week krijgt zijn getal ook, ook als de drukste week ernaast staat: dan valt dat getal weg.
   const cur = segs.findIndex(({ w }) => w.start <= t && t < addDays(w.start, 7));
-  const odd = (i) => (i - peak) % 2; const skip = (i) => slim && (cur >= 0 && odd(cur) && Math.abs(cur - peak) > 1 ? i !== cur && (odd(i) || Math.abs(i - cur) === 1) : odd(i));
+  const odd = (i) => (i - peak) % 2; const near = cur >= 0 && Math.abs(cur - peak) === 1;
+  const skip = (i) => slim && (near ? (i - cur) % 2 : cur >= 0 && odd(cur) ? i !== cur && (odd(i) || Math.abs(i - cur) === 1) : odd(i));
   for (const [i, { w, a, b }] of segs.entries()) {
     const x0 = X(a); const x1 = X(b); const n = w.mid ? 'm' : heat(w.min || 0); const hrs = hrsOf(w); // m: een week met een tussendoel is zwart, net als zijn bordje
     svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
