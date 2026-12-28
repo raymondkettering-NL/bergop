@@ -284,12 +284,13 @@ const planApp = () => String(state.settings.otherApp || '').trim() || 'je andere
 
 // Kwam er twee weken op rij bijna niets van? Dan eerst een week zonder zware training. Vlak voor je doel blijft het schema staan.
 const quiet = (w) => w.phase !== 'race' && w.phase !== 'taper' && [7, 14].every((n) => { const r = state.reviewed[addDays(w.start, -n)]; return r && !r.skipped && r.compliance != null && r.compliance < 0.6; });
+const basePlan = (week) => applyOverrides(generateWeek(quiet(week) ? { ...week, calm: true } : week, state.settings, levelFor(week)), state.overrides);
 function weekPlan(week) {
   if (otherPlan()) {
     const p = generateWeek(week, state.settings, 1);
     return { ...p, days: p.days.map((d) => ({ ...d, skipped: [], sessions: d.sessions.filter((x) => x.spec.fn === 'event') })) };
   }
-  const plan = applyOverrides(generateWeek(quiet(week) ? { ...week, calm: true } : week, state.settings, levelFor(week)), state.overrides);
+  const plan = basePlan(week);
   // De analyse stuurt komende kwaliteitstrainingen bij: zwaarder of lichter per soort.
   const t = today();
   for (const day of plan.days) {
@@ -4508,24 +4509,52 @@ const sField = (label, input, hint, key) => {
 
 // Wat voorbij is, blijft zoals het was: andere uren, gymdagen of een koppeling veranderen alleen vandaag en later.
 // Pas je na 12 uur iets aan, dan komt er vandaag geen training meer bij: de rest van de week wordt zonder vandaag
-// ingedeeld, en je krijgt één keer de vraag of het vandaag al moet gelden. Wat er al stond, volgt gewoon je nieuwe keuze. state.late onthoudt wat er stond vóór je eerste wijziging.
+// ingedeeld. Op maandag blijft vandaag de hele dag zoals het was, ook als je training zou veranderen of vervallen.
+// Op zondag blijft vandaag staan en gaat de vraag over morgen: begint je nieuwe week dan al, of een week later?
+// Je krijgt één keer de vraag of het vandaag al moet gelden. state.late onthoudt wat er stond vóór je
+// eerste wijziging. Wat je vandaag zelf koos (een aanpassing op de dag), blijft altijd staan.
 const LATE = 12;
-const slotsToday = () => (dayPlan(today())?.sessions || []).filter((x) => x.spec.fn !== 'event').map((x) => x.slot);
-function noteToday() { if (clockHour() >= LATE && state.late?.date !== today()) state.late = { date: today(), had: slotsToday() }; }
-function guardToday(ask) {
-  const t = today(); if (clockHour() < LATE || state.late?.date !== t) return;
-  const s = state.settings; const more = (slot) => !state.late.had.includes(slot) && slotsToday().includes(slot); const add = ['ride', 'gym'].filter(more); if (!add.length) return;
-  const min = dayPlan(t).sessions.filter((x) => add.includes(x.slot)).reduce((n, x) => n + (x.spec.min || x.minutes || 0), 0);
-  if (more('ride')) { s.lateDays = [...(s.lateDays || []).filter((d) => d > addDays(t, -400)), t]; cache.key = ''; }
-  for (const slot of ['ride', 'gym']) if (more(slot)) { state.overrides[t] = { frozen: true, ...state.overrides[t], [slot]: null }; }
-  if (!ask || state.late.asked) return;
-  state.late.asked = true;
-  askSheet('Vandaag ook al?', `Door je wijziging komt er vandaag ${min ? `nog ${fmtHours(r5(min))} training` : 'nog een training'} bij. Kies je vanaf morgen, dan blijft vandaag zoals het was.`, 'Ook vandaag', () => {
-    state.late.had = ['ride', 'gym']; state.settings.lateDays = (state.settings.lateDays || []).filter((d) => d !== t);
-    const { frozen, ...own } = state.overrides[t] || {}; for (const slot of add) if (own[slot] === null) delete own[slot];
-    if (Object.keys(own).length) state.overrides[t] = { ...own, ...(frozen ? { frozen } : {}) }; else delete state.overrides[t];
+const DAY_KEYS = ['avail', 'perWeek', 'spare', 'busyOwn', 'busyWeeks', 'kidsMode', 'holidays', 'holidayTrain', 'gymMode', 'gymDays', 'matDays', 'runOn', 'runDays'];
+const edge = (t) => dow(t) === 6 || dow(t) === 0;
+const lateNow = () => clockHour() >= LATE || edge(today());
+// Zonder de bijsturing uit de analyse: die komt er bij het tekenen weer overheen.
+const specsOn = (d) => { const w = weekFor(weeks(), d); return Object.fromEntries((w ? basePlan(w).days.find((x) => x.date === d).sessions : []).filter((x) => x.spec.fn !== 'event').map((x) => [x.slot, x.spec])); };
+const todaySpecs = () => specsOn(today());
+const sameSpecs = (a, b) => ['ride', 'gym'].every((x) => a[x]?.fn === b[x]?.fn && a[x]?.min === b[x]?.min);
+function noteToday() { if (lateNow() && state.late?.date !== today()) {
+  const t = today(); const next = addDays(t, 1); state.late = { date: t, had: todaySpecs() };
+  if (dow(t) === 6) Object.assign(state.late, { mon: specsOn(next), kids: weekFor(weeks(), next)?.kids, keys: structuredClone(Object.fromEntries(DAY_KEYS.map((k) => [k, state.settings[k] ?? null]))) });
+} }
+function guardToday(ask, old) {
+  const t = today(); const L = state.late; if (!lateNow() || L?.date !== t || L.free) return;
+  const s = state.settings; const days = ask && DAY_KEYS.some((k) => JSON.stringify(old[k]) !== JSON.stringify(s[k])); const sunday = dow(t) === 6;
+  if (days && s.weekWas && s.weekWas.start <= t) { s.weekWas = null; cache.key = ''; }
+  const now = todaySpecs(); const mine = state.overrides[t] || {}; const slots = ['ride', 'gym'].filter((x) => !(x in mine));
+  const add = slots.filter((x) => now[x] && !L.had[x]);
+  // Alleen een andere week telt: een blessure of een andere app mag je training van vandaag altijd aanpassen.
+  const week = days && edge(t);
+  const other = week ? slots.filter((x) => L.had[x] && (now[x]?.fn !== L.had[x].fn || now[x]?.min !== L.had[x].min)) : [];
+  if (sunday && days) askMonday(t, L);
+  if (!add.length && !other.length) return;
+  const min = add.reduce((n, x) => n + (now[x].min || dayPlan(t).sessions.find((y) => y.slot === x)?.minutes || 0), 0);
+  if (add.includes('ride')) { s.lateDays = [...(s.lateDays || []).filter((d) => d > addDays(t, -400) && d !== t), t]; cache.key = ''; }
+  const held = [...add, ...other]; state.overrides[t] = { frozen: true, ...mine, ...Object.fromEntries(held.map((x) => [x, L.had[x] || null])) };
+  if (!ask || L.asked || sunday) return;
+  L.asked = true;
+  askSheet('Vandaag ook al?', `${other.length ? `Door je wijziging ${other.some((x) => now[x]) || add.length ? 'verandert je training van vandaag' : 'vervalt je training van vandaag'}.` : `Door je wijziging komt er vandaag ${min ? `nog ${fmtHours(r5(min))} training` : 'nog een training'} bij.`} Kies je vanaf morgen, dan blijft vandaag zoals het was.`, 'Ook vandaag', () => {
+    L.free = true; state.settings.lateDays = (state.settings.lateDays || []).filter((d) => d !== t);
+    const { frozen, ...own } = state.overrides[t] || {}; for (const x of ['ride', 'gym']) if (!(x in mine)) delete own[x];
+    if (Object.keys(own).length) state.overrides[t] = { ...own, ...(mine.frozen ? { frozen } : {}) }; else delete state.overrides[t];
     settingsChanged(); toast('Je wijziging geldt vandaag al');
   }, 'Vanaf morgen', true);
+}
+function askMonday(t, L) {
+  const s = state.settings; const start = addDays(t, 1); const later = addDays(t, 8);
+  if (L.asked || !L.keys || !weekFor(weeks(), later) || sameSpecs(L.mon, specsOn(start))) return;
+  L.asked = true; s.weekWas = { start, kids: !!L.kids, keys: L.keys }; cache.key = '';
+  askSheet('Gaat je nieuwe week morgen al in?', `Door je wijziging verandert je maandag. Kies je een week later, dan blijft de komende week zoals hij was en begint je nieuwe week op ${dateFull(later)}.`, 'Morgen al', () => {
+    state.settings.weekWas = null; settingsChanged(); toast('Je nieuwe week gaat morgen in');
+  }, 'Een week later', true);
 }
 let asDrawn = null; // je instellingen zoals ze bij de laatste keer tekenen waren
 function keepPast(was, ask = true) {
@@ -4544,7 +4573,7 @@ function keepPast(was, ask = true) {
       }
     }
   } finally { state.settings = now; cache.key = ''; }
-  guardToday(ask);
+  guardToday(ask, old);
 }
 function settingsChanged() {
   keepPast(asDrawn); asDrawn = null;
@@ -5603,6 +5632,7 @@ function runField() {
 function setBusy(w, busy) {
   const s = state.settings; const was = JSON.stringify(s);
   if (busy === w.kids) return;
+  const held = s.weekWas?.start === w.start;
   // Wissel je halverwege de week, dan blijven de dagen die al voorbij zijn zoals ze waren:
   // die leggen we vast, zodat alleen vandaag en later meeveranderen.
   const t = today();
@@ -5614,7 +5644,8 @@ function setBusy(w, busy) {
   s.busyWeeks = { ...(s.busyWeeks || {}) };
   const base = season({ ...s, busyWeeks: {} }).find((x) => x.start === w.start)?.kids ?? false;
   if (busy === base) delete s.busyWeeks[w.start]; else s.busyWeeks[w.start] = busy;
-  keepPast(was);
+  if (held) s.weekWas = null; // je kiest nu zelf hoe deze week wordt
+  if (w.start <= t) keepPast(was);
   if (busy) toast(`Minder uren deze week${runGoal() || !inside() ? '' : ', en binnen'}${w.idx < 4 ? '' : ', soms wat feller'}`);
   save(); cache.key = ''; log('week', `Week ${w.number}: ${busy ? 'drukke week' : 'gewone week'}`);
   render(); lastAutoSync = 0; autoSync();

@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS = {
   headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
   holidays: null, // feestdagen vrij houden: true, false, of null als we het nog niet vroegen (zie freeDay)
+  weekWas: null, // { start, kids, keys }: de week die op zondag je vorige indeling hield
   lateDays: [], // dagen waarop je na 12 uur je week aanpaste: daar komt geen training meer bij
   holidayTrain: [], // feestdagen waarop je toch gewoon traint, op naam
   feest: true, // de bovenkant kleurt mee met kerst, oud en nieuw en Pasen
@@ -158,7 +159,7 @@ export function season(settings) {
     const fromEnd = n - 1 - i;
     const phase = fromEnd === 0 ? 'race' : fromEnd === 1 ? 'taper' : fromEnd <= 9 ? 'specifiek' : fromEnd <= 19 ? 'opbouw' : 'basis';
     const ws = addDays(start, i * 7);
-    const ov = settings.busyWeeks?.[ws];
+    const ov = settings.weekWas?.start === ws ? settings.weekWas.kids : settings.busyWeeks?.[ws];
     const kids = ov != null ? ov : settings.kidsMode === 'always' ? true
       : settings.kidsMode === 'never' ? false
       : mod(weeksBetween(settings.kidsAnchor, ws), 2) === 0;
@@ -854,7 +855,8 @@ export function insideRide(spec, settings, { calm = false, lvl = spec.lvl ?? 1 }
   if (spec.fn !== 'long') return { ...spec, indoor: true, min: max, out: spec.min };
   return { fn: calm ? 'z2' : spec.phase === 'basis' ? 'tempo' : 'sweetspot', min: max, lvl: calm ? spec.lvl ?? 1 : lvl, phase: spec.phase, indoor: true, out: spec.min, wasLong: true };
 }
-export function generateWeek(week, settings, level = 1) {
+export function generateWeek(week, now, level = 1) {
+  const settings = now.weekWas?.start === week.start ? { ...now, ...now.weekWas.keys } : now; // deze week houdt je vorige indeling
   const plan = isRunGoal(settings) ? generateRunWeek(week, settings, level) : generateRideWeek(week, settings, level);
   // Twee tussendoelen in één week: de tweede staat er ook in, en de dagen eromheen blijven rustig.
   for (const g of week.also || []) {

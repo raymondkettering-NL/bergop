@@ -3284,26 +3284,69 @@ const holiPick = await inApp({ token: '', settings: { planStart: weekStart(local
   return r;
 } });
 t('Instellen, Feestdagen: elke dag los te kiezen', () => { eq([holiPick.n, holiPick.train, holiPick.left].join(), '13,Koningsdag,12'); ok(/behalve 1 dag/.test(holiPick.sum), `samenvatting: ${holiPick.sum}`); });
-// Je dagen aanpassen op maandag, om `hour` uur. free: je dagen ervoor. Elke tik zet maandag aan of uit.
-const lateChange = (hour, free, taps, busy = false, pick = null) => inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', holidays: false, avail: { free, kids: [60, 60, 0, 0, 0, 0, 90] } }, act: async ({ doc: page, w }) => {
-  const doc = page(); const wait = () => new Promise((r) => { setTimeout(r, 120); }); const D = w.Date; const [y, m, d] = weekStart(localToday()).split('-').map(Number); const off = new Date(y, m - 1, d, hour).getTime() - Date.now();
+// Je dagen aanpassen op dag `day` (0 is maandag), om `hour` uur. free: je dagen ervoor. Elke tik zet die dag aan of uit.
+const lateChange = (hour, free, { day = 0, chip = day === 6 ? 5 : day, taps = 1, busy = false, pick = null, own = null } = {}) => inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', holidays: false, avail: { free, kids: [60, 60, 0, 0, 0, 0, 90] } }, act: async ({ doc: page, w }) => {
+  const doc = page(); const wait = () => new Promise((r) => { setTimeout(r, 120); }); const D = w.Date; const t0 = addDays(weekStart(localToday()), day); const [y, m, d] = t0.split('-').map(Number); const off = new Date(y, m - 1, d, hour).getTime() - Date.now();
   w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } };
-  const mon = weekStart(localToday()); const tab = async (x) => { doc.querySelector(`[data-tab=${x}]`).click(); await wait(); };
-  const plan = (i) => w.kbm.weekPlan(w.kbm.weeks()[i]).days.map((x) => x.sessions.map((y2) => `${y2.spec.fn}${y2.spec.min}`).join('+')); await tab('week'); const r = { before: plan(0) };
+  const st = () => w.kbm.state; const tab = async (x) => { doc.querySelector(`[data-tab=${x}]`).click(); await wait(); }; if (own) st().overrides[t0] = { ride: own };
+  const plan = (i) => w.kbm.weekPlan(w.kbm.weeks()[i]).days.map((x) => x.sessions.map((y2) => `${y2.spec.fn}${y2.spec.min}`).join('+')); await tab('week'); const r = { before: plan(0), nextWas: plan(1), thirdWas: plan(2) };
   if (busy) { [...doc.querySelectorAll('button')].find((b) => /^Drukke week/.test(b.textContent)).click(); await wait(); }
-  else { await tab('instellingen'); doc.querySelector('[data-set=week]').click(); await wait(); for (let i = 0; i < taps; i++) { doc.querySelector('.day-pick .daychip').click(); await wait(); } }
-  const dlg = doc.querySelector('dialog.sheet'); r.ask = dlg?.textContent || ''; r.first = dlg?.querySelector('.primary')?.textContent;
+  else { await tab('instellingen'); doc.querySelector('[data-set=week]').click(); await wait(); for (let i = 0; i < taps; i++) { doc.querySelectorAll('.day-pick .daychip')[chip].click(); await wait(); } }
+  const dlg = doc.querySelector('dialog.sheet'); r.ask = dlg?.textContent || ''; r.first = dlg?.querySelector('.primary')?.textContent; r.asks = doc.querySelectorAll('dialog.sheet').length;
   if (pick) { [...dlg.querySelectorAll('button')].find((b) => b.textContent === pick).click(); await wait(); for (const x of doc.querySelectorAll('dialog.sheet:not([open])')) x.dispatchEvent(new w.Event('close')); await wait(); }
-  r.after = plan(0); r.next = plan(1); r.late = (w.kbm.state.settings.lateDays || []).join() === mon; await tab('vandaag'); r.any = [...doc.querySelectorAll('button')].some((b) => /Toch trainen/.test(b.textContent)); return r;
+  r.after = plan(0); r.next = plan(1); r.third = plan(2); r.late = (st().settings.lateDays || []).join() === t0; await tab('vandaag'); r.any = [...doc.querySelectorAll('button')].some((b) => /Toch trainen/.test(b.textContent)); return r;
 } });
-const noMon = [0, 60, 0, 60, 0, 0, 150]; const withMon = [60, 60, 0, 60, 0, 0, 150];
-const lateEve = await lateChange(20, noMon, 1); const lateMorn = await lateChange(9, noMon, 1); const lateTwice = await lateChange(20, withMon, 2); const lateBusy = await lateChange(20, noMon, 0, true); const lateYes = await lateChange(20, noMon, 1, false, 'Ook vandaag');
-t('Na 12 uur je dagen aangepast: vandaag komt er niets meer bij, volgende week wel', () => {
-  eq(lateEve.before[0], ''); eq(lateEve.after.join('|'), lateEve.before.join('|'), 'deze week blijft zoals hij was'); ok(lateEve.next[0], `volgende week maandag: ${lateEve.next.join('|')}`); ok(/Vandaag ook al\?.*komt er vandaag nog .* training bij/.test(lateEve.ask) && lateEve.first === 'Vanaf morgen' && lateEve.late && lateEve.any, JSON.stringify(lateEve));
-  ok(lateMorn.after[0] && !lateMorn.ask, `voor 12 uur telt vandaag mee: ${lateMorn.after.join('|')}`);
-  eq(lateYes.after.join('|'), lateMorn.after.join('|'), 'ook vandaag: hetzelfde als voor 12 uur'); ok(!lateYes.late, 'niets vastgezet');
-  ok(lateTwice.before[0] && !lateTwice.ask, 'stond er al, dus geen vraag'); eq(lateTwice.after.join('|'), lateTwice.before.join('|'), 'uit en weer aan: de training van vandaag blijft');
+const noMon = [0, 60, 0, 60, 0, 0, 150]; const withMon = [60, 60, 0, 60, 0, 0, 150]; const noTue = [60, 0, 0, 60, 0, 0, 150];
+const lateEve = await lateChange(20, noMon);
+const lateMorn = await lateChange(9, noMon);
+const lateTue = await lateChange(9, noTue, { day: 1 });
+const lateTueEve = await lateChange(20, noTue, { day: 1 });
+const lateTwice = await lateChange(20, withMon, { day: 1, taps: 2 });
+const lateBusy = await lateChange(20, noMon, { busy: true });
+const lateYes = await lateChange(20, noMon, { pick: 'Ook vandaag' });
+const lateOff = await lateChange(9, withMon);
+const lateOffYes = await lateChange(9, withMon, { pick: 'Ook vandaag' });
+const lateSun = await lateChange(9, noMon, { day: 6 });
+const lateOwn = await lateChange(20, noTue, { day: 1, own: { fn: 'z2', min: 40, lvl: 1, phase: 'basis' } });
+t('Je dagen aangepast na 12 uur: vandaag komt er niets ongevraagd bij, volgende week wel', () => {
+  for (const x of [lateEve, lateMorn, lateTueEve]) { eq(x.after.join('|'), x.before.join('|'), 'deze week blijft zoals hij was'); ok(/Vandaag ook al\?.*komt er vandaag nog .* training bij/.test(x.ask) && x.first === 'Vanaf morgen' && x.late && x.any, JSON.stringify(x)); }
+  ok(lateEve.next[0], `volgende week maandag: ${lateEve.next.join('|')}`); ok(lateTue.after[1] && !lateTue.ask, `dinsdag voor 12 uur telt vandaag mee: ${lateTue.after.join('|')}`);
+});
+t('Je dagen aangepast na 12 uur: kies je ook vandaag, dan geldt het meteen', () => {
+  ok(lateYes.after[0] && !lateYes.late, `ook vandaag: ${lateYes.after.join('|')}`);
+});
+t('Je dagen aangepast na 12 uur: wat er al stond of wat je zelf koos, blijft', () => {
+  ok(lateTwice.before[1] && !lateTwice.ask, 'stond er al, dus geen vraag'); eq(lateTwice.after.join('|'), lateTwice.before.join('|'), 'uit en weer aan: de training van vandaag blijft');
+});
+t('Na 12 uur een drukke week: vandaag komt er niets bij', () => {
   eq(lateBusy.after[0], '', `drukke week: ${lateBusy.after.join('|')}`); ok(lateBusy.after[1], 'dinsdag wel');
+});
+t('Je dagen aangepast na 12 uur: je eigen keuze van vandaag blijft', () => {
+  eq(lateOwn.after[1], 'z240', 'wat je vandaag zelf koos, blijft staan'); ok(!lateOwn.ask, lateOwn.ask);
+});
+t('Op maandag vraagt Bergop het de hele dag, ook als je training van vandaag vervalt', () => {
+  ok(/vervalt je training van vandaag/.test(lateOff.ask), lateOff.ask); eq(lateOff.after[0], lateOff.before[0], 'vandaag blijft'); eq(lateOff.next[0], '', 'volgende week niet meer');
+});
+t('Op maandag: ook vandaag haalt je training weg', () => {
+  eq(lateOffYes.after[0], '', 'ook vandaag: weg'); eq(lateOffYes.asks, 1);
+});
+const sunMon = await lateChange(9, noMon, { day: 6, chip: 0 });
+const sunYes = await lateChange(9, noMon, { day: 6, chip: 0, pick: 'Morgen al' });
+const sunFri = await lateChange(9, noMon, { day: 6, chip: 4 });
+const sunTwice = await lateChange(9, noMon, { day: 6, chip: 0, taps: 3 });
+t('Op zondag vraagt Bergop of je nieuwe week morgen al ingaat', () => {
+  ok(/^Gaat je nieuwe week morgen al in\?/.test(sunMon.ask) && sunMon.first === 'Een week later' && sunMon.asks === 1, sunMon.ask);
+  eq(sunMon.next.join('|'), sunMon.nextWas.join('|'), 'de komende week blijft zoals hij was'); eq(sunMon.after.join('|'), sunMon.before.join('|'), 'deze week blijft'); ok(sunMon.third[0] && !sunMon.thirdWas[0], `de week erna wel: ${sunMon.third.join('|')}`);
+});
+t('Op zondag: morgen al', () => { ok(sunYes.next[0], `morgen al: ${sunYes.next.join('|')}`); });
+t('Op zondag: vaker tikken geeft geen tweede vraag', () => {
+  eq(sunTwice.asks, 1); eq(sunTwice.next.join('|'), sunTwice.nextWas.join('|'), 'nog meer tikken verandert de komende week niet');
+});
+t('Op zondag: verandert je maandag niet, dan geen vraag', () => {
+  ok(!sunFri.ask || sunFri.next[0] === sunFri.nextWas[0], 'verandert maandag niet, dan geen vraag');
+});
+t('Op zondag blijft je rit van vandaag staan', () => {
+  eq(lateSun.after[6], lateSun.before[6], 'je rit van vandaag blijft'); ok(lateSun.before[6], 'er stond een rit');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
