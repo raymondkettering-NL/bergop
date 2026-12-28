@@ -2767,7 +2767,7 @@ async function doResetWeek(w, dates) {
 
 // ---------------------------------------------------------------- Week
 
-const levelWord = (l) => (l > 1.02 ? 'Zwaarder' : l < 0.98 ? 'Lichter' : 'Gewoon');
+const levelWord = (l) => (l > 1.02 ? 'Zwaarder' : l < 0.98 ? 'Lichter' : 'Normaal');
 // Gepland en gedaan in uren, hetzelfde als bovenaan die week.
 function weekHours(w) {
   let pm = 0; let dm = 0;
@@ -2822,9 +2822,9 @@ function viewWeekTab() {
   out.push(h('section', { class: 'fields' },
     tile('Gepland', fmtHours(r5(pm)), gym ? `waarvan ${fmtHours(r5(gym))} ${[['gym', 'kracht'], ['mat', 'mat']].filter(([k]) => plan.days.some((d) => materialize(d).some((x) => x.kind === k))).map(([, n]) => n).join(' en ')}` : ''),
     tile('Gedaan', fmtHours(r5(dm)), ''),
-    w.start <= t && t <= w.end && restToday === t && levelFor(w) > 1.02 ? tile('Niveau', 'Rustig aan', 'vandaag gaat herstel voor', '', 'level')
-      : (w.recovery || ['race', 'taper'].includes(w.phase)) && levelFor(w) > 1.02 ? tile('Niveau', 'Rustig aan', w.recovery ? 'herstelweek' : 'fris aan de start', '', 'level')
-      : tile('Niveau', levelWord(levelFor(w)), levelWord(levelFor(w)) === 'Gewoon' ? '' : 'dan gewoon', '', 'level')));
+    w.start <= t && t <= w.end && restToday === t && levelFor(w) > 1.02 ? tile('Zwaarte', 'Rustig aan', 'vandaag gaat herstel voor', '', 'level')
+      : (w.recovery || ['race', 'taper'].includes(w.phase)) && levelFor(w) > 1.02 ? tile('Zwaarte', 'Rustig aan', w.recovery ? 'herstelweek' : 'fris aan de start', '', 'level')
+      : tile('Zwaarte', levelWord(levelFor(w)), levelWord(levelFor(w)) === 'Normaal' ? '' : 'dan normaal', '', 'level')));
 
   if (w.start <= t && t <= w.end) {
     const fixes = suggestFixes(plan.days.map((d) => (handRide(d.date) ? { ...d, sessions: d.sessions.filter((x) => x.slot !== 'ride') } : d)), actsBy, t, state.handled, shut);
@@ -4327,8 +4327,8 @@ const INFO = {
     'Belasting telt duur en zwaarte bij elkaar op. Een uur voluit op je FTP is 100, een uur rustig fietsen ongeveer 40.',
     'Zo kun je een korte zware training vergelijken met een lange rustige. In Week zie je hoeveel je deed van wat er stond.',
   ]],
-  level: ['Niveau', [
-    'Gewoon is het plan zoals het bedoeld is. Deed je duidelijk meer en ging dat goed, dan maakt de coach je week een stukje zwaarder. Kwam er iets tussen, dan juist lichter. Altijd met kleine stappen.',
+  level: ['Hoe zwaar is je week?', [
+    'Dit gaat over je plan, niet over hoe goed jij bent. Normaal is het plan zoals het bedoeld is. Deed je duidelijk meer en ging dat goed, dan maakt de coach je week een stukje zwaarder. Kwam er iets tussen, dan juist lichter. Altijd met kleine stappen.',
     'Elke week kijkt de coach hoeveel van het plan je deed, hoe je herstelde en hoe het met een blessure ging. Daarmee stelt hij de week erna bij.', 'Hij kijkt daarbij naar duur en zwaarte samen, niet alleen naar je uren. Een uur rustig telt dus minder dan een uur met intervallen.',
   ]],
   hours: ['Waarom zoveel uur?', [
@@ -4336,7 +4336,7 @@ const INFO = {
     '1. De uren die je opgeeft zijn het maximum per week. Alleen je lange rit kan langer zijn dan de tijd van die dag; je andere ritten worden dan korter.',
     '2. De fase: basis 75 tot 90% daarvan, opbouw 88 tot 100%, doelgericht 100%. Om de paar weken is er een herstelweek met duidelijk minder uren, en vlak voor je doel een afbouwweek.',
     '3. Je doel: hoe zwaarder de tocht, hoe dichter bij 100%. Een kleiner doel gaat tot 65% omlaag.',
-    '4. Je niveau: elke week kijkt de coach hoeveel je echt reed, hoe je herstel en blessure waren, en zet de volgende week iets lichter of zwaarder.',
+    '4. De zwaarte: elke week kijkt de coach hoeveel je echt reed, hoe je herstel en blessure waren, en zet de volgende week iets lichter of zwaarder.',
     'Je week blijft altijd binnen je opgegeven uren. De lange rit mag wel langer zijn dan de tijd van die ene dag; de andere ritten worden dan korter.',
     'Zou een langere rit beter zijn voor je doel, dan staat er bij die rit "Heb je meer tijd?". Met één tik maak je hem langer, en je wisselt net zo makkelijk terug. Hij groeit tot ongeveer 70% van de tochtduur, hooguit 6 uur.',
     'Gym en matoefeningen staan apart: die komen bovenop de fietsuren.',
