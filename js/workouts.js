@@ -26,7 +26,7 @@ export function hrBand(p) {
 }
 
 // Context van de rijder, door de app gezet: meet de buitenfiets vermogen, en wat is de drempelhartslag?
-let ctx = { outdoorPower: false, lthr: null, back: false, soft: false, hurt: false }; // back: rug als blessure, dan rugtips in de tekst. soft: knie of rug, dan niet zwaar trappen. hurt: een blessure, dan geen loopvormen
+let ctx = { outdoorPower: false, lthr: null, back: false, soft: false, hurt: false, noTrainer: false }; // back: rug als blessure, dan rugtips in de tekst. soft: knie of rug, dan niet zwaar trappen. hurt: een blessure, dan geen loopvormen
 export function setRideContext(c) { ctx = { ...ctx, ...c }; }
 
 const stepP = (s) => (s.from != null ? (s.from + s.to) / 2 : s.p);
@@ -116,6 +116,7 @@ export function renderBlocks(blocks, hr = false) {
   return lines.join('\n').trim();
 }
 
+const TEST_ROAD = 'Rijd dit buiten op je vermogensmeter, op een lange rustige weg of klim zonder kruispunten.';
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
 const NOTE_FUEL = 'Eten en drinken: vanaf het eerste uur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
@@ -128,7 +129,10 @@ function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const hrNote = kind === 'test' ? null
     : onHr ? 'Je buitenfiets meet geen vermogen, dus deze rit staat in hartslag: procenten van je drempelhartslag.'
       : hrBackup(blocks);
-  const allNotes = [...notes.filter((n) => ctx.back || n !== NOTE_POSITION), cadText(blocks), hrNote].filter(Boolean);
+  // Intervallen buiten zonder vermogen: korte harde stukken gaan op gevoel, want je hartslag komt dan te laat.
+  const quick = onHr && blocks.some((b) => b.steps.some((s) => s.m <= 3 && stepP(s) >= 100));
+  const roadNote = !indoor && ctx.noTrainer && kind === 'quality' && hard ? `Kies een rustige weg of een klimmetje waar je door kunt rijden.${quick ? ' Rijd de korte harde stukken op gevoel, want je hartslag loopt achter.' : ''}` : null;
+  const allNotes = [...notes.filter((n) => n && (ctx.back || n !== NOTE_POSITION)), cadText(blocks), roadNote, hrNote].filter(Boolean);
   const text = [...allNotes, '', renderBlocks(blocks, onHr)].join('\n').trim();
   return {
     key, kind, hard, indoor, minutes, load, text, blocks, notes: allNotes, spec, onHr,
@@ -451,10 +455,10 @@ const LIB = {
     const steps = []; for (let p = 45; p <= 93; p += 8) steps.push({ m: 1, p });
     const rest = Math.min(spec.min || 0, 75) - 39; // tijd over: rustig doorrijden
     return ride({
-      key: 'ramptry', kind: 'quality', hard: false, indoor: true, spec,
+      key: 'ramptry', kind: 'quality', hard: false, indoor: !ctx.noTrainer, spec,
       name: 'Oefenrit voor de FTP-test', notes: [
         'Zo voelt de test van volgende keer: elke minuut een stapje zwaarder. Vandaag stop je ruim voordat het echt zwaar wordt.',
-        'Let op je trapritme en je ademhaling, en zet je fiets en ventilator alvast zoals je ze bij de test wilt.',
+        ctx.noTrainer ? `${TEST_ROAD} Zoek die vandaag alvast uit.` : 'Let op je trapritme en je ademhaling, en zet je fiets en ventilator alvast zoals je ze bij de test wilt.',
         NOTE_POSITION,
       ],
       blocks: [WU(10, 45, 60), { title: 'Trapjes', steps }, { title: 'Rustig', steps: [{ m: 5, p: 45 }] }, { title: 'Trapjes', steps }, ...(rest >= 5 ? [{ title: 'Duur Z2', steps: [{ m: rest, p: 65 }] }] : []), CD(10, 45)],
@@ -465,9 +469,10 @@ const LIB = {
     const steps = [];
     for (let p = 45; p <= 150; p += 8) steps.push({ m: 1, p });
     return ride({
-      key: 'ramptest', kind: 'test', hard: true, indoor: true, spec,
+      key: 'ramptest', kind: 'test', hard: true, indoor: !ctx.noTrainer, spec,
       name: 'FTP-test (ramp)', notes: [
         'Elke minuut wordt het zwaarder. Ga door tot je het vermogen niet meer haalt, stop dan direct en fiets uit.',
+        ctx.noTrainer ? TEST_ROAD : null,
         'Je nieuwe FTP is ongeveer 75% van je beste minuut. Zet die bij Instellen, of in intervals.icu als je gekoppeld bent (Settings, Ride, FTP).',
         NOTE_POSITION,
       ],
@@ -662,7 +667,8 @@ const OTHER = {
   },
 };
 
-export function make(spec) {
+export function make(asked) {
+  const spec = ctx.noTrainer && asked.indoor ? { ...asked, indoor: false } : asked; // geen trainer: ook een ingekorte rit is buiten
   const f = LIB[spec.fn] || OTHER[spec.fn];
   if (!f) throw new Error(`Onbekende workout: ${spec.fn}`);
   return isSwapped(spec) ? fromRouvy(f(spec), spec) : f(spec);

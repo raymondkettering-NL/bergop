@@ -39,6 +39,9 @@ export const DEFAULT_SETTINGS = {
   gymMode: 'gym', // 'gym' sportschool, 'mat' thuis alleen core, 'none' geen
   gymDays: [0, 2],
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
+  powerOpen: false, // nog niet gezegd of de fiets vermogen meet
+  gymOpen: false, // nog niet gekozen in de wizard: dan nog geen kracht in het schema
+  trainer: null, // fietstrainer in huis? false = alles buiten. null = nooit gevraagd, dan zoals altijd
   runOn: false, // hardlopen: op runDays vervangt een rustige loop de rustige rit
   runDays: [3],
   runMin: 30, // 30, 45 of 60
@@ -233,6 +236,8 @@ export function season(settings) {
   if (!isRunGoal(settings)) for (const w of weeks) {
     if (w.ftpTest && (settings.noTest?.[w.start] || settings.noTest?.[w.tryFrom])) w.ftpTest = false;
     if (w.ftpTry && settings.noTest?.[w.start]) w.ftpTry = false;
+    // Geen trainer: de klimtest vervalt. De FTP-test kan buiten, maar alleen met een vermogensmeter.
+    if (settings.trainer === false) { w.hornTest = false; if (!settings.outdoorPower) { w.ftpTest = false; w.ftpTry = false; } }
   }
   return weeks;
 }
@@ -828,7 +833,7 @@ function daysOf(week, settings, extra = false) {
     return {
       date, d, ...(free ? { free } : {}),
       avail: free ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),
-      indoor: week.kids || (d < 5 && winter),
+      indoor: settings.trainer !== false && (week.kids || (d < 5 && winter)),
       sessions: [],
     };
   });
@@ -943,12 +948,12 @@ function generateRideWeek(week, settings, level) {
     if (q.fn === 'hiit') min = 35;
     if (swap) min = Math.min(min, 60);
     // Zonder vermogensmeter buiten zijn intervallen op % FTP niet goed te rijden: dan binnen op de trainer.
-    add(day, 'ride', { ...q, min, ...(settings.outdoorPower ? {} : { indoor: true }) });
+    add(day, 'ride', { ...q, min, ...(settings.outdoorPower || settings.trainer === false ? {} : { indoor: true }) });
   }
   // FTP-test in de eerste week van basis, opbouw en specifiek, en halverwege een lange fase.
   if ((week.ftpTest || week.ftpTry) && qDays.length) {
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
-    s.spec = { ...s.spec, fn: week.ftpTest ? 'ramptest' : 'ramptry', indoor: true };
+    s.spec = { ...s.spec, fn: week.ftpTest ? 'ramptest' : 'ramptry', indoor: settings.trainer !== false };
   }
   // Horn-test op de kwaliteitsdag met de meeste tijd (die staat vooraan).
   if (week.hornTest && qDays.length) {
@@ -980,7 +985,7 @@ function generateRideWeek(week, settings, level) {
     const before = days.filter((x) => x.d < qDays[0].d && x.avail >= 40 && x.sessions.some((s) => s.slot === 'ride' && s.spec.fn === 'z2'));
     before.slice(0, 2).forEach((x, i) => {
       const s = x.sessions.find((y) => y.slot === 'ride');
-      s.spec = { ...s.spec, fn: i ? 'prik' : 'mix', min: clamp(x.avail, 40, 50), ...(before.length === 1 ? { both: true } : {}), ...(settings.outdoorPower ? {} : { indoor: true }) };
+      s.spec = { ...s.spec, fn: i ? 'prik' : 'mix', min: clamp(x.avail, 40, 50), ...(before.length === 1 ? { both: true } : {}), ...(settings.outdoorPower || settings.trainer === false ? {} : { indoor: true }) };
     });
   }
   // Voor een test: de rustige rit van de dag ervoor (of twee dagen ervoor, met rust ertussen) wordt kort, met een paar

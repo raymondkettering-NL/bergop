@@ -455,12 +455,14 @@ const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 // Halverwege de wizard: nog geen plan en niets bewaard in je account. Pas na Klaar.
-const setupRes = await inApp({ notes: [], extra: { setup: { step: 0 } }, act: async ({ doc, w, calls }) => {
+let setupAsks = '';
+const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymOpen: true, powerOpen: true }, extra: { setup: { step: 0 } }, act: async ({ doc, w, calls }) => {
   const tick = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const btn = (re, root) => [...(root || doc()).querySelectorAll('button')].find((b) => re.test(b.textContent));
   const wz = () => doc().getElementById('wizard');
   const card = () => Number(/Maak je plan af/.test(doc().querySelector('main').textContent));
   w.kbm.state.updatedAt = Date.now();
+  const asks = [];
   const out = `dicht:${card()}/${calls.length}`;
   btn(/^Verder met de wizard/).click(); await tick();
   btn(/^Hardlopen/, wz()).click(); await tick();
@@ -470,8 +472,19 @@ const setupRes = await inApp({ notes: [], extra: { setup: { step: 0 } }, act: as
   for (let i = 0; i < 12 && wz(); i++) {
     // 'Hoe fit ben je nu?' wil eerst een antwoord
     if (/Hoe fit/.test(wz().querySelector('h2').textContent)) { btn(/^2 tot 6 uur/, wz()).click(); await tick(); btn(/^2 tot 3/, wz()).click(); await tick(); }
+    if (/Je week/.test(wz().querySelector('h2').textContent)) {
+      btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
+      btn(/^Nee$/, wz().querySelector('[aria-labelledby=tr-q]')).click(); await tick(); asks.push(w.kbm.state.settings.trainer);
+      btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
+      btn(/^Ja$/, wz().querySelector('[aria-labelledby=pm-q]')).click(); await tick(); asks.push(w.kbm.state.settings.outdoorPower);
+    }
+    if (/Kracht erbij/.test(wz().querySelector('h2').textContent)) {
+      asks.push(wz().querySelectorAll('[aria-labelledby=gym-q] [aria-checked=true]').length); btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
+      btn(/^Thuis$/, wz()).click(); await tick(); asks.push(w.kbm.state.settings.gymMode);
+    }
     btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick();
   }
+  setupAsks = asks.join('|');
   return `${out} sport:${sport}, terug:${back} open:${card()}/${Number(!w.kbm.state.setup)}`;
 } });
 
@@ -2705,6 +2718,25 @@ t('paasweek: na een lange zondag geen zware of lange maandag, en geen kracht voo
       if (d.sessions.some((y) => y.spec.fn === 'gym') && d.d !== 6) ok(!long(n), `kracht op ${d.date} voor lang`);
     });
   }
+});
+t('wizard: trainer en kracht kies je zelf, niets staat al aan', () => eq(setupAsks, 'Kies ja of nee|false|Kies ja of nee|true|0|Kies er één, geen mag ook|mat'));
+t('geen trainer: alles buiten, FTP-test alleen met een vermogensmeter, en zonder antwoord verandert er niets', () => {
+  const base = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-12-28', eventDate: '2027-09-05' };
+  const all = (x) => { const s = { ...base, ...x }; return season(s).flatMap((w) => generateWeek(w, s, 1).days); };
+  eq(JSON.stringify(all({ trainer: null })), JSON.stringify(all({ trainer: true })));
+  for (const x of [{}, { outdoorPower: true }, { kidsMode: 'always' }]) {
+    const rides = all({ trainer: false, ...x }).flatMap((d) => d.sessions).filter((y) => y.slot === 'ride');
+    ok(rides.length > 60 && !rides.some((y) => y.spec.indoor), 'alles buiten'); ok(!rides.some((y) => y.spec.fn === 'horntest')); eq(rides.some((y) => y.spec.fn === 'ramptest'), !!x.outdoorPower, 'FTP-test alleen met een vermogensmeter');
+    ok(rides.some((y) => hardFn(y.spec.fn, y.spec.phase)), 'wel intervallen');
+  }
+  const run = { eventSport: 'Run', eventKm: 42.2, eventDate: '2027-04-11' };
+  ok(all({ ...run, trainer: false }).some((d) => d.sessions.some((y) => y.spec.fn === 'runtest')), 'de looptest blijft');
+});
+t('geen trainer: ook een ingekorte rit is buiten, met uitleg die klopt', () => {
+  setRideContext({ noTrainer: true, outdoorPower: false }); const w = make({ fn: 'hiit', v: '3030', min: 35, lvl: 1, phase: 'basis', indoor: true });
+  setRideContext({ outdoorPower: true }); const p = make({ fn: 'ramptest', min: 60, indoor: false }); ok(!p.indoor && /vermogensmeter/.test(p.text) && !/LTHR/.test(p.text) && !/LTHR/.test(make({ fn: 'sweetspot', min: 60, lvl: 1, phase: 'opbouw' }).text), 'met meter op watt');
+  setRideContext({ noTrainer: false, outdoorPower: false }); const b = make({ fn: 'hiit', v: '3030', min: 35, lvl: 1, phase: 'basis', indoor: true });
+  ok(!w.indoor && !/binnen/.test(w.name) && /op gevoel/.test(w.text), w.text); ok(b.indoor && /binnen/.test(b.name));
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

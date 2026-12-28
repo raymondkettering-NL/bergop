@@ -436,7 +436,8 @@ async function lookFurther() {
 const ftp = () => ftpFromAthlete(data.athlete) || state.settings.ftp;
 const lthr = () => lthrFromAthlete(data.athlete);
 // Workouts weten zo of ze buiten in hartslag moeten, en met welke drempelhartslag.
-const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, lthr: lthr(), back: inj() === 'rug', soft: ['rug', 'knie'].includes(inj()), hurt: !!inj() });
+const inside = () => state.settings.trainer !== false; // zonder fietstrainer is alles buiten
+const rideCtx = () => setRideContext({ outdoorPower: !!state.settings.outdoorPower, noTrainer: !inside(), lthr: lthr(), back: inj() === 'rug', soft: ['rug', 'knie'].includes(inj()), hurt: !!inj() });
 
 // Het gewicht waarmee de app rekent (zie pickWeight in dayplan.js).
 const pickedWeight = () => pickWeight({
@@ -1425,7 +1426,7 @@ function workoutDetail(sess, acts = null, bare = false) {
           : h('th', { scope: 'col', class: 'num' }, `% FTP${f ? ` (${f} W)` : ''}`),
         feel ? null : h('th', { scope: 'col', class: 'num w' }, hr ? 'Hartslag' : 'Vermogen'))),
       h('tbody', {}, rows)),
-    feel && !state.demo ? h('p', { class: 'hint' }, hr ? 'Koppel je horloge, dan staan je eigen hartslagen erbij.' : 'Vul je FTP in bij Instellen, dan staan je eigen watts erbij. Weet je hem niet, dan volgt hij uit je eerste test.') : null,
+    feel && !state.demo ? h('p', { class: 'hint' }, hr ? 'Koppel je horloge, dan staan je eigen hartslagen erbij.' : `Vul je FTP in bij Instellen, dan staan je eigen watts erbij.${inside() || state.settings.outdoorPower ? ' Weet je hem niet, dan volgt hij uit je eerste test.' : ''}`) : null,
     sess.simple && hasLink() && !state.demo ? watchSteps() : null);
 }
 // Bergop hoort niet terug of je horloge de stapjes goed toont. Doet hij dat niet, dan kies je hier de eenvoudige versie.
@@ -2467,7 +2468,7 @@ function topBar(t) {
     bar.append(h('span', { class: 'season-mark', style: `left:${(frac * 100).toFixed(1)}%` }));
   }
   const where = w
-    ? `${PHASES[w.phase].name}, week ${w.number} van ${all.length}. ${w.recovery ? 'Herstelweek. ' : ''}${w.kids ? 'Drukke week, binnen.' : 'Gewone week.'}`
+    ? `${PHASES[w.phase].name}, week ${w.number} van ${all.length}. ${w.recovery ? 'Herstelweek. ' : ''}${w.kids ? inside() ? 'Drukke week, binnen.' : 'Drukke week.' : 'Gewone week.'}`
     : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}.` : '';
   return h('header', { class: 'top' },
     h('div', { class: 'top-row' },
@@ -2615,7 +2616,7 @@ function viewWeekTab() {
   out.push(h('div', { class: 'weeknav' },
     h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: i === 0, onclick: () => { viewWeek = all[i - 1].start; openDay = null; render(); } }, chevron('M15 5l-7 7 7 7')),
     h('div', { class: 'center' }, h('h1', { class: 'strong' }, `Week ${w.number}, ${w.recovery && w.phase !== 'na' ? 'herstel' : PHASES[w.phase].name.toLowerCase()}`),
-      h('div', { class: 'muted small' }, `${dateNice(w.start)} tot ${dateNice(w.end)}.${w.mid ? ' Met een tussendoel.' : w.kids ? (runGoal() ? ' Drukke week.' : ' Drukke week, binnen.') : ''}`)),
+      h('div', { class: 'muted small' }, `${dateNice(w.start)} tot ${dateNice(w.end)}.${w.mid ? ' Met een tussendoel.' : w.kids ? (runGoal() || !inside() ? ' Drukke week.' : ' Drukke week, binnen.') : ''}`)),
     h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: i === all.length - 1, onclick: () => { viewWeek = all[i + 1].start; openDay = null; render(); } }, chevron('M9 5l7 7-7 7'))));
   if (w.phase !== 'race' && w.after !== 1 && w.end >= today()) out.push(busyToggle(w));
   const changedDays = plan.days.filter((d) => d.date >= today() && state.overrides[d.date] && !state.overrides[d.date].frozen);
@@ -2844,7 +2845,7 @@ function dayActs(day) {
       lengthBtn(day), effortBtn(day),
       h('button', { class: 'btn', onclick: () => skipAhead(day.date) }, 'Rit overslaan'),
       h('button', { class: 'btn', onclick: () => shorten(day.date, ride.spec) }, 'Ik heb het druk'),
-      isSwapped(ride.spec) ? null : h('button', { class: 'btn', onclick: () => change(day.date, { ride: { ...ride.spec, indoor: !ride.spec.indoor } }, `${make(ride.spec).name}: ${ride.spec.indoor ? 'buiten' : 'binnen'} in plaats van ${ride.spec.indoor ? 'binnen' : 'buiten'}`) }, ride.spec.indoor ? 'Toch buiten' : 'Toch binnen'),
+      isSwapped(ride.spec) || !inside() ? null : h('button', { class: 'btn', onclick: () => change(day.date, { ride: { ...ride.spec, indoor: !ride.spec.indoor } }, `${make(ride.spec).name}: ${ride.spec.indoor ? 'buiten' : 'binnen'} in plaats van ${ride.spec.indoor ? 'binnen' : 'buiten'}`) }, ride.spec.indoor ? 'Toch buiten' : 'Toch binnen'),
 
       ...(canRun(day) ? swapBtns(day) : []),
       moveMenu(day, ride)].filter(Boolean));
@@ -2968,7 +2969,7 @@ function hiitSheet(day, spec) {
   ].filter(Boolean);
   const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'hiit-t' },
     h('h2', { id: 'hiit-t', tabindex: '-1' }, why.length ? 'Liever rustig deze dag' : 'HIIT in plaats van rustig?'),
-    h('p', { class: 'muted' }, `${withMin(old)} wordt ${withMin(make(neu))}, op de trainer.`),
+    h('p', { class: 'muted' }, `${withMin(old)} wordt ${withMin(make(neu))}${inside() ? ', op de trainer' : ''}.`),
     why.length ? why.map((x) => h('p', {}, x)) : h('p', {}, 'Kan prima: je hebt er genoeg rust omheen.'),
     h('form', { method: 'dialog', class: 'row' },
       h('button', { class: `btn${why.length ? ' primary' : ''}`, value: 'nee' }, 'Laat rustig'),
@@ -3000,7 +3001,7 @@ function swapBtns(day) {
   ].filter(Boolean);
 }
 // Ruilen voor een workout uit ROUVY: als vaste app of als extra naast een andere, en alleen als je bent ingelogd.
-const hasRouvy = () => state.settings.trainerApp === 'rouvy' || !!state.settings.rouvyToo;
+const hasRouvy = () => inside() && (state.settings.trainerApp === 'rouvy' || !!state.settings.rouvyToo);
 const canRouvy = () => hasRouvy() && !state.demo && hasLink() && !!gateUrl();
 // Geen ruilknop: zeg dan waarom, anders ga je hem zoeken.
 const NO_SWAP = { mix: 'Deze rit hoort bij de aanloop naar je test', prik: 'Deze rit hoort bij de aanloop naar je test', ramptry: 'Dit is de oefenrit voor je test', ramptest: 'Dit is je test',
@@ -3872,11 +3873,12 @@ const INFO = {
   trainer: ['Trainen op de trainer', [
     'De app zet de komende 14 dagen in je intervals.icu-kalender, elke keer dat je hem opent en direct na een wijziging. intervals.icu stuurt ze door naar MyWhoosh, Zwift of ROUVY, en naar je Garmin.',
     'Zonder vermogensmeter op de buitenfiets staan intervallen binnen: die zijn in procenten van je FTP en buiten kun je die niet volgen. Rustige en lange ritten mogen buiten; die staan dan in hartslag, als procent van je drempelhartslag. In elke training staat ook je hartslag als back-up.',
+    'Heb je geen trainer, dan staat alles buiten. Met een vermogensmeter rijd je de intervallen en de FTP-test buiten op watt. Zonder meter gaan de intervallen op hartslag en gevoel, en vervalt de FTP-test.',
   ]],
   week: ['Week en tijd', [
     'Hoeveel je nu traint en je langste loop of verste rit vult Bergop in uit je gegevens. Het kijkt 3 jaar terug: het afgelopen jaar telt helemaal, het jaar ervoor voor driekwart en het derde jaar voor de helft. Klopt het niet, dan kies je zelf.',
     'Hier geef je per dag aan hoeveel minuten je hebt. Je weektotaal is het maximum, geen opdracht. De lange rit mag langer zijn dan die dag; de andere ritten worden dan korter. Gym en matoefeningen komen erbovenop.',
-    'Drukke weken zijn weken met weinig tijd, waarin je binnen traint: korter, met HIIT in plaats van lange blokken. Gewone weken hebben ruimte voor een lange rit buiten.',
+    'Drukke weken zijn weken met weinig tijd, met kortere trainingen, met een trainer binnen, en met HIIT in plaats van lange blokken. Gewone weken hebben ruimte voor een lange rit buiten.',
     'Heb je een vast ritme, zoals co-ouderschap, kies dan om de week. Anders zet je ze uit en wijs je in Week zelf een drukke week aan wanneer dat nodig is.',
     'Gymdagen zijn de dagen voor kracht of matoefeningen. De coach legt nooit gym op de dag voor een zware training.',
     'Met vaste loopdagen vervangt een rustige loop van 30, 45 of 60 minuten de rustige rit van die dag. In je afbouwweek en in de week van een tocht plant de app geen loop. Los ruilen kan altijd: open een training en kies "Ik wil hardlopen".',
@@ -4624,6 +4626,32 @@ function partMids() {
   ];
 }
 
+// Heb je een fietstrainer? Zonder staat elke rit buiten. Bij Instellen is niets kiezen hetzelfde als ja.
+function trainerField() {
+  const s = state.settings; const on = s.trainer ?? (wiz ? null : true);
+  return h('div', { class: 'field' }, h('span', { id: 'tr-q' }, 'Heb je een fietstrainer?'),
+    h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'tr-q' }, [[true, 'Ja'], [false, 'Nee']].map(([v, l]) => h('button', {
+      class: `segb${on === v ? ' on' : ''}`, role: 'radio', 'aria-checked': on === v ? 'true' : 'false',
+      onclick: () => { if (s.trainer !== v) { s.trainer = v; settingsChanged(); lastAutoSync = 0; autoSync(); } },
+    }, h('span', { class: 'segl' }, l)))),
+    h('small', { class: 'muted' }, on == null ? 'Daarmee fiets je binnen op je eigen fiets.' : on
+      ? 'In de winter rijd je doordeweeks binnen, en je lange rit buiten.'
+      : 'Al je ritten staan buiten, ook in de winter.'));
+}
+
+// Meet je fiets vermogen? Dan kunnen intervallen buiten op watt, en zonder trainer ook de FTP-test.
+function powerField() {
+  const s = state.settings; const on = wiz && s.powerOpen ? null : !!s.outdoorPower;
+  return h('div', { class: 'field' }, h('span', { id: 'pm-q' }, 'Heeft je fiets een vermogensmeter?'),
+    h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'pm-q' }, [[true, 'Ja'], [false, 'Nee']].map(([v, l]) => h('button', {
+      class: `segb${on === v ? ' on' : ''}`, role: 'radio', 'aria-checked': on === v ? 'true' : 'false',
+      onclick: () => { if (on !== v) { s.outdoorPower = v; s.powerOpen = false; settingsChanged(); lastAutoSync = 0; autoSync(); } },
+    }, h('span', { class: 'segl' }, l)))),
+    h('small', { class: 'muted' }, on == null ? 'Die meet buiten hoeveel watt je trapt.' : on
+      ? (inside() ? 'Intervallen kunnen ook buiten, op watt.' : 'Intervallen rijd je buiten op watt, en de FTP-test ook.')
+      : inside() ? 'Intervallen rijd je binnen, op de watts van je trainer. Buiten rijd je op hartslag.' : 'Intervallen rijd je op hartslag en gevoel. De FTP-test vervalt.'));
+}
+
 function partTrainer() {
   const s = state.settings;
   const appSeg = h('div', { class: 'seg3 seg4', role: 'radiogroup', 'aria-label': 'Trainerapp' }, [['mywhoosh', 'MyWhoosh'], ['zwift', 'Zwift'], ['rouvy', 'ROUVY'], ['geen', 'Geen']].map(([k, l]) => h('button', {
@@ -4632,7 +4660,8 @@ function partTrainer() {
   }, h('span', { class: 'segl' }, l))));
   const ls = state.lastSync;
   return [
-    h('div', { class: 'field' }, h('span', {}, 'Trainerapp'), appSeg,
+    wiz ? null : trainerField(),
+    !inside() ? null : h('div', { class: 'field' }, h('span', {}, 'Trainerapp'), appSeg,
       h('small', { class: 'muted' }, !hasLink() && !state.demo && s.trainerApp !== 'geen' ? `Koppel je intervals.icu, dan zet Bergop je trainingen klaar voor ${TRAINER_APPS[s.trainerApp]}.` : s.trainerApp === 'mywhoosh'
         ? 'Zet in intervals.icu bij de MyWhoosh-koppeling het versturen van geplande trainingen aan. MyWhoosh krijgt de komende 7 dagen.'
         : s.trainerApp === 'zwift'
@@ -4640,19 +4669,12 @@ function partTrainer() {
         : s.trainerApp === 'rouvy'
           ? 'Geef ROUVY in intervals.icu toegang tot je kalender. ROUVY haalt de training van vandaag op als je de ROUVY-app opent.'
           : `De trainingen staan alleen in je intervals.icu-kalender en op je ${headName()}.`)),
-    s.trainerApp !== 'rouvy' ? h('div', { class: 'field' },
+    inside() && s.trainerApp !== 'rouvy' ? h('div', { class: 'field' },
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.rouvyToo, onchange: (e) => { s.rouvyToo = e.target.checked; settingsChanged(); } }), ' Af en toe een rit ruilen voor ROUVY'),
       s.rouvyToo ? h('small', { class: 'muted' }, `Bij je ritten staat nu de knop "Ruil voor ROUVY". ${s.trainerApp === 'geen' ? 'Verder verandert er niets.' : `Al je andere trainingen blijven naar ${TRAINER_APPS[s.trainerApp]} gaan.`}`) : null) : null,
     headField(),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.autoSync !== false, onchange: (e) => { s.autoSync = e.target.checked; settingsChanged(); } }), ' Zet trainingen vanzelf in je kalender'),
-    h('div', { class: 'field' }, h('span', { id: 'pm-q' }, 'Meet je buitenfiets vermogen?'),
-      h('div', { class: 'seg3 seg2', role: 'radiogroup', 'aria-labelledby': 'pm-q' }, [[true, 'Ja, met een vermogensmeter'], [false, 'Nee']].map(([v, l]) => h('button', {
-        class: `segb${!!s.outdoorPower === v ? ' on' : ''}`, role: 'radio', 'aria-checked': !!s.outdoorPower === v ? 'true' : 'false',
-        onclick: () => { if (!!s.outdoorPower !== v) { s.outdoorPower = v; settingsChanged(); lastAutoSync = 0; autoSync(); } },
-      }, h('span', { class: 'segl' }, l)))),
-      h('small', { class: 'muted' }, s.outdoorPower
-        ? `Intervallen mogen ook buiten; je ${headName()} toont de wattages. In elke training staat ook je hartslag, als back-up.`
-        : `Intervallen rijd je binnen, waar de trainer het vermogen meet. Buitenritten staan in hartslag, zodat je ${headName()} een doel toont dat hij kan meten.`)),
+    wiz ? null : powerField(),
     ls ? h('p', { class: `hint${ls.error ? ' bad' : ''}` }, ls.error
       ? `Laatste poging ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} mislukte: ${ls.error}`
       : `Laatst bijgewerkt ${new Date(ls.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}: ${ls.made} nieuw, ${ls.changed} gewijzigd, ${ls.removed} verwijderd.`) : null,
@@ -4874,9 +4896,9 @@ function partWeek(gym = true) { // in de wizard heeft kracht een eigen stap
     h('details', { class: 'more' }, h('summary', {}, runGoal() || !wiz ? 'Per dag en drukke weken' : 'Per dag, drukke weken en hardlopen'),
       h('div', { class: 'fine' },
         s.kidsMode !== 'always' ? grid('free', 'Gewone week: minuten per dag') : null,
-        grid('kids', `Drukke week: minuten per dag${runGoal() ? '' : ' (binnen)'}`),
+        grid('kids', `Drukke week: minuten per dag${runGoal() || !inside() ? '' : ' (binnen)'}`),
         h('p', { class: 'hint' }, `Je lange ${runGoal() ? 'loop' : 'rit'} kan langer duren dan je bij die dag invult. De rest van de week wordt dan korter, zodat je binnen je weektotaal blijft.`),
-        sField('Drukke weken', kidsSel, `Een drukke week heeft minder tijd${runGoal() ? '' : ' en je traint binnen'}. In Week kun je elke week zelf omzetten.`),
+        sField('Drukke weken', kidsSel, `Een drukke week heeft minder tijd${runGoal() || !inside() ? '' : ' en je traint binnen'}. In Week kun je elke week zelf omzetten.`),
         s.kidsMode === 'alternate' ? sField('Een maandag waarop een drukke week begint', sInp('kidsAnchor', 'date')) : null,
         runGoal() || !wiz ? null : runField(),
         wiz ? null : hoursOverview())),
@@ -4948,16 +4970,16 @@ function gymLands(list = false) {
 }
 function gymField() {
   const s = state.settings; const landed = gymOwn() ? null : gymLands(true); const days = landed?.length ? landed : s.gymDays; // nog niets gekozen: toon waar kracht echt komt
-  const mode = s.gymMode || 'gym';
-  const seg = h('div', { class: 'seg3 seg4', role: 'radiogroup', 'aria-label': 'Kracht en matoefeningen' }, GYM_MODES.map(([k, l]) => h('button', {
+  const mode = s.gymOpen ? '' : s.gymMode || 'gym';
+  const seg = h('div', { class: 'seg3 seg4', role: 'radiogroup', 'aria-labelledby': 'gym-q' }, GYM_MODES.map(([k, l]) => h('button', {
     class: `segb${mode === k ? ' on' : ''}`, role: 'radio', 'aria-checked': mode === k ? 'true' : 'false',
-    onclick: () => { if (mode !== k) { s.gymMode = k; settingsChanged(); } },
+    onclick: () => { if (mode !== k) { s.gymMode = k; s.gymOpen = false; settingsChanged(); } },
   }, h('span', { class: 'segl' }, l))));
   return [
-    h('div', { class: 'field' }, h('span', {}, 'Kracht en matoefeningen'), seg,
-      h('small', { class: 'muted' }, GYM_MODES.find(([k]) => k === mode)[2])),
+    h('div', { class: 'field' }, h('span', { id: 'gym-q' }, 'Kracht en matoefeningen'), seg,
+      h('small', { class: 'muted' }, GYM_MODES.find(([k]) => k === mode)?.[2] || 'Gym is een rondje langs de apparaten. Thuis is een kwartier op de mat. Geen mag ook.')),
     mode === 'mix' ? h('div', { class: 'field' }, h('span', {}, 'Welke dag wat'), mixDays()) : null,
-    mode === 'none' || mode === 'mix' ? null : h('div', { class: 'field' }, h('span', {}, mode === 'mat' ? 'Op welke dagen' : 'Gymdagen'),
+    !mode || mode === 'none' || mode === 'mix' ? null : h('div', { class: 'field' }, h('span', {}, mode === 'mat' ? 'Op welke dagen' : 'Gymdagen'),
       h('div', { class: 'row wrap' }, dayNames.map((dn, i) => h('label', { class: 'check' }, h('input', {
         type: 'checkbox', checked: days.includes(i),
         onchange: (e) => { s.gymDays = e.target.checked ? [...days, i].sort() : days.filter((x) => x !== i); s.gymPicked = true; settingsChanged(); },
@@ -5035,13 +5057,13 @@ function setBusy(w, busy) {
   s.busyWeeks = { ...(s.busyWeeks || {}) };
   const base = season({ ...s, busyWeeks: {} }).find((x) => x.start === w.start)?.kids ?? false;
   if (busy === base) delete s.busyWeeks[w.start]; else s.busyWeeks[w.start] = busy;
-  if (busy) toast(runGoal() ? 'Minder uren deze week, en soms wat feller' : 'Minder uren deze week, binnen en soms wat feller');
+  if (busy) toast(runGoal() || !inside() ? 'Minder uren deze week, en soms wat feller' : 'Minder uren deze week, binnen en soms wat feller');
   save(); cache.key = ''; log('week', `Week ${w.number}: ${busy ? 'drukke week' : 'gewone week'}`);
   render(); lastAutoSync = 0; autoSync();
 }
 function busyToggle(w) {
   return h('div', { class: 'seg3 seg2 busy', role: 'radiogroup', 'aria-label': 'Soort week' },
-    [[false, 'Gewone week', runGoal() ? 'tijd voor een lange duurloop' : 'tijd voor een lange rit'], [true, 'Drukke week', runGoal() ? 'korter' : 'korter, binnen']].map(([v, l, hint]) => h('button', {
+    [[false, 'Gewone week', runGoal() ? 'tijd voor een lange duurloop' : 'tijd voor een lange rit'], [true, 'Drukke week', runGoal() || !inside() ? 'korter' : 'korter, binnen']].map(([v, l, hint]) => h('button', {
       class: `segb${w.kids === v ? ' on' : ''}`, role: 'radio', 'aria-checked': w.kids === v ? 'true' : 'false', onclick: () => setBusy(w, v),
     }, h('span', { class: 'segl' }, l), h('span', { class: 'segh' }, hint))));
 }
@@ -5118,7 +5140,7 @@ const SET_PAGES = {
   fit: { title: 'Hoe fit je nu bent', body: () => [runGoal() ? runBaseField() : rideBaseField(), state.settings.grow ? pauseField() : null], sum: () => (runGoal() ? RUN_LEVELS.find(([k]) => k === state.settings.runBase)?.[1] || 'Hoeveel je nu loopt' : state.settings.grow ? (RIDE_NOW[state.settings.rideBase] ? `${RIDE_NOW[state.settings.rideBase][0]} sport per week` : 'Hoeveel je nu sport, en je langste rit') : 'Hoeveel je nu fietst') },
   injury: { title: 'Blessure', info: 'injury', body: partInjury, sum: () => Inj() || 'Geen' },
   trainer: { title: 'Apparaten en kalender', info: 'trainer', body: partTrainer,
-    sum: () => [TRAINER_APPS[state.settings.trainerApp] || 'Geen trainerapp', state.settings.rouvyToo && state.settings.trainerApp !== 'rouvy' ? 'ook ROUVY' : null].filter(Boolean).join(', ') },
+    sum: () => !inside() ? 'Zonder trainer, alles buiten' : [TRAINER_APPS[state.settings.trainerApp] || 'Geen trainerapp', state.settings.rouvyToo && state.settings.trainerApp !== 'rouvy' ? 'ook ROUVY' : null].filter(Boolean).join(', ') },
   link: { title: 'Koppeling met intervals.icu', info: 'link', body: partLink, open: true,
     sum: () => (state.demo ? 'Demo staat aan' : hasLink() ? `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}` : state.keyGone ? 'Log opnieuw in' : 'Nog niet gekoppeld') },
   body: { title: 'FTP en gewicht', info: 'ftp', body: partBody, sum: () => (ftp() ? `FTP ${ftp()} W` : 'FTP nog niet bekend') },
@@ -5234,12 +5256,12 @@ const WIZ = [
     hasLink() ? null : h('p', { class: 'wiz-have' }, 'Heb je al een plan in Bergop? ', h('button', { type: 'button', class: 'linkbtn', onclick: toLogin }, 'Log in'))] },
   { title: 'Wie maakt je trainingen?', lead: 'Laat Bergop je schema maken, of blijf trainen met de app die je al hebt.', body: partPlanner },
   { title: 'Hoe fit ben je nu?', lead: () => (fitKnown() ? 'Dit vond Bergop in je ritten en lopen. Klopt het? Dan door.' : 'Je eerste weken passen bij wat je nu kunt. Hoeveel tijd je hebt, kies je in de volgende stap.'), body: partFit, skip: otherPlan },
-  { title: 'Je week', lead: 'In een drukke week maak je het later korter.', body: () => partWeek(false), skip: otherPlan },
+  { title: 'Je week', lead: 'In een drukke week maak je het later korter.', body: () => [partWeek(false), ...(runGoal() && state.settings.bikeMode === 'none' ? [] : [trainerField(), state.settings.trainer == null ? null : powerField()])], skip: otherPlan },
   { title: 'Kracht erbij', lead: 'Sterker in de laatste kilometers, en minder kans op blessures.', body: () => [gymField(), gymExtra(true)], skip: otherPlan },
   { title: 'Nog iets?', lead: 'Alles hier mag leeg blijven. Je kunt het later bij Instellen aanpassen.', body: () => [partInjury(), h('h3', { class: 'wiz-sub' }, 'Een tocht of loop onderweg?'), partMids()] },
   { title: 'FTP en gewicht', lead: 'Voor je watt per kilo en de tijden op je tochtkaart.', body: partBody, skip: () => !otherPlan() || !hasLink() }, // zonder koppeling later, bij Instellen
  
-  { title: 'Je fiets en de trainer', lead: 'Weet je je FTP niet? Dat is het vermogen dat je een uur volhoudt. Laat hem dan leeg: in de eerste weken doe je een test.', body: () => [...partBody(), ...partTrainer()], skip: () => otherPlan() || runGoal() || !hasLink() },
+  { title: () => (inside() ? 'Je fiets en de trainer' : 'Je fiets'), lead: () => `Weet je je FTP niet? Dat is het vermogen dat je een uur volhoudt. Laat hem dan leeg${inside() || state.settings.outdoorPower ? ': in de eerste weken doe je een test' : ''}.`, body: () => [...partBody(), ...partTrainer()], skip: () => otherPlan() || runGoal() || !hasLink() },
   { title: () => (otherPlan() ? 'Je dashboard staat klaar' : `Dit is je weg naar ${mainGoal().toWhat}`), lead: () => finaleLead(), body: partFinale, finale: true },
 ];
 
@@ -5285,7 +5307,8 @@ function openWizard() {
   } else startSetup(state.setup?.step || 0);
 }
 // Een nieuw schema groeit met je mee. Een schema dat al liep, blijft zoals het was tot je daar zelf voor kiest.
-function startSetup(step, own = false) { state.settings.grow ||= '2020-01-06'; state.settings.holidays ??= true; // feestdagen meteen vrij, zodat de berg in de wizard al klopt
+function startSetup(step, own = false) { if (!state.setup) { state.settings.gymMode = 'none'; state.settings.gymOpen = true; state.settings.powerOpen = true; } // kracht kies je zelf, niets staat al aan
+  state.settings.grow ||= '2020-01-06'; state.settings.holidays ??= true; // feestdagen meteen vrij, zodat de berg in de wizard al klopt
   cache.key = ''; state.setup = { step: Math.min(step, WIZ.length - 1) }; save(); wiz = { step: state.setup.step, own }; render(); }
 
 function closeWizard() {
@@ -5359,6 +5382,9 @@ function renderWizard() {
         // Een tocht gekozen maar nog geen afstand: anders verdwijnt je tussendoel zonder dat je het merkt.
         const route = d.querySelector('.pick-mid .pick-route');
         if (route && !route.value) return miss(route, 'Kies nog de afstand, dan telt hij mee');
+        // Twee vragen die je schema echt anders maken: die vullen we niet voor je in.
+        const open = state.setup && ['tr-q', 'pm-q', 'gym-q'].map((q) => d.querySelector(`.wiz-body [aria-labelledby=${q}]`)).find((x) => x && !x.querySelector('[aria-checked=true]'));
+        if (open) return miss(open, open.getAttribute('aria-labelledby') === 'gym-q' ? 'Kies er één, geen mag ook' : 'Kies ja of nee');
         if (!last) return go(1);
         const fresh = !!state.setup;
         if (fresh) state.settings.holidays ??= true; // een nieuw schema houdt feestdagen vrij; uit te zetten bij Instellen
