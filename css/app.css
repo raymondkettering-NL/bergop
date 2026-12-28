@@ -448,7 +448,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .hero-acts.ticked .btn { flex: 1 0 100%; }
 .hero-acts.ticked .linkbtn { padding-left: 0; }
 .miss-t { margin: 8px 0 6px; font-weight: 600; color: var(--bad); }
-.miss { outline: 2px solid var(--bad); outline-offset: 2px; border-radius: 12px; }
+.miss { outline: 2px solid var(--bad); outline-offset: 2px; border-radius: 12px; } .field.miss { outline-offset: 7px; }
 .week-talk { display: grid; gap: 10px; }
 .week-talk > * { margin: 0; }
 ::placeholder { color: var(--slate); opacity: 1; }
@@ -788,8 +788,8 @@ dialog.news-sheet form { margin-top: 22px; }
 .daychip { border: 1px solid var(--rule); background: transparent; color: var(--granite); border-radius: 10px; padding: 7px 0 8px; display: grid; gap: 2px; justify-items: center; font: inherit; cursor: pointer; }
 .daychip .dc-d { font: 600 15px var(--num); }
 .daychip .dc-w { font-size: 12px; color: var(--slate); }
-.daychip.on { border-color: transparent; box-shadow: inset 0 -3px 0 var(--ok); background: var(--paper); }
-.daychip.on.mat { box-shadow: inset 0 -3px 0 var(--warn); }
+.daychip.on { border-color: var(--slate); box-shadow: inset 0 -3px 0 var(--signal); background: var(--paper); }
+.daychip.on.mat { border-color: var(--slate); box-shadow: inset 0 -3px 0 var(--slate); }
 .daychip.on .dc-w { color: var(--granite); font-weight: 600; }
 
 /* Demo: balk met een weg terug, en vastgezette instellingen. */
@@ -1145,7 +1145,6 @@ details.tips { margin-top: 0; }
 .plan-mtn + p { margin-top: 14px; } .plan-mtn + p + .btn { margin-top: 8px; }
 
 /* Buiten je schema gereden of gelopen: ook gedaan, dus ook groen. Staat boven de berg, want in de berg staat je plan. */
-.hero .coach-top { margin: 6px 0 0; }
 .hero-did { margin: 12px -18px; }
 .hero-did + .hero-mtn { margin-top: -12px; }
 .lens.did { padding: 11px 18px 12px; background: #cfe5d6; color: #1f2a2c; }
@@ -1239,13 +1238,16 @@ details.tips { margin-top: 0; }
 .tick-all { width: 100%; margin-top: 14px; }
 .reach .btn + .hint { margin-top: 10px; }
 .gym-extra + div.time-note { margin-top: 14px; }
-.day-times { display: grid; margin: 6px 0 2px; }
-.day-times label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--rule); font-size: 16px; }
-.day-times select { width: 112px; }
+.day-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 2px; }
+.day-times label { display: grid; gap: 4px; font-size: 14px; color: var(--slate); }
+.day-times select { width: 100%; }
 .day-sum { margin: 8px 0 0; }
 .per-week { margin: 14px 0 6px; } .per-seg { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); }
 .daychip.on.spare { box-shadow: none; border: 1px dashed var(--slate); }
-.day-pick .daychip { min-height: 52px; }
+.daychip { min-height: 48px; align-content: center; }
+.news-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 1; background: var(--paper); } .news-top h2 { margin: 0; } dialog.news-sheet .news-top form { margin: 0; }
+.day-p details.acts > summary { justify-content: space-between; padding: 11px 14px; border: 1px solid var(--rule); border-radius: 10px; color: var(--granite); font-size: 15px; }
+.gym-tip .row > .primary { flex: 1 0 100%; } .busy-less { margin: 8px 0 10px; } .hero .gym-tip .row { margin-top: 10px; }
 .day-group { margin-bottom: 10px; } .day-pick .daychips { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 /* Uitleg onder een veld is overal even groot als andere uitleg. */
 .field > small.muted { font-size: 14px; line-height: 1.45; }
@@ -1263,8 +1265,8 @@ p, small, li { text-wrap: pretty; }
 .week-sore { margin: 0 0 10px; }
 @media (max-width: 350px) and (prefers-color-scheme: dark) { .hero .profile .axis { font-size: 15.5px; } } /* smaller door de kaart met ronde hoeken */
 
-/* Smal scherm: "7½" past zo binnen zijn vak van de berg. */
-@media (max-width: 350px) { .mtn-hrs { letter-spacing: -.05em; } }
+/* Smal scherm: "7,5" past zo binnen zijn vak van de berg. */
+@media (max-width: 350px) { .mtn-hrs { letter-spacing: -.05em; } .seg3.seg4 .segl { font-size: 16px; } }
 
 /* Tip bij kracht op de dag voor iets zwaars. */
 .gym-tip { margin: 12px 0; } .gym-tip p { margin: 0 0 8px; } .gym-tip .row > * { flex: 1 1 140px; }

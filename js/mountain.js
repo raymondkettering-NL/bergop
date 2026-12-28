@@ -104,9 +104,9 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const cell = segs.length > 1 ? X(segs[1].b) - X(segs[1].a) : W; const all5 = segs.map((x) => half(x.w.min || 0));
   const fine = cell >= 15; const round = fine ? half : whole; // smaller: hele uren, anders loopt het getal over zijn vak
   const heat = (min) => { const r = round(min) / (round(most) || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
-  const hrsOf = (w) => round(w.min || 0); const word = (n) => `${Math.floor(n) || (n % 1 ? '' : 0)}${n % 1 ? '½' : ''}`;
+  const hrsOf = (w) => round(w.min || 0); const word = (n) => String(n).replace('.', ',');
   // Raken de cijfers elkaar, dan om de week een getal, met de drukste week er altijd bij.
-  const need = fine ? (all5.some((n) => n >= 10 && n % 1) ? 24 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8;
+  const need = fine ? (all5.some((n) => n >= 10 && n % 1) ? 27 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8;
   const slim = segs.length > 1 && cell < need; const peak = Math.max(0, all5.indexOf(Math.max(...all5)));
   // Deze week krijgt zijn getal ook, ook als de drukste week ernaast staat: dan valt dat getal weg.
   const cur = segs.findIndex(({ w }) => w.start <= t && t < addDays(w.start, 7));

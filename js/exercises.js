@@ -23,11 +23,14 @@ export const GYM = [
 
 const matLines = MAT.map((x) => `- ${x.name}: ${x.cue}`);
 export const MAT_TEXT = ['Oefeningen op een matje, voor je buik, rug en billen. Rustig en gecontroleerd:', ...matLines].join('\n');
+const GYM_ROUND = 30; // minuten
 export const GYM_TEXT = [
   'Een krachtrondje langs de apparaten in de sportschool. Daarna 10 minuten matoefeningen.',
+  // Eén stap met een tijd: zonder stap krijgt je horloge geen workout om te starten. De lijst eronder zijn dus geen stappen.
+  '', `- Twee rondes langs de apparaten ${GYM_ROUND}m`,
   '', 'Apparaten:',
-  ...GYM.map((x) => `- ${x.name} (${x.part})${!x.cue ? '' : x.id === 'abduction' ? `, ${x.cue}` : `: ${x.cue}`}`),
-  '', 'Matoefeningen (in plaats van het buikspierapparaat):', ...matLines,
+  ...GYM.map((x) => `• ${x.name} (${x.part})${!x.cue ? '' : x.id === 'abduction' ? `, ${x.cue}` : `: ${x.cue}`}`),
+  '', 'Matoefeningen (in plaats van het buikspierapparaat):', ...matLines.map((x) => x.replace(/^- /, '• ')),
 ].join('\n');
 
 // Een houding is een lijst lijnen in een vlak van 120 bij 80. m = apparaat, g = beginstand (gh = hoofd),

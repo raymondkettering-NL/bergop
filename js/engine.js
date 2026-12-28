@@ -1049,6 +1049,13 @@ function generateRideWeek(week, settings, level) {
   if (cross) placeCrossRuns(days, week, settings, key, crossDay, add);
   placeRuns(week, days, settings, key, hard, add);
   easeIn(week, days, settings);
+  // In een drukke week wordt geen dag langer dan in dezelfde week zonder drukte.
+  if (week.kids && settings.kidsMode !== 'always') {
+    const plain = generateRideWeek({ ...week, kids: false }, settings, level).days;
+    for (const x of days) for (const y of x.sessions) {
+      const was = plain[x.d].sessions.find((q) => q.slot === 'ride')?.spec; if (y.slot === 'ride' && was?.min && y.spec.min > was.min && ['z2', 'recovery', 'long'].includes(y.spec.fn) && was.min >= 30) y.spec = { ...y.spec, min: was.min };
+    }
+  }
   // In de week van de oefenrit: eerst een rit met van alles wat, dan korte prikkels. Is er maar één dag voor de
   // oefenrit, dan zit het samen in één rit.
   if (week.ftpTry && qDays.length) {

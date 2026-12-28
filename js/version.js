@@ -57,12 +57,12 @@ function points108({ other = false, run = false }) {
   return other || run ? [] : [['Je lange rit stap voor stap langer', 'Hij begint bij wat je nu kunt, binnen de uren die je opgaf. Bij Plan kies je tussen deze opbouw en de vaste.']];
 }
 // Gaat over het schema van Bergop, dus niet voor wie met een andere app traint. gym = er staat kracht in je schema.
-function points109({ other = false, run = false, gym = false }) {
+function points109({ other = false, run = false, gym = false, advice = true }) {
   return other ? [] : [
     ['Kies je eigen dagen', 'Tik aan wanneer je kunt en hoeveel tijd je hebt. Bergop maakt er je week van. Je vindt het bij Instellen, onder Week en tijd.'],
-    ['Train zo vaak als jij wilt', 'Kun je vijf dagen, maar wil je er drie? Dan kiest Bergop dagen met rust ertussen.'],
+    ['Kies hoe vaak je traint', 'Kun je vijf dagen, maar wil je er drie? Dan verdeelt Bergop ze zo goed mogelijk over je week.'],
     gym && [`Fris aan je lange ${run ? 'loop' : 'rit'}`, 'Staat er kracht op de dag ervoor, dan verplaats je die met één tik.'],
-    ['Advies over je doel', 'Na 2 tot 3 weken lees je hoe je het beste haalt.'],
+    advice && ['Advies over je doel', 'Na 2 tot 3 weken krijg je advies over hoe je je doel het beste haalt.'],
   ].filter(Boolean);
 }
 const LOG = [[NEWS, points109], [108, points108], [107, points107], [101, points101]];
