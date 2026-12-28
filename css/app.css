@@ -1275,3 +1275,7 @@ p, small, li { text-wrap: pretty; }
 
 .hero-day:focus { outline: none; }
 dialog.sheet .stepper[hidden], dialog.sheet .seg3[hidden] { display: none; }
+.day-pick .we-chips { grid-template-columns: 1fr 1fr; }
+.busy-pick { margin-bottom: 14px; } .busy-pick > .linkbtn { display: block; width: auto; margin: 6px 0 0; padding-left: 0; text-align: left; }
+.hero-acts:empty { display: none; }
+.brand-b.under { overflow: visible; pointer-events: none; } .brand-tail { fill: #5b7175; }

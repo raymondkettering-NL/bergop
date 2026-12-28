@@ -575,7 +575,7 @@ const wEv = (n, name, type = 'Ride') => ({ category: 'WORKOUT', type, name, movi
 const wMix = wEv(2, "Mixrit 50' (binnen)"); const wZ2 = wEv(0, "Z2 duur 50'"); const wMtb = { ...mtb, average_heartrate: 122, lthr: 160 };
 const wLook = { rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
   short: await wDay([wZ2], [{ ...wMtb, moving_time: 600 }]), ebike: await wDay([wZ2], [{ ...wMtb, type: 'EBikeRide' }]), both: await wDay([wZ2], [wMtb, { ...wMtb, id: 'm2', type: 'Run', name: 'Lunchloop', moving_time: 1900 }]),
-  gym: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining')], [wMtb]), lock: await wDay([wMix], [wMtb], 'accessoryRectangular'), large: await wDay([wMix], [wMtb], 'large'), empty: await wDay([], [{ type: 'Ride' }]) };
+  gym: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining')], [wMtb]), gymDone: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining'), wMix], [{ id: 'g', type: 'WeightTraining', moving_time: 1740 }]), lock: await wDay([wMix], [wMtb], 'accessoryRectangular'), large: await wDay([wMix], [wMtb], 'large'), empty: await wDay([], [{ type: 'Ride' }]) };
 // Gymdag, na je training, zonder internet en de dag van je doel.
 const wStep = { gym: wEv(0, 'Gym: krachtrondje', 'WeightTraining') };
 const wGoalDay = (settings, extra = {}) => ({ json: [{ description: JSON.stringify({ updatedAt: 9, settings, ...extra }) }] });
@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '110:1,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '110:1,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '110:1,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '110:1,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '110:1,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -2188,7 +2188,7 @@ t('widget: zelfde opbouw als Vandaag, met wat je gedaan hebt en de dag van je vo
   ok(/Rondje bos/.test(wLook.extraSmall) && /Gevarieerde rit/.test(wLook.extraSmall), wLook.extraSmall);
   ok(/Rustige rit\|50 min\|Buiten/.test(wLook.plan) && !/gedaan/.test(wLook.plan), wLook.plan); ok(/Rustige rit\|1u32\|28,3 km, 240 hm\|gedaan/.test(wLook.done) && !/Rondje/.test(wLook.done), wLook.done);
   ok(!/gedaan/.test(wLook.short), 'kort ritje telt niet'); ok(/Rondje bos.*gedaan\|Rustige rit\|50 min/.test(wLook.ebike), wLook.ebike); ok(/Lunchloop.*gedaan\|Rustige rit\|gedaan/.test(wLook.both), wLook.both);
-  ok(/Rondje bos.*gedaan\|Krachttraining\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Gevarieerde rit/.test(wLook.large), wLook.large);
+  ok(/Rondje bos.*gedaan\|Krachttraining\|50 min/.test(wLook.gym), wLook.gym); ok(/Rondje bos\|1u32, gedaan/.test(wLook.lock), wLook.lock); ok(/Krachttraining\|29 min\|gedaan/.test(wLook.gymDone), wLook.gymDone); ok(/Gevarieerde rit/.test(wLook.large), wLook.large);
   ok(/^iVBOR/.test(wIn1.logo) && !wIn1.texts.includes('B') && wIn1.texts.includes('ergop'), 'het logo staat in de kop');
   const T = Object.fromEntries(Object.entries(wNew).map(([k, v]) => [k, v.text]));
   ok(/Krachttraining\|50 min\|Vandaag\|[A-Z][a-z] \d+ [a-z]+\|Gevarieerde rit/.test(T.gym), T.gym); ok(/Krachttraining\|Vandaag, 50 min.*Gevarieerde rit/.test(T.gymSmall), T.gymSmall);
@@ -3028,7 +3028,8 @@ const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(
   doc.querySelector('[data-tab=instellingen]').click(); await tick(); doc.querySelector('[data-set=week]').click(); await tick();
   const box = () => doc.querySelector('.day-pick'); const chip = async (i) => { box().querySelectorAll('.daychip')[i].click(); await tick(); }; out.both = box()?.textContent || '';
   await chip(5); out.one = box().textContent; const lens = () => get().weekPlan(get().weeks()[2]).days.filter((d) => d.sessions.some((x) => x.slot === 'ride')).map((d) => (new Date(`${d.date}T12:00`).getDay() + 6) % 7);
-  out.oneDays = lens(); await chip(5); await chip(6); out.satDays = lens(); await chip(6);
+  const flip = async () => { [...box().querySelectorAll('.linkbtn')].find((b) => /^Altijd op /.test(b.textContent)).click(); await tick(); };
+  out.oneDays = lens(); out.onePick = [...box().querySelectorAll('.we-chips .on')].map((b) => b.textContent).join(); out.oneField = box().querySelector('.day-times').textContent; await flip(); out.satDays = lens(); await flip(); await chip(6); out.bothPick = box().querySelector('.we-chips .on').textContent;
   // Vier dagen kunnen, drie keer willen.
   [...box().querySelectorAll('.per-seg button')].find((b) => /^3/.test(b.textContent)).click(); await tick(); out.three = lens(); out.threeText = box().textContent; [...box().querySelectorAll('.per-seg button')].pop().click(); await tick();
   // In Week met één tik ruilen en terug.
@@ -3042,7 +3043,8 @@ const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(
 } });
 t('Je weekend: één dag of allebei, met uitleg', () => {
   ok(/Je lange rit komt op zondag, want daar heb je de meeste tijd. Op zaterdag komt meestal een kortere/.test(wkEnd.both), wkEnd.both);
-  eq(wkEnd.three.join(), '1,3,6'); ok(/Je traint op dinsdag, donderdag en zondag, zo zit er rust tussen. Zaterdag is reserve/.test(wkEnd.threeText), wkEnd.threeText);
+  eq([wkEnd.onePick, wkEnd.bothPick].join(), 'Zaterdag of zondag,Beide dagen'); ok(/Zaterdag of zondag/.test(wkEnd.oneField) && /Past zaterdag beter, dan wissel je in Week met één tik/.test(wkEnd.one), wkEnd.one);
+  eq(wkEnd.three.length, 3); ok(wkEnd.three.includes(5) && wkEnd.three.includes(6), `beide dagen gekozen, dan blijft dat zo: ${wkEnd.three}`); ok(/is reserve/.test(wkEnd.threeText), wkEnd.threeText);
   eq(wkEnd.swapped, wkEnd.before.split(',').reverse().join(), 'in één tik geruild'); ok(/,long$/.test(wkEnd.before) && wkEnd.back === wkEnd.before, `${wkEnd.before} ${wkEnd.back}`);
   ok(/In \d+ weken duurt hij langer dan 2u45, tot \du/.test(wkEnd.one), `hoeveel langer staat erbij: ${wkEnd.one}`);
   ok(/Je lange rit komt op zondag\./.test(wkEnd.one), wkEnd.one); ok(!wkEnd.oneDays.includes(5) && wkEnd.oneDays.includes(6), String(wkEnd.oneDays)); ok(wkEnd.satDays.includes(5) && !wkEnd.satDays.includes(6), String(wkEnd.satDays));
@@ -3129,6 +3131,34 @@ t('Vaker kunnen dan je wilt: twee doordeweekse dagen en één weekenddag, met ru
   eq(p([0, 60, 60, 60, 0, 120, 90], 3), '1,3,5'); eq(p([60, 60, 60, 60, 60, 120, 120], 3), '1,3,6'); eq(p([60, 60, 60, 60, 60, 0, 0], 3), '0,2,4');
   eq(p([0, 0, 60, 0, 0, 90, 120], 3), '2,5,6', 'te weinig doordeweekse dagen'); eq(p([0, 60, 0, 0, 0, 0, 90], 3), '1,6'); eq(p([60, 60, 60, 60, 60, 60, 60], null), '0,1,2,3,4,5,6');
   for (let n = 2; n < 7; n++) eq(pickDays([60, 60, 60, 60, 60, 120, 120], n).length, n);
+  for (let n = 2; n < 7; n++) { const x = pickDays([60, 60, 60, 60, 60, 120, 120], n, true); ok(x.length === n && x.includes(5) && x.includes(6), `beide weekenddagen, ${n} keer: ${x}`); }
+});
+t('Drukke week met eigen dagen: hooguit twee zwaar naast de lange rit, en maandag liever niet', () => {
+  const s = { ...ownBase, busyOwn: true, planStart: '2027-01-04', eventDate: '2027-09-05', kidsMode: 'always', holidays: false, avail: { free: [0, 60, 0, 60, 0, 0, 150], kids: [45, 45, 0, 45, 0, 0, 90] } }; let hiit = 0;
+  for (const { w, d } of daysOn(s).filter((x) => !x.w.mid && !x.w.after && x.w.phase !== 'race')) {
+    const hard = d.flatMap((x, i) => x.sessions.filter((q) => q.slot === 'ride' && q.spec.fn !== 'long' && hardFn(q.spec.fn, q.spec.phase)).map(() => i));
+    ok(hard.length <= 2 && !hard.includes(0), `week ${w.number}: ${hard}`); if (hard.length === 2) hiit++; ok(d[0].sessions.some((q) => q.slot === 'ride') || w.recovery, `week ${w.number}: maandag doet mee`);
+  }
+  ok(hiit > 2, 'twee keer kort en fel');
+});
+const busyDaysRes = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'alternate', kidsAnchor: weekStart(localToday()), gymMode: 'none', avail: { free: [0, 60, 0, 60, 0, 0, 150], kids: [0, 45, 0, 45, 0, 0, 90] } }, act: async ({ doc: page, w }) => {
+  const doc = page(); const tick = () => new Promise((r) => { setTimeout(r, 120); }); doc.querySelector('[data-tab=instellingen]').click(); await tick(); doc.querySelector('[data-set=week]').click(); await tick();
+  const busy = () => doc.querySelector('.busy-pick'); const kids = () => w.kbm.state.settings.avail.kids.join(); const free = () => w.kbm.state.settings.avail.free.join(); const r = { free: free() };
+  busy().querySelectorAll('.daychip')[0].click(); await tick(); r.mon = kids(); r.same = free();
+  doc.querySelectorAll('.day-pick:not(.busy-pick) .daychip')[2].click(); await tick(); r.keep = kids(); r.now = free();
+  busy().querySelectorAll('.daychip')[6].click(); await tick(); r.both = kids(); busy().querySelectorAll('.daychip')[5].click(); await tick(); r.one = kids();
+  [...busy().querySelectorAll('button')].find((b) => /^Volg weer/.test(b.textContent)).click(); await tick(); r.back = kids(); r.own = w.kbm.state.settings.busyOwn; return r;
+} });
+t('Drukke week: eigen dagen, los van je gewone week', () => {
+  eq(busyDaysRes.mon, '45,45,0,45,0,0,90'); eq(busyDaysRes.same, busyDaysRes.free, 'je gewone week blijft gelijk'); eq(busyDaysRes.now, '0,60,60,60,0,0,150'); eq(busyDaysRes.keep, busyDaysRes.mon, 'en je drukke week ook');
+  eq(busyDaysRes.both, '45,45,0,45,0,60,90'); eq(busyDaysRes.one, busyDaysRes.mon); eq([busyDaysRes.back, busyDaysRes.own].join(), '0,45,45,45,0,0,90,false');
+});
+const doneRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', injury: { on: true, kind: 'rug' }, injuryAsked: true }, extra: { overrides: { [localToday()]: { ride: null, gym: { fn: 'gym', lvl: 0, phase: 'basis' } } } }, notes: [], acts: [{ id: 'g', type: 'WeightTraining', moving_time: 1740, start_date_local: `${localToday()}T09:00:00` }], act: async ({ doc }) => {
+  const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const time = (q) => doc().querySelector(q)?.textContent.replace(/\s+/g, ' ').match(/(\d+) min/)?.[1];
+  const r = { hero: time('.hero .lens-h'), after: doc().querySelector('.hero')?.nextElementSibling?.className, acts: doc().querySelector('.hero-acts')?.textContent || '' }; doc().querySelector('#nav [data-tab=week]').click(); await wait(120); r.week = time('.day.today .dmin'); return r;
+} });
+t('Training gedaan: je echte tijd op Vandaag en in Week, en morgen er direct onder', () => {
+  eq([doneRes.hero, doneRes.week].join(), '29,29'); eq(doneRes.after, 'next-row'); ok(!/Bekijk de/.test(doneRes.acts), `klaar, dus geen oefeningen meer: ${doneRes.acts}`);
 });
 
 const soreRes = {}; for (const v of [2, 5, 8]) soreRes[v] = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), eventKm: 216, eventHm: 4400, mids: [], injury: { on: true, kind: 'knie' }, injuryAsked: true }, extra: { checkins: { [localToday()]: { rug: v } } }, act: async ({ doc }) => {
@@ -3156,7 +3186,7 @@ const running = await inApp({ token: '', settings: { planStart: addDays(weekStar
   return { past, ticked, was, kept, still: !!k.state.tickedRide?.[past], next: [1, 2, 4].map((n) => rides(addDays(nowWeek, 7 * n)).map(day).join('')), start: k.state.settings.planStart, day: k.state.settings.eventDate };
 } });
 t('Andere dagen kiezen terwijl je plan al loopt', () => {
-  ok(running.past && running.ticked, JSON.stringify(running)); eq(running.kept, running.was, 'gedaan blijft staan'); ok(running.still, 'vinkje'); eq(running.next.join(), '136,136,136');
+  ok(running.past && running.ticked, JSON.stringify(running)); eq(running.kept, running.was, 'gedaan blijft staan'); ok(running.still, 'vinkje'); eq(running.next.join(), '256,256,256', 'beide weekenddagen blijven staan');
   eq(running.start, addDays(weekStart(localToday()), -21), 'je plan begint niet opnieuw');
 });
 

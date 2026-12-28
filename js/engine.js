@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = {
   longFit: false, // de lange rit blijft binnen de tijd die je voor die dag invult
   matDays: [], // bij gymMode 'mix': de dagen dat je thuis op de mat traint
   powerOpen: false, // nog niet gezegd of de fiets vermogen meet
+  busyOwn: false, // je koos zelf de dagen en tijden van een drukke week: dan volgen ze je gewone week niet meer
   perWeek: null, // hoe vaak je wilt trainen, als dat minder is dan het aantal dagen dat je kunt. null = al je dagen
   spare: null, // tijd op de dagen die je wel kunt, maar die nu niet in je schema staan
   daysOpen: false, // nog geen trainingsdagen gekozen in de wizard: de uren hieronder zijn dan een voorbeeld
@@ -993,7 +994,8 @@ function generateRideWeek(week, settings, level) {
     }
   }
   // De test liever niet op maandag, met de lange rit van zondag nog in je benen.
-  const tired = (x) => (week.ftpTest && week.start >= TRY_FROM && x.d === 0 && longDay.d === 6 ? 1 : 0);
+  // Koos je zelf de dagen van je drukke week, dan is maandag ook voor iets zwaars de laatste keus.
+  const tired = (x) => (((week.ftpTest && week.start >= TRY_FROM) || (week.kids && settings.busyOwn)) && x.d === 0 && longDay.d === 6 ? 1 : 0);
   // De oefenrit komt laat in de week, na de mixrit en de prikkels, en liefst voor de lange rit. De eerste test komt
   // liefst op een dag met één of twee dagen ervoor nog een ritje, zodat je benen wakker zijn.
   const lead = (x) => {
@@ -1744,12 +1746,13 @@ export { hardFn, daysBetween };
 
 // Kun je op meer dagen dan je wilt trainen, dan kiest Bergop ze zo dat er rust tussen zit. De weekenddag met de meeste
 // tijd blijft altijd, voor je lange training. Bij gelijke rust winnen de dagen met de meeste tijd.
-export function pickDays(can, n) {
+export function pickDays(can, n, both = false) { // both: je wilt zaterdag én zondag trainen
   const on = can.map((m, i) => (m > 0 ? i : -1)).filter((i) => i >= 0); if (!n || n >= on.length) return on;
   const pool = on.some((i) => i > 4) ? on.filter((i) => i > 4) : on; const long = pool.reduce((a, b) => (can[b] >= can[a] ? b : a));
   const sets = (list, k) => (k ? list.flatMap((x, i) => sets(list.slice(i + 1), k - 1).map((y) => [x, ...y])) : [[]]);
   const score = (set) => { const gaps = set.map((d, i) => (set[(i + 1) % set.length] - d + 7) % 7 || 7).sort((a, b) => a - b); return [...gaps, set.reduce((a, d) => a + can[d], 0)]; };
   const better = (a, b) => { const i = a.findIndex((x, k) => x !== b[k]); return i >= 0 && a[i] > b[i]; };
+  if (both && n > 1 && can[5] > 0 && can[6] > 0) return sets(on.filter((d) => d < 5), n - 2).map((x) => [...x, 5, 6]).reduce((a, b) => (better(score(b), score(a)) ? b : a));
   // Tot drie keer: één weekenddag, en de rest doordeweeks als je daar genoeg dagen hebt.
   const rest = on.filter((d) => d !== long); const mid = rest.filter((d) => d < 5);
   return sets(n < 4 && mid.length >= n - 1 ? mid : rest, n - 1).map((x) => [...x, long].sort((a, b) => a - b)).reduce((a, b) => (better(score(b), score(a)) ? b : a));

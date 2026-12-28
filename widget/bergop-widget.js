@@ -109,8 +109,8 @@ function effortOf(a) {
 // main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
 function didToday(acts, main, ticked = false, tickedRide = false) {
   const all = (acts || []).filter((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
-  let own = null; let done = false;
-  if (main && !main.ride) done = ticked || (acts || []).some(isGymAct);
+  let own = null; let done = false; let gymMin = 0; // hoelang je echt in de gym was
+  if (main && !main.ride) { done = ticked || (acts || []).some(isGymAct); gymMin = Math.max(0, ...(acts || []).filter(isGymAct).map((a) => Math.round((a.moving_time || 0) / 60))); }
   else if (main) {
     const mustRun = main.run && !/^Hardlopen|^Lopen en wandelen/.test(main.raw); // een lange of pittige loop moet je lopen
     const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.raw); // een loop telt ook voor een rustige rit
@@ -121,9 +121,9 @@ function didToday(acts, main, ticked = false, tickedRide = false) {
   const x = all.find((a) => a !== own);
   const facts = (a) => [a.distance ? `${(a.distance / 1000).toFixed(1).replace('.', ',')} km` : null, !isRunAct(a) && Math.round(a.total_elevation_gain || 0) ? `${Math.round(a.total_elevation_gain)} hm` : null];
   const ridden = own ? { min: Math.round((own.moving_time || 0) / 60), facts: facts(own).filter(Boolean), km: Math.round((own.distance || 0) / 1000), hm: isRunAct(own) ? 0 : Math.round(own.total_elevation_gain || 0) } : null; // je training zoals je hem deed
-  if (!x) return { done, ridden, extra: null };
+  if (!x) return { done, ridden, gymMin, extra: null };
   const eff = EFFORTS[effortOf(x)];
-  return { done, ridden, extra: {
+  return { done, ridden, gymMin, extra: {
     name: x.name || (isRunAct(x) ? 'Loop' : /mountain/i.test(x.type) ? 'MTB-rit' : 'Rit'), min: Math.round((x.moving_time || 0) / 60),
     color: eff ? new Color(ZONES[eff[1] - 1][1]) : null, facts: [eff ? eff[0] : null, ...facts(x)].filter(Boolean),
   } };
@@ -641,7 +641,7 @@ function home(d, fam) {
   if (d.race) { racePanel(frame(w), d.race, d, { small, large, room, wide: width + 32 - 2 * EDGE }); return w; }
 
   const r = d.ride;
-  const mine = r && d.done ? { name: r.name, min: r.min, facts: r.ride && !r.run ? [r.indoor ? 'Binnen' : 'Buiten'] : [], ...d.ridden } : null;
+  const mine = r && d.done ? { name: r.name, min: d.gymMin || r.min, facts: r.ride && !r.run ? [r.indoor ? 'Binnen' : 'Buiten'] : [], ...d.ridden } : null;
   // Wat er nog komt: je training of gym van vandaag, en anders je eerstvolgende training.
   const todo = r && !d.done ? r : d.gymLeft;
   const n = todo || d.next;
