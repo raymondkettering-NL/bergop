@@ -293,7 +293,7 @@ async function loadGoal(key) {
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (notes.length) {
       const s = notes[0].settings;
-      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s), free: s.holidays === true,
+      g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s), free: s.holidays === true, train: s.holidayTrain || [],
         ticked: Object.keys(notes[0].ticked || {}).filter((d) => notes[0].ticked[d]).slice(-14),
         tickedRide: Object.keys(notes[0].tickedRide || {}).filter((d) => notes[0].tickedRide[d]).slice(-14) }; // gym die je in de app zelf afvinkte
       Keychain.set(GOAL, JSON.stringify(g));
@@ -416,7 +416,7 @@ async function load() {
   // Je rit is klaar, maar je gym van vandaag nog niet.
   const gymLeft = did.done && !ticked && !acts.some(isGymAct) ? others.find((s) => s.gym) || null : null;
   const race = (did.done ? did.ridden : !did.extra) ? (goal.days || []).find((g) => g.date === from) || null : null;
-  return { ride, others, next, ...did, gymLeft, race, holiday: goal.free ? holiday(from) : '', asOf: raw.stale ? asOf(raw.at) : '' };
+  return { ride, others, next, ...did, gymLeft, race, holiday: goal.free && !(goal.train || []).includes(holiday(from)) ? holiday(from) : '', asOf: raw.stale ? asOf(raw.at) : '' };
 }
 
 // ---- bouwstenen -----------------------------------------------------------------

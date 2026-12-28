@@ -4,7 +4,7 @@ import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, GYM_TEXT, exerciseSheet } from '../js/exercises.js';
-import { addDays, dow, weekStart, localToday, easter, freeDay } from '../js/dates.js';
+import { addDays, dow, weekStart, localToday, easter, freeDay, freeFor } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { noAddress, drawMountain } from '../js/mountain.js';
 import { feestOn } from '../js/feest.js';
@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
+  eq(seen({ hurt: true }, null), '111:1,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '111:1,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '111:1,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '111:1,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '111:1,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3268,6 +3268,22 @@ t('Een herstelweek van een loper is nooit langer dan de gewone week ervoor, ook 
   }
 });
 
+t('Feestdagen: een dag die je uitvinkt, is weer een gewone trainingsdag', () => {
+  const s = { ...ownBase, planStart: '2026-12-28', eventDate: '2027-09-05', kidsMode: 'never', holidays: true, gymMode: 'none', avail: { free: [60, 60, 0, 60, 0, 0, 150], kids: [60, 60, 0, 60, 0, 0, 90] } };
+  const day = (x, date) => season(x).filter((w) => w.start <= date).slice(-1).flatMap((w) => generateWeek(w, x, 1).days).find((d) => d.date === date);
+  const own = { ...s, holidayTrain: ['oudjaarsdag', 'tweede paasdag'] };
+  ok(day(s, '2026-12-31').free && !day(s, '2026-12-31').sessions.length, 'eerst vrij'); ok(!day(own, '2026-12-31').free && day(own, '2026-12-31').sessions.length, 'nu training');
+  ok(!day(own, '2027-03-29').free && !day(own, '2027-03-29').extra, 'geen extra rit meer nodig'); ok(day(own, '2027-03-28').free, 'eerste paasdag blijft vrij');
+  eq(freeFor({ holidays: false }, '2026-12-31'), null); eq(freeFor(own, '2027-12-31'), null, 'elk jaar');
+});
+const holiPick = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', holidays: true }, act: async ({ doc: page, w }) => {
+  const doc = page(); const wait = () => new Promise((r) => { setTimeout(r, 150); }); doc.querySelector('[data-tab=instellingen]').click(); await wait(); const row = () => doc.querySelector('[data-set=feest]').textContent; doc.querySelector('[data-set=feest]').click(); await wait();
+  const box = (re) => [...doc.querySelectorAll('.holi-list label')].find((x) => re.test(x.textContent)).querySelector('input'); const r = { n: doc.querySelectorAll('.holi-list input:checked').length };
+  box(/^Koningsdag/).click(); await wait(); r.train = w.kbm.state.settings.holidayTrain.join(); r.left = doc.querySelectorAll('.holi-list input:checked').length;
+  doc.querySelector('[data-tab=vandaag]').click(); await wait(); doc.querySelector('[data-tab=instellingen]').click(); await wait(); if (!doc.querySelector('[data-set=feest]')) { doc.querySelector('.set-back, .back')?.click(); await wait(); } r.sum = doc.querySelector('[data-set=feest]') ? row() : '';
+  return r;
+} });
+t('Instellen, Feestdagen: elke dag los te kiezen', () => { eq([holiPick.n, holiPick.train, holiPick.left].join(), '13,Koningsdag,12'); ok(/behalve 1 dag/.test(holiPick.sum), `samenvatting: ${holiPick.sum}`); });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;

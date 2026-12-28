@@ -50,3 +50,8 @@ export function freeDay(date) {
   if (date === (dow(`${year}-04-27`) === 6 ? `${year}-04-26` : `${year}-04-27`)) return { name: 'Koningsdag', extra: false };
   return null;
 }
+// Hetzelfde, maar met wat je zelf koos: feestdagen vrij of niet, en op welke dagen je toch gewoon traint (op naam, dus elk jaar).
+export function freeFor(settings, date) {
+  const day = settings.holidays ? freeDay(date) : null;
+  return day && !(settings.holidayTrain || []).includes(day.name) ? day : null;
+}

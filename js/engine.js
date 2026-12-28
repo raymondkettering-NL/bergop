@@ -2,7 +2,7 @@
 // en wat je echt gereden hebt. Alles hier is puur rekenwerk zonder netwerk of
 // opslag, zodat het met tests te controleren is.
 
-import { addDays, dow, weekStart, weeksBetween, month, daysBetween, freeDay } from './dates.js';
+import { addDays, dow, weekStart, weeksBetween, month, daysBetween, freeFor } from './dates.js';
 import { EVENTS } from './events.js';
 
 export const DEFAULT_SETTINGS = {
@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS = {
   headUnit: 'auto', // fietscomputer: auto (uit je ritten) | garmin | wahoo | anders
   autoSync: true,
   holidays: null, // feestdagen vrij houden: true, false, of null als we het nog niet vroegen (zie freeDay)
+  holidayTrain: [], // feestdagen waarop je toch gewoon traint, op naam
   feest: true, // de bovenkant kleurt mee met kerst, oud en nieuw en Pasen
   planBy: 'bergop', // wie de trainingen maakt: 'bergop', of 'other' (een andere app, dan is Bergop het dashboard)
   otherApp: '', // de naam van die app, bijvoorbeeld JOIN
@@ -299,7 +300,7 @@ export function leadExtra(settings, from = '') {
       const mixed = f.includes('mix') || (tried > 0 && f.slice(0, tried).includes('run'));
       return n + (test >= 0 ? 8 : 0) + (tried >= 0 ? 4 : 0) + (loose && test >= 0 ? 2 : 0) + (mixed ? 1 : 0);
     }, 0); };
-  const off = (w, d) => !!settings.holidays && !!freeDay(addDays(w.start, d));
+  const off = (w, d) => !!freeFor(settings, addDays(w.start, d));
   const time = (w, d) => (off(w, d) ? 0 : Math.max(settings.avail[w.kids ? 'kids' : 'free'][d] || 0, settings.extraDays?.[addDays(w.start, d)] || 0));
   const free = weeks.flatMap((w) => [0, 1, 2, 3, 4, 5, 6].map((d) => ({ w, d, date: addDays(w.start, d), now: time(w, d) })))
     .filter((x) => x.date >= from && x.now < LEAD_MIN && !off(x.w, x.d) && !(settings.runOn && (settings.runDays || []).includes(x.d)));
@@ -341,7 +342,7 @@ function extraTests(weeks) {
 // De generale repetitie: de lange rit van drie weken voor je doel, of vier als dat beter past (geen drukke week,
 // herstelweek of tussendoel). Rijd je in die tijd al een tocht, dan is dat je generale.
 function pickDress(weeks, settings) {
-  const off = (w) => !!settings.holidays && [5, 6].some((d) => freeDay(addDays(w.start, d))); // een vrij weekend maakt de lange rit kort
+  const off = (w) => [5, 6].some((d) => freeFor(settings, addDays(w.start, d))); // een vrij weekend maakt de lange rit kort
   const at = (n) => weeks[weeks.length - 1 - n];
   if ([2, 3, 4, 5].some((n) => at(n)?.mid && at(n).midGoal.sport === 'Ride')) return;
   const ok = [at(3), at(4)].filter((w) => w?.phase === 'specifiek' && !w.recovery && !w.mid);
@@ -897,7 +898,7 @@ function daysOf(week, settings, extra = false) {
   return [...Array(7)].map((_, d) => {
     const date = addDays(week.start, d);
     const winter = [10, 11, 12, 1, 2, 3].includes(month(date));
-    const free = settings.holidays ? freeDay(date) : null;
+    const free = freeFor(settings, date);
     return {
       date, d, ...(free ? { free } : {}),
       avail: free || (eve && d === 6) ? 0 : Math.max(settings.avail[type][d] || 0, extra ? settings.extraDays?.[date] || 0 : 0),

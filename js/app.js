@@ -3484,14 +3484,14 @@ function timeCard(t) {
 }
 // Feestdagen vrij houden. Wie al een schema had, krijgt één keer de vraag, zodra er een training op een feestdag staat.
 // Dagen die al voorbij zijn, blijven zoals ze waren.
-function setHolidays(on) {
+function setHolidays(on, train = state.settings.holidayTrain || []) {
   const s = state.settings; const t = today(); const w = weekFor(weeks(), t);
   if (w && !otherPlan()) for (const day of weekPlan(w).days) {
     if ((day.date >= t && !day.sessions.some((x) => statusOf(day.date, x)[0] === 'gedaan')) || state.overrides[day.date]) continue;
     const of = (slot) => day.sessions.find((x) => x.slot === slot)?.spec || null;
     state.overrides[day.date] = { ride: of('ride'), gym: of('gym'), frozen: true };
   }
-  s.holidays = on; settingsChanged();
+  s.holidays = on; s.holidayTrain = train; settingsChanged();
 }
 function holidayCard(t) {
   const s = state.settings;
@@ -5664,12 +5664,19 @@ const weekSum = () => {
   const gym = noGym(s) ? '' : s.gymMode === 'mat' ? ', matoefeningen komen erbij' : ', kracht komt erbij';
   return (s.kidsMode === 'alternate' ? `Gewone week ${total('free')}, drukke week ${total('kids')}` : `${total(s.kidsMode === 'always' ? 'kids' : 'free')} per week`) + gym;
 };
+// Alle feestdagen van het komende jaar, op volgorde: aangevinkt is vrij.
+function holidayList() {
+  const s = state.settings; const t = today(); const train = s.holidayTrain || []; const seen = new Set();
+  const days = [...Array(400).keys()].map((i) => addDays(t, i)).map((d) => ({ d, name: freeDay(d)?.name })).filter((x) => x.name && !seen.has(x.name) && seen.add(x.name));
+  return h('div', { class: 'holi-list', role: 'group', 'aria-label': 'Op welke feestdagen ben je vrij?' }, days.map(({ d, name }) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: !train.includes(name), onchange: (e) => setHolidays(true, e.target.checked ? train.filter((x) => x !== name) : [...train, name]) }), h('span', {}, `${cap(name)} `, h('small', { class: 'muted' }, dateFull(d))))));
+}
 function partFeest() {
   const s = state.settings;
   return [otherPlan() ? null : [
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.holidays === true, onchange: (e) => setHolidays(e.target.checked) }), ' Houd feestdagen vrij'),
     h('p', { class: 'hint' }, 'Op deze dagen staat er dan niets in je schema. Een tocht of wedstrijd die je koos, blijft staan.'),
-    h('details', { class: 'more' }, h('summary', {}, 'Welke dagen?'), h('ul', { class: 'small muted' }, ['Kerst', 'Oudjaar tot en met 2 januari', 'Goede Vrijdag en Pasen', 'Koningsdag', 'Hemelvaart en de dag erna', 'Pinksteren'].map((x) => h('li', {}, x))), h('p', { class: 'small muted' }, 'Met Pasen en Pinksteren kun je zelf een extra rit of loop toevoegen.'))],
+    s.holidays ? h('details', { class: 'more' }, h('summary', {}, 'Kies je vrije dagen'), h('p', { class: 'small muted' }, 'Haal het vinkje weg bij een dag waarop je gewoon wilt trainen.'), holidayList(), h('p', { class: 'small muted' }, 'Ben je vrij met Pasen of Pinksteren, dan kun je zelf een extra rit of loop toevoegen.')) : null],
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.feest !== false, onchange: (e) => { s.feest = e.target.checked; settingsChanged(); } }), ' Kleur mee met feestdagen'),
     h('p', { class: 'hint' }, 'Met kerst, oud en nieuw en Pasen krijgt de bovenkant van Vandaag een feestelijke tint en een groet.')];
 }
@@ -5692,7 +5699,7 @@ const SET_PAGES = {
     sum: () => (state.demo ? 'Demo staat aan' : hasLink() ? `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}` : state.keyGone ? 'Log opnieuw in' : 'Nog niet gekoppeld') },
   body: { title: () => (runGoal() ? 'Gewicht en FTP' : 'FTP en gewicht'), info: 'ftp', body: partBody, sum: () => (runGoal() ? (weightNow() ? `${num(weightNow().value, 1)} kg` : 'Mag leeg blijven') : ftp() ? `FTP ${ftp()} W` : 'FTP nog niet bekend') },
   name: { title: 'Hoe de coach je noemt', body: partName, sum: () => callName() || 'Nog geen naam' },
-  feest: { title: 'Feestdagen', body: partFeest, sum: () => [state.settings.holidays && !otherPlan() ? 'Vrij in je schema' : null, state.settings.feest === false ? null : 'feestkleuren aan'].filter(Boolean).join(', ').replace(/^f/, 'F') || 'Uit' },
+  feest: { title: 'Feestdagen', body: partFeest, sum: () => [state.settings.holidays && !otherPlan() ? ((n) => (n ? `Vrij, behalve ${n} ${n === 1 ? 'dag' : 'dagen'}` : 'Vrij in je schema'))((state.settings.holidayTrain || []).length) : null, state.settings.feest === false ? null : 'feestkleuren aan'].filter(Boolean).join(', ').replace(/^f/, 'F') || 'Uit' },
   widget: { title: 'Widget op je telefoon', info: 'widget', body: partWidget, sum: () => 'Je training op je beginscherm' },
   rules: { title: 'Regels van de coach', body: partRules, open: true, sum: () => 'Zo past de coach je plan aan' },
   backup: { title: 'Kopie van je gegevens', body: partBackup, sum: () => 'Bewaren of terugzetten' },
