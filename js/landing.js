@@ -371,7 +371,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     // Aan het begin staat je eerste training, ook als het schema met een rustdag opent.
     let k = 0; if (!i) while (k < 6 && dayLine(plan, addDays(date, k))?.name === 'Rustdag') k++;
     const on = addDays(date, k); const d = dayLine(plan, on); const big = `${cap(dayLong(on))} ${longMonth(on)}`;
-    dayW.textContent = !d ? big : i ? `${big}, week ${d.week.number} van ${plan.length}` : `Je eerste training, ${dayLong(on).toLowerCase()} ${longMonth(on)}`;
+    dayW.textContent = !d ? big : i ? `${big}, week ${Math.min(d.week.number, trainWeeks(plan, ev))} van ${trainWeeks(plan, ev)}` : `Je eerste training, ${dayLong(on).toLowerCase()} ${longMonth(on)}`;
     dayN.textContent = d ? `${d.name}${d.min ? `, ${fmtHours(d.min)}` : ''}${d.also ? ` en ${d.also}` : ''}` : `${chipName(ev)}. Hier deed je het voor.`;
     slide.setAttribute('aria-valuetext', `${dayW.textContent}: ${dayN.textContent}`);
   };

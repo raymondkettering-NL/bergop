@@ -374,5 +374,6 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
   .l-afloop .l-h2 { max-width: 600px; font-size: clamp(72px, 7vw, 96px); }
 }
 
-@media (max-width: 359px) { .l-go-a { font-size: 14px; letter-spacing: -.01em; } .l-go-x span { white-space: normal; overflow: visible; font-size: 14px; line-height: 1.2; } .l-go-t b { font-size: 38px; } }
+@media (max-width: 359px) { .l-go-a { font-size: 14px; letter-spacing: -.01em; } .l-go-x span { font-size: 14px; line-height: 1.2; } .l-go-t b { font-size: 38px; } }
 .l-foot a { padding-inline: 4px; margin-inline: -4px; }
+@media (max-width: 599px) { .l-go-x span { white-space: normal; overflow: visible; } }

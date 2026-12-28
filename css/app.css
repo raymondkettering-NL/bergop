@@ -160,7 +160,7 @@ select.btn { appearance: auto; }
 .sched thead th:nth-child(1) { width: 26px; }
 .sched thead th:nth-child(2) { width: 70px; }
 .sched thead th:nth-child(4) { width: 104px; }
-.sched .num { font-family: var(--num); font-size: 17px; }
+.sched td.num { font-family: var(--num); font-size: 17px; }
 .sched .w { text-align: right; color: var(--slate); }
 .sched .cad { display: block; font: 500 13px/1.2 var(--text); color: var(--slate); }
 .rest { margin: 0 18px; font-size: 17px; }
@@ -828,7 +828,7 @@ p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
 .exs p { margin: 0; }
 .exs ul { list-style: none; margin: 0; padding: 0; }
 .exs h4 { margin: 0; font: 600 18px/1.2 var(--num); }
-.ex-intro {; }
+.ex-intro + .ex-intro { margin-top: 8px; }
 .exs .ex-key { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; color: var(--slate); }
 .ex-key span::before { content: ""; display: inline-block; width: 16px; height: 7px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; background: var(--fig-a); }
 .ex-key .k-g::before { background: var(--fig-g); }

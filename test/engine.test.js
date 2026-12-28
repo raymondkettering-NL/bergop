@@ -312,6 +312,14 @@ const lockBusy = await inApp({ token: '', settings: { planStart: addDays(weekSta
   btn(/^Gedaan$/)?.click(); await wait(); r.a = now(); doc().querySelector('#nav [data-tab=week]').click(); await wait();
   btn(/^Drukke week/)?.click(); await wait(); r.b = now(); btn(/^Gewone week/)?.click(); await wait(); r.c = now(); return r;
 } });
+const pastHours = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -28), eventDate: addDays(weekStart(localToday()), 202), kidsMode: 'never', mids: [], holidays: false, avail: { free: [0, 60, 0, 60, 0, 75, 150], kids: [0, 45, 0, 45, 0, 45, 60] } }, notes: [], act: async ({ doc, w }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 80); }); const cur = weekStart(localToday());
+  const mins = (from, to) => JSON.stringify(w.kbm.weeks().filter((x) => x.start >= from && x.start < to).map((x) => w.kbm.weekPlan(x).days.map((d) => d.sessions.map((y) => [y.spec.fn, y.spec.min]))));
+  const r = { past: mins('2000', cur), next: mins(addDays(cur, 7), '2100'), n: w.kbm.weeks().filter((x) => x.start < cur).length };
+  doc().querySelector('#nav [data-tab=instellingen]').click(); await wait(); doc().querySelector('[data-set=week]').click(); await wait();
+  [...doc().querySelectorAll('#main button')].find((b) => b.textContent === '10 uur').click(); await wait();
+  return { ...r, past2: mins('2000', cur), next2: mins(addDays(cur, 7), '2100') };
+} });
 const planOpen = [];
 for (const avail of [[0, 45, 0, 45, 0, 0, 90], [0, 90, 60, 90, 0, 150, 210]]) {
   const start = addDays(weekStart(localToday()), -28);
@@ -333,7 +341,7 @@ const lenRes = await inApp({ settings: { planStart: weekStart(localToday()), eve
   const r = { start: spec().min }; show();
   btn(/Korter of langer/).click(); await sheet(/^Langer$/); r.say = doc().querySelector('.step-s').textContent; await sheet(/Pas aan/); r.after = spec().min;
   show(); btn(/Korter of langer/).click(); await sheet(/^Korter$/); await sheet(/Pas aan/); r.back = spec().min; r.cleared = !w.kbm.state.overrides[at.date];
-  show(); btn(/Maak er HIIT van/).click(); await sheet(/Toch HIIT|Maak er HIIT van/); r.hiit = spec().fn;
+  show(); btn(/Maak er korte felle/).click(); await sheet(/Toch korte felle|Maak er korte felle/); r.hiit = spec().fn;
   show(); btn(/Maak rustig/).click(); await wait(); r.calm = `${spec().fn} ${spec().min}`;
   w.kbm.state.settings.injury = { on: true, kind: 'knie' }; w.kbm.state.checkins[localToday()] = { rug: 8 };
   show(); r.hurt = [btn(/^Korter/), btn(/HIIT/)].filter(Boolean).map((b) => b.textContent).join();
@@ -2243,7 +2251,7 @@ t('dagplan: elke klim heeft lengte, helling, steilste stuk en klimtijd, ook per 
   const K = courseFor('Kitzbühel', 216); const g = (stop) => eventPlan(K, { ...goodDay, stop }).points.find((p) => p.name === 'Gerlospass').mins;
   eq(Math.round(g(15) * 10), Math.round(g(0) * 10), 'de stop bij Gerlos telt niet mee in de klimtijd');
   const horn = climbTable(K, goodDay).find((x) => x.name === 'Voet van de Horn'); ok(horn.times[0] > 45 && horn.times[0] < 75, `${horn.times[0]}`);
-  eq(climbTime(4.35), '4:20'); eq(climbTime(9.99), '10:00'); eq(climbTime(63.4), '63:00');
+  eq(climbTime(4.35), '4 min'); eq(climbTime(9.99), '10 min'); eq(climbTime(63.4), '63 min');
 });
 t('dagplan: bijstellen pas vanaf drie eigen buitenritten, en begrensd', () => {
   const r = (type, h, km = 90) => ({ type, distance: km * 1000, moving_time: h * 3600, total_elevation_gain: 600, icu_average_watts: 180 });
@@ -2606,6 +2614,10 @@ t('Wie nog niet elke week loopt: de lange loop is de langste, en alleen rustig',
 });
 t('Na "Rustiger" zegt de coach niet dat je plan blijft staan', () => { ok(/Rustige rit/.test(tiredRide.after), tiredRide.after.slice(0, 400)); ok(!/plan blijft staan/.test(tiredRide.after)); });
 t('Een afgevinkte training verandert niet als je de week druk maakt', () => { eq(lockBusy.b, lockBusy.a); eq(lockBusy.c, lockBusy.a); });
+t('Andere uren veranderen je voorbije weken niet, je komende wel', () => { eq(pastHours.n, 4); eq(pastHours.past2, pastHours.past); ok(pastHours.next2 !== pastHours.next); });
+t('Veel doen in een herstelweek maakt je schema niet zwaarder', () => {
+  eq(reviewWeek({ plannedLoad: 100, doneLoad: 170, rest: true }).newLevel, 1); ok(reviewWeek({ plannedLoad: 100, doneLoad: 170 }).newLevel > 1);
+});
 t('Na een lange zondag is maandag nooit zwaar', () => {
   for (const free of [[60, 0, 60, 0, 0, 75, 150], [60, 60, 60, 60, 60, 90, 180], [90, 0, 90, 0, 60, 0, 240]]) {
     const s = { ...DEFAULT_SETTINGS, eventSport: 'Ride', eventDate: '2027-06-06', eventKm: 200, planStart: '2027-01-04', gymMode: 'none', mids: [], holidays: false, avail: { free, kids: free } };

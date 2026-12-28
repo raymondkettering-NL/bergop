@@ -88,7 +88,7 @@ export const PHASES = {
 const RUN_PHASE_GOAL = {
   basis: 'Rustige kilometers en een sterke romp. De lange duurloop groeit langzaam; fietsen geeft conditie zonder klappen.',
   opbouw: 'Eén tempo- of intervaltraining per week. De lange duurloop groeit stap voor stap.',
-  specifiek: 'Lopen op wedstrijdtempo, ook aan het eind van de lange duurloop. De langste loop is drie weken voor de wedstrijd.',
+  specifiek: 'Lopen op wedstrijdtempo, ook aan het eind van de lange duurloop. De langste loop is twee tot drie weken voor de wedstrijd.',
   taper: 'Minder lopen, scherp blijven. Je komt fris aan de start.',
   race: 'Kort losmaken, rust en de wedstrijd.',
   na: 'Eerst herstellen: een week niet lopen, alleen rustig fietsen. Dan rustig door naar wat je daarna nog doet.',
@@ -1327,7 +1327,7 @@ export function applyOverrides(weekPlan, overrides = {}) {
       if (!(slot in ov)) continue;
       const had = sessions.find((s) => s.slot === slot);
       sessions = sessions.filter((s) => s.slot !== slot);
-      if (ov[slot] === null) { if (had) skipped.push(had); }
+      if (ov[slot] === null) { if (had && !ov.frozen) skipped.push(had); }
       else sessions.push({ slot, spec: ov[slot], changed: !ov.frozen }); // frozen: vastgelegd, niet aangepast
     }
     sessions.sort((a, b) => (a.slot === 'gym') - (b.slot === 'gym')); // je rit of loop eerst, ook na een aanpassing
@@ -1576,7 +1576,7 @@ export function planSkip(days, date, today) {
 // ---------------------------------------------------------------- terugblik per week
 
 // back: na een mindere tijd kom je met een gewone week vanzelf terug op niveau.
-export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug', back = false }) {
+export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, level = 1, label = 'rug', back = false, rest = false }) {
   const compliance = plannedLoad > 0 ? doneLoad / plannedLoad : null;
   const rugAvg = rugs.length ? rugs.reduce((a, b) => a + b, 0) / rugs.length : null;
   let f = 1;
@@ -1586,6 +1586,7 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
     const pct = Math.round(compliance * 100);
     if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je deed ${pct}% van het plan`); }
     else if (compliance < 0.85) { f = Math.min(f, 0.95); reasons.push(`Je deed ${pct}% van het plan`); }
+    else if (compliance > 1.1 && rest) reasons.push(`Je deed ${pct}% van het plan in een herstelweek, dus er komt nu niets bij`); // meer doen dan herstel is geen teken dat het zwaarder kan
     else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je deed ${pct}% van het plan${rugAvg == null ? '' : ` en je ${label} was rustig`}`); }
   }
   if (rampRate != null && rampRate > 7) { f = Math.min(f, 0.9); reasons.push(`Je fitheid steeg te snel (+${Math.round(rampRate)} per week)`); }

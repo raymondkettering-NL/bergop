@@ -108,7 +108,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
     if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : 6.2) && !(slim && i % 2)) {
       // Met "u" erachter als het past, bij een korter plan.
-      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${unit && x1 - x0 >= wide(hrs) ? 'u' : ''}`));
+      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${unit && (x1 - x0 >= wide(hrs) || (i === segs.length - 1 && x1 - x0 >= 11)) ? 'u' : ''}`));
     }
   }
   // De meetlat: om en om zwart en wit, een stuk per maand.

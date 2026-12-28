@@ -73,6 +73,7 @@ const part = (title, meta) => h('div', { class: 'ex-head' }, h('h3', {}, title),
 export function exerciseSheet(gym) {
   return h('div', { class: 'exs' },
     h('p', { class: 'ex-intro' }, gym ? 'Een rondje langs de apparaten in de sportschool, bijvoorbeeld een EGYM-circuit. Daarna de mat op.' : 'Voor je buik, rug en billen. Rustig en gecontroleerd.'),
+    h('p', { class: 'ex-intro' }, gym ? 'Doe twee rondes, met 10 tot 15 herhalingen per apparaat. Kies een gewicht waarbij je er na de laatste nog twee zou kunnen. Bij een EGYM-circuit telt het apparaat voor je.' : 'Doe twee rondes. Per kant of per oefening 8 tot 10 rustige herhalingen; de zijplank houd je 15 tot 30 seconden vast. Doet iets pijn, sla het dan over.'),
     h('p', { class: 'ex-key' }, h('span', { class: 'k-a' }, 'Dit werkt'), h('span', { class: 'k-g' }, 'Beginstand')),
     gym ? [part('Apparaten', `${GYM.length} stuks`), h('ul', { class: 'aps' }, GYM.map(gymTile))] : null,
     part('Matoefeningen', gym ? '10 minuten' : `${MAT.length} oefeningen`),

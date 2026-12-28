@@ -47,7 +47,7 @@ export function plainReason(r) {
   if (/^HRV/.test(r)) return 'Je lichaam is nog aan het herstellen';
   if (/^Rusthartslag/.test(r)) return 'Je hart klopte vannacht wat sneller dan normaal';
   if (/^Hartslag \d+% hoger/.test(r)) return 'Je hart werkt wat harder dan normaal voor hetzelfde werk';
-  if (/^Kort geslapen/.test(r)) return 'Je sliep wat kort';
+  if (/^Kort geslapen/.test(r)) return 'Je sliep kort';
   if (/^Onrustig geslapen/.test(r)) return 'Je sliep onrustig';
   if (/^Slecht geslapen/.test(r)) return 'Je sliep slecht';
   if (/^Matig geslapen/.test(r)) return 'Je sliep niet zo goed';

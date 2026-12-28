@@ -118,7 +118,7 @@ export function renderBlocks(blocks, hr = false) {
 
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
-const NOTE_FUEL = 'Eten en drinken: vanaf het eerste uur. Begin met zo\'n 40 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
+const NOTE_FUEL = 'Eten en drinken: vanaf het eerste uur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
 
 function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const minutes = Math.round(blocksMinutes(blocks));
@@ -468,7 +468,7 @@ const LIB = {
       key: 'ramptest', kind: 'test', hard: true, indoor: true, spec,
       name: 'FTP-test (ramp)', notes: [
         'Elke minuut wordt het zwaarder. Ga door tot je het vermogen niet meer haalt, stop dan direct en fiets uit.',
-        'Je nieuwe FTP is ongeveer 75% van je beste minuut. Zet die in intervals.icu (Settings, Ride, FTP).',
+        'Je nieuwe FTP is ongeveer 75% van je beste minuut. Zet die bij Instellen, of in intervals.icu als je gekoppeld bent (Settings, Ride, FTP).',
         NOTE_POSITION,
       ],
       blocks: [WU(10, 45, 60), { title: 'Wakker maken', n: 3, steps: [{ m: 0.5, p: 95 }, { m: 1, p: 50 }] }, { title: 'Rustig', steps: [{ m: 3, p: 45 }] }, { title: 'Ramp', steps }, CD(10, 45)],
@@ -608,7 +608,7 @@ const RUN = {
   },
   runtest(spec) {
     return runSession({ key: 'runtest', kind: 'test', spec, name: "Drempeltest 30'",
-      notes: ['Loop 30 minuten zo hard als je gelijkmatig volhoudt. Je gemiddelde hartslag over de laatste 20 minuten is je drempelhartslag. Zet die in intervals.icu bij Settings, onder hardlopen: daar rekent elke loop mee.'],
+      notes: ['Loop 30 minuten zo hard als je gelijkmatig volhoudt. Je gemiddelde hartslag over de laatste 20 minuten is je drempelhartslag. Ben je gekoppeld, zet die dan in intervals.icu bij Settings, onder hardlopen: daar rekent elke loop mee.'],
       blocks: [IN(10), { title: 'Test', steps: [{ m: 30, p: 100 }] }, OUT(5)] });
   },
 };

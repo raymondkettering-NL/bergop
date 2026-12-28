@@ -129,7 +129,7 @@ export function climbTable(course, o) {
   return all[0].map((p, i) => ({ name: p.name, times: all.map((l) => l[i].mins) })).filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i);
 }
 // Klimtijd als minuten:seconden, afgerond: preciezer is het model niet.
-export const climbTime = (m) => { const s = m < 10 ? Math.round(m * 6) * 10 : Math.round(m) * 60; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const climbTime = (m) => `${Math.max(1, Math.round(m))} min`;
 
 // Wat scheelt het meest op het krapste punt? In minuten.
 export function gains(course, o) {
