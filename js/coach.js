@@ -77,7 +77,7 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Houd je rustdagen nu echt vrij.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
-  if (compliance < 0.85) return 'Het meeste is gelukt. De week erna is iets lichter.';
+  if (compliance < 0.85) return 'Het meeste is gelukt. Je zware trainingen worden iets lichter.';
   if (missed || c < 0.9) return 'Het meeste is gelukt. Zo bouw je rustig verder.';
   return 'Sterke week, je deed wat er stond.';
 }

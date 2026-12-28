@@ -154,10 +154,14 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false } =
   const gap = mini ? 0.4 : 0.8;
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: `profile${mini ? ' mini' : ''}`, role: 'img', 'aria-label': run ? 'Hartslagprofiel' : 'Vermogensprofiel', preserveAspectRatio: 'none' });
   if (!mini) {
-    for (const p of [50, 100]) {
+    const line = run || ftp; // zonder FTP zegt die lijn je niets
+    for (const p of line ? [50, 100] : [50]) {
       svg.append(s('line', { x1: pl, x2: W - pr, y1: y(p), y2: y(p), class: p === 100 ? 'ftp' : 'guide' }));
     }
-    svg.append(s('text', { x: W - pr, y: y(100) - 3, class: 'ftp-l', 'text-anchor': 'end' }, run ? 'Drempel' : ftp ? `FTP ${ftp} W` : 'FTP'));
+    // Het woord komt aan de kant waar de blokken het laagst zijn, dan staat er niets doorheen.
+    const peak = (from, to) => { let at = 0; let m = 0; for (const x of steps) { if (at < to && at + x.m > from) m = Math.max(m, x.p ?? Math.max(x.from, x.to)); at += x.m; } return m; };
+    const left = peak(0, total * 0.25) < peak(total * 0.75, total);
+    if (line) svg.append(s('text', { x: left ? pl : W - pr, y: y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
   }
   let t = 0;
   for (const st of steps) {

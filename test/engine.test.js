@@ -2738,7 +2738,10 @@ t('geen trainer: ook een ingekorte rit is buiten, met uitleg die klopt', () => {
   setRideContext({ noTrainer: false, outdoorPower: false }); const b = make({ fn: 'hiit', v: '3030', min: 35, lvl: 1, phase: 'basis', indoor: true });
   ok(!w.indoor && !/binnen/.test(w.name) && /op gevoel/.test(w.text), w.text); ok(b.indoor && /binnen/.test(b.name));
 });
-
+t('oordeel over een training: alleen "precies" als de hartslag echt in het bereik ligt', () => {
+  const say = (hr) => analyzeRide({ average_heartrate: hr, lthr: 160 }, { kind: 'quality', load: 60, minutes: 60 }).reasons.join(' ');
+  ok(/Precies waar/.test(say(140)), say(140)); ok(/Dicht bij/.test(say(132)) && !/Precies/.test(say(132)), say(132));
+});
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results };

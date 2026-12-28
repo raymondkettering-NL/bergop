@@ -78,7 +78,7 @@ export function analyzeRide(a, planned, history = [], { tired = false, blocks = 
       score += 1;
       reasons.push(`Hartslag bleef laag, ${pct(r)} van je drempel. Je kunt meer aan.`);
     } else if (kind === 'quality') {
-      reasons.push(`Hartslag gemiddeld ${Math.round(hr)}, ${pct(r)} van je drempel. Precies waar hij moet zitten.`);
+      reasons.push(`Hartslag gemiddeld ${Math.round(hr)}, ${pct(r)} van je drempel. ${r >= 0.84 && r <= hi ? 'Precies waar hij moet zitten.' : 'Dicht bij wat de bedoeling was.'}`);
     } else {
       reasons.push(`Hartslag gemiddeld ${Math.round(hr)}, netjes rustig.`);
     }

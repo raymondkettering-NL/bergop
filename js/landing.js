@@ -39,7 +39,7 @@ function settingsFor(ev, r) {
     eventName: ev.name, eventShort: ev.short, eventSport: ev.sport || 'Ride', eventDate: ev.date, eventKm: r.km, eventHm: r.hm ?? '',
     summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null,
     mids: [], planStart: start, kidsAnchor: start, holidays: true, grow: start, // net als een nieuw schema uit de wizard
-    injury: { on: false, kind: 'rug', name: '' },
+    injury: { on: false, kind: 'rug', name: '' }, gymMode: 'none', // kracht kies je zelf, straks in de wizard
   };
 }
 
@@ -406,7 +406,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     cancelAnimationFrame(ride); nowBox.classList.remove('going');
     mt = drawMountain({ t: localToday(), plan, s: settingsFor(ev, r) });
     peak.replaceChildren(mt.svg, slide);
-    hint.textContent = `Sleep over het profiel en bekijk elke dag van dit schema.${mt.hours ? ' De cijfers zijn je trainingsuren per week, met gym erbij.' : ''}`;
+    hint.textContent = `Sleep over het profiel en bekijk elke dag van dit schema.${mt.hours ? ' De cijfers zijn je trainingsuren per week.' : ''}`;
     slide.max = daysBetween(plan[0].start, ev.date);
     showDay(0);
     const day = `${cap(dayLong(ev.date))} ${longMonth(ev.date)}`;
@@ -424,7 +424,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       ev.summit ? (ev.summit.alt ? `top ${ev.summit.name} ${nl(ev.summit.alt)} m` : ev.summit.name) : null].filter(Boolean).join(', ');
     // Afgerond op een half uur: niemand denkt in "89 uur 40".
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
-    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week zo'n ${Math.round(Math.max(...plan.map((w) => w.min)) / 60)} uur, met gym erbij.`;
+    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. In de drukste week zo'n ${Math.round(Math.max(...plan.map((w) => w.min)) / 60)} uur. Kracht erbij mag, dat kies je zelf.`;
     waiting = true;
     if (!animate) return;
     reveal(false); ridePeak();

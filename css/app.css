@@ -6,6 +6,7 @@
   --granite: #1f2a2c;   /* tekst */
   --slate: #5e6b6e;     /* tweede tekst */
   --rule: #d5dbd8;      /* lijnen */
+  --edge: #7d8986;      /* randen van velden en keuzelijsten: goed te zien */
   --larch: #1f2a2c;     /* gekozen, link, focus: donker op licht, geel op donker, net als het logo */
   --signal: #f3c31b;    /* het geel van Bergop: de hoofdknop, en waar je nu bent */
 
@@ -110,8 +111,9 @@ body.boot > main { animation: boot-late 0s 1.5s both; }
 @media (hover: hover) { .btn.primary:hover { background: #ffd23f; border-color: #ffd23f; } }
 .btn.primary:active { background: #dcae0c; border-color: #dcae0c; }
 .btn.danger { color: var(--bad); border-color: #c23b2c66; }
-.btn:disabled { opacity: .45; }
-select.btn { appearance: auto; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+select.btn { appearance: auto; border-color: var(--edge); }
+.sec > p + .btn, .card > p + .btn, .reach > p + .btn, .wiz-body .btn + .hint { margin-top: 12px; }
 
 /* ------------------------------------------------------------ roadbook: de training van vandaag */
 .roadbook { margin: 26px -18px; }
@@ -257,13 +259,13 @@ select.btn { appearance: auto; }
 /* ------------------------------------------------------------ formulieren */
 .field { display: flex; flex-direction: column; gap: 5px; margin: 14px 0; font-size: 15px; }
 .field input, .field select {
-  background: var(--paper); color: var(--granite); border: 1px solid var(--rule); border-radius: 10px; padding: 11px; font: 16px var(--text);
+  background: var(--paper); color: var(--granite); border: 1px solid var(--edge); border-radius: 10px; padding: 11px; font: 16px var(--text);
 }
 .availrow { margin: 14px 0; }
 .avail { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 6px; }
 .avail label { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--slate); }
 .avail small { font-size: 12px; }
-.avail input { width: 100%; background: var(--paper); color: var(--granite); border: 1px solid var(--rule); border-radius: 8px; min-height: 44px; padding: 8px 2px; text-align: center; font: 16px var(--num); }
+.avail input { width: 100%; background: var(--paper); color: var(--granite); border: 1px solid var(--edge); border-radius: 8px; min-height: 44px; padding: 8px 2px; text-align: center; font: 16px var(--num); }
 .check { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 4px 0; font-size: 15px; }
 .check input { width: 20px; height: 20px; accent-color: var(--larch); }
 
@@ -750,6 +752,7 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
 .seg3.seg4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seg3.seg5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .run-km { margin-top: 18px; }
+.run-km > span { display: block; margin-bottom: 8px; }
 .seg3:is(.seg4, .seg5) .segb { padding-left: 4px; padding-right: 4px; min-width: 0; }
 .seg3:is(.seg4, .seg5) .segl { font-size: 17px; gap: 0; }
 .seg3:is(.seg4, .seg5) .segl::before { display: none; }
@@ -804,6 +807,7 @@ dialog.news-sheet form { margin-top: 22px; }
 .login-one p { margin: 0; }
 
 /* Op je beginscherm zetten: melding op telefoon en tablet. */
+.next-row + .install { border-top: 0; padding-top: 0; }
 .install { padding: 14px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.45; }
 .install p { margin: 0 0 10px; }
 .install > p:last-child { margin: 0; }
@@ -864,7 +868,7 @@ p.text { font-size: 15px; margin: 14px 0 0; white-space: pre-line; }
 .vid { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 600; color: var(--larch); text-decoration: none; }
 .vid svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--larch); fill: var(--paper); }
 .vid:hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (prefers-color-scheme: dark) { :root { --fig-a: #62bb6c; --fig-g: #404040; --fig-f: #999; } }
+@media (prefers-color-scheme: dark) { :root { --edge: #707070; --fig-a: #62bb6c; --fig-g: #404040; --fig-f: #999; } }
 .cal-auto { margin: 18px 0; }
 /* Lange namen: hooguit twee regels, zodat datum en kilometers altijd zichtbaar blijven. */
 .mid-name, .set-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -881,7 +885,7 @@ nav button[hidden] { display: none; }
 .who.on::before { border: 6px solid var(--larch); }
 .who-t { font: 600 20px/1.25 var(--num); }
 .who-s { font-size: 15px; color: var(--slate); }
-.app-n { font: 700 17px/1.2 var(--num); color: var(--granite); white-space: nowrap; }
+.app-n { font: inherit; font-weight: 600; color: var(--granite); white-space: nowrap; }
 .app-cs { display: flex; flex-wrap: wrap; gap: 8px; }
 .app-c { min-height: 44px; padding: 8px 16px; font: 600 17px/1.2 var(--num); color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: 22px; cursor: pointer; }
 .app-c.on { color: var(--firn); background: var(--larch); border-color: var(--larch); }
@@ -925,6 +929,7 @@ nav button[hidden] { display: none; }
 .stepper { display: grid; grid-template-columns: 1fr minmax(96px, auto) 1fr; align-items: center; gap: 10px; margin: 14px 0 12px; }
 .step-v { text-align: center; font: 700 30px/1 var(--num); font-variant-numeric: tabular-nums; }
 .stepper .btn:disabled { opacity: .4; }
+.set-page div.time-note { background: var(--paper); }
 dialog.sheet .step-s { min-height: 4.5em; }
 
 /* Kracht zelf afvinken als er geen training binnenkomt. */
@@ -1147,8 +1152,11 @@ details.tips { margin-top: 0; }
 .banner.bad > p { margin: 0 0 10px; }
 
 /* ------------------------------------------------------------ hoe fit ben je nu (108) */
-.fit-link { display: grid; gap: 12px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.fit-link { padding-bottom: 14px; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.fit-link[open] > :not(summary) { margin-bottom: 12px; }
 .fit-link p { margin: 0; }
+#wiz-t:focus, .guess h2:focus { outline: none; }
+.guess .whos { margin-top: 6px; }
 .fit-link .btn { justify-self: start; }
 .fit-facts { margin: 4px 0 12px; }
 .wiz-body h3 { margin: 0 0 12px; }
@@ -1164,6 +1172,7 @@ details.tips { margin-top: 0; }
 .reach p { margin: 0 0 6px; }
 .reach p:last-child { margin: 0; }
 .grow-on { margin: 14px 0; }
+.grow-on .linkbtn, p.hint > .linkbtn { margin-block: -12px; }
 .field > .q-hint { margin: -2px 0 8px; }
 
 /* De vakterm van een training, klein bij de gewone naam. */
