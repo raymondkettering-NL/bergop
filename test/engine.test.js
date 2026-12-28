@@ -2864,6 +2864,21 @@ t('Lopen: na een herstelweek geen sprong in de lange loop', () => {
   let last = 45; for (const w of season(s).filter((x) => !x.recovery && ['basis', 'opbouw'].includes(x.phase))) { const m = longRunMin(w, s); ok(m <= last + 15, `week ${w.number}: ${last} naar ${m}`); last = Math.max(last, m); }
 });
 
+const anyway = await (async () => {
+  const start = addDays(weekStart(localToday()), -28); const i = (new Date(`${localToday()}T12:00:00`).getDay() + 6) % 7; const free = [60, 60, 60, 60, 60, 60, 60]; free[i] = 0;
+  return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, gymMode: 'none', kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w }) => {
+    const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const btn = (re, at) => byText(doc, re, at);
+    const r = { menu: doc().querySelector('.hero-acts')?.textContent || '' }; btn(/^Toch trainen$/, '.hero-acts')?.click(); await wait(80);
+    r.sheet = doc().querySelector('dialog[open]')?.textContent || ''; btn(/^Zet in mijn schema$/, 'dialog')?.click();
+    const now = () => w.kbm.dayPlan(localToday()); for (let k = 0; k < 40 && !now().sessions.length; k++) await wait(100);
+    const x = now(); r.ride = x.sessions.find((y) => y.slot === 'ride')?.spec || null; r.after = doc().querySelector('.hero-acts')?.textContent || ''; return r;
+  } });
+})();
+t('Rustdag: Toch trainen zet een rustige rit in je schema', () => {
+  ok(/Toch trainen/.test(anyway.menu), anyway.menu); ok(!/Vandaag anders/.test(anyway.menu), 'geen venster met een keuze'); ok(/eigen route/.test(anyway.sheet), anyway.sheet);
+  eq([anyway.ride?.fn, anyway.ride?.min].join(), 'recovery,40'); ok(!/Toch trainen/.test(anyway.after), anyway.after);
+});
+
 t('Drukke week: de eerste vier weken korter, niet feller', () => {
   const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', kidsMode: 'always', eventDate: '2027-06-26', mids: [], noTest: {} }; const fns = (w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).map((x) => x.spec.fn);
   const ws = season(s); ok(ws.slice(0, 4).every((w) => !fns(w).includes('hiit')), 'niet feller'); ok(ws.slice(4).some((w) => fns(w).includes('hiit')), 'later wel');

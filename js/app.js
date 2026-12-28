@@ -1760,6 +1760,36 @@ function extraBtn(day, cls = 'btn') {
 const leadActs = (lead) => h('div', { class: 'row hero-acts' },
   h('button', { type: 'button', class: 'btn primary', onclick: () => { viewWeek = lead.week.start; openDay = lead.date; tab = 'week'; render(); } }, 'Bekijk je eerste week'));
 
+// Niets gepland, en toch zin: een rustige rit of loop van een lengte die bij morgen past. Een eigen route mag ook.
+const canAnyway = (t, day) => !!day && !day.sessions.length && !canExtra(day) && !hurtNow() && !otherPlan() && t >= state.settings.planStart
+  && !(actsBy[t] || []).some((a) => isTrainRide(a) || isRunAct(a));
+function anywaySheet(t) {
+  const now = t === today(); const fresh = !now || freshToday; // over een andere dag weten we nog niet hoe je ervoor staat
+  const day = dayPlan(t); const run = runGoal(); const w = weekFor(weeks(), t);
+  const next = rideOf(dayPlan(addDays(t, 1))); const big = !!next && (hardFn(next.spec.fn, next.spec.phase) || isLongFn(next.spec.fn) || next.spec.fn === 'event');
+  const least = run ? 20 : 30; const most = run ? (fresh && !big ? 45 : 30) : !fresh ? 40 : big || easyWeek(w) ? 60 : 90;
+  let min = run ? 30 : 40;
+  const time = h('b', { class: 'step-v', 'aria-live': 'polite' });
+  const less = h('button', { type: 'button', class: 'btn', onclick: () => { min = Math.max(least, min - 10); draw(); } }, 'Korter');
+  const more = h('button', { type: 'button', class: 'btn', onclick: () => { min = Math.min(most, min + 10); draw(); } }, 'Langer');
+  const draw = () => { time.textContent = fmtHours(min); less.disabled = min <= least; more.disabled = min >= most; };
+  draw();
+  const thing = run ? 'loop' : 'rit';
+  const d = h('dialog', { class: 'sheet', 'aria-labelledby': 'any-t' },
+    h('h2', { id: 'any-t', tabindex: '-1' }, `Een rustige ${thing}?`),
+    h('p', {}, !fresh ? 'Rust helpt je vandaag het meest. Wil je toch even weg, houd het dan kort en rustig.' : big ? 'Leuk! Houd het rustig, dan ben je de dag erna fris voor je training.' : 'Leuk! Houd het rustig, dan word je er alleen maar beter van.'),
+    h('div', { class: 'stepper' }, less, time, more),
+    h('p', { class: 'hint' }, hasLink() || state.demo ? 'Liever je eigen route? Ga gewoon, Bergop telt hem vanzelf mee.' : `Liever je eigen route? Zet de ${thing} hier in je schema en vink hem straks af.`),
+    h('form', { method: 'dialog', class: 'row' },
+      h('button', { class: 'btn', value: 'nee' }, 'Niets inplannen'), h('button', { class: 'btn primary', value: 'ja' }, 'Zet in mijn schema')));
+  d.addEventListener('close', () => {
+    d.remove(); if (d.returnValue !== 'ja') return;
+    change(t, { ride: { fn: run ? 'run' : min > 40 ? 'z2' : 'recovery', min, lvl: 0, phase: w?.phase, indoor: run ? false : !!day.indoor } }, `Toch een rustige ${thing} op een rustdag, ${fmtHours(min)}`);
+  }, { once: true });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
+  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+}
+
 // Twee knoppen onder de coach. Vraagt hij je iets, dan staan ze er stiller bij.
 function todayActs(t, day, { open, asked, extra, wait = false }) {
   if (!day || otherPlan()) return null;
@@ -1773,12 +1803,13 @@ function todayActs(t, day, { open, asked, extra, wait = false }) {
   const also = more ? h('button', { type: 'button', class: asked ? cls : 'btn primary', onclick: () => { setTick(t, more.slot, true); toast('Afgevinkt'); } }, `${more.kind === 'gym' ? 'Kracht' : 'Oefeningen'} ook gedaan`) : null;
   const mine = main && (main.slot === 'gym' ? byHand(t) : handRide(t)) ? h('button', { type: 'button', class: cls, onclick: () => setTick(t, main.slot, false) }, 'Toch niet gedaan') : null;
   const other = changes(t, day, extra);
-  const plus = asked || main ? null : extraBtn(day, 'btn primary');
+  const plus = asked || main ? null : extraBtn(day, 'btn primary') || (canAnyway(t, day) ? h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(t) }, 'Toch trainen') : null);
+  const lone = plus && other.length === 1 && other[0] === extra ? extra.querySelector('button') : null; // op een rustdag blijft alleen de blessure over: dan geen venster met één keuze
   return h('div', { class: `row hero-acts${asked ? ' quiet' : ''}${ticked && !asked ? ' ticked' : ''}` },
     ticked ? also : null, plus, main && !wait ? h('button', { type: 'button', class: `${cls}${asked || ticked || done || open || also ? '' : ' primary'}`, 'aria-expanded': String(open), onclick: () => {
       stepsPick = { t, on: !open }; render(); if (!open) jumpTo('.roadbook');
     } }, `${open ? 'Verberg' : 'Bekijk'} ${what}`) : null, ticked ? null : also, tick || mine,
-    other.length && !(done && list.length) ? h('button', { type: 'button', class: cls, onclick: () => otherSheet(t, extra) }, 'Vandaag anders') : null);
+    lone || (other.length && !(done && list.length)) ? lone || h('button', { type: 'button', class: cls, onclick: () => otherSheet(t, extra) }, 'Vandaag anders') : null);
 }
 // Alles wat je vandaag kunt veranderen, bij elkaar.
 // Eerst wat je het vaakst nodig hebt; de rest zit onder 'Meer keuzes'.
@@ -1791,7 +1822,7 @@ function changes(t, day, extra) {
     main ? [h('button', { type: 'button', class: 'btn', onclick: () => skipAhead(t) }, isRunFn(main.spec.fn) ? 'Loop overslaan' : 'Rit overslaan'), moveMenu(day, main)] : null, extra,
   ].flat().filter(Boolean);
   const rest = [state.overrides[t] && !state.overrides[t].frozen ? h('button', { type: 'button', class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan') : null, feller, swaps,
-    day.sessions.length ? shortOption(t, day) : day.free || hurtNow() ? null : h('button', { type: 'button', class: 'btn', onclick: () => { const w = weekFor(weeks(), t); change(t, { ride: { fn: runGoal() ? 'run' : 'recovery', min: runGoal() ? 30 : 40, lvl: 0, phase: w?.phase, indoor: runGoal() ? false : !!day.indoor } }, 'Toch even rustig bewegen op een rustdag'); } }, 'Toch even rustig bewegen'), ride ? rouvyWhy(day) : null,
+    day.sessions.length ? shortOption(t, day) : null, ride ? rouvyWhy(day) : null,
   ].flat().filter(Boolean);
   return first.length < 2 || rest.length < 2 ? [...first, ...rest] : [...first, h('details', { class: 'more' }, h('summary', {}, 'Meer keuzes'), h('div', { class: 'stack' }, rest))];
 }
@@ -2722,7 +2753,7 @@ function viewWeekTab() {
     const sess = materialize(day);
     const isOpen = openDay === day.date; // ook wat je buiten je schema deed, met kracht op een andere dag
     const did = [...besides(day.date, day), ...(day.sessions.some((x) => x.slot === 'gym') ? [] : (actsBy[day.date] || []).filter(isGymAct))];
-    const blank = !sess.length && !did.length && !(day.free && canExtra(day)) && !day.skipped?.length && !state.overrides[day.date]; // rust: niets om te openen
+    const blank = !sess.length && !did.length && (day.date < t || (!(day.free && canExtra(day)) && !canAnyway(day.date, day) && !day.skipped?.length && !state.overrides[day.date])); // rust: niets om te openen
     const el = h('div', { class: `day${day.date === t ? ' today' : ''}` },
       h('h2', { class: 'day-hh' }, h(blank ? 'div' : 'button', blank ? { class: 'day-h still' } : { class: 'day-h', 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { openDay = isOpen ? null : day.date; render(); const row = isOpen ? null : document.querySelector('main .day:has([aria-expanded=true])'); if (row && row.getBoundingClientRect().bottom > innerHeight - 90) jumpTo('.day:has([aria-expanded=true])'); } },
         h('span', { class: 'day-d' }, dayShort(day.date), h('small', {}, dateNice(day.date))),
@@ -2732,7 +2763,7 @@ function viewWeekTab() {
           return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? ['Loop', h('small', {}, `in plaats van ${showName(x.name).toLowerCase()}`)] : showName(x.name), runTerm(x) || gymMoved(day, x) ? h('small', {}, runTerm(x) || gymMoved(day, x)) : null), x.minutes && st !== 'andere dag' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(real || x.minutes)) : null, st === 'andere dag' || st === 'gedaan' || st === 'niet gedaan' || st === 'gedaan?' ? h('span', { class: `dst ${cls}` }, st) : null);
         }) : h('span', { class: 'muted' }, day.skipped?.length ? (state.overrides[day.date]?.moved && state.overrides[state.overrides[day.date].moved] ? `verplaatst naar ${dateNice(state.overrides[day.date].moved)}` : 'overgeslagen') : day.free ? `vrij, ${day.free.name}` : did.length ? '' : 'rust'),
           did.map((a) => h('span', { class: 'day-item' }, h('span', { class: 'dn' }, actName(a)), h('span', { class: 'dmin' }, fmtHours(Math.round((a.moving_time || 0) / 60))), h('span', { class: 'dst ok' }, ['gedaan', EFFORTS[effortOf(a)]?.[0].replace(/^[HT]/, (c) => c.toLowerCase())].filter(Boolean).join(', '))))),
-        h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true, run: r.sport === 'Run' }) : null; })()), !blank && (sess.length || did.length || day.free) ? h('span', { class: `day-c${isOpen ? ' up' : ''}`, 'aria-hidden': 'true' }, chevron('M5 9l7 7 7-7')) : null)),
+        h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true, run: r.sport === 'Run' }) : null; })()), !blank ? h('span', { class: `day-c${isOpen ? ' up' : ''}`, 'aria-hidden': 'true' }, chevron('M5 9l7 7 7-7')) : null)),
       isOpen ? dayPanel(day, sess) : null);
     list.append(el);
   }
@@ -2901,7 +2932,7 @@ function dayPanel(day, sess) {
   if (day.date >= t && sess.some((x) => gymMoved(day, x))) panel.append(h('p', { class: 'hint' }, 'Kracht schuift op als de dag erna zwaar is. Zo begin je daar fris aan.'));
   for (const a of analysisOf(day.date)) panel.append(analysisBlock(a));
   if (day.date < t) return panel;
-  if (day.free && !sess.length) panel.append(h('p', {}, extraText(day)), extraBtn(day) || '');
+  if (!sess.length && (day.free || canAnyway(day.date, day))) panel.append(h('p', {}, extraText(day)), extraBtn(day) || (canAnyway(day.date, day) ? h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(day.date) }, 'Toch trainen') : ''));
   const longer = longerBlock(day);
   if (longer) panel.append(longer);
   if (acts.rest) panel.append(acts.rest);
