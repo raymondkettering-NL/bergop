@@ -119,7 +119,7 @@ export function renderBlocks(blocks, hr = false) {
 const TEST_ROAD = 'Rijd dit buiten op je vermogensmeter, op een lange rustige weg of klim zonder kruispunten.';
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
-const NOTE_FUEL = 'Eten en drinken: vanaf het eerste uur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
+const NOTE_FUEL = 'Eten en drinken: vanaf het eerste halfuur. Begin met zo\'n 40 tot 50 gram koolhydraten per uur en bouw dat richting je tocht rustig op naar 70.';
 
 function ride({ key, name, kind, hard, indoor, notes = [], blocks, spec }) {
   const minutes = Math.round(blocksMinutes(blocks));
@@ -358,10 +358,10 @@ const LIB = {
   },
 
   long(spec) {
-    const min = Math.max(spec.min, 60);
+    const min = Math.max(spec.min, 45);
     const lvl = spec.lvl || 0;
     const withTempo = spec.phase === 'specifiek' && min >= 150;
-    const notes = [spec.dress ? NOTE_DRESS : null, 'Lange duurrit. Blijf in Z2; op klimmen rustig zittend omhoog.', NOTE_FUEL, NOTE_POSITION].filter(Boolean);
+    const notes = [spec.dress ? NOTE_DRESS : null, 'Lange duurrit. Blijf in Z2; op klimmen rustig zittend omhoog.', spec.dress ? null : NOTE_FUEL, NOTE_POSITION].filter(Boolean);
     const extra = spec.dress ? ', generale repetitie' : '';
     if (!withTempo) {
       // Eén blok, ook met de snelle stukjes erin: aan het aantal blokken ziet de app of er zwaar werk aan het eind zat.
@@ -662,7 +662,7 @@ const OTHER = {
       ? `Je tussendoel, ${km} km op de fiets. Lopen is je hoofdsport: rij hem rustig, eet en drink elk uur, en geniet. De week erna is herstel.`
       : spec.mid
       ? `Je tussendoel, ${km} km. Generale repetitie voor ${spec.main || 'de grote tocht'}: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo.${ctx.back ? ' Kijk na afloop hoe je rug het vond.' : ''}`
-      : `De dag waar je voor traint: ${km} km${spec.hm ? `, ${spec.hm.toLocaleString('nl-NL')} hoogtemeters` : ''}. Rustig starten, eten vanaf het eerste uur, en ${spec.top ? `de ${spec.top}` : 'de laatste klim'} op je eigen tempo.`;
+      : `De dag waar je voor traint: ${km} km${spec.hm ? `, ${spec.hm.toLocaleString('nl-NL')} hoogtemeters` : ''}. Rustig starten, eten vanaf het eerste halfuur, en ${spec.top ? `de ${spec.top}` : 'de laatste klim'} op je eigen tempo.`;
     return { key: 'event', kind: 'event', hard: true, sport: 'Ride', minutes, load: 0, name: spec.name || 'De tocht', text, spec };
   },
 };

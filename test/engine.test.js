@@ -1240,6 +1240,16 @@ t('drukke weken: standaard uit, per week om te zetten', () => {
 const skipWeek = (rides, avail = [0, 60, 90, 60, 0, 120, 240]) => ['2027-03-08', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14']
   .map((date, d) => ({ date, d, avail: avail[d], indoor: d < 5, sessions: rides[d] ? [{ slot: 'ride', spec: rides[d] }] : [] }));
 
+t('overslaan: een dag waarop je al trainde blijft zoals hij is', () => {
+  const days = skipWeek({ 0: { fn: 'z2', min: 60 }, 2: { fn: 'sweetspot', lvl: 1 }, 4: { fn: 'z2', min: 60 }, 6: { fn: 'long', phase: 'opbouw', min: 210 } }, [90, 0, 90, 0, 60, 0, 240]);
+  eq(planSkip(days, '2027-03-10', '2027-03-08').changes['2027-03-08']?.ride.fn, 'sweetspot', 'vrij: dan mag hij naar vandaag');
+  const p = planSkip(days, '2027-03-10', '2027-03-08', (d) => d === '2027-03-08');
+  ok(!('2027-03-08' in p.changes), 'vandaag is al gedaan');
+});
+t('duur: een lange rit van 45 minuten duurt ook 45 minuten, en de Horn-test telt voor zijn hele duur', () => {
+  eq(make({ fn: 'long', min: 45, phase: 'taper' }).minutes, 45); eq(make({ fn: 'long', min: 60, phase: 'opbouw' }).minutes, 60);
+  eq(make({ fn: 'horntest', min: 85 }).minutes, 85);
+});
 t('overslaan: kwaliteit schuift naar een dag zonder zware buren', () => {
   const days = skipWeek({ 1: { fn: 'z2', min: 60 }, 2: { fn: 'sweetspot', lvl: 1 }, 3: { fn: 'z2', min: 60 }, 5: { fn: 'z2', min: 90 }, 6: { fn: 'long', phase: 'opbouw', min: 210 } });
   const p = planSkip(days, '2027-03-10', '2027-03-08');
@@ -1735,7 +1745,7 @@ t('Uren: geen enkele week gaat over je opgegeven tijd, met een langere rit voor 
 });
 
 t('Uren: de lange rit langer maken en weer terug', () => {
-  ok(/Als het kan: deze langer.*beter voor je doelen\./.test(longRes.offer), longRes.offer); ok(/beter voor je doel\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
+  ok(/Als het kan: deze langer.*maak er dan \d.* van\./.test(longRes.offer), longRes.offer); ok(/maak er dan \d.* van\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
   ok(/Terug naar/.test(longRes.undo), longRes.undo); eq([longRes.back.min, longRes.back.more].join(), [longRes.start.min, longRes.start.more].join()); eq(longRes.hurt, false, 'niet bij een blessure');
 });
 

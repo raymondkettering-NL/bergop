@@ -77,7 +77,7 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Houd je rustdagen nu echt vrij.';
   if (c > 1.1) return 'Je deed meer dan gepland, knap. Neem ook je rustdagen.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
-  if (compliance < 0.85) return 'Het meeste is gelukt. Je zware trainingen worden iets lichter.';
+  if (compliance < 0.85) return missed > 2 ? 'Een deel is gelukt, en dat telt. Je zware trainingen worden iets lichter.' : 'Het meeste is gelukt. Je zware trainingen worden iets lichter.';
   if (missed || c < 0.9) return 'Het meeste is gelukt. Zo bouw je rustig verder.';
   return 'Sterke week, je deed wat er stond.';
 }
@@ -115,8 +115,9 @@ export function timeTalk({ kind, tight = false, goal, run, span, extra, day, fre
 }
 
 // Gisteren stond er iets, maar het is er niet van gekomen.
-export const missedLine = (rest, pick) => ({
-  head: 'Gisteren niet gelukt?',
+// said: je zei zelf al dat het niet lukte, dan is het geen vraag meer.
+export const missedLine = (rest, pick, said = false) => ({
+  head: said ? 'Gisteren lukte het niet' : 'Gisteren niet gelukt?',
   text: rest ? 'Geeft niks. Rust vandaag lekker uit, dan gaan we daarna weer verder.' : pick(['Geeft niks, vandaag pakken we het weer op.', 'Kan gebeuren. Eén training maakt je seizoen niet.']),
 });
 

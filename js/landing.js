@@ -497,7 +497,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       sample ? tryOut(sample) : null,
       h('div', { class: 'l-copy' },
         h('p', {}, 'Aan je horloge ziet Bergop hoe je sliep en of je hersteld bent. Is het te veel, dan doe je het vandaag rustiger aan.'),
-        h('p', {}, 'Geen horloge? Dan train je gewoon je schema, alleen past de coach het niet aan op je slaap en herstel.'),
+        h('p', {}, 'Geen horloge? Dan train je gewoon je schema, en geef je zelf aan hoe je sliep.'),
         h('p', { class: 'l-fine' }, 'Bergop is geen arts of fysiotherapeut. Bij pijn die blijft of erger wordt: laat het nakijken.'))),
 
     h('section', { class: 'l-band l-steps-b' },

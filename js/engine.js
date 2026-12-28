@@ -790,7 +790,8 @@ function withinHours(days, main) {
   }
   for (const a of all.filter((b) => isLongFn(b.x.spec.fn)).sort((p, q) => Number(p.x.spec.fn === main) - Number(q.x.spec.fn === main))) {
     const was = a.x.spec.min;
-    cut(a, Math.min(was, Math.max(40, a.day.avail)));
+    // De Horn-test ligt vast op bijna anderhalf uur: dan mag de lange rit korter dan zijn dag.
+    cut(a, Math.min(was, all.some((b) => b.x.spec.fn === 'horntest') ? 45 : Math.max(40, a.day.avail)));
     // Hooguit anderhalf uur erbij: een grotere sprong is niet verstandig.
     if (was - a.x.spec.min >= 15) a.x.spec.more = Math.min(was, a.x.spec.min + 90);
   }
@@ -958,7 +959,7 @@ function generateRideWeek(week, settings, level) {
   // Horn-test op de kwaliteitsdag met de meeste tijd (die staat vooraan).
   if (week.hornTest && qDays.length) {
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
-    s.spec = { ...s.spec, fn: 'horntest', indoor: true };
+    s.spec = { ...s.spec, fn: 'horntest', min: 85, indoor: true }; // zo lang duurt hij: de rest van de week wordt dan korter
   }
 
   // Overige dagen: rustige rit.
@@ -1500,7 +1501,7 @@ export function sessionDone(session, acts) {
 
 // Voorstellen voor gemiste trainingen deze week.
 // days: weekdagen na overrides; actsBy: { date: [activiteiten] }; isHardSpec: (spec) => bool
-export function suggestFixes(days, actsBy, today, handled = {}) {
+export function suggestFixes(days, actsBy, today, handled = {}, closed = () => false) {
   const out = [];
   const hardOn = (date) => {
     const day = days.find((x) => x.date === date);
@@ -1522,7 +1523,7 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
         continue;
       }
       const target = days.find((x) => {
-        if (x.date < today || x.avail < 45) return false;
+        if (x.date < today || x.avail < 45 || closed(x.date)) return false;
         const acts = actsBy[x.date] || [];
         if (x.date === today && acts.some((a) => isTrainRide(a) || isRunAct(a))) return false;
         const cur = x.sessions.find((y) => y.slot === 'ride');
@@ -1549,7 +1550,8 @@ export function suggestFixes(days, actsBy, today, handled = {}) {
 // Lukt dat niet, of was het een rustige rit, dan gaat een deel van de minuten (max. de helft)
 // naar de rustige ritten die nog komen, de langste eerst, met hooguit 30 minuten erbij per rit.
 // days: dagen na overrides (met avail), deze en de volgende week; geeft { changes: { datum: { ride } }, steps: [...] } of null.
-export function planSkip(days, date, today) {
+// closed(datum): daar is al getraind, of je koos er zelf iets voor. Die dag blijft zoals hij is.
+export function planSkip(days, date, today, closed = () => false) {
   const day = days.find((x) => x.date === date);
   const rideOf = (x) => x?.sessions.find((y) => y.slot === 'ride');
   const s = rideOf(day);
@@ -1561,7 +1563,7 @@ export function planSkip(days, date, today) {
   const steps = [{ date, type: 'skip', spec: s.spec }];
   if (day.free) return { changes, steps: [...steps, { type: 'none', key: false }] }; // een extra rit haal je niet in
   // Tot zes dagen na de overgeslagen training, ook als dat in de volgende week valt.
-  const future = days.filter((x) => x.date >= today && x.date !== date && x.date <= addDays(date, 6));
+  const future = days.filter((x) => x.date >= today && x.date !== date && x.date <= addDays(date, 6) && !closed(x.date));
 
   if (isKey(s.spec)) {
     const need = isLongFn(s.spec.fn) ? Math.min(min, 120) : 45;
