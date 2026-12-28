@@ -95,7 +95,7 @@ export function lineChart(series, { labels = [], height = 160, zeroLine = false,
 
 // Staafgrafiek gepland tegenover gedaan. items: [{ label, plan, done }]
 export function barChart(items, { height = 160, unit = '', planned = true, name = '' } = {}) {
-  const W = 340; const H = height; const pl = 34; const pr = 6; const pt = 8; const pb = 22;
+  const W = 340; const H = height; const pl = unit.length > 1 ? 46 : 34; const pr = 6; const pt = 8; const pb = 22;
   const ticks = niceTicks(0, Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0])));
   const hi = ticks[ticks.length - 1];
   const bw = (W - pl - pr) / items.length;

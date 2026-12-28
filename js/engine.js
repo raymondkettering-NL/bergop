@@ -1527,6 +1527,7 @@ export function adapt(day, verdict, rug) {
 export function otherWay(day, verdict, proposal, pain) {
   if (verdict.level !== 'rood' || !proposal || !('ride' in proposal)) return null;
   if (proposal.ride) return { ...proposal, ride: null };
+  if (pain >= 6) return null; // gaat het slecht met je blessure, dan geen rit, ook geen korte
   const { spec } = day.sessions.find((s) => s.slot === 'ride');
   const { min = 30, lvl, phase } = spec; const run = isRunFn(spec.fn);
   const ride = run && !(pain >= 4) ? { fn: 'run', min: 20, indoor: false } : { fn: 'recovery', min: Math.min(30, min), indoor: run ? !!day.indoor : spec.indoor };

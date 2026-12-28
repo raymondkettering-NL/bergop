@@ -4,7 +4,7 @@ import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart } from '../js/ui.js';
 import { MAT, GYM, exerciseSheet } from '../js/exercises.js';
-import { addDays, weekStart, localToday, easter, freeDay } from '../js/dates.js';
+import { addDays, dow, weekStart, localToday, easter, freeDay } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
 import { noAddress, drawMountain } from '../js/mountain.js';
 import { feestOn } from '../js/feest.js';
@@ -660,7 +660,7 @@ const rouvyRun = async (trainerApp, answer, more = {}) => {
       btn('Ruil voor ROUVY').click(); for (let i = 0; i < 60 && /ophalen…/.test(doc().querySelector('dialog.sheet').textContent); i++) await wait(50);
       r.sheet = doc().querySelector('dialog.sheet').textContent; r.picks = [...doc().querySelectorAll('.rpick b')].map((x) => x.textContent); r.off = btn('Ruil').disabled;
       if (r.off) return r;
-      const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
+      w.kbm.state.settings.autoSync = true; const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
       btn('Ruil').click(); for (let i = 0; i < 100 && !(ride()?.ext && sent()); i++) await wait(50); // eerst de ruil zelf, dan pas de kalender
       r.spec = ride(); r.text = doc().querySelector('#main').textContent; r.link = doc().querySelector('a[href*="riders.rouvy"]')?.href;
       openOther(doc); r.buttons = [...doc().querySelectorAll('.other-sheet button')].map((b) => b.textContent); r.under = !!doc().querySelector('.other-sheet .stack'); doc().querySelector('.other-sheet')?.close();
@@ -680,7 +680,7 @@ const insideRun = await (async () => {
       const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }); const all = () => [...doc().querySelectorAll('.other-sheet button')];
       const find = (re) => all().find((b) => re.test(b.textContent)); const menu = () => all().map((b) => b.textContent).join(' | ');
       openOther(doc); const r = { menu: menu(), btn: find(/^Kan niet buiten/)?.textContent || '' }; if (!r.btn) return r;
-      const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
+      w.kbm.state.settings.autoSync = true; const sent = () => calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2];
       find(/^Kan niet buiten/).click(); for (let i = 0; i < 60 && !sent(); i++) await wait(50);
       r.spec = { ...w.kbm.state.overrides[now]?.ride }; r.sent = sent(); r.weeks = [...(w.kbm.state.settings.insideWeeks || [])];
       openOther(doc); r.menu2 = menu(); r.out = !!find(/^Toch buiten$/); r.back = !!find(/^Terug naar het plan$/); find(/^Terug naar het plan$/)?.click(); await wait(200);
@@ -1059,13 +1059,13 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
 t('aanpassen: bij rood kun je overslaan of kort en rustig', () => {
-  const pain = assess({ rug: 7 }); const p = adapt(qDay, pain, 7); const o = otherWay(qDay, pain, p, 7);
+  const pain = assess({ rug: 7 }); const low = assess({ tsb: -35 }); const p = { ride: null, gym: { fn: 'mat' } }; const o = otherWay(qDay, low, p, 2); eq(otherWay(qDay, pain, adapt(qDay, pain, 7), 7), null, 'blessure slecht: geen rit');
   eq([o.ride.fn, o.ride.min, o.ride.indoor, o.gym.fn].join(), 'recovery,30,true,mat'); ok(make(o.ride).minutes <= 30, 'te lang');
-  eq(adapt({ ...qDay, sessions: [{ slot: 'ride', spec: o.ride }] }, pain, 7), null, 'gekozen blijft staan');
+  eq(adapt({ ...qDay, sessions: [{ slot: 'ride', spec: o.ride }] }, low, 2), null, 'gekozen blijft staan');
   const tired = assess({ tsb: -35 }); const q = adapt(qDay, tired, 2); eq(otherWay(qDay, tired, q, 2).ride, null, 'andersom: overslaan');
   eq(adapt({ ...qDay, sessions: [{ slot: 'ride', spec: q.ride }] }, tired, 2), null, 'niet nog een keer');
   const run = { date: qDay.date, sessions: [{ slot: 'ride', spec: { fn: 'runlong', min: 80, phase: 'basis' } }] };
-  eq(otherWay(run, tired, adapt(run, tired, 2), 2).ride.fn, 'run'); eq(otherWay(run, pain, adapt(run, pain, 7), 7).ride.fn, 'recovery', 'pijn: niet lopen');
+  eq(otherWay(run, tired, adapt(run, tired, 2), 2).ride.fn, 'run'); eq(otherWay(run, low, adapt(run, low, 4), 4).ride.fn, 'recovery', 'gevoelig: niet lopen'); eq(otherWay(run, pain, adapt(run, pain, 7), 7), null, 'pijn: ook niet fietsen');
   const stop = { level: 'stop', title: 'Stop', reasons: [] }; eq(otherWay(qDay, stop, adapt(qDay, stop, 2), 2), null, 'stop is stop');
 });
 t('aanpassen: groen verandert niets, stop schrapt alles', () => {
@@ -2866,12 +2866,12 @@ t('Lopen: na een herstelweek geen sprong in de lange loop', () => {
 
 const anyway = await (async () => {
   const start = addDays(weekStart(localToday()), -28); const i = (new Date(`${localToday()}T12:00:00`).getDay() + 6) % 7; const free = [60, 60, 60, 60, 60, 60, 60]; free[i] = 0;
-  return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, gymMode: 'none', kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w }) => {
+  return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, gymMode: 'none', kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w, calls }) => {
     const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const btn = (re, at) => byText(doc, re, at);
     const r = { menu: doc().querySelector('.hero-acts')?.textContent || '' }; btn(/^Toch trainen$/, '.hero-acts')?.click(); await wait(80);
     r.sheet = doc().querySelector('dialog[open]')?.textContent || ''; btn(/^Zet in mijn schema$/, 'dialog')?.click();
     const now = () => w.kbm.dayPlan(localToday()); for (let k = 0; k < 40 && !now().sessions.length; k++) await wait(100);
-    const x = now(); r.ride = x.sessions.find((y) => y.slot === 'ride')?.spec || null; r.after = doc().querySelector('.hero-acts')?.textContent || ''; return r;
+    const x = now(); r.ride = x.sessions.find((y) => y.slot === 'ride')?.spec || null; r.after = doc().querySelector('.hero-acts')?.textContent || ''; await wait(150); r.sent = calls.filter(([, , b]) => b?.category === 'WORKOUT').length; return r;
   } });
 })();
 const weekBack = await (async () => {
@@ -2884,6 +2884,30 @@ const weekBack = await (async () => {
     r.now = wk().kids; r.left = Object.values(w.kbm.state.overrides).filter((x) => !x.frozen).length; return r;
   } });
 })();
+// Een extra rit van vandaag, afgevinkt: die blijft staan als de rest van de week teruggaat. En een vinkje verhuist niet mee.
+const keepDone = await (async () => {
+  const t = localToday(); const start = addDays(weekStart(t), -28); const free = [60, 60, 60, 60, 60, 60, 120]; free[dow(t)] = 0; free[dow(addDays(t, -1))] = 0;
+  return inApp({ token: '', settings: { planStart: start, eventDate: addDays(start, 146), feest: false, holidays: false, gymMode: 'none', kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w }) => {
+    const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const st = w.kbm.state; const r = {}; const till = async (f) => { for (let k = 0; k < 40 && !f(); k++) await wait(100); };
+    st.overrides[t] = { ride: { fn: 'z2', min: 40, lvl: 0, phase: 'opbouw', extra: true } }; st.tickedRide = { [t]: true };
+    const other = w.kbm.weekPlan(w.kbm.weeks().find((x) => x.start === weekStart(t))).days.find((d) => d.date > t && d.sessions.length);
+    if (other) st.overrides[other.date] = { ride: { fn: 'recovery', min: 30, lvl: 0, phase: 'opbouw' } };
+    doc().querySelector('#nav [data-tab=week]').click(); await wait(80);
+    const btn = byText(doc, /^Hele week terug/); r.other = !!other; r.btn = !!btn;
+    if (btn) { btn.click(); await wait(80); r.text = doc().querySelector('dialog[open]')?.textContent || ''; byText(doc, /^Terug naar het plan$/, 'dialog')?.click(); await till(() => !st.overrides[other.date]); r.gone = !st.overrides[other.date]; }
+    r.ride = st.overrides[t]?.ride?.min; r.tick = !!st.tickedRide[t]; r.week = doc().querySelector('.day.today')?.textContent || '';
+    // Een voorbije vrije dag: zelf erbij zetten.
+    const y = addDays(t, -1); if (weekStart(y) !== weekStart(t)) { doc().querySelector('[aria-label="Week terug"]').click(); await wait(80); }
+    const row = [...doc().querySelectorAll('.day')][dow(y)]; row.querySelector('button.day-h')?.click(); await wait(80); byText(doc, /^Toch getraind$/)?.click(); await wait(80);
+    byText(doc, /^Zet erbij$/, 'dialog')?.click(); await till(() => st.tickedRide[y]); r.late = [st.overrides[y]?.ride?.min, !!st.tickedRide[y]].join();
+    return r;
+  } });
+})();
+t('Hele week terug: wat je vandaag al deed blijft staan, met zijn vinkje', () => {
+  eq(keepDone.btn, keepDone.other, 'alleen een knop als er nog iets terug kan'); if (keepDone.other) { ok(keepDone.gone, 'de rest gaat terug'); ok(/Wat je vandaag al deed, blijft staan/.test(keepDone.text), keepDone.text); }
+  eq([keepDone.ride, keepDone.tick].join(), '40,true'); ok(/gedaan/.test(keepDone.week), keepDone.week);
+});
+t('Voorbije vrije dag zonder koppeling: je zet er zelf een rit bij', () => eq(keepDone.late, '60,true'));
 t('Hele week terug naar het plan: ook een drukke week wordt weer gewoon', () => {
   eq([weekBack.was, weekBack.now, weekBack.left].join(), 'true,false,0'); ok(/gewone week/.test(weekBack.text), weekBack.text);
 });
@@ -2896,7 +2920,7 @@ t('Een korter tussendoel houdt de weg naar een verder einddoel niet tegen', () =
 
 t('Rustdag: Toch trainen zet een rustige rit in je schema', () => {
   ok(/Toch trainen/.test(anyway.menu), anyway.menu); ok(!/Vandaag anders/.test(anyway.menu), 'geen venster met een keuze'); ok(/eigen route/.test(anyway.sheet), anyway.sheet);
-  eq([anyway.ride?.fn, anyway.ride?.min].join(), 'recovery,40'); ok(!/Toch trainen/.test(anyway.after), anyway.after);
+  eq([anyway.ride?.fn, anyway.ride?.min, anyway.ride?.extra].join(), 'z2,40,true'); ok(!/Toch trainen/.test(anyway.after), anyway.after); eq(anyway.sent, 0, 'kalender uit: niets sturen');
 });
 
 t('Drukke week: de eerste vier weken korter, niet feller', () => {

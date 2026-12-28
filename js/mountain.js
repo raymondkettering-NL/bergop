@@ -97,20 +97,21 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const names = mids.map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
-  // Hele uren, eerst op 5 minuten zoals in de lijst eronder. Een half uur telt naar boven, zoals je gewend bent.
+  // Het getal in een vak: je uren, eerst op 5 minuten zoals in de lijst eronder. Is er plek, dan op een half uur, zodat
+  // vijf minuten verschil geen heel uur lijkt. De kleur volgt altijd de halve uren.
   const whole = (min) => Math.round((Math.round(min / 5) * 5) / 60);
-  const heat = (min) => { const r = (whole(min) * 60) / (whole(most) * 60 || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
-  // Overal een "u" achter het getal, of nergens. Bij een lang plan staat het om de week, zodat het leesbaar blijft.
-  const wide = (hrs) => (hrs > 9 ? 19 : 14); const hrsOf = (w) => whole(w.min || 0);
-  const unit = segs.every((x) => X(x.b) - X(x.a) >= wide(hrsOf(x.w)) || x === segs[segs.length - 1]);
-  const slim = segs.length > 1 && X(segs[1].b) - X(segs[1].a) < (segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8);
+  const half = (min) => Math.round((Math.round(min / 5) * 5) / 30) / 2;
+  const heat = (min) => { const r = half(min) / (half(most) || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
+  const cell = segs.length > 1 ? X(segs[1].b) - X(segs[1].a) : W; const all5 = segs.map((x) => half(x.w.min || 0));
+  const fine = cell >= (all5.some((n) => n >= 10 && n % 1) ? 24 : 19.5); // smaller: hele uren, anders raken de cijfers elkaar
+  const hrsOf = (w) => (fine ? half : whole)(w.min || 0); const word = (n) => `${Math.floor(n) || (n % 1 ? '' : 0)}${n % 1 ? '½' : ''}`;
+  const slim = segs.length > 1 && cell < (segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8); // dan om de week een getal
   for (const [i, { w, a, b }] of segs.entries()) {
-    const x0 = X(a); const x1 = X(b); const n = heat(w.min || 0); const hrs = hrsOf(w);
+    const x0 = X(a); const x1 = X(b); const n = w.mid ? 'm' : heat(w.min || 0); const hrs = hrsOf(w); // m: een week met een tussendoel is zwart, net als zijn bordje
     svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
-    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : i === segs.length - 1 ? 4.6 : 6.2) && !(slim && i % 2) && !(unit && x1 - x0 < 13 && i !== segs.length - 1)) { // alleen de korte laatste week mag zonder "u"
-      // Met "u" erachter als het past, bij een korter plan.
-      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, `${hrs}${unit && (x1 - x0 >= wide(hrs) || (i === segs.length - 1 && x1 - x0 >= 13)) ? 'u' : ''}`));
+    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : i === segs.length - 1 ? 4.6 : 6.2) && !(slim && i % 2) && !(hrs % 1 && x1 - x0 < 10)) {
+      svg.append(svgEl('text', { class: `mtn-hrs w${n}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, word(hrs)));
     }
   }
   // De meetlat: om en om zwart en wit, een stuk per maand.

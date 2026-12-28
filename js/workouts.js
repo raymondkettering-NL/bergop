@@ -319,19 +319,19 @@ const LIB = {
 
   tempo(spec) {
     const work = [12, 15, 15, 20][spec.lvl || 0];
-    return intervalSession(spec, { title: 'Tempo', name: 'Tempo', work, rest: 5, pWork: 80 + (spec.lvl || 0), nMax: 4, pRest: 60 });
+    return intervalSession(spec, { title: 'Tempo', name: 'Tempo', work, rest: 5, pWork: 80 + (spec.lvl || 0), nMax: 4, pRest: 60, note: 'Vlot, maar niet hard: korte zinnen lukken nog. Zo rijd je straks langer door in een lekker tempo.' });
   },
 
   sweetspot(spec) {
     const lvl = spec.lvl || 0;
     const work = [10, 12, 15, 20][lvl];
-    return intervalSession(spec, { title: 'Sweet spot', name: 'Sweet spot', work, rest: 5, pWork: lvl >= 2 ? 90 : 88, nMax: 4 });
+    return intervalSession(spec, { title: 'Sweet spot', name: 'Sweet spot', work, rest: 5, pWork: lvl >= 2 ? 90 : 88, nMax: 4, note: 'Stevig, maar je houdt het vol: een paar woorden lukken nog. Hier word je sterker van zonder dat je er dagen moe van bent.' });
   },
 
   threshold(spec) {
     const lvl = spec.lvl || 0;
     if (spec.form === 'heuvel') return hillRide(spec);
-    return intervalSession(spec, { title: 'Drempel', name: 'Drempel', work: lvl >= 2 ? 10 : 8, rest: 4, pWork: 97, nMax: 4 });
+    return intervalSession(spec, { title: 'Drempel', name: 'Drempel', work: lvl >= 2 ? 10 : 8, rest: 4, pWork: 97, nMax: 4, note: 'Zwaar maar beheerst. Begin zo dat je het laatste blok net zo goed rijdt als het eerste.' });
   },
 
   vo2(spec) {
