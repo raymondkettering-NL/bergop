@@ -158,7 +158,7 @@ const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', au
   go('instellingen'); r.menu = [...doc().querySelectorAll('[data-set]')].map((x) => x.dataset.set);
   // De hele wizard door: welke stappen horen erbij, en terug naar Bergop geeft het schema terug.
   const steps = async () => { const out = []; for (;;) { const d = doc().querySelector('#wizard'); if (!d) return out; out.push(d.querySelector('h2').textContent); d.querySelector('.wiz-nav .primary').click(); await new Promise((x) => { setTimeout(x, 20); }); } };
-  const open = () => { go('instellingen'); [...doc().querySelectorAll('.set-row')].find((x) => /stap voor stap/.test(x.textContent)).click(); };
+  const open = () => { go('instellingen'); [...doc().querySelectorAll('.set-row')].find((x) => /wizard opnieuw/.test(x.textContent)).click(); };
   open(); r.steps = await steps();
   go('instellingen'); doc().querySelector('[data-set=planner]').click(); r.page = doc().querySelector('.set-body').textContent;
   doc().querySelector('.who').click(); r.back = w.kbm.weekPlan(w.kbm.weeks()[0]).days.flatMap((d) => d.sessions).length;
@@ -300,6 +300,10 @@ const tiredGym = await inApp({ token: '', settings: { planStart: addDays(weekSta
   btn(/^Slecht/)?.click(); await wait(); r.before = doc().querySelector('#main').textContent;
   btn(/^Gedaan$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; r.undo = !!btn(/^Toch niet gedaan$/);
   btn(/^Toch niet gedaan$/)?.click(); await wait(); r.back = !!btn(/^Gedaan$/); return r;
+} });
+const tiredRide = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none' }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true } } } }, notes: [], act: async ({ doc }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 80); }); const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent));
+  btn(/^Slecht/)?.click(); await wait(); const r = { row: doc().querySelector('.next-row .nx')?.textContent || '' }; btn(/^Rustiger$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; return r;
 } });
 const planOpen = [];
 for (const avail of [[0, 45, 0, 45, 0, 0, 90], [0, 90, 60, 90, 0, 150, 210]]) {
@@ -2591,6 +2595,23 @@ t('Wie nog niet elke week loopt: de lange loop is de langste, en alleen rustig',
       const runs = slotRides(p); const long = runs.find((x) => x.fn === 'runlong')?.min || 0; const rest = runs.filter((x) => x.fn !== 'runlong');
       ok(rest.every((x) => x.min < long && x.fn === 'run' || x.fn === 'runstrides'), `${runBase} week ${p.week.number}: ${runs.map((x) => x.fn + x.min)}`); ok(runs.length <= 3, 'hooguit drie keer');
     }
+  }
+});
+t('Na "Rustiger" zegt de coach niet dat je plan blijft staan', () => { ok(/Rustige rit/.test(tiredRide.after), tiredRide.after.slice(0, 400)); ok(!/plan blijft staan/.test(tiredRide.after)); });
+t('Rustiger is nooit langer dan wat er stond', () => {
+  for (const min of [45, 60, 70, 90, 120]) for (const fn of ['sweetspot', 'threshold', 'vo2']) {
+    const day = { sessions: [{ slot: 'ride', spec: { fn, min, lvl: 1, phase: 'opbouw', indoor: true } }] };
+    const out = adapt(day, { level: 'oranje', reasons: ['Slecht geslapen'] }, null); if (!out?.ride) continue;
+    const a = make(day.sessions[0].spec).minutes; const b = make(out.ride).minutes;
+    ok(b < a, `${fn} ${min}: ${a} wordt ${b}`);
+  }
+});
+t('Begin je net met fietsen: vier weken lang hooguit drie ritten, en de lange is de langste', () => {
+  const s = { ...DEFAULT_SETTINGS, eventSport: 'Ride', eventDate: '2027-09-05', eventKm: 150, planStart: '2027-01-04', grow: '2020-01-06', rideBase: 'starter', rideNow: 45, gymMode: 'none', mids: [], avail: { free: [60, 60, 60, 60, 60, 90, 180], kids: [60, 60, 60, 60, 60, 90, 180] } };
+  for (const w of season(s).slice(0, 4)) {
+    const rides = generateWeek(w, s).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec);
+    const long = rides.find((x) => x.fn === 'long')?.min || 0;
+    ok(rides.length <= 3, `week ${w.number}: ${rides.length} ritten`); ok(rides.every((x) => x.min <= long), `week ${w.number}: ${rides.map((x) => x.fn + x.min)}`);
   }
 });
 t('Een compliment past bij wat je deed', () => {

@@ -94,7 +94,7 @@ const widest = (lines) => { pen ||= document.createElement('canvas').getContext(
 const fit = (lines, room, max) => Math.min(max, room / widest(lines)).toFixed(4);
 
 const plate = (d, foot, attrs) => {
-  const room = d.wide ? 1.08 : 0.53;
+  const room = d.wide ? 1.08 : 0.62;
   const max = d.wide ? (d.icon || d.big.length > 1 ? 0.2 : 0.27) : d.big.length > 2 ? 0.135 : 0.165;
   return h('button', { type: 'button', translate: 'no', ...attrs, class: `sg sg-${d.look}${d.wide ? ' wide' : ''}` },
     h('span', { class: 'sg-in' },

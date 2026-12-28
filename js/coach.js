@@ -74,6 +74,7 @@ export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = nu
   if (c == null) return 'Een week zonder plan.';
   if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
   if (missed > 1 && c >= 0.85) return 'Je trainde anders dan gepland, maar wel genoeg uren. Die tellen gewoon mee.';
+  if (compliance < 0.85) return 'Het meeste is gelukt. De week erna is iets lichter.';
   if (missed || c < 0.9) return 'Het meeste is gelukt. Zo bouw je rustig verder.';
   return c > 1.1 ? 'Je deed meer dan gepland, knap. Neem ook je rustdagen.' : 'Sterke week, je deed wat er stond.';
 }
@@ -106,7 +107,7 @@ export function timeTalk({ kind, tight = false, goal, run, span, extra, day, fre
   const verb = run ? 'loop' : 'fiets';
   if (kind === 'less') return { head: 'Zullen we het wat passender maken?', text: 'De laatste twee weken kwam er vaak iets tussen. Dat gebeurt iedereen. Met wat kortere trainingen lukt het vaker, en regelmaat brengt je het verst.' };
   if (kind === 'more') return { head: 'Je doet al meer dan je schema', text: `Je ${run ? 'loopt' : 'fietst'} nu ${does} per week en houdt dat goed vol. Je schema rekent met ${span}.${day ? ` Zal ik ${extra} erbij zetten op ${day}${free}?` : ''}` };
-  return { head: tight ? 'Je doel is nu nog krap' : phase === 'basis' ? `${goal}, een mooi groot doel` : `Je bent goed op weg naar ${goal}`,
+  return { head: tight ? 'Je doel is nu nog krap' : phase === 'basis' ? `${goal}, een mooi groot doel` : day ? `Zullen we je lange ${run ? 'loop' : 'rit'} langer maken?` : `${goal} komt dichterbij`,
     text: `Met de tijd die je nu invult, ${verb} je straks ${span} per week. Daar word je sterker van. ${day ? `Met ${extra} extra op ${day}${free} ${run ? 'bouw je meer kilometers op' : 'worden je lange ritten langer'} en sta je met meer vertrouwen aan de start. Lukt dat?` : `Heb je een keer meer tijd, maak dan je lange ${run ? 'loop' : 'rit'} langer. Daar heb je op de dag zelf het meest aan.`}` };
 }
 
@@ -133,8 +134,8 @@ export const onSchedule = (days) => {
 export function easeLine(level, pain, pick) {
   if (pain) return level === 'oranje' ? `Je ${pain} vraagt vandaag om rust, dus we doen het kalm aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
   return level === 'oranje'
-    ? pick(['Je mag vandaag minderen. Je lichaam is nog aan het herstellen.', 'Vandaag mag het rustiger. Herstellen hoort bij trainen.', 'Voelt het vandaag zwaar? Dan mag het best wat rustiger.'])
-    : pick(['Vandaag staat er alleen herstel op het programma. Dat helpt je nu het meest.', 'Doe het vandaag rustig aan. Daar word je nu het meest beter van.']);
+    ? pick(['Je plan blijft staan. Voelt het vandaag zwaar, dan mag het rustiger.', 'Begin rustig en voel hoe het gaat. Minder mag ook, herstellen hoort bij trainen.'])
+    : pick(['Doe het vandaag rustig aan. Dat helpt je nu het meest.', 'Doe het vandaag rustig aan. Daar word je nu het meest beter van.']);
 }
 
 // Goed hersteld? Zeg het in woorden, de cijfers staan eronder.

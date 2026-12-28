@@ -907,6 +907,8 @@ function generateRideWeek(week, settings, level) {
     const wake = usable.some((y) => y !== longDay && y.avail >= 40 && (y.d === x.d - 1 || y.d === x.d - 2));
     return (wake ? 0 : 1) + (longDay.d === x.d - 1 ? 2 : 0);
   };
+  // Begin je net met fietsen, dan zijn de eerste weken kort: drie ritten, later vier, en alleen de lange rit is echt lang.
+  const soft = fresh && growsAt(settings, week) && week.idx < 10 ? clamp(r5(longMin * 0.8), 30, 60) : Infinity;
   const cands = usable.filter((x) => (swap || x !== longDay) && x !== crossDay && x.avail >= 45).sort((a, b) => lead(a) - lead(b) || tired(a) - tired(b) || b.avail - a.avail || a.d - b.d);
   const qDays = [];
   for (const item of fns) {
@@ -918,6 +920,7 @@ function generateRideWeek(week, settings, level) {
     let min = Math.min(day.avail, Math.max(60, r5(day.avail * f)));
     if (week.kids) min = Math.min(min, 90);
     if (week.phase === 'taper') min = Math.min(min, 60);
+    min = Math.min(min, Math.max(45, soft));
     if (q.fn === 'hiit') min = 35;
     if (swap) min = Math.min(min, 60);
     // Zonder vermogensmeter buiten zijn intervallen op % FTP niet goed te rijden: dan binnen op de trainer.
@@ -941,7 +944,9 @@ function generateRideWeek(week, settings, level) {
     let min = Math.min(day.avail, r5(day.avail * f));
     if (week.kids) min = Math.min(min, 75);
     if (bigLong) min = Math.min(min, 45);
+    min = Math.min(min, soft);
     if (min < 30) continue;
+    if (soft < Infinity && days.filter((x) => x.sessions.some((y) => y.slot === 'ride')).length >= (week.idx < 4 ? 3 : 4)) continue;
     add(day, 'ride', { fn: week.recovery && first ? 'recovery' : 'z2', min });
     first = false;
   }
@@ -1000,7 +1005,7 @@ function placeGym(week, days, settings, hard, add) {
       let d = pref;
       if (!best(d) || taken.has(d)) {
         const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10 + (taken.has(x - 1) || taken.has(x + 1) ? 1.5 : 0); // liever geen twee dagen achter elkaar kracht
-        const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x) && !days[x].free).sort((a, b) => score(a) - score(b));
+        const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x) && !days[x].free && !(fn === 'gym' && days[x].sessions.some((y) => isLongFn(y.spec.fn)))).sort((a, b) => score(a) - score(b));
         d = alt.length ? alt[0] : null;
       }
       if (d == null) continue;
@@ -1421,7 +1426,7 @@ export function adapt(day, verdict, rug) {
     const isHard = hardFn(ride.spec.fn, ride.spec.phase);
     if (verdict.level === 'oranje') {
       if (ride.spec.fn === 'long') out.ride = { ...ride.spec, fn: 'z2', min: Math.min(150, r5(ride.spec.min * 0.6)) };
-      else if (isHard) out.ride = { ...ride.spec, fn: 'z2', min: Math.min(ride.spec.min, 75) };
+      else if (isHard) out.ride = { ...ride.spec, fn: 'z2', min: clamp(r5((ride.spec.min || 60) * 0.7), 30, 60) }; // rustiger is ook korter
     } else if (rug != null && rug >= 6) {
       out.ride = null;
     } else if (ride.spec.fn !== 'recovery' || ride.spec.min > 40) {

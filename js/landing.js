@@ -233,6 +233,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   let r = ev?.routes.find((x) => x.km === 240) || ev?.routes[0];
 
   let plan = [];
+  const trainWeeks = (p, ev) => p.length - (p.length > 1 && dow(ev.date) === 0 ? 1 : 0); // is je loop op maandag, dan is die laatste week alleen de dag zelf
   let shown = false;
   document.body.classList.add('is-landing');
   // De balk van de telefoon kleurt mee met de donkere kop.
@@ -330,7 +331,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     const up = go.classList.contains('up'); const days = daysBetween(localToday(), ev.date);
     goN.textContent = String(days); goN.hidden = up;
     goA.textContent = up ? chipName(ev) : `${days === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`;
-    goB.textContent = `${plan.length} weken trainen, ${nl(r.km)} km`;
+    goB.textContent = `${trainWeeks(plan, ev)} weken trainen, ${nl(r.km)} km`;
   };
 
   // De afstanden hangen onder de rij waarin je koos. Wissel je van rij, dan glijden de rijen naar hun nieuwe plek.
@@ -427,7 +428,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     const nTrain = plan.filter((w) => w.phase !== 'race').length || 1;
     const avg = plan.filter((w) => w.phase !== 'race').reduce((t, w) => t + w.sport, 0) / nTrain;
     const startLong = `${dayLong(plan[0].start)} ${longMonth(plan[0].start)}`;
-    sum.textContent = `${plan.length} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week ${ev.sport === 'Run' ? 'lopen en rustig fietsen' : 'op de fiets'}, in de zwaarste week ${halfHours(hard)}.`;
+    sum.textContent = `${trainWeeks(plan, ev)} weken trainen, vanaf ${startLong}. Gemiddeld ${halfHours(avg)} per week ${ev.sport === 'Run' ? 'lopen en rustig fietsen' : 'op de fiets'}, in de zwaarste week ${halfHours(hard)}.`;
     waiting = true;
     if (!animate) return;
     reveal(false); ridePeak();
