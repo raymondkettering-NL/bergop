@@ -132,9 +132,16 @@ export const ZONES = [
 
 export const zoneOf = (p) => ZONES.find((z) => p <= z.max);
 
+// Dezelfde zone als het woord dat bij de stap staat: een versnelling bij het lopen is vlot, geen sprint, en een stevig blok is stevig.
+export function stepZone(st, run = false) {
+  const p = st.from != null ? (st.from + st.to) / 2 : st.p; const z = zoneOf(p); const as = (id) => ZONES.find((x) => x.id === id);
+  if (run) return st.m < 0.7 && p > 95 ? as(3) : p > 88 && p <= 100 ? as(5) : z;
+  return st.title === 'Sweet spot' && z.id === 3 && p >= 80 ? as(4) : z;
+}
+
 function flat(blocks) {
   const out = [];
-  for (const b of blocks || []) for (let i = 0; i < (b.n || 1); i++) out.push(...b.steps);
+  for (const b of blocks || []) for (let i = 0; i < (b.n || 1); i++) out.push(...b.steps.map((x) => ({ ...x, title: b.title })));
   return out;
 }
 
@@ -178,25 +185,27 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false } =
       }
     } else {
       const top = y(st.p);
-      svg.append(s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: mini ? 0.6 : 1.6, class: `z z${zoneOf(st.p).id}` }));
+      svg.append(s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: mini ? 0.6 : 1.6, class: `z z${stepZone(st, run).id}` }));
     }
     t += st.m;
   }
   if (!mini) {
     const every = total > 180 ? 60 : total > 75 ? 30 : 15;
-    for (let m = every; m < total - every / 3; m += every) {
-      svg.append(s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': 'middle' }, m < 60 ? `${m} min` : `${Math.floor(m / 60)}u${m % 60 ? String(m % 60).padStart(2, '0') : ''}`));
-    }
+    // Een tijdlijn met begin, streepjes en eind, zodat je de tijden niet leest als de duur van een blok.
+    const at = (m) => (m < 60 ? String(m) : `${Math.floor(m / 60)}u${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
+    const mark = (m, anchor, text) => svg.append(s('line', { x1: x(m), x2: x(m), y1: base, y2: base + 4, class: 'axis-t' }), s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': anchor }, text));
+    mark(0, 'start', '0');
+    for (let m = every; m < total - every / 2; m += every) mark(m, 'middle', at(m));
+    mark(total, 'end', total < 60 ? `${Math.round(total)} min` : at(Math.round(total)));
   }
   return svg;
 }
 
 // Hoeveel minuten per zone, voor de verdeling onder het profiel.
-export function zoneSplit(blocks) {
+export function zoneSplit(blocks, run = false) {
   const mins = {};
   for (const st of flat(blocks)) {
-    const p = st.from != null ? (st.from + st.to) / 2 : st.p;
-    const z = zoneOf(p).id;
+    const z = stepZone(st, run).id;
     mins[z] = (mins[z] || 0) + st.m;
   }
   return mins;

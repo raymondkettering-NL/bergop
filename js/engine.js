@@ -490,8 +490,14 @@ export function rodeShare(settings, week, km) {
 }
 // De eerste weken sluiten aan op wat je nu doet: hooguit 30% meer, daarna elke week 8% erbij. Alleen de
 // rustige trainingen worden daarvoor korter, nooit onder een half uur.
+// Zonder gegevens telt wat je zelf zei over hoeveel uur je nu sport: ook dan gaat je lichaam voor de tijd die je hebt.
+const SAID_WEEK = { starter: 120, regular: 240, strong: 420 };
+const saidFit = (settings, week) => {
+  if (isRunGoal(settings) || !week.start || !growsAt(settings, week)) return null;
+  const v = SAID_WEEK[rideTier(settings, week)]; return v ? { from: weekStart(settings.planStart || week.start), week: v, said: true } : null;
+};
 function easeIn(week, days, settings) {
-  const f = fitAt(settings, week); if (!f || (isRunGoal(settings) && settings.runOwn)) return;
+  const f = fitAt(settings, week) || saidFit(settings, week); if (!f || (isRunGoal(settings) && settings.runOwn)) return;
   const rides = days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride' && x.spec.fn !== 'event' && x.spec.min));
   const easy = rides.filter((y) => ['z2', 'recovery', 'run'].includes(y.spec.fn));
   // Per keer: hooguit 30% langer dan je gewend bent.
@@ -501,10 +507,16 @@ function easeIn(week, days, settings) {
     if (x.spec.min > most) x.spec = { ...x.spec, min: most };
   }
   if (!f.week) return;
-  const room = Math.max(150, f.week * 1.3 * grown(f, week));
+  // Zelf ingevuld: dan telt alleen een week waarin je echt opbouwde als groei.
+  const room = Math.max(150, f.week * 1.3 * (f.said ? 1.08 ** buildWeeks(f.from, week) : grown(f, week))) * (f.said && week.recovery ? 0.7 : 1);
   let over = rides.reduce((n, x) => n + x.spec.min, 0) - room;
   for (const x of easy.sort((a, b) => b.spec.min - a.spec.min)) {
     const m = Math.floor(Math.min(over, x.spec.min - 30) / 5) * 5;
+    if (m > 0) { x.spec = { ...x.spec, min: x.spec.min - m }; over -= m; }
+  }
+  // Is het dan nog te veel, dan worden ook de intervaltrainingen korter. Een test blijft zoals hij is.
+  if (f.said) for (const x of rides.filter((y) => ['tempo', 'sweetspot', 'threshold', 'vo2', 'climb'].includes(y.spec.fn))) {
+    const m = Math.floor(Math.min(over, x.spec.min - 45) / 5) * 5;
     if (m > 0) { x.spec = { ...x.spec, min: x.spec.min - m }; over -= m; }
   }
 }
@@ -1615,7 +1627,7 @@ export function reviewWeek({ plannedLoad, doneLoad, rugs = [], rampRate = null, 
     const pct = Math.round(compliance * 100);
     if (compliance < 0.6) { f = Math.min(f, 0.85); reasons.push(`Je deed ${pct}% van het plan`); }
     else if (compliance < 0.85) { f = Math.min(f, 0.95); reasons.push(`Je deed ${pct}% van het plan`); }
-    else if (compliance > 1.1 && rest) reasons.push(`Je deed ${pct}% van het plan in een herstelweek, dus er komt nu niets bij`); // meer doen dan herstel is geen teken dat het zwaarder kan
+    else if (compliance > 1.1 && rest && !(back && level < 1)) reasons.push(`Je deed ${pct}% van het plan in een herstelweek, dus er komt nu niets bij`); // meer doen dan herstel is geen teken dat het zwaarder kan
     else if (compliance > 1.1 && f === 1 && (rugAvg == null || rugAvg <= 3)) { f = 1.05; reasons.push(`Je deed ${pct}% van het plan${rugAvg == null ? '' : ` en je ${label} was rustig`}`); }
   }
   if (rampRate != null && rampRate > 7) { f = Math.min(f, 0.9); reasons.push(`Je fitheid steeg te snel (+${Math.round(rampRate)} per week)`); }

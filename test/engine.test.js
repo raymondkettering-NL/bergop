@@ -1744,6 +1744,16 @@ t('Uren: geen enkele week gaat over je opgegeven tijd, met een langere rit voor 
   ok(more > 0, 'langer aangeboden');
 });
 
+t('Uren: zonder koppeling past je eerste week bij hoeveel je nu sport', () => {
+  const base = { ...S, mids: [], grow: '2026-01-01', fit: [], gymMode: 'none', avail: { free: [0, 90, 60, 90, 0, 150, 210], kids: [0, 75, 60, 75, 0, 90, 120] } };
+  for (const [rideBase, rideNow, most] of [['starter', 45, 200], ['regular', 90, 330]]) {
+    const s2 = { ...base, rideBase, rideNow }; const mins = season(s2).filter((w) => ['basis', 'opbouw', 'specifiek'].includes(w.phase)).map((w) => ({ w, min: slotRides(generateWeek(w, s2, 1)).reduce((n, x) => n + (x.min || 0), 0) }));
+    ok(mins[0].min <= most, `${rideBase}: week 1 is ${mins[0].min}`);
+    let top = mins[0].min;
+    for (const { w, min } of mins) { if (w.recovery) { ok(min < top, `${rideBase} herstelweek ${w.number}: ${min} na ${top}`); continue; } ok(min <= top + 90, `${rideBase} week ${w.number}: van ${top} naar ${min}`); top = Math.max(top, min); }
+  }
+});
+
 t('Uren: de lange rit langer maken en weer terug', () => {
   ok(/Als het kan: deze langer.*maak er dan \d.* van\./.test(longRes.offer), longRes.offer); ok(/maak er dan \d.* van\./.test(longRes.one), longRes.one); ok(longRes.longer.min > longRes.start.min && longRes.longer.min === longRes.start.more, 'langer');
   ok(/Terug naar/.test(longRes.undo), longRes.undo); eq([longRes.back.min, longRes.back.more].join(), [longRes.start.min, longRes.start.more].join()); eq(longRes.hurt, false, 'niet bij een blessure');

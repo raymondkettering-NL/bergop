@@ -117,7 +117,7 @@ export function timeTalk({ kind, tight = false, goal, run, span, extra, day, fre
 // Gisteren stond er iets, maar het is er niet van gekomen.
 // said: je zei zelf al dat het niet lukte, dan is het geen vraag meer.
 export const missedLine = (rest, pick, said = false) => ({
-  head: said ? 'Gisteren lukte het niet' : 'Gisteren niet gelukt?',
+  head: said ? 'Gisteren lukte het niet.' : 'Gisteren niet gelukt?',
   text: rest ? 'Geeft niks. Rust vandaag lekker uit, dan gaan we daarna weer verder.' : pick(['Geeft niks, vandaag pakken we het weer op.', 'Kan gebeuren. Eén training maakt je seizoen niet.']),
 });
 
