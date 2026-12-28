@@ -305,6 +305,8 @@ const tiredRide = await inApp({ token: '', settings: { planStart: addDays(weekSt
   const wait = () => new Promise((r) => { setTimeout(r, 80); }); const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent));
   btn(/^Slecht/)?.click(); await wait(); const r = { row: doc().querySelector('.next-row .nx')?.textContent || '' }; btn(/^Rustiger$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; return r;
 } });
+const hurtActs = (rug) => inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', injury: { on: true, kind: 'rug' }, injuryAsked: true }, extra: { checkins: { [localToday()]: { rug } }, overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true } } } }, notes: [], act: async ({ doc }) => [...doc().querySelectorAll('.advice .btn')].map((b) => `${b.textContent}${b.classList.contains('primary') ? '*' : ''}`).join() });
+const hurtMid = await hurtActs(5); const hurtFine = await hurtActs(2);
 const lockBusy = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -28), eventDate: addDays(weekStart(localToday()), 202), kidsMode: 'never', mids: [], holidays: false, gymMode: 'none', avail: { free: [75, 75, 75, 75, 75, 90, 180], kids: [30, 30, 30, 30, 30, 45, 60] } }, notes: [], act: async ({ doc, w }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 80); }); const t = localToday();
   const now = () => JSON.stringify(w.kbm.dayPlan(t).sessions.map((x) => [x.spec.fn, x.spec.min]));
@@ -2664,6 +2666,7 @@ t('Wie nog niet elke week loopt: de lange loop is de langste, en alleen rustig',
     }
   }
 });
+t('Blessure matig: "Rustiger" is de gele knop en staat vooraan', () => { eq(hurtMid, 'Rustiger*,Houd het plan'); eq(hurtFine, '', 'gaat het goed, dan geen advies'); });
 t('Na "Rustiger" zegt de coach niet dat je plan blijft staan', () => { ok(/Rustige rit/.test(tiredRide.after), tiredRide.after.slice(0, 400)); ok(!/plan blijft staan/.test(tiredRide.after)); });
 t('Een afgevinkte training verandert niet als je de week druk maakt', () => { eq(lockBusy.b, lockBusy.a); eq(lockBusy.c, lockBusy.a); });
 t('Andere uren veranderen je voorbije weken niet, je komende wel', () => { eq(pastHours.n, 4); eq(pastHours.past2, pastHours.past); ok(pastHours.next2 !== pastHours.next); });

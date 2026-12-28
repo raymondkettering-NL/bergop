@@ -2145,7 +2145,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
         other ? h('button', { class: 'btn', onclick: () => applyProposal(t, other, before) }, way(other)) : null,
         h('button', { class: 'btn', onclick: decline }, 'Houd het plan'), effects.length ? h('p', { class: 'effect after' }, effects.join(' ')) : null) // je keuze eerst, zodat de knoppen in beeld staan
         : h('div', { class: 'row wrap' }, // je plan is de standaard; niets kiezen is hetzelfde
-          ...((keep, easy) => (checkins()[t]?.sleep === 'slecht' ? [easy('btn primary'), keep('btn')] : [keep('btn primary'), test ? h('button', { class: 'btn', onclick: tryIt }, 'Doe de proef') : null, easy('btn')]))( // zeg je zelf dat je slecht sliep, dan staat rustiger vooraan
+          ...((keep, easy) => (checkins()[t]?.sleep === 'slecht' || rugOn(t)?.value >= 4 ? [easy('btn primary'), keep('btn')] : [keep('btn primary'), test ? h('button', { class: 'btn', onclick: tryIt }, 'Doe de proef') : null, easy('btn')]))( // zeg je zelf dat je slecht sliep of dat je blessure opspeelt, dan staat rustiger vooraan
             (c) => h('button', { class: c, onclick: decline }, 'Houd het plan'), (c) => h('button', { class: c, onclick: () => applyProposal(t, proposal, before) }, 'Rustiger'))));
   }
 
