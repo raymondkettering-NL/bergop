@@ -89,9 +89,10 @@ function follow(svg, { read, count, say, index, now }) {
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = false }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
-  const W = 360; const H = 194; const top = info ? 64 : 50; const low = 150; const base = 172;
+  // pano: op een laptop is de berg een breed etappeprofiel. pz: hoeveel pixels een eenheid daar is.
+  const W = pano ? 700 : 360; const pz = Math.min(1160, innerWidth - 312) / W; const H = 194; const top = info ? 64 : 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
   const span = Math.max(1, daysBetween(first, last));
   const fx = (d) => Math.min(1, Math.max(0, daysBetween(first, d) / span));
@@ -120,7 +121,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const tap = (el, map) => { if (map) { el.classList.add('tap'); el.addEventListener('click', () => openCourse(map)); } return el; };
   const mids = midGoals(s).filter((m) => m.date > first && m.date < last);
   const names = mids.map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: `mtn${big ? ' big' : ''}`, role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: `mtn${pano ? ' pano' : big ? ' big' : ''}`, role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
   // Het getal in een vak: je uren, eerst op 5 minuten zoals in de lijst eronder. Past het, dan op een half uur, zodat
   // vijf minuten verschil geen heel uur lijkt. De kleur volgt altijd het getal.
@@ -133,7 +134,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const heat = (min) => { const r = half(min) / (half(most) || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
   const hrsOf = (w) => round(w.min || 0); const word = (n) => String(n).replace('.', ',');
   // Raken de cijfers elkaar, dan om de week een getal, met de drukste week er altijd bij.
-  const need = (big ? 0.72 : 1) * (fine ? (all5.some((n) => n >= 10 && n % 1) ? 27 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8); // big: groot getekend, dus dan mag het cijfer kleiner
+  const need = (big || pano ? 0.72 : 1) * (fine ? (all5.some((n) => n >= 10 && n % 1) ? 27 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8); // big: groot getekend, dus dan mag het cijfer kleiner
   const slim = segs.length > 1 && cell < need; const peak = Math.max(0, all5.indexOf(Math.max(...all5)));
   // Deze week krijgt zijn getal ook, ook als de drukste week ernaast staat: dan valt dat getal weg.
   const cur = segs.findIndex(({ w }) => w.start <= t && t < addDays(w.start, 7));
@@ -181,20 +182,22 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const cut = (txt, n) => { if (txt.length <= n) return txt; const s = txt.slice(0, n - 1); const at = txt[n - 1] === ' ' ? n - 1 : s.lastIndexOf(' '); return `${s.slice(0, at > n / 2 ? at : n - 1).trimEnd()}…`; };
   // k: hoe groot de letters op de bordjes zijn ten opzichte van de berg. Op een tablet is de berg breed en blijven de bordjes klein.
   // Een telefoon op zijn kant: de berg is daar smaller getekend (app.css), dus reken met die breedte.
-  const wide = innerWidth > 480 && innerWidth < 1000 && innerHeight < 500 ? 480 : innerWidth; const k = big ? 0.62 : wide <= 350 ? 1.2 : wide < 600 ? 1 : wide < 1000 ? Math.max(0.62, 560 / wide) : wide < 1120 && names.length < 5 ? 1.15 : 1; const kh = Math.min(1.1, k);
+  const wide = innerWidth > 480 && innerWidth < 1000 && innerHeight < 500 ? 480 : innerWidth; const k = pano ? 14.5 / 11 / pz : big ? 0.62 : wide <= 350 ? 1.2 : wide < 600 ? 1 : wide < 1000 ? Math.max(0.62, 560 / wide) : wide < 1120 && names.length < 5 ? 1.15 : 1; const kh = Math.min(1.1, k);
   svg.style.setProperty('--k', k.toFixed(3)); const CH = 5.6 * k; // ruim genomen breedte per teken
   const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
   const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
   const sumBox = info ? { flag: true, x: sx - 11, y: fy - 11, w: 22, h: 22 } : { x: sx - 14 - sumW, y: fy - 11, w: sumW + 26, h: 32 };
   // info: je einddoel als geel bord op zijn paal bij de finish: hoeveel dagen nog, en daaronder wat en hoe ver.
   // Past het niet, dan wordt alleen de naam korter: de datum of de kilometers erachter blijven staan.
-  const fit = (x, n) => { const at = x.length > n ? x.lastIndexOf(', ') : -1; return at < 0 ? cut(x, n) : `${cut(x.slice(0, at), Math.max(6, n - (x.length - at)))}${x.slice(at)}`; };
+  const fit = (x, n) => { const at = x.length > n ? x.lastIndexOf(', ') : -1; return at < 0 ? cut(x, n) : `${cut(x.slice(0, at), Math.max(6, n - (x.length - at)))}${x.slice(at)}`.replace('…,', '…'); };
   const facts = info ? info.filter(Boolean).map((x) => fit(x, 22)) : [];
-  const cardOf = (rows) => { const w = Math.max(...rows.map((x, i) => x.length * (i ? 4.0 : 4.8))) * k + 15 * kh; const h = (10 + rows.length * 11.5) * kh; return { rows, x: Math.min(sx - w / 2, W - 5 - w), y: fy - 13 - h, w, h }; };
+  const cardOf = (rows) => { const w = Math.max(...rows.map((x, i) => x.length * (i ? 4.0 : 4.8))) * k + 15 * kh; const h = (10 + rows.length * 11.5) * kh; return { rows, x: Math.min(sx - w / 2, W - 16 - w), y: fy - 13 - h, w, h }; };
 
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const list = mids.sort((a, b) => (a.date < b.date ? -1 : 1)).map((m) => {
-    const name = cut(midShort(m.name), names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
+    // Veel tussendoelen: liever een heel woord dan een halve naam.
+    const full = midShort(m.name); const most = pano ? 22 : names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16;
+    const name = names.length > 4 && !pano && full.length > most && full.split(' ')[0].length <= most ? cut(full, most).replace(/( (de|het|van|der|of))?…$/, '') : cut(full, most); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
     return { name, km, date: m.date, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12 * kh, h: (km ? 28 : 17) * kh };
   });
   const lost = (o) => o.signs.filter((m) => m.y == null).length;

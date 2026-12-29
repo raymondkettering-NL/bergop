@@ -114,10 +114,12 @@ function effortOf(a) {
 // Een kort en rustig ritje vinkt een zware of lange training niet af (isExtraAct in js/engine.js).
 function extraAct(a, main) {
   if (a.role) return a.role === 'extra';
-  const share = main.run ? 0 : /^Lange rit/.test(main.raw) || main.min >= 100 ? 1 / 3 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
-  if (!share || !isRideAct(a) || !(a.moving_time > 0) || (a.start_date_local || '') < '2026-12-29') return false;
-  const hour = (a.icu_training_load * 3600) / a.moving_time;
-  return a.icu_training_load > 0 && (a.moving_time < main.min * 60 * share ? hour < 48 : share === 0.6 && hour < 35);
+  const load = a.icu_training_load || 0; const min = (a.moving_time || 0) / 60; const hour = min ? (load * 60) / min : 0;
+  if (!(min > 0) || !(load > 0) || (a.start_date_local || '') < '2026-12-29') return false;
+  if (main.run) return !/^Hardlopen|^Lopen en wandelen/.test(main.raw) && isRunAct(a) && min < main.min * (/^Lange duurloop/.test(main.raw) ? 0.5 : 0.6) && hour < 75;
+  const share = /^Lange rit/.test(main.raw) || main.min >= 100 ? 1 / 3 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
+  if (!share || !isRideAct(a)) return false;
+  return min < main.min * share ? hour < 48 : share === 0.6 && hour < 35;
 }
 // main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
 function didToday(acts, main, ticked = false, tickedRide = false) {

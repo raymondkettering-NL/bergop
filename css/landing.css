@@ -28,7 +28,7 @@
   color-scheme: light;
 }
 body.is-landing { padding: 0; color-scheme: light; }
-body.is-landing > main, body.is-landing > #nav, body.is-landing > .side-signs { display: none; }
+body.is-landing > main, body.is-landing > #nav { display: none; }
 .landing ::selection { background: var(--signal); color: var(--granite); }
 .landing { color: var(--granite); overflow-x: clip; }
 .landing h1, .landing h2 { font-family: var(--disp); }

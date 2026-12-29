@@ -336,16 +336,26 @@ function rhythm(weeks, settings, setRest) {
   }
 }
 // Weinig uren: dan houdt een volle week de lange rit soms weken kort, terwijl longGrown doorloopt. Zonder grens haalt het
-// schema dat in één keer in. Daarom hooguit een halfuur boven de langste rit die er al stond. Met meer uren speelt dit niet.
+// schema dat in één keer in. Daarom hooguit een halfuur boven de langste rit die er al stond, en bij lopen twintig minuten.
+// In de week na een zwaar tussendoel komt er niets bij.
 const EVEN_FROM = '2027-01-04'; // weken van daarvoor blijven zoals ze waren
 function evenLongs(weeks, settings) {
-  if (isRunGoal(settings) || !settings.grow || !settings.avail?.free || settings.avail.free.reduce((a, b) => a + b, 0) >= 300) return;
+  if (!settings.avail?.free) return;
+  if (isRunGoal(settings)) {
+    let top = 0;
+    for (const w of weeks) {
+      if (top && w.start >= EVEN_FROM && !w.after) w.longMax = top + (w.past?.big ? 0 : 20);
+      for (const d of generateWeek(w, settings, 1).days) for (const x of d.sessions) if (x.spec.fn === 'runlong') top = Math.max(top, x.spec.min);
+    }
+    return;
+  }
+  if (!settings.grow) return;
   let from = null; let best = 0;
   for (const w of weeks) {
     if (!growsAt(settings, w)) continue;
     const b = growBase(settings, w); if (w.start < b.from) continue;
     if (b.from !== from) { from = b.from; best = b.long; }
-    if (w.start >= EVEN_FROM) w.longMax = best + STRETCH;
+    if (w.start >= EVEN_FROM) w.longMax = best + (w.past?.big ? 0 : STRETCH);
     for (const d of generateWeek(w, settings, 1).days) for (const x of d.sessions) if (x.spec.fn === 'long' && !settings.insideWeeks?.includes(w.start)) best = Math.max(best, x.spec.min);
   }
 }
@@ -1113,6 +1123,7 @@ function generateRideWeek(week, settings, level) {
   const hard = new Set(!swap && hardFn('long', week.phase) ? [longDay.d, ...(longDay.d === 6 && week.idx > 0 ? [-1] : [])] : []);
   if (hardFn('long', week.phase) && days.some((x) => x.free) && sundayLong(week, settings)) hard.add(-1);
   if (week.past) hard.add(-1); // net een tussendoel: maandag niets zwaars
+  if (week.past?.big) hard.add(0); // en na een zware tocht pas woensdag weer
   const cross = week.toCross && week.phase !== 'taper' && !settings.noCross; // op weg naar een loop
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   // Een beginner start zonder zware training: eerst een week rustig rijden.
@@ -1124,8 +1135,7 @@ function generateRideWeek(week, settings, level) {
   if (longCross && !week.ftpTest && !week.hornTest) {
     const day = usable.filter((x) => x !== longDay && !hard.has(x.d - 1) && !hard.has(x.d + 1) && !(x.d === 0 && hard.has(6)))
       .sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
-    const own = settings.longFit && week.start >= REST_FROM ? day?.avail : Infinity; // je koos: nooit langer dan de tijd van die dag
-    const min = day ? Math.min(own, crossRunMin(week, day.avail, isBusy(week, settings))) : 0;
+    const min = day ? crossRunMin(week, day.avail, isBusy(week, settings), !!settings.longFit) : 0;
     if (min > 60) {
       crossDay = day; hard.add(day.d);
       add(day, 'ride', { fn: 'runlong', min, indoor: false });
@@ -1385,6 +1395,7 @@ function generateRunWeek(week, settings, level) {
   const longDay = (own.length ? own : open).reduce((a, b) => (b.avail >= a.avail ? b : a));
   const bikes = bikeDaysFor(settings, usable, longDay.d);
   let longMin = longRunMin(week, settings, level);
+  if (week.longMax) longMin = Math.min(longMin, Math.max(30, week.longMax)); // geen grote sprong
   if (settings.longFit) longMin = Math.min(longMin, Math.max(30, longDay.avail)); // je koos: nooit langer dan de tijd van die dag
   if (week.kids) longMin = Math.min(longMin, Math.max(60, longDay.avail), busy ? Math.max(60, r5(longMin * 0.8)) : Infinity);
   if (goalReady(settings, week) || days.some((x) => x.free && (settings.avail[week.kids ? 'kids' : 'free'][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
@@ -1505,7 +1516,7 @@ function placeCrossRuns(days, week, settings, key, crossDay, add) {
   if (!main) {
     main = easy().sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
     if (!main) return;
-    put(main, clamp(crossRunMin(week, main.avail, isBusy(week, settings)), 30, 60));
+    put(main, clamp(crossRunMin(week, main.avail, isBusy(week, settings), !!settings.longFit), 30, 60));
   } else key.add(main);
   if (settings.runOn && (settings.runDays || []).length) return;
   const gap = (x) => Math.min(Math.abs(x.d - main.d), 7 - Math.abs(x.d - main.d));
@@ -1759,11 +1770,14 @@ export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.ty
 const EXTRA_FROM = '2026-12-29';
 export function isExtraAct(a, spec) {
   if (a.role) return a.role === 'extra';
-  const share = spec.fn === 'long' ? 1 / 3 : hardFn(spec.fn, spec.phase) && !isRunFn(spec.fn) ? 0.6 : 0;
-  if (!share || !isRideAct(a) || !(a.moving_time > 0) || !(spec.min > 0) || (a.start_date_local || '') < EXTRA_FROM) return false;
-  const hour = (a.icu_training_load * 3600) / a.moving_time; // belasting per uur
+  const load = a.icu_training_load || 0; const min = (a.moving_time || 0) / 60; const hour = min ? (load * 60) / min : 0; // belasting per uur
+  if (!(min > 0) || !(load > 0) || !(spec.min > 0) || (a.start_date_local || '') < EXTRA_FROM) return false;
+  // Een kort rustig loopje is niet je lange loop of je intervallen.
+  if (isRunFn(spec.fn)) return spec.fn !== 'run' && isRunAct(a) && min < spec.min * (spec.fn === 'runlong' ? 0.5 : 0.6) && hour < 75;
+  const share = spec.fn === 'long' ? 1 / 3 : hardFn(spec.fn, spec.phase) ? 0.6 : 0;
+  if (!share || !isRideAct(a)) return false;
   // Was de rit wel lang genoeg maar heel rustig, dan was het ook niet die zware training.
-  return a.icu_training_load > 0 && (a.moving_time < spec.min * 60 * share ? hour < 48 : share === 0.6 && hour < 35);
+  return min < spec.min * share ? hour < 48 : share === 0.6 && hour < 35;
 }
 // Hoeveel deed je vandaag al, los van wat er nog komt? null als dat te weinig is om de training erna aan te passen.
 export function didEnough(acts) {

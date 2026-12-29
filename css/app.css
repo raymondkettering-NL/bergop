@@ -422,7 +422,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 @keyframes route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .mtn-me { fill: #d2281e; stroke: var(--p-paper); stroke-width: 1.8; }
 .mtn-sign line { stroke: var(--p-ink); stroke-width: 1.2; }
-.mtn-sign rect { fill: var(--p-ink); }
+.mtn-sign rect { fill: var(--p-ink); stroke: var(--p-paper); stroke-width: .8; }
 .mtn-sign text { fill: var(--p-paper); font: 700 calc(11px * var(--k, 1)) var(--num); }
 .mtn-sign .mtn-km { font-weight: 500; font-size: calc(10px * var(--k, 1)); }
 .mtn-sign.past rect { fill: var(--p-ok); }
@@ -1335,16 +1335,6 @@ dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
   nav button:focus-visible { outline-color: #f3c31b; }
 }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) { nav { background: #1e1e1e; } }
-/* De bordjes van je doelen, onderin de zijbalk (js/signs.js). Op een laag scherm alleen je einddoel. */
-.side-signs { display: none; --bord: "DIN Alternate", Bahnschrift, Roboto, sans-serif; --h: 144px; }
-.side-signs p { margin: 0 0 7px; color: #c6cfcc; font-size: 13px; font-weight: 600; }
-@media (min-width: 1000px) and (min-height: 600px) {
-  .side-signs { position: fixed; left: 0; bottom: 20px; width: 232px; display: grid; gap: 14px; justify-items: center; }
-  .side-signs .sg:focus-visible { outline-color: #f3c31b; }
-}
-@media (max-height: 779px) { .side-signs > :not(:last-child) { display: none; } }
-body.boot > .side-signs { visibility: hidden; }
-body:has(.hero-mtn .mtn-card) > .side-signs { display: none; } /* op Vandaag staan je doelen al in de berg */
 /* Voortgang: je totaal in vakken, de weken met de gekozen week in cijfers, de coach als lijst. */
 .fields.done-all { grid-template-columns: 1fr 1fr; } .done-all > :nth-child(odd):last-child { grid-column: 1 / -1; }
 .f3.kinds { flex-direction: row; justify-content: space-evenly; gap: 6px; } .kinds > span { display: grid; justify-items: center; } @media (max-width: 330px) { .f3.kinds { gap: 2px; font-size: 12px; } }
@@ -1378,7 +1368,7 @@ body:has(.hero-mtn .mtn-card) > .side-signs { display: none; } /* op Vandaag sta
 .hero-sync:focus-visible { outline: 2px solid var(--p-accent); outline-offset: -4px; }
 @media (prefers-reduced-motion: no-preference) { .hero-sync.busy svg { animation: sync-turn 1s linear infinite; } }
 @keyframes sync-turn { to { transform: rotate(360deg); } }
-.fields.brief { margin: 2px -8px 0; }
+.fields.brief { margin: 2px 0 0; }
 .fields.brief .f3 { padding: 5px 6px 6px; }
 .fields.brief .f3-v { font-size: 19px; }
 .fields.brief :is(.meter, .f3-s) { display: none; }
@@ -1390,9 +1380,48 @@ body:has(.hero-mtn .mtn-card) > .side-signs { display: none; } /* op Vandaag sta
 /* Een lage telefoon, zoals de iPhone SE: de knoppen voor de uitleg, anders vallen ze achter de menubalk. */
 @media (max-width: 499px) and (max-height: 700px) {
   .hero:has(> .hero-acts) { display: flex; flex-direction: column; } .hero > .hero-acts { order: 1; } .hero > .hero-acts ~ *, .hero:has(> .hero-acts) > .coach { order: 2; }
-  .hero:has(> .brief) .lens .profile { height: 88px; }
+  .hero:has(> .brief) .lens .profile { height: 88px; } .hero:has(.advice.night) .lens .profile { height: 60px; }
+  .hero .advice > * { margin-block: 0 7px; } .hero .advice .btn { padding-block: 5px; line-height: 1.2; }
 }
 /* Een telefoon op zijn kant: smaller, zodat de berg in beeld past. */
 @media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) {
   .hero { max-width: 480px; margin-inline: auto; } .plan-mtn .mtn { display: block; max-width: 480px; margin-inline: auto; }
 }
+
+/* ------------------------------------------------------------ laptop: de berg als etappeprofiel over de volle breedte */
+@media (min-width: 1000px) {
+  main { max-width: 1240px; } main:is([data-tab="week"], [data-tab="plan"], [data-tab="voortgang"], [data-tab="instellingen"]) { max-width: 1240px; }
+  .mtn.pano .mtn-hrs, .mtn.pano .mtn-hrs.half { font-size: calc(11.5px * var(--k)); letter-spacing: -.02em; } .mtn.pano .mtn-mon { font-size: calc(12px * var(--k)); }
+  .mtn.pano .mtn-done { stroke-width: 2.6; } .mtn.pano :is(.mtn-post, .mtn-sign line, .mtn-link, .mtn-lens-l) { stroke-width: .9; }
+  .mtn.pano .mtn-label { font-size: calc(15px * var(--k)); } .mtn.pano .mtn-label.km { font-size: calc(15px * var(--k)); }
+
+  main[data-tab="vandaag"] { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 24px; }
+  main[data-tab="vandaag"] > .hero, main[data-tab="vandaag"]:has(> .banner) > .hero { position: relative; top: 0; grid-column: 1 / -1; grid-row: auto; margin: 0 0 24px; padding: 18px 24px 0; border-radius: 20px; }
+  main[data-tab="vandaag"] > .hero + * { margin-top: 0; }
+  main[data-tab="vandaag"] > .roadbook { grid-column: 1 !important; grid-row: 2 / span 30; margin: 0; }
+  main[data-tab="vandaag"]:has(> .banner) > .roadbook { grid-row: 3 / span 30; }
+  .hero .hero-mtn { margin-inline: -24px; }
+  .hero-now { height: 32px; } .hero-day { font: 700 22px/1.2 var(--num); color: var(--p-ink); }
+  .hero-open { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); background: var(--p-lens); } .hero-open.solo { grid-template-columns: minmax(0, 1fr); background: none; }
+  .hero-open .lens { padding: 2px 24px 20px; } .lens-h h2, .lens-h b { font-size: 32px; } .hero-open .lens .profile { max-width: none; margin-top: 4px; }
+  .hero-side { padding: 4px 24px 24px 0; --paper: #fbfcfb; --firn: #edf0ee; --granite: #1f2a2c; --slate: #4c585b; --rule: #b9c3bf; color: var(--granite); } .hero-open.solo .hero-side { padding-left: 24px; }
+  .hero-side .coach { margin-top: 0; }
+}
+@media (min-width: 1180px) {
+  /* De week als zeven kolommen; de dag die je kiest gaat eronder open. */
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-radius: 20px; }
+  .day { display: contents; } .day + .day { border: 0; }
+  .day > .day-hh, .day > .day-h { grid-row: 1; border-left: 1px solid var(--rule); } .day:first-child > :is(.day-hh, .day-h) { border-left: 0; }
+  .day-hh > .day-h { height: 100%; } .days .day-h { flex-direction: column; align-items: stretch; gap: 14px; min-height: 214px; padding: 16px 14px 14px; }
+  .days .day-d, .days .day.today .day-d, .days .day.goal-day .day-d { width: auto; margin: -6px -6px 0; padding: 6px; flex-direction: row; align-items: baseline; justify-content: space-between; }
+  .days .day-item { grid-template-columns: minmax(0, 1fr); row-gap: 2px; } .days .day-item + .day-item { margin-top: 12px; } .days .dmin { text-align: left; }
+  .days .day-prof { width: 100%; margin-top: auto; } .days .day-prof:empty, .days .day-c { display: none; }
+  .days .day-h.still { cursor: default; } .day-h[aria-expanded="true"] { background: #1f2a2c0d; } .day-h[aria-expanded] { transition: background-color .15s; } .day-h[aria-expanded="false"]:hover { background: #1f2a2c08; }
+  .day > .day-p { grid-column: 1 / -1; grid-row: 2; padding: 20px 24px 24px; border-top: 1px solid var(--rule); } .day-p .sess.big { margin: 0; padding-inline: 0; }
+}
+@media (min-width: 1000px) {
+  .plan-mtn { border-radius: 20px; padding: 18px 24px 10px; } .plan-mtn .mtn { max-width: none; }
+  .sec:has(> .phase) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; } .sec:has(> .phase) > :not(.phase) { grid-column: 1 / -1; }
+  main[data-tab="instellingen"]:has(> .sec [data-set] ~ [data-set]) { columns: 2; column-gap: 24px; } main[data-tab="instellingen"]:has(> .sec [data-set] ~ [data-set]) > * { break-inside: avoid; margin-top: 0; padding-bottom: 28px; }
+}
+@media (min-width: 1000px) and (prefers-color-scheme: dark) { .day-h[aria-expanded="true"] { background: #ffffff14; } }
