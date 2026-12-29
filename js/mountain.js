@@ -119,7 +119,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
     // In het laatste vak staat de paal van de finish: een half uur erbij past daar alleen als het vak breed genoeg is.
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
-    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : i === segs.length - 1 ? 4.6 : 6.2) && !skip(i) && !(hrs % 1 && x1 - x0 < (i === segs.length - 1 ? 15 : 10))) {
+    if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : i === segs.length - 1 ? 4.6 : 6.2) && !skip(i) && !(hrs % 1 && x1 - x0 < (i === segs.length - 1 && !big ? 15 : 10))) {
       svg.append(svgEl('text', { class: `mtn-hrs w${n}${hrs % 1 ? ' half' : ''}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, word(hrs)));
     }
   }

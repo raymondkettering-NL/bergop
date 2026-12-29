@@ -2,7 +2,7 @@ import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGro
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
-import { niceTicks, lineChart, barChart } from '../js/ui.js';
+import { niceTicks, lineChart, barChart, profileChart } from '../js/ui.js';
 import { MAT, GYM, GYM_TEXT, exerciseSheet } from '../js/exercises.js';
 import { addDays, dow, weekStart, localToday, easter, freeDay, freeFor } from '../js/dates.js';
 import { EVENTS } from '../js/events.js';
@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '114:1,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '114:1,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '114:1,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '114:1,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '114:1,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '114:1,113:1');
+  eq(seen({ hurt: true }, null), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '115:1,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '115:1,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3418,6 +3418,22 @@ const setBack = await inApp({ token: '', settings: { planStart: weekStart(localT
   return { menu: !!doc.querySelector('[data-set=week]'), focus: doc.activeElement?.dataset.set };
 } });
 t('Instellen: terug brengt je naar het menu, ook als je eerder via de onderbalk wegging', () => { eq(JSON.stringify(setBack), '{"menu":true,"focus":"week"}'); });
+t('Voortgang: zonder trainingen en met fitheid nul ben je begonnen', () => {
+  const T = '2026-12-29'; const well = { [T]: { ctl: 0, atl: 0 }, [addDays(T, -28)]: { ctl: 0, atl: 0 } }; const p = progress({ acts: [], well, t: T });
+  eq(p.head, 'Je bent begonnen.'); eq(p.lines.length, 0);
+});
+t('Tijden onder de grafiek raken elkaar niet, bij elke duur', () => {
+  for (let m = 20; m <= 300; m += 5) { const g = profileChart([{ steps: [{ m, p: 60 }] }], { ftp: 230 }); const x = [...g.querySelectorAll('.axis')].map((n) => Number(n.getAttribute('x'))); ok(x.length >= 2 && x.at(-1) - x.at(-2) >= 46, `${m} min: ${x.join()}`); }
+});
+const tickOld = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -28), eventDate: addDays(weekStart(localToday()), 223), mids: [], kidsMode: 'never', gymMode: 'gym', gymDays: [0], gymFix: '2020-01-06', holidays: false, feest: false, avail: { free: [60, 60, 60, 60, 60, 60, 120], kids: [60, 60, 60, 60, 60, 60, 120] } }, act: async ({ doc: page, w }) => {
+  const doc = page(); const D = w.Date; const [y, m, d] = addDays(weekStart(localToday()), 2).split('-').map(Number); const off = new Date(y, m - 1, d, 10).getTime() - Date.now();
+  w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } };
+  const wait = () => new Promise((r) => { setTimeout(r, 200); }); w.kbm.state.overrides = {}; doc.querySelector('[data-tab=week]').click(); await wait();
+  for (let i = 0; i < 2; i++) { doc.querySelector('[aria-label="Week terug"]').click(); await wait(); }
+  doc.querySelector('.tick-all').click(); await wait(); const start = addDays(weekStart(localToday()), -14); const st = w.kbm.state;
+  return w.kbm.weekPlan(w.kbm.weeks().find((x) => x.start === start)).days.flatMap((x) => x.sessions.filter((z) => !(z.slot === 'gym' ? st.ticked : st.tickedRide)?.[x.date]).map((z) => `${x.date} ${z.slot}`)).join();
+} });
+t('Een week in één keer afvinken: ook de ritten van ruim twee weken terug', () => { eq(tickOld, ''); });
 t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen ?<b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
 t('Op zondag een dag eraf: de regel zegt dat het een dag minder is', () => { ok(/^Je week met een trainingsdag minder begint/.test(sunLess.ask), sunLess.ask); });
 t('Op zondag: morgen al', () => { ok(sunYes.next[0], `morgen al: ${sunYes.next.join('|')}`); });

@@ -297,7 +297,7 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   const lines = []; const add = (way, name, text) => lines.push({ way, name, text });
   const fit = (from) => { for (let i = 0; i < 4; i++) { const v = well[back(from + i)]?.ctl; if (v != null) return Math.round(v); } return null; };
   const [b, a] = [fit(0), fit(28)];
-  if (b != null && a != null) {
+  if (b != null && a != null && (a || b)) { // twee keer nul is geen fitheid op peil, maar nog geen training
     if (b - a >= 2) add('up', 'Fitheid', `In vier weken van ${a} naar ${b}. Je kunt meer aan dan een maand geleden.`);
     else if (a - b >= 2) add('down', 'Fitheid', `In vier weken van ${a} naar ${b}. Dat bouw je met trainen weer op.`);
     else add('flat', 'Fitheid', `Al vier weken op peil, rond ${b}.`);

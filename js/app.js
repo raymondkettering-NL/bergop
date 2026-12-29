@@ -1632,7 +1632,7 @@ function firstTraining() {
   }
   return null;
 }
-const openLink = () => { tab = 'instellingen'; setPage = 'link'; render(); scrollTo(0, 0); };
+const openLink = () => { tab = 'instellingen'; setPage = 'link'; render(); scrollTo(0, 0); focusHead($main.querySelector('.set-head h2')); };
 // Nog niet gekoppeld: wat het je oplevert, in gewone taal, met de knop erbij.
 function linkCard() {
   if (state.keyGone) return null; // die ziet bovenaan al dat hij opnieuw moet inloggen
@@ -2912,7 +2912,8 @@ function viewWeekTab() {
   }
   out.push(list);
   const loose = plan.days.flatMap((d) => materialize(d).filter((x) => statusOf(d.date, x)[0] === 'gedaan?').map((x) => [d.date, x.slot]));
-  if (loose.length > 1) out.push(h('button', { type: 'button', class: 'btn tick-all', onclick: () => { const extra = plan.days.flatMap((d) => materialize(d).filter((x) => x.slot === 'gym' && statusOf(d.date, x)[0] === 'extra' && !state.notDone?.[`${d.date} gym`]).map((x) => [d.date, x.slot])); for (const [d, k] of [...loose, ...extra]) setTick(d, k, true); toast('Goed gedaan, alles staat erin.'); } }, 'Alles gedaan? Vink het in één keer af'));
+  if (loose.length > 1) out.push(h('button', { type: 'button', class: 'btn tick-all', onclick: () => { // Ook ritten van langer dan twee weken terug, als de week daarvoor net te lang geleden begon: "alles" is dan ook alles.
+    const extra = plan.days.flatMap((d) => (d.date < t ? materialize(d) : []).filter((x) => ['extra', 'gepland'].includes(statusOf(d.date, x)[0]) && !state.notDone?.[`${d.date} ${x.slot}`]).map((x) => [d.date, x.slot])); for (const [d, k] of [...loose, ...extra]) setTick(d, k, true); toast('Goed gedaan, alles staat erin.'); } }, 'Alles gedaan? Vink het in één keer af'));
 
   // De kalender gaat vanzelf mee. Een knop is er alleen als dat uit staat of niet lukte.
   if (api && !state.demo && !state.setup && !data.error && w.end >= t) {
@@ -3616,7 +3617,7 @@ function usedWords() {
 // Hetzelfde bij het kiezen van je tijd: genoeg, of een voorstel met één knop.
 function timeNote() {
   if (otherPlan() || !hasGoal()) return null;
-  if (tooSoon()) return null; // dan niet aanmoedigen om langer te lopen; de waarschuwing staat al bij je doel
+  if (tooSoon()) { const used = usedWords(); return used ? h('p', { class: 'hint time-note' }, used) : null; } // dan niet aanmoedigen om langer te lopen; de waarschuwing staat al bij je doel
   const a = timeSays(); if (!a) return null; const goal = mainGoal().short;
   if (a.status === 'enough') {
     if (tightNow()) return early() ? growLine() : null; // niet zeggen dat het ruim genoeg is als dat niet zo is
@@ -3788,7 +3789,7 @@ function whatHelps() {
   const more = best({ ...s, avail: longerDay(s, top) }) >= now + 25;
   const later = best({ ...s, eventDate: addDays(s.eventDate, 56) }) > now + 10;
   const mid = !run && s.mids?.length && best({ ...s, mids: [] }) >= now + 25;
-  return [mid ? 'Je tussendoel kost je een paar lange ritten.' : '', more ? 'Een dag met wat meer tijd helpt het meest.' : '', later ? `Een latere datum helpt ${more ? 'ook' : 'je verder'}.` : ''].filter(Boolean).join(' ');
+  return [mid ? `Je ${s.mids.length > 1 ? 'tussendoelen kosten' : 'tussendoel kost'} je een paar lange ritten.` : '', more ? 'Een dag met wat meer tijd helpt het meest.' : '', later ? `Een latere datum helpt ${more ? 'ook' : 'je verder'}.` : ''].filter(Boolean).join(' ');
 }
 // Een kortere afstand van dezelfde tocht: de langste die past, en de knop om hem te kiezen.
 const shorterRide = (most) => { const s = state.settings;
@@ -4015,7 +4016,7 @@ function guessSheet(g) {
       const noKg = needKg && !(k >= 35 && k <= 200);
       sayKg.textContent = noKg ? 'Vul je gewicht in kilo\'s in.' : ''; sayKg.hidden = !noKg; if (noKg) { say.hidden = true; kg.focus(); return; }
       const bad = needF && watt.value && !(w >= 60 && w <= 600) ? 'Kijk je FTP nog even na.' : needF && !lvl && !w ? 'Kies hoe je bergop rijdt.' : '';
-      say.textContent = bad; say.hidden = !bad; if (bad) return;
+      say.textContent = bad; say.hidden = !bad; if (bad) { (watt.value ? watt : opts[0])?.focus(); return; }
       if (needKg) { s.weight = k; s.weightAt = today(); }
       if (needF && w) s.ftp = w; else if (needF) s.dayLvl = lvl;
       d.close(); settingsChanged(); dayDialog(g);
@@ -4942,7 +4943,7 @@ function eventPicker(slot, onPick, show = () => true, cur = null, sport = 'Ride'
   if (now >= 0 && (pickOpen[slot] ?? -1) === -1) {
     return h('div', { class: `pick-done pick-${slot}` },
       h('p', {}, h('b', {}, ev.name), h('span', { class: 'muted small' }, `${evDate(ev)}, ${routeText(ev.routes[now])}`)),
-      h('button', { type: 'button', class: 'btn', 'aria-label': 'Andere tocht of afstand kiezen', onclick: () => { pickOpen[slot] = -2; render(); } }, 'Wijzig'));
+      h('button', { type: 'button', class: 'btn', 'aria-label': `Wijzig: andere ${runGoal() ? 'loop' : 'tocht'} of afstand`, onclick: () => { pickOpen[slot] = -2; render(); } }, 'Wijzig'));
   }
   const tocht = h('select', {
     'aria-label': 'Tocht',
@@ -5006,7 +5007,7 @@ function goalPeak({ finale = false } = {}) {
   if (otherPlan() || !hasGoal() || !s.planStart || s.eventDate <= s.planStart || !weeks().length) return null;
   const mt = drawMountain({ t: today(), plan: weeks().map((w) => ({ ...w, min: weekMin(w) })), s, midShort });
   if (finale) return h('div', { class: `wiz-peak${wiz?.drawn ? '' : ' go'}` }, mt.svg);
-  return h('div', { class: 'wiz-peak' }, mt.svg, mt.hours ? h('p', { class: 'hint' }, `De cijfers zijn je trainingsuren per week${noGym(s) ? '' : ', met kracht erbij'}.${state.setup ? ' Dit is een voorbeeld met 6 uur per week, je eigen dagen kies je straks.' : ''}`) : null);
+  return h('div', { class: 'wiz-peak' }, mt.svg, mt.hours ? h('p', { class: 'hint' }, `De cijfers zijn je trainingsuren per week${noGym(s) ? '' : ', met kracht erbij'}.${state.setup && s.daysOpen ? ' Dit is een voorbeeld met 6 uur per week, je eigen dagen kies je straks.' : ''}`) : null);
 }
 
 function partGoal() {
@@ -6107,7 +6108,7 @@ function closeWizard() {
   state.wizardDone = true; save();
   const d = document.getElementById('wizard');
   if (d) { d.close(); d.remove(); }
-  if (document.activeElement === document.body) { const top = document.querySelector('main .hero-day'); if (top) { top.tabIndex = -1; top.focus({ preventScroll: true }); } } // de knop waar je begon, is er niet meer
+  if (document.activeElement === document.body) { const top = document.querySelector('main .hero-day'); if (top) { top.tabIndex = -1; top.focus({ preventScroll: true }); } else focusHead($main.querySelector('h2, h1')); } // de knop waar je begon, is er niet meer
   if (reloadDue) setTimeout(reloadIfQuiet, 4000); // de nieuwe versie wachtte op de wizard
   // Zonder doel en zonder koppeling is er niets te zien: terug naar de voorpagina. Zonder herladen, dat flitst.
   if (!hasLink() && !hasGoal()) {

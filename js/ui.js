@@ -231,7 +231,7 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false } =
     const at = (m) => (m < 60 ? String(m) : `${Math.floor(m / 60)}u${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
     const mark = (m, anchor, text) => svg.append(s('line', { x1: x(m), x2: x(m), y1: base, y2: base + 4, class: 'axis-t' }), s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': anchor }, text));
     mark(0, 'start', '0');
-    for (let m = every; m < total - every / 2; m += every) mark(m, 'middle', at(m));
+    for (let m = every; m < total - every / 2; m += every) if (((total - m) * (W - pl - pr)) / total >= 46) mark(m, 'middle', at(m));
     mark(total, 'end', total < 60 ? `${Math.round(total)} min` : at(Math.round(total)));
   }
   return svg;
