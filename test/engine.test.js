@@ -1319,6 +1319,15 @@ const byKeys = await inApp({ token: '', settings: { planStart: addDays(weekStart
   step(1); step(Math.min(2, s.options.length - 1)); await wait(); const still = n() === was; const btns = [...s.parentNode.querySelectorAll('.pick-go')].map((x) => x.textContent).join();
   s.parentNode.querySelector('.pick-go')?.click(); await wait(); return { still, btns, done: n() > was || !!doc.querySelector('dialog[open]') };
 } });
+t('Een fietser op weg naar een loop begint met een halfuur en loopt vlak voor een halve het langst', () => {
+  const grid = [0, 60, 0, 60, 0, 90, 180]; const s = { ...restPlan, holidays: false, longFit: true, gymMode: 'none', gymDays: [], rideNow: 120, eventDate: '2027-06-27', eventKm: 177, eventHm: 5000, avail: { free: grid, kids: grid }, mids: [{ name: 'H', date: '2027-03-07', km: 21.1, sport: 'Run' }] };
+  const all = season(s); const mins = (w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride' && x.spec.fn !== 'event');
+  const runs = all.filter((w) => w.toCross).map((w) => Math.max(0, ...mins(w).filter((x) => /^run/.test(x.spec.fn)).map((x) => x.spec.min)));
+  eq(runs[0], 30); let top = 0; for (const n of runs) { ok(!top || n <= top + 15, runs.join()); top = Math.max(top, n); }
+  ok(top >= 90, runs.join()); eq(runs[runs.length - 2], top, runs.join());
+  const sum = (w) => mins(w).reduce((n, x) => n + x.spec.min, 0); const at = all.findIndex((w) => w.mid);
+  ok(sum(all[at + 1]) <= Math.max(...all.slice(0, at).map(sum)) * 1.12, 'de week erna springt niet omhoog');
+});
 t('Na een zware loop alleen rustig, herstel in de drukke week, en een beginner één zware training per week', () => {
   const free = [0, 60, 0, 60, 0, 60, 180]; const kids = [0, 45, 0, 45, 0, 0, 75]; const base = { ...restPlan, holidays: false, longFit: true, gymMode: 'none', gymDays: [], mids: [] };
   const hardOn = (w, s) => generateWeek(w, s, 1).days.filter((d) => d.sessions.some((x) => ['tempo', 'sweetspot', 'threshold', 'vo2', 'hiit', 'over', 'climb', 'runtempo', 'runint', 'runmp', 'runtest'].includes(x.spec.fn))).map((d) => d.d);
@@ -2285,7 +2294,8 @@ t('Fietsdoel met een halve marathon: lopen groeit, nooit twee zware dagen achter
     const longest = pre.map((p) => Math.max(0, ...slotRides(p).filter((x) => /^run/.test(x.fn)).map((x) => x.min)));
     ok(longest.every((m) => m >= 30 && m <= 120), `${km} ${kidsMode} ${longest}`);
     if (km === 21.1 && kidsMode === 'never') ok(Math.max(...longest) >= 75 && longest[7] < Math.max(...longest), `groei ${longest}`);
-    ok(pre.every((p) => slotRides(p).some((x) => x.fn === 'long')), 'lange rit blijft');
+    // Naar een halve of hele gaat de lange loop hooguit twee keer voor, vier en twee weken ervoor.
+    const without = pre.filter((p) => !slotRides(p).some((x) => x.fn === 'long')); ok(without.every((p) => km > 15 && [2, 4].includes(p.week.toCross) && slotRides(p).some((x) => x.fn === 'runlong' && x.min > 60)), 'lange rit blijft');
     for (const p of pre) for (const d of p.days) ok(d.sessions.filter((x) => x.slot === 'ride').length <= 1, `dubbel ${d.date}`);
     const ds = ps.flatMap((p) => p.days);
     for (let i = 1; i < ds.length; i++) ok(!(isHardDay(ds[i]) && isHardDay(ds[i - 1])) || ps.some((p) => p.week.mid && p.days.includes(ds[i])), `${ds[i].date}`);
@@ -2521,7 +2531,7 @@ t('berg: ga je over een week, dan vertelt het gele bord erover, en daarna staat 
 });
 t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, einddoel ook met km', () => {
   eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, ''); ok(/5 sep 200 km/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
-  eq(heroRes.stops, 8); ok(heroRes.shown >= 6, `${heroRes.shown} bordjes`); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);
+  eq(heroRes.stops, 8); eq(heroRes.shown, 2, 'veel tussendoelen op een telefoon: een bordje voor de eerstvolgende twee, de rest is een stip'); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);
   eq(heroRes.rows, 'Volgend doel Amstel 17 apr 240 km | Einddoel Test 5 sep 200 km');
   eq(`${heroRes.last}${heroRes.lastTab}`, 'plan', 'tussendoel geweest: alleen het einddoel, dus meteen naar Plan');
 });

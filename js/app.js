@@ -1799,8 +1799,8 @@ function viewToday() {
     if (p) p.textContent += say; else if (say) nightAsk.querySelector('h2').after(h('p', { class: 'hint' }, say.trim()));
   }
   const sleepUp = sleepQ && !pend && first?.slot === 'ride' && first.kind !== 'event' && !sleepQ.classList.contains('done') ? sleepQ : null; // het advies hangt ervan af, dus eerst de vraag
-  // Op een telefoon staan je cijfers kort boven je training, met de vraag naar je nacht op één regel. Zo hoef je er niet voor te scrollen.
-  const up = !late && !nothing && fields.classList.contains('fields') && !fields.querySelector('.well-tip') && !matchMedia('(min-width: 1000px)').matches;
+  // Je cijfers staan kort boven je training, op de laptop naast de datum, met de vraag naar je nacht op één regel. Zo hoef je er niet voor te scrollen.
+  const up = !late && !nothing && fields.classList.contains('fields') && !fields.querySelector('.well-tip');
   const doneAsk = up ? ask?.el.find((e) => e.classList.contains('done')) || null : null;
   const upAsk = up && !doneAsk ? ask?.el.find((e) => e !== sleepAsk && e.classList.contains('ask-slaap')) || null : null;
   let facts = null;
@@ -2626,7 +2626,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
       : [`Rustige rit, op praattempo. Van deze kilometers heb je plezier op weg naar ${mainGoal().toWhat}.`, 'Rustig aan vandaag. Geniet ervan.', `Lekker rustig rijden vandaag. Ook dit brengt je dichter bij ${mainGoal().toWhat}.`]);
   }
   if (rough && !doneToday && ride?.kind === 'event') line += ' Slecht geslapen? Eén nacht maakt weinig uit.';
-  if (toMid > (ride ? 0 : 1) && toMid <= 21 && ride?.kind !== 'event') line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
+  if (toMid > (ride ? 0 : 1) && toMid <= 21 && ride?.kind !== 'event' && (innerWidth >= 500 || line.length < 95)) line += ` Nog ${toMid} ${toMid === 1 ? 'dag' : 'dagen'} tot de ${midShort(nextMid.name)}.`;
   return line;
 }
 
@@ -2729,6 +2729,12 @@ async function syncNow() {
   toast(fresh.length === 1 ? `Binnen: ${fresh[0].name || 'je training'}` : fresh.length ? `${fresh.length} trainingen binnen` : 'Bijgewerkt. Geen nieuwe training bij intervals.icu.');
   document.querySelector('.hero-sync')?.focus({ preventScroll: true });
 }
+// Wat er op het gele bord van je einddoel staat: hoe lang nog, welk doel en wanneer, en hoe ver.
+function goalBoard(left) {
+  const s = state.settings; const g = mainGoal();
+  return [left, `${g.short}, ${dateNice(s.eventDate)}`, [g.km ? `${kmText(g.km)} km` : '', Number(s.eventHm) > 0 ? `${Number(s.eventHm).toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ')];
+}
+
 function hero(t, ctx) {
   const s = state.settings;
   const all = weeks();
@@ -2769,7 +2775,7 @@ function hero(t, ctx) {
     : [h('b', {}, '✓'), h('span', {}, `${g.short} ${!gone && !hasLink() ? 'geweest' : run ? 'gelopen' : 'gereden'}`)];
   // Je einddoel staat op een geel bord boven de finish. Dat bord is ook de knop naar je doelen.
   const left = toEvent < 0 || gone ? `✓ ${count[1].textContent.split(' ').pop()}` : toEvent === 0 ? 'Vandaag' : `Nog ${toEvent} ${toEvent === 1 ? 'dag' : 'dagen'}`;
-  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, [left, `${g.short}, ${dateNice(s.eventDate)}`, [g.km ? `${kmText(g.km)} km` : '', Number(s.eventHm) > 0 ? `${Number(s.eventHm).toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ')], tellWeek) : null;
+  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, goalBoard(left), tellWeek) : null;
   const only = goals.length === 1 && maps.find((x) => x.date === s.eventDate);
   const plain = goals.length === 1 && !only && !otherPlan(); // één doel zonder tochtkaart: een venster met één regel voegt niets toe
   const showGoals = only ? () => openCourse(only) : plain ? () => { tab = 'plan'; render(); $main.querySelector(HEAD_TAGS)?.focus(); } : () => goalsSheet(goals.map(goal), maps.length);
@@ -3008,10 +3014,11 @@ function viewWeekTab() {
     const own = handSess(day); if (own) { dm += own.minutes; dl += own.load; }
     if (!own && !materialize(day).some((x) => statusOf(day.date, x)[0] === 'gedaan')) plus += (actsBy[day.date] || []).reduce((n, a) => n + (a.moving_time || 0) / 60, 0);
   }
-  const more = r5(plus) >= 5 ? (r5(plus) >= r5(dm) ? 'buiten je schema' : `waarvan ${fmtHours(r5(plus))} buiten je schema`) : '';
+  const more = r5(plus) >= 5 ? (r5(plus) >= r5(dm) ? 'extra, buiten je schema' : `waarvan ${fmtHours(r5(plus))} extra`) : '';
+  const togo = left && dm ? `nog ${open} ${open === 1 ? 'training' : 'trainingen'}, ${fmtHours(r5(left))}` : ''; // bij wat gepland staat, want wat je extra deed gaat daar niet vanaf
   out.push(h('section', { class: 'fields' },
-    tile('Gepland', fmtHours(r5(pm)), w.mid && !w.also ? (w.midGoal.sport === 'Run' ? 'plus je loop' : 'plus je tocht') : gym ? `waarvan ${fmtHours(r5(gym))} ${[['gym', 'kracht'], ['mat', 'mat']].filter(([k]) => plan.days.some((d) => materialize(d).some((x) => x.kind === k))).map(([, n]) => n).join(' en ')}` : ''),
-    tile('Gedaan', fmtHours(r5(dm)), [left && dm ? '' : more, left && dm ? `nog ${open} ${open === 1 ? 'training' : 'trainingen'}, ${fmtHours(r5(left))}` : ''].filter(Boolean).join(', ')),
+    tile('Gepland', fmtHours(r5(pm)), w.mid && !w.also ? (w.midGoal.sport === 'Run' ? 'plus je loop' : 'plus je tocht') : togo && more ? togo : gym ? `waarvan ${fmtHours(r5(gym))} ${[['gym', 'kracht'], ['mat', 'mat']].filter(([k]) => plan.days.some((d) => materialize(d).some((x) => x.kind === k))).map(([, n]) => n).join(' en ')}` : ''),
+    tile('Gedaan', fmtHours(r5(dm)), more || togo),
     w.start <= t && t <= w.end && restToday === t && levelFor(w) > 1.02 ? tile('Je plan', 'Rustig aan', 'vandaag gaat herstel voor', '', 'level')
       : (w.recovery || (w.mid && !w.swap) || ['race', 'taper'].includes(w.phase)) && levelFor(w) > 1.02 ? tile('Je plan', 'Rustig aan', w.recovery ? 'herstelweek' : 'fris aan de start', '', 'level')
       : tile('Je plan', levelWord(levelFor(w)), levelWord(levelFor(w)) === 'Normaal' ? '' : 'dan normaal', '', 'level')));
@@ -3054,7 +3061,7 @@ function viewWeekTab() {
     const failed = !off && state.lastSync?.error;
     out.push(off || failed ? card('Kalender',
       h('p', { class: 'small muted' }, off ? 'Zet hier de komende 14 dagen in je intervals.icu-kalender. Wil je dat het voortaan vanzelf gaat? Dat kies je bij Instellen, Horloge en kalender.' : `Je intervals.icu-kalender bijwerken lukte niet: ${state.lastSync.error}`),
-      h('button', { class: 'btn primary', onclick: syncButton }, off ? 'Zet 14 dagen in de kalender' : 'Probeer opnieuw'))
+      h('button', { class: 'btn', onclick: syncButton }, off ? 'Zet 14 dagen in de kalender' : 'Probeer opnieuw'))
       : h('p', { class: 'small muted cal-auto' }, 'Je intervals.icu-kalender gaat vanzelf mee: altijd de komende 14 dagen.'));
   }
   return out;
@@ -3983,7 +3990,7 @@ function reachNote() {
   return h('section', { class: `reach${tooFar(x) ? ' stop' : ''}`, role: 'note' },
     h('h3', {}, tooFar(x) ? 'Dit is nog een flinke stap' : 'Zo kom je nog verder'),
     h('p', {}, `${bound ? 'Met de tijd die je nu hebt,' : 'In jouw tempo'} kom je tot een lange rit van ${fmtHours(longest(longList()) || x.best)}. Voor ${kmText(s.eventKm)} km is ${enough(x)} fijner.`),
-    h('p', {}, [km ? `De ${km} km past goed bij waar je dan staat.` : x.km >= 40 ? `Een tocht van rond de ${x.km} km past goed bij waar je dan staat.` : '', whatHelps()].filter(Boolean).join(' ')),
+    h('p', {}, [km ? `De ${km} km past goed bij waar je dan staat.` : x.km >= 40 ? `Een tocht van rond de ${x.km} km${Number(s.eventHm) >= Number(s.eventKm) * 10 ? ' met minder klimmen' : ''} past goed bij waar je dan staat.` : '', whatHelps()].filter(Boolean).join(' ')),
     km ? rideBtn(km) : otherGoalBtn(),
     bound ? h('p', { class: 'hint' }, 'Mag je lange rit soms langer duren dan de tijd van die dag? ', h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.longFit = false; settingsChanged(); toast('Je lange rit mag nu langer duren'); } }, 'Lange rit mag langer'))
       : x.data || hasLink() ? h('p', { class: 'hint' }, 'Gaat het sneller dan verwacht, dan past je schema zich aan en verdwijnt deze melding.')
@@ -4010,11 +4017,12 @@ function viewPlan() {
   const out = [];
   const s = state.settings;
   // Dezelfde berg als op Vandaag, met daaronder elke week als balk in de kleur van zijn vak.
-  const m = mountain(t, all, false, true, true);
+  const to = daysBetween(t, s.eventDate);
+  const m = mountain(t, all, false, true, true, goalBoard(to < 0 ? `✓ ${runGoal() ? 'gelopen' : 'gereden'}` : to === 0 ? 'Vandaag' : `Nog ${to} ${to === 1 ? 'dag' : 'dagen'}`));
   const ahead = h('p', { class: 'plan-ahead', hidden: true });
   out.push(card(`Naar ${s.eventName}`,
-    h('p', {}, `${weekCount(all)} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`), ahead,
-    h('div', { class: 'plan-mtn' }, m.svg),
+    h('p', {}, `${weekCount(all)} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
+    h('div', { class: 'plan-mtn' }, m.svg), ahead,
     h('p', { class: 'small muted' }, mtnNote(all)),
     h('details', { class: 'more' }, h('summary', {}, 'Zo is je schema bepaald'),
       ...[timeLine(), fitLine(), landLine(), readyLine()].filter(Boolean).map((x) => h('p', { class: 'small muted' }, x)), s.grow ? growCard() : null),
@@ -5282,7 +5290,7 @@ function partMids() {
     if (run && midSoon(Number(g.km), g.date)) out.push('Dit is te vroeg voor jou: je begint net met lopen en je kans op een blessure is dan groot. Kies liever een kortere afstand, of een loop later in het jaar.');
     if (place === 'na') out.push(`Dit is ${dagen} na je einddoel. Je plan loopt door tot die dag: de week na je einddoel is herstel, met alleen korte rustige ritten.${run && goalSport === 'Ride' ? ' Vooraf komen er twee rustige loopjes per week in, van hooguit een uur. Je zware fietstrainingen blijven staan.' : ''}${n < 14 ? ' Je bent dan nog niet hersteld: neem een korte afstand en rijd of loop hem rustig.' : ''}`);
     else if (gap != null && gap > -14) out.push(`Dit is ${dagen} voor je einddoel. Doe hem rustig aan, anders sta je vermoeid aan de start.`);
-    else if (run && goalSport === 'Ride') out.push('In de 8 weken ervoor komt er een langere loop in je week, en een rustige loop als je dagen dat toelaten. Je houdt dan één zware fietstraining over.');
+    else if (run && goalSport === 'Ride') out.push(`In de weken ervoor komt er een langere loop in je week, en een rustige loop als je dagen dat toelaten.${crossTop(g)} Je houdt dan één zware fietstraining over.`);
     else if (!run && goalSport === 'Run') out.push('In de 6 weken ervoor wordt één rustige rit per week langer, als je tijd dat toelaat. Lopen blijft voorgaan.');
     if (g.date && Number(g.km) > 0 && place !== 'na' && !(gap > -14)) out.push(Number(g.km) <= (run ? 15 : 100) ? (dow(g.date) >= 4 ? `${run ? 'De loop' : 'De tocht'} komt dat weekend in de plaats van je lange ${goalSport === 'Run' ? 'duurloop' : 'rit'}.` : 'De rest van die week traint je gewoon door.') : 'Die week is licht, zodat je fris start.');
     if (run && goalSport === 'Ride' && g.km > 30) out.push('Voor een hele marathon loop je zo te weinig: de langste loop is hooguit 2 uur. Kies de marathon liever als einddoel.');
@@ -5591,7 +5599,7 @@ const RIDE_LEVELS = [
 ];
 // Hetzelfde voor een schema dat stap voor stap opbouwt: daar bepaalt je langste rit van nu waar je begint.
 const RIDE_NOW = {
-  starter: ['Tot 2 uur', 'Je eerste week is rustig. Daarna één zwaardere training per week, later twee.'],
+  starter: ['Tot 2 uur', 'Je begint rustig. Daarna één zwaardere training per week, later twee.'],
   regular: ['2 tot 6 uur', 'Je begint met een paar stevige trainingen, en de rest rustig.'],
   strong: ['Meer dan 6 uur', 'Fiets je ook bijna elke week, dan beginnen je intervallen een stap zwaarder.'],
 };
@@ -5717,6 +5725,12 @@ function tooSoon(km = Number(state.settings.eventKm) || 0) {
 }
 
 // Hetzelfde voor een loop onderweg: begin je net, dan is een lange loop na een paar weken te vroeg.
+// Hoe lang je langste loop wordt op weg naar een loop, voor een fietser. Na die loop telt niet mee.
+function crossTop(g) {
+  const s = state.settings; if (!s.planStart) return '';
+  const top = Math.max(0, ...season(s).filter((w) => w.toCross && w.end < g.date && daysBetween(w.start, g.date) < 63).flatMap((w) => generateWeek(w, s, 1).days).flatMap((d) => d.sessions).filter((x) => isRunFn(x.spec.fn)).map((x) => x.spec.min || 0));
+  return top ? ` Je langste loop wordt ${fmtHours(top)}.${top < Number(g.km) * 6.25 * 0.5 ? ' Dat is kort voor deze afstand: loop hem rustig, of kies een loop later in het jaar.' : ''}` : '';
+}
 function midSoon(km, date) {
   const s = state.settings; if (s.runBase !== 'new' || !date || !(km > 0)) return false;
   const n = Math.floor(daysBetween(s.planStart > today() ? s.planStart : today(), date) / 7);

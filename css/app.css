@@ -1455,3 +1455,21 @@ dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
 /* Heel grote letters: het menu houdt zijn maat (zoals elke menubalk op een telefoon) en de regel boven de weekgrafiek breekt af. */
 nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .uw-now { flex-wrap: wrap; } .uw-now > * { min-width: 0; }
+@media (min-width: 1000px) {
+  /* Slaap, herstel en vorm staan naast de datum: zo zie je alles voor je besluit in één beeld. */
+  .hero > .fields.brief { width: min(480px, 46%); margin: -36px auto 0 200px; } .hero > .fields.brief + .hero-mtn { margin-top: -18px; }
+  /* Gaat herstel voor, dan dezelfde indeling als anders: links wat je doet, rechts waarom en de knoppen. */
+  .hero-open .lens-adv .advice:has(> .swap) { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 36px; align-content: start; }
+  .lens-adv .advice:has(> .swap) > * { grid-column: 2; } .lens-adv .advice > .swap { grid-column: 1; grid-row: 1 / span 20; margin: 0; }
+  .lens-adv .advice:has(> .swap) > .hint { font-size: 16px; line-height: 1.45; color: var(--granite); }
+  .lens-adv .swap li { flex-wrap: wrap; } .lens-adv .swap li b { font-size: 32px; } .lens-adv .swap .swap-prof { flex: 1 0 100%; width: 100%; max-width: none; height: auto; margin: 8px 0 0; }
+  /* Een keuzevenster staat midden in beeld, niet onderaan zoals op een telefoon. */
+  dialog.sheet { width: min(560px, 92vw); margin: auto; border-radius: 18px; padding: 26px 28px; }
+}
+@media (min-width: 1000px) { .f3-s, .fields .f3-s, .day-d small, .chip, .sess-dur small, .avail label, .avail small, .rugcal-h { font-size: 13px; } .day-d small { font-family: var(--text); } }
+@media (min-width: 1000px) {
+  .hero > .fields.brief ~ .ask-line, .hero > .fields.brief ~ .slept.done { margin: 8px 0 0 200px; }
+  .hero > .fields.brief ~ :is(.ask-line, .slept.done, .hero-did) + .hero-mtn { margin-top: 0; }
+}
+@media (min-width: 1000px) and (prefers-color-scheme: dark) { .hero > .fields.brief + .hero-mtn { margin-top: 14px; } .hero > .fields.brief ~ :is(.ask-line, .slept.done, .hero-did) + .hero-mtn { margin-top: 12px; } }
+@media (min-width: 1000px) and (max-width: 1279px) and (prefers-color-scheme: light) { .hero > .fields.brief + .hero-mtn { margin-top: 0; } } /* smaller: de bordjes komen hoger */
