@@ -1481,6 +1481,10 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) {
   /* Geen kader in een kader: de witte berg is hier zelf de kaart. */
-  main[data-tab="vandaag"] > .hero, main[data-tab="vandaag"]:has(> .banner) > .hero { background: none; box-shadow: none; padding: 0; } .hero .hero-mtn { margin-inline: 0; }
+  main[data-tab="vandaag"] > .hero, main[data-tab="vandaag"]:has(> .banner) > .hero { background: none; box-shadow: none; padding: 0; overflow: visible; border-radius: 0; } main[data-tab="vandaag"] > .hero :is(.hero-mtn, .hero-did) { margin-inline: 0; }
 }
 @media (min-width: 1000px) { .roadbook .num, .sig p, .sig-v { font-size: 13px; } }
+.hero-brand { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* de B is een tekening: anders groeit alleen "ergop" */
+.f3-s, .fields .f3-s, .day-d small { font-size: 13px; }
+.day .dn { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 13 6 5; }
+.day-h:focus-visible { outline-offset: -3px; border-radius: 10px; }

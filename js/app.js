@@ -2,7 +2,7 @@ import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, daySho
 import {
   pickDays,
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
+  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName } from './workouts.js';
@@ -3031,7 +3031,7 @@ function viewWeekTab() {
   const sore = w.start <= t && t <= w.end ? painLine(t) : ''; if (sore) out.push(h('p', { class: 'small muted week-sore' }, sore));
   if (w.longer && w.end >= t) out.push(h('p', { class: 'small muted week-rest' }, `${{ injury: `Je ${inj() || 'blessure'} speelt op`, heavy: `${all[i - 1].midGoal.name} was zwaar`, sleep: `Je slaapt slecht sinds ${all[i - 1].midGoal.name}` }[state.settings.restWhy?.[w.start]] || `Je herstelt nog van ${all[i - 1].midGoal.name}`}, dus deze week is rustiger. Daarna ga je weer verder.`));
   if (w.mid && !w.after && w.end >= t && w.start >= '2027-01-04') out.push(h('p', { class: 'small muted week-rest' }, midLine(w)));
-  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? `Rustiger na ${all[i - 1].midGoal.name}. Daarna bouw je weer op.` : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : '') : '';
+  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : '') : '';
   if (why) out.push(h('p', { class: 'small muted week-rest' }, why));
   const list = h('div', { class: 'days' });
   for (const day of plan.days) {
@@ -3946,8 +3946,8 @@ function whatHelps() {
   return [mid ? `Je ${s.mids.length > 1 ? 'tussendoelen kosten' : 'tussendoel kost'} je een paar lange ritten.` : '', more ? 'Een dag met wat meer tijd helpt het meest.' : '', later ? `Een latere datum helpt ${more ? 'ook' : 'je verder'}.` : ''].filter(Boolean).join(' ');
 }
 // Een kortere afstand van dezelfde tocht: de langste die past, en de knop om hem te kiezen.
-const shorterRide = (most) => { const s = state.settings;
-  const kms = (EVENTS.find((e) => e.name === s.eventName)?.routes || []).filter((r) => Number(r.km) < Number(s.eventKm) && Number(r.km) <= most).map((r) => Number(r.km));
+const shorterRide = (x) => { const s = state.settings;
+  const kms = (EVENTS.find((e) => e.name === s.eventName)?.routes || []).filter((r) => Number(r.km) < Number(s.eventKm) && longOk(x.best, longNeed(r.km, r.hm))).map((r) => Number(r.km));
   return kms.length ? Math.max(...kms) : null; };
 const rideBtn = (km) => h('button', { type: 'button', class: 'btn', onclick: () => { const s = state.settings; const ev = EVENTS.find((e) => e.name === s.eventName); const r = ev.routes.find((q) => Number(q.km) === km);
   Object.assign(s, { eventKm: r.km, eventHm: r.hm ?? '', summitName: r.summit?.name ?? ev.summit?.name ?? '', summitAlt: r.summit?.alt ?? ev.summit?.alt ?? null }); settingsChanged(); } }, `Kies ${kmText(km)} km`);
@@ -3987,13 +3987,13 @@ function reachNote() {
   const s = state.settings; if (otherPlan() || state.demo || runGoal() || !s.grow || !hasGoal()) return null;
   const x = reach(state.setup ? { ...s, holidays: s.holidays ?? true } : s, today()); const less = state.timeTalk?.less; const eased = less && daysBetween(less, today()) < 28; // net korter gemaakt: dan niet meteen om meer tijd vragen
   if (!x || x.ok || (eased && !tooFar(x))) return null;
-  const km = shorterRide(x.km);
+  const km = shorterRide(x);
   // Houdt de tijd van die dag je lange rit klein, zeg dat dan, met de knop die helpt. Een koppeling verandert daar niets aan.
   const bound = s.longFit && (reach({ ...s, longFit: false, holidays: s.holidays ?? true }, today())?.best || 0) >= x.best + 25;
   return h('section', { class: `reach${tooFar(x) ? ' stop' : ''}`, role: 'note' },
     h('h3', {}, tooFar(x) ? 'Dit is nog een flinke stap' : 'Zo kom je nog verder'),
-    h('p', {}, `${bound ? 'Met de tijd die je nu hebt,' : 'In jouw tempo'} kom je tot een lange rit van ${fmtHours(longest(longList()) || x.best)}. Voor ${kmText(s.eventKm)} km${hilly(s) ? ' met zoveel klimmen' : ''} is ${enough(x)} fijner.`),
-    h('p', {}, [km ? `De ${km} km past goed bij waar je dan staat.` : x.km >= 40 ? `Een tocht van rond de ${x.km} km${hilly(s) ? ' met minder klimmen' : ''} past goed bij waar je dan staat.` : '', whatHelps()].filter(Boolean).join(' ')),
+    h('p', {}, `${bound ? 'Met de tijd die je nu hebt,' : 'In jouw tempo'} kom je tot een lange rit van ${fmtHours(longest(longList()) || x.best)}. Voor ${kmText(s.eventKm)} km${hilly(s) && longNeed(s.eventKm, s.eventHm) > longNeed(s.eventKm) ? ' met zoveel klimmen' : ''} is ${enough(x)} fijner.`),
+    h('p', {}, [km ? `De ${km} km past goed bij waar je dan staat.` : hilly(s) && x.km >= Number(s.eventKm) * 0.9 ? 'Een tocht van deze lengte met minder klimmen past goed bij waar je dan staat.' : x.km >= 40 && x.km < Number(s.eventKm) ? `Een tocht van rond de ${x.km} km${hilly(s) ? ' met minder klimmen' : ''} past goed bij waar je dan staat.` : '', whatHelps()].filter(Boolean).join(' ')),
     km ? rideBtn(km) : otherGoalBtn(),
     bound ? h('p', { class: 'hint' }, 'Mag je lange rit soms langer duren dan de tijd van die dag? ', h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.longFit = false; settingsChanged(); toast('Je lange rit mag nu langer duren'); } }, 'Lange rit mag langer'))
       : x.data || hasLink() ? h('p', { class: 'hint' }, 'Gaat het sneller dan verwacht, dan past je schema zich aan en verdwijnt deze melding.')
@@ -4399,7 +4399,7 @@ function viewProgress() {
   let lastWord = ''; // dezelfde zin niet twee keer onder elkaar
   const reviews = all.filter((w) => state.reviewed[w.start] && !state.reviewed[w.start].skipped).slice(-8).reverse();
   out.push(analysisCard());
-  if (!otherPlan()) out.push(card('Terugblik per week', reviews.length ? fold(reviews, 3, (w) => {
+  if (!otherPlan()) out.push(card('Terugblik per week', reviews.length ? fold(reviews, 1, (w) => {
     const r = state.reviewed[w.start];
     return h('li', {}, h('b', {}, `Week ${w.number}: `), `${weekHours(w)}. `, h('span', { class: 'muted' }, ((x) => (x === lastWord ? '' : (lastWord = x)))(plainWeek(r, { ...weekFacts(w), easy: w.recovery || weekPlan(w).days.some((d) => d.free) }))));
   }) : h('p', { class: 'muted' }, hasLink() || state.demo ? 'Na de eerste week verschijnt hier de terugblik.' : 'Koppel intervals.icu bij Instellen, dan zie je hier per week hoe het ging.')));
@@ -5980,9 +5980,15 @@ function longLoop(w) {
   const all = weekPlan(w).days.flatMap((d) => d.sessions).map((x) => x.spec);
   return all.some((x) => x.fn === 'long') ? 0 : Math.max(0, ...all.filter((x) => x.fn === 'runlong').map((x) => x.min || 0));
 }
+// Na een zwaar tussendoel is de week soms lichter, en soms alleen het begin ervan. Zeg wat er echt staat.
+function afterText(w, all, i) {
+  const sum = (x) => weekPlan(x).days.flatMap((d) => d.sessions).reduce((n, y) => n + (y.slot === 'ride' && y.spec.fn !== 'event' ? y.spec.min || 0 : 0), 0);
+  const usual = Math.max(0, ...all.slice(Math.max(0, i - 5), i - 1).filter((x) => !x.mid && !x.recovery).map(sum)); const what = all[i - 1].midGoal.sport === 'Run' ? 'loop' : 'tocht';
+  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}. Daarna bouw je weer op.` : `Tot woensdag doe je rustig aan, na je ${what}. Daarna volgt je gewone week.`;
+}
 function crossName(w) {
   const g = midGoals(state.settings).filter((m) => m.sport === 'Run' && m.date > w.end).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-  return g ? `, op weg naar ${g.name}` : '';
+  return g ? `, op weg naar je loop op ${dateNice(g.date)}` : '';
 }
 function busyToggle(w) {
   return h('div', { class: 'seg3 seg2 busy', role: 'radiogroup', 'aria-label': 'Soort week' },
@@ -6260,7 +6266,7 @@ function moreNote(now) {
   // Een grote stap: eerst de waardering, dan de twee getallen naast elkaar, en meteen wat je kunt doen. Nooit "te ver" of "te weinig".
   const rt = run ? runTight() : reach({ ...s, holidays: s.holidays ?? true }, today()); const big = run ? !!rt : !!rt && !rt.ok && tooFar(rt);
   if (big) {
-    const kms = (EVENTS.find((e) => e.name === s.eventName)?.routes || []).map((r) => Number(r.km)).filter((k) => k < Number(s.eventKm)); const km = run ? null : shorterRide(rt.km) || (kms.length ? Math.min(...kms) : null);
+    const kms = (EVENTS.find((e) => e.name === s.eventName)?.routes || []).map((r) => Number(r.km)).filter((k) => k < Number(s.eventKm)); const km = run ? null : shorterRide(rt) || (kms.length ? Math.min(...kms) : null);
     const short = km ? rideBtn(km) : null; if (short) { short.className = 'linkbtn'; short.textContent = `Kies ${kmText(km)} km`; }
     return box(h('h3', {}, 'Mooi dat je hiervoor gaat!'),
       h('p', {}, `${kmText(s.eventKm)} km is een flinke uitdaging. Je bouwt nu op naar een lange ${what} van ${fmtHours(now)}. ${more ? `Met ${extraWords(more.min)} extra op ${dayName(day)} wordt dat ${fmtHours(more.top)}, en dan sta je sterker aan de start.` : 'Elke lange training brengt je dichterbij.'}`),

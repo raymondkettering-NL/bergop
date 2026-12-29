@@ -771,11 +771,12 @@ export function lvlCap(settings, week, done, ahead = 0) {
   return clamp((easeNow(settings, week) < 1 ? base - 1 : base) + Math.floor(Math.max(0, ahead) / 2), 0, 3);
 }
 // Klimmen kost tijd: boven een vlakke tocht (5 meter per kilometer) rekent Bergop 40 minuten per 1000 hoogtemeters. Dat vraagt
-// nooit om meer dan vierenhalf uur: daarna word je vooral moe, en wordt je rit niet nuttiger.
+// nooit om meer dan vierenhalf uur, vlak of niet: daarna word je vooral moe, en wordt je rit niet nuttiger.
 export function longNeed(km, hm = 0) {
   const flat = eventMinutes(km) * 0.5; const climb = Math.max(0, (Number(hm) || 0) - Number(km) * 5) * 0.04 * 0.5;
-  return Math.max(flat, Math.min(270, flat + climb));
+  return Math.min(270, flat + climb);
 }
+export const longOk = (best, need) => best >= need * 0.9 - 10; // tien minuten speling: daar hoef je je doel niet voor te veranderen
 // Komt je langste rit ver genoeg voor je tocht? De helft van je tijd op de dag zelf, met 10% speling. Een vuistregel.
 // from: alleen weken die nog komen; anders telt een lange rit mee die al voorbij is.
 export function reach(settings, from = '') {
@@ -786,7 +787,7 @@ export function reach(settings, from = '') {
   const best = Math.max(0, ...longs); const need = longNeed(settings.eventKm, settings.eventHm);
   // Reed je de afstand de laatste jaren al bijna, dan kun je dit.
   const been = Math.max(Number(settings.rideKm) || 0, settings.rode?.km || 0) >= Number(settings.eventKm) * 0.75;
-  const ok = been || best >= need * 0.9 || goalReady(settings, list[list.length - 1]);
+  const ok = been || longOk(best, need) || goalReady(settings, list[list.length - 1]);
   return { best, need, ok, km: Math.floor((best / 0.45 / 60) * 25 / 10) * 10, first: longs.find(Boolean) || 0, data: growBase(settings, list[0]).data };
 }
 // Met welk niveau je begint: hoger dan 1 als je nu al meer doet dan de eerste weken vragen.

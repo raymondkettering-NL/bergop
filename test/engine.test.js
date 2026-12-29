@@ -1,4 +1,4 @@
-import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, lvlCap, easeAfter } from '../js/engine.js';
+import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
@@ -3313,8 +3313,10 @@ t('De lange rit blijft binnen je tijd als je dat wilt', () => {
 t('Wie de afstand al reed, krijgt geen waarschuwing over het doel', () => {
   const s = { ...ownBase, eventKm: 240, eventHm: 2700, avail: { free: days3, kids: days3 } };
   // Klimmen telt mee in hoe lang je langste rit fijn is, tot hooguit vierenhalf uur.
-  eq(Math.round(longNeed(100, 500)), 120); eq(Math.round(longNeed(100, 0)), 120); ok(longNeed(177, 5000) > longNeed(177, 800)); eq(longNeed(177, 5000), 270); ok(longNeed(240, 3300) >= longNeed(240, 0));
-  ok(!reach(s).ok); ok(reach({ ...s, rode: { km: 240, real: 240, date: '2026-04-18' } }).ok);
+  eq(Math.round(longNeed(100, 500)), 120); eq(Math.round(longNeed(100, 0)), 120); ok(longNeed(177, 5000) > longNeed(177, 800)); eq(longNeed(177, 5000), 270); eq(longNeed(240, 3300), 270); eq(longNeed(312, 0), 270);
+  // Komt je langste rit tot drieënhalf uur, dan is dat voor 240 km kort, behalve als je die afstand al reed. Een paar minuten tekort telt niet.
+  ok(longOk(240, 270)); ok(!longOk(225, 270)); s.longFit = true; s.avail = { free: days3.map((n) => Math.min(n, 210)), kids: days3 };
+  ok(!reach(s).ok, String(reach(s).best)); ok(reach({ ...s, rode: { km: 240, real: 240, date: '2026-04-18' } }).ok);
 });
 const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), 0), eventDate: addDays(weekStart(localToday()), 251), eventKm: 216, eventHm: 4400, mids: [], kidsMode: 'never', gymMode: 'none', avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 60, 90] } }, act: async ({ doc: page, w }) => { const doc = page();
   const tick = () => new Promise((r) => setTimeout(r, 120)); const get = () => w.kbm; const out = {};
