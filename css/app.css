@@ -373,7 +373,21 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 /* Je einddoel als geel bord; je tussendoelen zijn zwart. */
 .mtn-card { fill: #f3c31b; }
 @media (hover: hover) { .hero-count.on-mtn:hover + .mtn .mtn-card { fill: #ffd43d; } }
-.mtn-link { stroke: var(--p-ink); stroke-width: 1.2; }
+.mtn-link { fill: none; stroke: var(--p-ink); stroke-width: 1.2; }
+/* Ga over de berg en de week die je aanwijst licht op; de rest treedt terug. Omhoog en omlaag blijft scrollen. */
+.mtn.live { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: default; }
+.mtn.live :is(.mtn-w, .mtn-hrs, .mtn-sign, .mtn-stop, .mtn-label, .mtn-me) { transition: opacity .16s; }
+.mtn.reading :is(.mtn-w, .mtn-hrs):not(.at) { opacity: .62; }
+.mtn.reading :is(.mtn-sign:not(.at), .mtn-stop:not(.mtn-spot), .mtn-label) { opacity: .3; }
+.mtn .mtn-spot { fill: #f3c31b; }
+.hero-mtn:has(.mtn-slide:focus-visible) { outline: 2px solid var(--p-accent); outline-offset: -3px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .mtn.opens .mtn-w { transform-box: fill-box; transform-origin: 50% 100%; animation: week-up .52s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--ago) + var(--i) * 620ms); }
+  .mtn.opens :is(.mtn-hrs, .mtn-sign, .mtn-stop) { animation: week-in .3s both; animation-delay: calc(var(--ago) + 860ms); }
+  .mtn.opens .mtn-link { stroke-dasharray: 1; animation: route .7s cubic-bezier(.4, 0, .2, 1) both; animation-delay: calc(var(--ago) + 500ms); }
+}
+@keyframes week-up { from { transform: scaleY(0); } }
+@keyframes week-in { from { opacity: 0; } }
 .mtn-info { fill: #453a10; font: 500 10px var(--num); } .mtn-days { fill: #1c1c1c; font-weight: 700; font-size: 11px; }
 @media (max-width: 350px) { .mtn-info { font-size: 12px; } .mtn-days { font-size: 13px; } }
 .hero-count:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; border-radius: 6px; }

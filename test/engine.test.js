@@ -2439,6 +2439,16 @@ t('van sleutel naar inloggen: sleutel gewist, plan en kalender blijven, zonder v
   eq(keyNewer.after.goal, GOAL2, 'een nieuwer plan van een ander apparaat wint');
   ok(!keyOther.after.own, 'een ander account neemt niets over');
 });
+const peakRead = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventName: 'Test', eventShort: 'Test', eventDate: addDays(weekStart(localToday()), 139), eventKm: 200, mids: [{ name: 'Amstel Gold Race toerversie', date: addDays(weekStart(localToday()), 75), km: 240 }], kidsMode: 'never', gymMode: 'none' }, act: async ({ doc: page, w }) => {
+  const doc = page(); const svg = doc.querySelector('.hero .mtn'); const slide = doc.querySelector('.mtn-slide'); const says = () => [...doc.querySelectorAll('.hero .mtn-info')].map((x) => x.textContent.replace(/\u2060/g, '')).join(' | ');
+  const go = (i) => { slide.value = i; slide.dispatchEvent(new w.Event('input')); return says(); }; const home = says();
+  const r = { home, now: go(0), mid: go(10), midAt: [...doc.querySelectorAll('.mtn-sign.at')].length, last: go(19), at: doc.querySelectorAll('.mtn-w.at').length, aria: slide.getAttribute('aria-valuetext'), max: slide.max };
+  slide.dispatchEvent(new w.Event('blur')); await new Promise((d) => { setTimeout(d, 60); }); r.back = says(); r.reading = svg.classList.contains('reading'); return r;
+} });
+t('berg: ga je over een week, dan vertelt het gele bord erover, en daarna staat je einddoel er weer', () => {
+  ok(/^Nog \d+ dag/.test(peakRead.home), peakRead.home); ok(/^Deze week \| /.test(peakRead.now), peakRead.now); ok(/ t\/m .* \| Amstel, 240 km/.test(peakRead.mid), peakRead.mid); eq(peakRead.midAt, 1);
+  ok(/ \| Test, 200 km/.test(peakRead.last), peakRead.last); eq(peakRead.at, 1); ok(/Test, 200 km/.test(peakRead.aria), peakRead.aria); eq(peakRead.max, '19'); eq(peakRead.back, peakRead.home); eq(peakRead.reading, false);
+});
 t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, einddoel ook met km', () => {
   eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, 'Horn 1.670 m'); ok(/5 sep 200 km/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
   eq(heroRes.stops, 8); ok(heroRes.shown >= 6, `${heroRes.shown} bordjes`); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);

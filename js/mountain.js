@@ -57,6 +57,30 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
   });
 }
 
+// Volg een muis of een vinger over de berg. Omhoog en omlaag vegen blijft gewoon scrollen. Laat je los, dan blijft de week nog
+// even staan. Met het toetsenbord loop je er met de pijltjes door: daarvoor is de schuif die dit teruggeeft.
+function follow(svg, { read, count, say, index, now }) {
+  svg.classList.add('live'); let start = null; let moved = false; let timer = 0;
+  const show = (i) => { clearTimeout(timer); read(i); }; const rest = (ms) => { clearTimeout(timer); timer = setTimeout(() => read(-1), ms); };
+  svg.addEventListener('pointerdown', (e) => { start = e.pointerType === 'mouse' ? null : e.clientX; moved = false; });
+  svg.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') { show(index(e.clientX)); return; }
+    if (start == null || (!moved && Math.abs(e.clientX - start) < 6)) return;
+    if (!moved) { moved = true; try { svg.setPointerCapture(e.pointerId); } catch { /* al losgelaten */ } }
+    show(index(e.clientX));
+  });
+  svg.addEventListener('pointerup', (e) => { if (start == null) return; if (!moved && !e.target.closest('.tap')) show(index(e.clientX)); start = null; rest(2200); });
+  svg.addEventListener('pointercancel', () => { start = null; rest(0); });
+  svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') rest(120); });
+  // Vegen dat op een bordje eindigt, opent geen tochtkaart.
+  svg.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);
+  const el = document.createElement('input'); Object.assign(el, { type: 'range', className: 'sr mtn-slide', min: 0, max: count - 1, step: 1, value: now });
+  el.setAttribute('aria-label', 'Loop door je weken'); el.setAttribute('aria-valuetext', say(now));
+  el.addEventListener('input', () => { el.setAttribute('aria-valuetext', say(Number(el.value))); show(Number(el.value)); });
+  el.addEventListener('blur', () => rest(0));
+  return el;
+}
+
 // plan: de weken, met min = trainingsminuten per week (zonder min: gelijke vakken zonder cijfers).
 // "Eiberrun" met "10 km" eronder leest als een straat met huisnummer. Browsers op de iPhone maken daar zelf een
 // link van, en die is in een tekening onzichtbaar: dan blijft er een leeg bordje over. Onzichtbare tekens
@@ -64,7 +88,7 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
@@ -114,13 +138,15 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const cur = segs.findIndex(({ w }) => w.start <= t && t < addDays(w.start, 7));
   const odd = (i) => (i - peak) % 2; const near = cur >= 0 && Math.abs(cur - peak) === 1;
   const skip = (i) => slim && (near ? (i - cur) % 2 : cur >= 0 && odd(cur) ? i !== cur && (odd(i) || Math.abs(i - cur) === 1) : odd(i));
+  const cells = []; // per week zijn vak en zijn getal
   for (const [i, { w, a, b }] of segs.entries()) {
     const x0 = X(a); const x1 = X(b); const n = w.mid ? 'm' : heat(w.min || 0); const hrs = hrsOf(w); // m: een week met een tussendoel is zwart, net als zijn bordje
-    svg.append(svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }));
+    const bar = svgEl('path', { class: `mtn-w w${n}`, d: `M${x0} ${base}V${Y(a)}L${x1} ${Y(b)}V${base}Z` }); bar.style.setProperty('--i', (i / segs.length).toFixed(3));
+    svg.append(bar); cells.push([bar]);
     // In het laatste vak staat de paal van de finish: een half uur erbij past daar alleen als het vak breed genoeg is.
     // Het aantal uren in het vak, zoals het stijgingspercentage op een klimprofiel.
     if (known && hrs && x1 - x0 >= (hrs > 9 ? 6.5 : i === segs.length - 1 ? 4.6 : 6.2) && !skip(i) && !(hrs % 1 && x1 - x0 < (i === segs.length - 1 && !big ? 15 : 10))) {
-      svg.append(svgEl('text', { class: `mtn-hrs w${n}${hrs % 1 ? ' half' : ''}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, word(hrs)));
+      cells[i].push(svgEl('text', { class: `mtn-hrs w${n}${hrs % 1 ? ' half' : ''}`, x: (x0 + x1) / 2, y: base - 6, 'text-anchor': 'middle' }, word(hrs))); svg.append(cells[i][1]);
     }
   }
   // De meetlat: om en om zwart en wit, een stuk per maand.
@@ -163,7 +189,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const list = mids.sort((a, b) => (a.date < b.date ? -1 : 1)).map((m) => {
     const name = cut(midShort(m.name), names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
-    return { name, km, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12, h: km ? 28 : 17 };
+    return { name, km, date: m.date, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12, h: km ? 28 : 17 };
   });
   const lost = (o) => o.signs.filter((m) => m.y == null).length;
   const setOut = (more) => placeSigns(list, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W, height: base - 14 });
@@ -171,15 +197,16 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const lineOf = (c) => ({ x: c.x + c.w, y: fy - 3, w: sx - c.x - c.w, h: 6 });
   const tries = info ? [facts, facts.slice(0, 1)].map(cardOf).flatMap((card) => [true, false].map((joined) => ({ card, joined, signs: setOut(joined ? [card, lineOf(card)] : [card]) }))) : [{ card: null, joined: false, signs: setOut([]) }];
   const { card, joined, signs } = tries.reduce((a, b) => (lost(b) < lost(a) ? b : a));
-  if (joined) svg.append(svgEl('line', { class: 'mtn-link', x1: card.x + card.w, x2: sx - 9, y1: fy, y2: fy }));
+  const home = joined ? `M${card.x + card.w} ${fy}H${sx - 9}` : ''; const link = svgEl('path', { class: 'mtn-link', d: home, pathLength: 1 }); if (card) svg.append(link);
   for (const m of signs) {
     const c = m.past ? ' past' : '';
     if (m.y != null) {
-      svg.append(tap(svgEl('g', { class: `mtn-sign${c}` },
+      const at = segs.findIndex((x) => x.w.start <= m.date && m.date < addDays(x.w.start, 7));
+      const sign = tap(svgEl('g', { class: `mtn-sign${c}` },
         svgEl('line', { x1: m.px, y1: m.y > m.py ? m.py : m.y + m.h, x2: m.px, y2: m.y > m.py ? m.y : base - 16 }), // stopt boven het aantal uren
         svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, rx: 3 }),
         svgEl('text', { x: m.x + m.w / 2, y: m.y + 12, 'text-anchor': 'middle' }, m.name),
-        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 23.5, 'text-anchor': 'middle' }, noAddress(m.km)) : null), m.map));
+        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 23.5, 'text-anchor': 'middle' }, noAddress(m.km)) : null), m.map); svg.append(sign); cells[at]?.push(sign);
     }
     svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.4 }));
   }
@@ -197,10 +224,13 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     up = Math.max(0, Math.min(fy - (card ? 10 : 9), ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
     svg.setAttribute('viewBox', `0 ${up} ${W} ${(now ? base + 44 : H) - up}`);
   }
+  const plate = svgEl('g');
+  const write = (c) => plate.replaceChildren(svgEl('rect', { class: 'mtn-card', x: c.x, y: c.y, width: c.w, height: c.h, rx: 3 }),
+    ...c.rows.map((x, i) => svgEl('text', { class: i ? 'mtn-info' : 'mtn-info mtn-days', x: c.x + 8, y: c.y + 13.5 + i * 12.5 }, noAddress(x))));
+  if (card) write(card);
   const at = (f) => `translate(${X(f).toFixed(1)} ${Y(f).toFixed(1)})`;
   svg.append(
-    ...(card ? [svgEl('rect', { class: 'mtn-card', x: card.x, y: card.y, width: card.w, height: card.h, rx: 3 }), 
-      ...card.rows.map((x, i) => svgEl('text', { class: i ? 'mtn-info' : 'mtn-info mtn-days', x: card.x + 8, y: card.y + 13.5 + i * 12.5 }, noAddress(x)))] : []),
+    ...(card ? [plate] : []),
     svgEl('text', { class: 'mtn-label', x: sx - 14, y: card ? fy + 15 : fy, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
     card ? '' : svgEl('text', { class: 'mtn-label km', x: sx - 14, y: fy + 14, 'text-anchor': 'end' }, `${kmText(g.km)} km`),
     tap(svgEl('rect', { class: 'mtn-hit', x: sumBox.x, y: fy - 11, width: W - sumBox.x, height: 44 }), maps.find((x) => x.date === s.eventDate)),
@@ -216,6 +246,18 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   };
   // Van een plek op het scherm naar een punt op de route.
   const fracAt = (clientX) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, ((clientX - r.left) / r.width * W - L) / (W - L - R))); };
+  // Ga met je vinger of muis over de berg: het gele bord vertelt over die week en de lijn wijst hem aan. -1: terug naar je einddoel.
+  const spot = svgEl('circle', { class: 'mtn-stop mtn-spot', r: 3.4 }); let shown = -1;
+  const read = (i) => {
+    if (i === shown) return; shown = i; const s = segs[i];
+    svg.classList.toggle('reading', !!s); for (const [k, c] of cells.entries()) for (const el of c) el.classList.toggle('at', k === i);
+    if (!s) { write(card); link.setAttribute('d', home); spot.remove(); return; }
+    const c = cardOf(tell(s.w).filter(Boolean).map((x) => cut(x, 24))); c.w = Math.max(c.w, card.w); write(c);
+    const goal = signs.find((m) => cells[i].length > 1 && m.date >= s.w.start && m.date < addDays(s.w.start, 7)); const f = goal ? fx(goal.date) : (s.a + s.b) / 2; const x = X(f); const y = Y(f);
+    link.setAttribute('d', x > c.x + c.w + 4 ? `M${c.x + c.w} ${fy}H${x}V${y}` : `M${x} ${c.y + c.h}V${y}`);
+    spot.setAttribute('cx', x); spot.setAttribute('cy', y); plate.before(spot);
+  };
+  const slide = tell && card ? follow(svg, { read, count: segs.length, say: (i) => tell(segs[i].w).filter(Boolean).join(', '), index: (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; }, now: Math.max(0, cur) }) : null;
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
-  return { svg, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, card: card && { x: card.x, y: card.y - up, w: card.w, h: card.h, W }, hours: !!svg.querySelector('.mtn-hrs'), round: half };
+  return { svg, slide, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, card: card && { x: card.x, y: card.y - up, w: card.w, h: card.h, W }, hours: !!svg.querySelector('.mtn-hrs'), round: half };
 }

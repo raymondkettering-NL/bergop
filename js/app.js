@@ -2499,7 +2499,7 @@ function meter({ label, key, word, sub, now, prev, lo, hi, low = null, high = nu
 const mainGoal = () => goalInfo(state.settings);
 // Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
 const weekMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.kind !== 'event' ? x.minutes || 0 : 0), 0);
-const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, info = null) => drawMountain({ info, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
+const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, info = null, tell = null) => drawMountain({ info, tell, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
 const feest = (t) => (state.settings.feest === false ? null : feestOn(t));
 
 // Hoogtemeters uit je ritten.
@@ -2703,7 +2703,16 @@ function monthCard(t) {
     g.hm ? h('p', { class: 'hint' }, pct >= 100 ? `Dat is ${num(hm / g.hm, 1)} keer ${g.short}. Knap.` : `${pct}% van de ${g.hm.toLocaleString('nl-NL')} hoogtemeters van ${g.short}.`) : null);
 }
 
-let drawnAt = 0;
+let drawnAt = 0; let openedAt = 0;
+// Wat het gele bord vertelt als je over een week in je berg gaat: welke week, hoeveel uur, en wat voor week of welk doel.
+function tellWeek(w) {
+  const s = state.settings; const t = today(); const end = addDays(w.start, 6); const inWeek = (d) => d >= w.start && d <= end;
+  const goal = inWeek(s.eventDate) ? { name: goalInfo(s).short, km: s.eventKm } : midGoals(s).filter((m) => inWeek(m.date)).map((m) => ({ name: midShort(m.name), km: m.km }))[0];
+  const min = Math.round((w.min || 0) / 5) * 5; const hours = min ? fmtHours(min) : '';
+  const day = Number(w.start.slice(8)); const same = w.start.slice(0, 7) === end.slice(0, 7);
+  return [inWeek(t) ? 'Deze week' : `${same ? day : dateNice(w.start)} t/m ${dateNice(end)}`,
+    ...(goal ? [`${goal.name}${goal.km ? `, ${kmText(goal.km)} km` : ''}`, hours && `${hours} training`] : [hours && `${hours} training`, otherPlan() ? '' : w.recovery ? 'Lichte week' : PHASES[w.phase]?.name])];
+}
 // Net getraind? Haal het nu op, in plaats van te wachten tot Bergop vanzelf kijkt. Bergop kan intervals.icu niet zelf laten synchroniseren.
 async function syncNow() {
   if (data.loading) return;
@@ -2754,7 +2763,7 @@ function hero(t, ctx) {
     : [h('b', {}, '✓'), h('span', {}, `${g.short} ${!gone && !hasLink() ? 'geweest' : run ? 'gelopen' : 'gereden'}`)];
   // Je tocht staat in een kadertje linksboven in de berg. Dat kadertje is ook de knop naar je doelen.
   const left = toEvent < 0 || gone ? `✓ ${count[1].textContent.split(' ').pop()}` : toEvent === 0 ? 'Vandaag' : `Nog ${toEvent} ${toEvent === 1 ? 'dag' : 'dagen'}`;
-  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, [left, `${g.short}, ${dateNice(s.eventDate)}`, [g.km ? `${kmText(g.km)} km` : '', Number(s.eventHm) > 0 ? `${Number(s.eventHm).toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ')]) : null;
+  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, [left, `${g.short}, ${dateNice(s.eventDate)}`, [g.km ? `${kmText(g.km)} km` : '', Number(s.eventHm) > 0 ? `${Number(s.eventHm).toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ')], tellWeek) : null;
   const only = goals.length === 1 && maps.find((x) => x.date === s.eventDate);
   const plain = goals.length === 1 && !only && !otherPlan(); // één doel zonder tochtkaart: een venster met één regel voegt niets toe
   const showGoals = only ? () => openCourse(only) : plain ? () => { tab = 'plan'; render(); $main.querySelector(HEAD_TAGS)?.focus(); } : () => goalsSheet(goals.map(goal), maps.length);
@@ -2763,10 +2772,12 @@ function hero(t, ctx) {
   if (m) {
     const ride = ctx.day ? materialize(ctx.day).find((x) => x.slot === 'ride') : null;
     const key = `${t}${ride && rideDone(t, ride.spec) ? ' gedaan' : ''}${besides(t, ctx.day).length || ''}`;
-    if (localStorage.getItem('bergop.drawn') !== key) { localStorage.setItem('bergop.drawn', key); drawnAt = Date.now(); }
+    if (localStorage.getItem('bergop.drawn') !== key) { if (!localStorage.getItem('bergop.drawn')?.startsWith(t)) openedAt = Date.now(); localStorage.setItem('bergop.drawn', key); drawnAt = Date.now(); }
     const el = m.svg.querySelector('.mtn-done'); const ago = Date.now() - drawnAt;
     // Tekent de app tussendoor opnieuw, dan loopt de lijn door waar hij was.
     if (ago < 1600) { el.setAttribute('pathLength', '1'); el.classList.add('draw'); el.style.animationDelay = `-${ago}ms`; }
+    // De eerste keer op een dag bouwt de berg zich op, week voor week naar de finish.
+    const since = Date.now() - openedAt; if (since < 1600) { m.svg.classList.add('opens'); m.svg.style.setProperty('--ago', `${-since}ms`); }
   }
 
   // Het vak van vandaag kleurt mee: groen als je training klaar is, geel op de dag van je tocht.
@@ -2791,7 +2802,7 @@ function hero(t, ctx) {
     ctx.facts,
     // Wat je buiten je schema deed, staat boven de berg; in de berg staat je plan.
     did.length ? h('div', { class: 'hero-did' }, did.map(didRow), mineBtn(t, ctx.day)) : null,
-    m ? h('div', { class: `hero-mtn${mood}` }, countBtn, m.svg, inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
+    m ? h('div', { class: `hero-mtn${mood}` }, countBtn, m.svg, m.slide, inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
     m && !ctx.lead && t < s.planStart && (g.alt || m.hours) ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null,
     ctx.sleepUp, !top && ctx.sleepUp && ctx.verdict.level === 'groen' && !ctx.choice ? null : say, // eerst hoe je sliep, dan pas wat de coach ervan vindt
