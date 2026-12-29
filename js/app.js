@@ -1954,7 +1954,7 @@ function lens(t, day, asked, first = false, tired = false) {
     h('div', { class: 'lens-h' }, h('h2', {}, showName(main.name)),
       h('b', {}, main.kind === 'event' ? `${kmText(main.spec?.km || mainGoal().km)} km` : fmtHours(shownMin(t, main)))),
     about || done(main) ? h('p', { class: 'lens-s' }, first ? h('b', { class: 'lens-day' }, cap(`${dayLong(t)} ${dateNice(t)}`)) : null, first ? ' ' : null, cap(about), done(main)) : null,
-    main.blocks && main.kind !== 'event' ? profileChart(main.blocks, { run: main.sport === 'Run', tall: innerWidth < 500 ? 86 : 120 }) : null,
+    main.blocks && main.kind !== 'event' ? profileChart(main.blocks, { run: main.sport === 'Run', tall: innerWidth < 500 ? 78 : 112, snug: true }) : null,
     list.filter((x) => x !== main).map((x) => h('p', { class: 'lens-more' }, first ? 'Ook die dag: ' : 'Ook vandaag: ', h('b', {}, withMin({ ...x, minutes: shownMin(t, x) })), done(x))), skipped);
 }
 

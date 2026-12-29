@@ -183,18 +183,20 @@ function flat(blocks) {
 
 // Vermogensprofiel van een workout: elke stap een blok in de kleur van zijn zone.
 // mini = klein, zonder assen (voor in een lijst).
-export function profileChart(blocks, { mini = false, ftp = null, run = false, tall = 120 } = {}) { // tall: hoogte van de tekening; lager tekenen in plaats van platdrukken
+let ramps = 0; // elk oplopend blok heeft een eigen naam nodig
+export function profileChart(blocks, { mini = false, ftp = null, run = false, tall = 120, snug = false } = {}) { // tall: hoogte van de tekening; lager tekenen in plaats van platdrukken
   const steps = flat(blocks);
   const total = steps.reduce((t, x) => t + x.m, 0);
   if (!total) return null;
   const W = mini ? 120 : 340;
   const H = mini ? 30 : tall;
-  const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : 14; const pb = mini ? 0 : 16;
+  const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : snug ? 7 : 14; const pb = mini ? 0 : snug ? 19 : 16; // snug: in een kadertje, zonder lege ruimte erboven
   const maxP = Math.max(112, ...steps.map((x) => (x.from != null ? Math.max(x.from, x.to) : x.p))) + 5;
   const x = (m) => pl + (m * (W - pl - pr)) / total;
   const y = (p) => pt + ((maxP - p) * (H - pt - pb)) / maxP;
   const base = H - pb;
-  const gap = mini ? 0.4 : 0.8;
+  const gap = mini ? 0.6 : 1.8;
+  const round = (w, high) => Math.min(mini ? 1.4 : 5, w / 2.4, high / 2); // zachte hoeken, ook bij smalle blokjes
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: `profile${mini ? ' mini' : ''}`, role: 'img', 'aria-label': run ? 'Hartslagprofiel' : 'Vermogensprofiel', preserveAspectRatio: 'none' });
   if (!mini) {
     const line = run || ftp; // zonder FTP zegt die lijn je niets
@@ -211,17 +213,21 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
     const x0 = x(t) + gap / 2;
     const x1 = Math.max(x0 + 0.5, x(t + st.m) - gap / 2);
     if (st.from != null) {
+      // Een oplopend blok bestaat uit reepjes; samen krijgen ze één vorm met zachte hoeken.
+      const ya = y(st.from); const yb = y(st.to); const c = round(x1 - x0, base - Math.max(ya, yb)); const d = c * (yb - ya) / (x1 - x0); const id = `ramp${++ramps}`;
+      svg.append(s('clipPath', { id }, s('path', { d: `M${x0},${ya + c}Q${x0},${ya} ${x0 + c},${ya + d}L${x1 - c},${yb - d}Q${x1},${yb} ${x1},${yb + c}L${x1},${base - c}Q${x1},${base} ${x1 - c},${base}L${x0 + c},${base}Q${x0},${base} ${x0},${base - c}Z` })));
+      const group = s('g', { 'clip-path': `url(#${id})` }); svg.append(group);
       const k = Math.max(2, Math.min(16, Math.round(st.m)));
       for (let i = 0; i < k; i++) {
         const a = st.from + ((st.to - st.from) * i) / k;
         const b = st.from + ((st.to - st.from) * (i + 1)) / k;
         const xa = x0 + ((x1 - x0) * i) / k;
         const xb = x0 + ((x1 - x0) * (i + 1)) / k + (i < k - 1 ? 0.8 : 0);
-        svg.append(s('path', { d: `M${xa},${base}L${xa},${y(a)}L${xb},${y(b)}L${xb},${base}Z`, class: `z z${zoneOf((a + b) / 2).id}` }));
+        group.append(s('path', { d: `M${xa},${base}L${xa},${y(a)}L${xb},${y(b)}L${xb},${base}Z`, class: `z z${zoneOf((a + b) / 2).id}` }));
       }
     } else {
       const top = y(st.p);
-      svg.append(s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: mini ? 0.6 : 1.6, class: `z z${stepZone(st, run).id}` }));
+      svg.append(s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: round(x1 - x0, base - top), class: `z z${stepZone(st, run).id}` }));
     }
     t += st.m;
   }
@@ -229,7 +235,7 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
     const every = total > 180 ? 60 : total > 75 ? 30 : 15;
     // Een tijdlijn met begin, streepjes en eind, zodat je de tijden niet leest als de duur van een blok.
     const at = (m) => (m < 60 ? String(m) : `${Math.floor(m / 60)}u${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
-    const mark = (m, anchor, text) => svg.append(s('line', { x1: x(m), x2: x(m), y1: base, y2: base + 4, class: 'axis-t' }), s('text', { x: x(m), y: H - 3, class: 'axis', 'text-anchor': anchor }, text));
+    const mark = (m, anchor, text) => svg.append(s('line', { x1: x(m), x2: x(m), y1: base, y2: base + 4, class: 'axis-t' }), s('text', { x: x(m), y: H - (snug ? 5 : 3), class: 'axis', 'text-anchor': anchor }, text));
     mark(0, 'start', '0');
     for (let m = every; m < total - every / 2; m += every) if (((total - m) * (W - pl - pr)) / total >= 46) mark(m, 'middle', at(m));
     mark(total, 'end', total < 60 ? `${Math.round(total)} min` : at(Math.round(total)));

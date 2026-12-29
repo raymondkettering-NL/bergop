@@ -1589,3 +1589,30 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 390px) { .lens.did > .act-ext + .linkbtn { padding: 0 9px; font-size: 13px; } .lens.did:has(> .linkbtn) .act-ext .act-f { font-size: 13px; } }
 @media (max-width: 430px) { .lens.did:has(> .act-ext):has(> .linkbtn) { padding-block: 2px; } }
 .big-text .lens.did > .act-ext { flex-basis: 100%; } .big-text .lens.did > .act-ext + .linkbtn { width: 100%; min-height: 44px; margin: 6px 0; font-size: inherit; white-space: normal; }
+/* Namen van trainingen: gewone letter, kleiner, met een dun lijntje eronder. Geen blokletters. */
+.lens-h.lens-h { align-items: baseline; padding-bottom: 7px; border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.lens-h.lens-h :is(h2, b), .hero .lens-adv .swap li b { font: 600 18px/1.3 var(--text); letter-spacing: 0; }
+.lens-h.lens-h > b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.lens-h + .lens-s { margin-top: 7px; }
+.hero .lens-adv .swap li > b { flex: 1 0 100%; padding-bottom: 7px; border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.sess-head { padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.sess .sess-name, .sess.big .sess-name { font: 600 18px/1.3 var(--text); }
+.sess .sess-dur b, .sess.big .sess-dur b { font: 600 16px/1.3 var(--text); }
+.hero .lens-adv .advice > h2:not(.sr) { font: 600 17px/1.3 var(--text); }
+.day-item .dmin { font: 600 15px/1.35 var(--text); font-variant-numeric: tabular-nums; }
+/* De blokken van je training staan in een zacht kadertje. */
+.hero .lens .profile { box-sizing: border-box; padding: 0 8px; border-radius: 12px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.hero:has(> .brief) .lens .profile.profile { margin-top: 9px; }
+/* De naam staat in een blokje, zoals "Vandaag" in de widget: donker met lichte letters. */
+.lens-h.lens-h h2, .hero .lens-adv .swap li > b { flex: 0 1 auto; padding: 3px 10px 4px; border-radius: 7px; background: #1f2a2c; color: #fff; font: 600 16px/1.3 var(--text); }
+.hero .lens-adv .swap li > b { width: fit-content; border-bottom: 0; }
+.hero.feest-nieuw :is(.lens-h h2, .lens-adv .swap li > b) { background: #f5efdf; color: #14203a; }
+.lens-h.lens-h { align-items: center; }
+@media (max-width: 499px) { .hero:has(> .brief) .lens .profile.profile { height: 74px; margin-top: 7px; } .lens-h.lens-h { padding-bottom: 6px; } .hero:has(> .brief) .lens .profile ~ .coach { margin-top: 9px; } }
+@media (max-width: 499px) and (max-height: 700px) { .hero:has(> .brief) .lens .profile.profile { height: 66px; } .hero:has(> .brief) .lens { padding-bottom: 10px; } }
+@media (max-width: 499px) { .hero .lens-h + .lens-s { margin-top: 5px; } }
+/* Naam en tijd even groot als de regel eronder; het blokje geeft al genoeg nadruk. */
+.lens-h.lens-h h2, .hero .lens-adv .swap li > b { padding: 2px 8px 3px; border-radius: 6px; font-size: 14px; }
+.lens-h.lens-h > b { font-size: 14px; }
+.sess .sess-name, .sess.big .sess-name { font-size: 16px; } .sess .sess-dur b, .sess.big .sess-dur b { font-size: 15px; }
+@media (max-width: 499px) and (max-height: 700px) { .hero:has(> .brief) .lens .profile.profile { height: 58px; margin-top: 5px; } .hero:has(> .brief) .lens { padding-bottom: 6px; } .hero:has(> .brief) .hero-acts { margin-top: 8px; } }
