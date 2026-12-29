@@ -763,7 +763,8 @@ function updateRest() {
   const had = s.restWeeks || []; let list = had.filter((w) => mids.some((g) => after(g) === w));
   const g = mids.filter((x) => x.date < t && t <= addDays(after(x), 3)).pop();
   if (g) {
-    const w = after(g); const why = needsRest(g, t); const on = list.includes(w);
+    const w = after(g); const nx = weekFor(weeks(), w); const can = nx && !nx.mid && !nx.after && !['race', 'taper'].includes(nx.phase); // anders is die week al anders
+    const why = can ? needsRest(g, t) : ''; const on = list.includes(w);
     if (!!why !== on) {
       list = why ? [...list, w] : list.filter((x) => x !== w);
       log('week', why ? `Week na ${midShort(g.name)} wordt rustiger: ${{ injury: `je ${inj()} speelt op`, heavy: 'de dag zelf voelde zwaar', sleep: 'je slaapt slecht' }[why]}.` : `Week na ${midShort(g.name)} is weer een gewone week.`);
@@ -1785,11 +1786,13 @@ function viewToday() {
   // Blessure melden zit bij "Vandaag anders"; zonder eigen training staat die knop er los.
   const hurtBtn = rugSec || state.demo ? null : injuryBtn();
   // Een streng advies komt op de plek van je training, met de vraag naar je slaap ervoor.
-  const sleepAsk = pend ? ask?.el.find((e) => e.classList.contains('ask-slaap')) || null : null;
+  const sleepAsk = pend || light ? ask?.el.find((e) => e.classList.contains('ask-slaap')) || null : null;
   // Klopt de meting niet, dan verandert het advies: daarom één regel boven de knoppen. Is hij beantwoord, dan staat het antwoord eronder.
   if (sleepAsk && adv) {
-    const row = adv.querySelector('.row'); const no = [...sleepAsk.querySelectorAll('.segb')].pop();
-    if (no && row) row.before(h('p', { class: 'hint ask-slaap' }, `${sleepAsk.querySelector('h2').textContent} `, h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, no.textContent)));
+    const row = adv.querySelector('.row'); const no = [...sleepAsk.querySelectorAll('.segb')].pop(); const fact = light && sleepAsk.querySelector('.hint')?.textContent;
+    // De vraag staat er nog: dan niet alvast zeggen dat je slecht sliep.
+    if (no && row && light) for (const p of adv.querySelectorAll('p')) { const txt = p.firstChild; if (txt?.nodeType === 3) txt.data = txt.data.replace(/^Je sliep (?:slecht|onrustig)\. /, ''); }
+    if (no && row) row.before(h('p', { class: 'hint ask-slaap' }, `${fact ? `${fact} ` : ''}${sleepAsk.querySelector('h2').textContent} `, h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, no.textContent)));
     else adv.append(sleepAsk);
   }
   // Verandert er niets aan je training en gaat het alleen om je nacht, dan staan het advies en de vraag in één blok.
@@ -2309,7 +2312,7 @@ function askSection(t, { sleepH, sleepScore, charged, hrv, base, rhr, rhrBase })
   const show = keys.filter((k, i) => d.q?.[k] || !keys.slice(0, i).some((p) => !d.q?.[p]));
   return { sleep: keys.includes('slaap'), el: show.map((key) => {
     const q = Q[key]; const a = d.q?.[key]; const n = Object.keys(q.opts).length;
-    if (a) return h('section', { class: `sec slept done ask-${key}` }, h('p', {}, q.done[a]), trained(t) ? null : h('button', { type: 'button', class: 'linkbtn', onclick: () => set(key) }, 'Wijzig'));
+    if (a) return h('section', { class: `sec slept done ask-${key}` }, h('p', {}, q.done[a]), trained(t) ? null : h('button', { type: 'button', class: 'linkbtn', 'aria-label': key === 'slaap' ? 'Wijzig hoe je sliep' : 'Wijzig de oorzaak', onclick: () => set(key) }, 'Wijzig'));
     return h('section', { class: `sec rug compact slept ask-${key}` }, h('h2', { id: `ask-${key}` }, q.ask), q.fact ? h('p', { class: 'hint' }, q.fact) : null,
       h('div', { class: `seg3 seg${n}`, role: 'group', 'aria-labelledby': `ask-${key}` }, Object.entries(q.opts).map(([k, l]) => h('button', { type: 'button', class: 'segb', onclick: () => set(key, k) }, h('span', { class: 'segl' }, l)))));
   }) };
@@ -2928,6 +2931,7 @@ function viewWeekTab() {
 
   const sore = w.start <= t && t <= w.end ? painLine(t) : ''; if (sore) out.push(h('p', { class: 'small muted week-sore' }, sore));
   if (w.longer && w.end >= t) out.push(h('p', { class: 'small muted week-rest' }, `Je herstelt nog van ${midShort(all[i - 1].midGoal.name)}, dus deze week is rustiger. Daarna ga je weer verder.`));
+  if (w.mid && !w.after && w.end >= t && w.start >= '2027-01-04') out.push(h('p', { class: 'small muted week-rest' }, midLine(w)));
   const list = h('div', { class: 'days' });
   for (const day of plan.days) {
     const sess = materialize(day);
@@ -3761,7 +3765,7 @@ function moveMenu(day, ride, end = false) { // end: alleen de andere dag van het
     if (isHard && gym && !neighbors) { sel.value = ''; askSheet('Toch verplaatsen?', `Op ${dateFull(to)} staat ook je kracht. Samen wordt dat een zware dag. Je kunt de kracht daarna naar een andere dag verplaatsen.`, 'Verplaats', go, 'Niets veranderen', true); return; }
     if (isHard && neighbors) { sel.value = ''; askSheet('Toch verplaatsen?', 'Dan heb je twee zware dagen achter elkaar. Een andere dag is beter voor je herstel.', 'Verplaats', go, 'Niets veranderen', true); } else go();
   };
-  const sel = end ? h('button', { type: 'button', class: 'btn', onclick: () => pick(other.date) }, `Liever ${dayLong(other.date).toLowerCase()}`) : h('select', { class: 'btn', onchange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'Andere dag…'), opts.map((d) => h('option', { value: d.date }, `${dateFull(d.date)}${d.free ? `, ${d.free.name}` : d.sessions.some((x) => x.slot === 'gym' && x.spec.fn !== 'mat') ? ', kracht' : d.sessions.length ? ', matoefeningen' : ''}`)));
+  const sel = end ? h('button', { type: 'button', class: 'btn', onclick: () => pick(other.date) }, `Liever ${dayLong(other.date).toLowerCase()}`) : h('select', { class: 'btn', 'aria-label': 'Verplaats naar een andere dag', onchange: (e) => pick(e.target.value) }, h('option', { value: '' }, 'Andere dag…'), opts.map((d) => h('option', { value: d.date }, `${dateFull(d.date)}${d.free ? `, ${d.free.name}` : d.sessions.some((x) => x.slot === 'gym' && x.spec.fn !== 'mat') ? ', kracht' : d.sessions.length ? ', matoefeningen' : ''}`)));
   return sel;
 }
 
@@ -4385,9 +4389,9 @@ const INFO = {
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
     'In de 6 weken ervoor groeit de lange rit naar ongeveer 75% van de tochtduur. Zijn de hoogtemeters bekend, dan lijkt ook je zware training op die tocht: korte klimmetjes voor heuvels, lange klimblokken voor bergen, stevig doorrijden als het vlak is. In de laatste 8 weken voor je einddoel gaat je einddoel voor.',
-    'Een korte tocht (tot en met 100 km) of loop (tot en met 15 km) komt in de plaats van je lange rit van dat weekend. De rest van de week blijft gewoon staan. Voor iets langers is de week zelf rustig, met een paar korte prikkels.',
+    'Een korte tocht (tot en met 100 km) of loop (tot en met 15 km) komt in de plaats van je lange rit van dat weekend. Valt hij eerder in de week, dan houd je je lange rit. De rest van de week blijft gewoon staan. Voor iets langers is de week zelf rustig, met een paar korte prikkels.',
     'De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
-    'Een loop kan ook. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop. Er blijft in die weken één zware fietstraining over.',
+    'Een loop kan ook. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop als je dagen dat toelaten. Er blijft in die weken één zware fietstraining over.',
     'Valt je tussendoel tot 8 weken na je einddoel, dan loopt het plan door. De week na je einddoel is altijd herstel.',
   ]],
   trainer: ['Trainen op de trainer', [
@@ -4495,7 +4499,7 @@ const INFO_RUN = {
   ]],
   mids: ['Tussendoelen', [
     'Een wedstrijd onderweg, zoals een halve marathon. Een mooie test van je tempo en je voeding.',
-    'Een korte loop (tot en met 15 km) of fietstocht (tot en met 100 km) komt in de plaats van je lange duurloop van dat weekend. De rest van de week blijft gewoon staan. Voor iets langers is de week zelf rustig.',
+    'Een korte loop (tot en met 15 km) of fietstocht (tot en met 100 km) komt in de plaats van je lange duurloop van dat weekend. Valt hij eerder in de week, dan houd je je lange duurloop. De rest van de week blijft gewoon staan. Voor iets langers is de week zelf rustig.',
     'De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
     'Een fietstocht kan ook. In de 6 weken ervoor wordt één rustige rit per week langer, tot hooguit 3,5 uur. Lopen blijft voorgaan.',
     'Valt je tussendoel tot 8 weken na je einddoel, zoals de Amstel na de marathon van Enschede, dan loopt het plan door. De week na je einddoel is altijd herstel: niet lopen, alleen kort en rustig fietsen.',
@@ -5174,7 +5178,7 @@ function partMids() {
     if (run && midSoon(Number(g.km), g.date)) out.push('Dit is te vroeg voor jou: je begint net met lopen en je kans op een blessure is dan groot. Kies liever een kortere afstand, of een loop later in het jaar.');
     if (place === 'na') out.push(`Dit is ${dagen} na je einddoel. Je plan loopt door tot die dag: de week na je einddoel is herstel, met alleen korte rustige ritten.${run && goalSport === 'Ride' ? ' Vooraf komen er twee rustige loopjes per week in, van hooguit een uur. Je zware fietstrainingen blijven staan.' : ''}${n < 14 ? ' Je bent dan nog niet hersteld: neem een korte afstand en rijd of loop hem rustig.' : ''}`);
     else if (gap != null && gap > -14) out.push(`Dit is ${dagen} voor je einddoel. Doe hem rustig aan, anders sta je vermoeid aan de start.`);
-    else if (run && goalSport === 'Ride') out.push('In de 8 weken ervoor komen er een langere loop en een rustige loop in je week. Je houdt dan één zware fietstraining over.');
+    else if (run && goalSport === 'Ride') out.push('In de 8 weken ervoor komt er een langere loop in je week, en een rustige loop als je dagen dat toelaten. Je houdt dan één zware fietstraining over.');
     else if (!run && goalSport === 'Run') out.push('In de 6 weken ervoor wordt één rustige rit per week langer. Lopen blijft voorgaan.');
     if (run && goalSport === 'Ride' && g.km > 30) out.push('Voor een hele marathon loop je zo te weinig: de langste loop is hooguit 2 uur. Kies de marathon liever als einddoel.');
     return out.join(' ') || null;
@@ -5831,9 +5835,15 @@ function busyLess(w) {
   const plain = generateWeek({ ...w, kids: false }, state.settings, levelFor(w)).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);
   const less = r5(plain - sum(w)); return less >= 15 ? h('p', { class: 'small muted busy-less' }, `${fmtHours(less)} minder dan in een gewone week.`) : null;
 }
+// Wat je tussendoel met deze week doet, in één zin.
+function midLine(w) {
+  if (!w.swap) return dow(w.midGoal.date) < 2 ? 'De dag na je tussendoel is actief herstel. Daarna ga je rustig verder.' : 'Lichte week, zodat je fris start. De dag erna is actief herstel.';
+  const long = runGoal() ? 'lange duurloop' : 'lange rit'; const name = midShort(w.midGoal.name);
+  return dow(w.midGoal.date) >= 4 ? `${name} komt in de plaats van je ${long}. De dag erna is actief herstel.` : `De dag na ${name} is actief herstel.`;
+}
 function busyToggle(w) {
   return h('div', { class: 'seg3 seg2 busy', role: 'radiogroup', 'aria-label': 'Soort week' },
-    [[false, 'Gewone week', runGoal() ? 'tijd voor een lange duurloop' : 'tijd voor een lange rit'], [true, 'Drukke week', busyGrows(w) ? 'je eigen drukke dagen' : `korter${runGoal() || !inside() ? '' : ', binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms feller'}`]].map(([v, l, hint]) => h('button', {
+    [[false, 'Gewone week', w.mid ? 'je gewone tijd' : runGoal() ? 'tijd voor een lange duurloop' : 'tijd voor een lange rit'], [true, 'Drukke week', busyGrows(w) ? 'je eigen drukke dagen' : `korter${runGoal() || !inside() ? '' : ', binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms feller'}`]].map(([v, l, hint]) => h('button', {
       class: `segb${w.kids === v ? ' on' : ''}`, role: 'radio', 'aria-checked': w.kids === v ? 'true' : 'false', onclick: () => setBusy(w, v),
     }, h('span', { class: 'segl' }, l), h('span', { class: 'segh' }, hint))));
 }

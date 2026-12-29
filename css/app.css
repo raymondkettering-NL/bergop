@@ -1223,7 +1223,7 @@ details.tips { margin-top: 0; }
 @media (max-width: 350px) { .avail, .daychips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } }
 
 /* Zonder horloge vraagt de coach eerst hoe je sliep: compact, boven wat hij zegt. */
-.hero .slept { margin: 16px 0 0; } .hero .slept .segh, .hero .slept > .linkbtn { display: none; } .hero .slept .segb { min-height: 44px; }
+.hero .slept { margin: 16px 0 0; } .hero .slept .segh, .hero .slept:not(.done) > .linkbtn { display: none; } .hero .slept .segb { min-height: 44px; }
 .hours + *, .hint + .hours { margin-top: 16px; }
 @media (prefers-color-scheme: dark) {
   /* De berg blijft een witte kaart, maar met ronde hoeken en iets zachter wit: geen harde rand tegen het zwart. */

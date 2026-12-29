@@ -1188,6 +1188,21 @@ t('Rust: een korte wedstrijd in je eigen sport ruilt ook, een lange niet', () =>
   const run = at(restRun, 10, 'Run'); ok(run.w.swap); eq(run.f[6], 'event'); ok(!run.f.join().includes('runlong') && !run.spec.cross, run.f.join()); eq(run.next[6], 'runlong');
   for (const x of [at(restPlan, 150, 'Ride'), at(restPlan, 21.1, 'Run'), at(restRun, 21.1, 'Run')]) ok(!x.w.swap, 'langer: rustige week');
 });
+t('Rust: een tussendoel op maandag of doordeweeks laat de week niet leeg en de zondag ervoor vrij', () => {
+  const grid = [0, 60, 60, 60, 0, 90, 180]; const isEv = (x) => x === 'event';
+  for (const base of [restPlan, restRun]) for (const [date, km, sport] of [['2027-05-24', 150, 'Ride'], ['2027-05-26', 21.1, 'Run'], ['2027-05-24', 10, 'Run'], ['2027-05-26', 80, 'Ride']]) {
+    const s = { ...base, holidays: false, avail: { free: grid, kids: grid }, mids: [{ name: 'M', date, km, sport }] }; const ws = season(s); const w = ws.find((x) => x.mid); const f = fnsOf(w, s); const ev = f.findIndex((x) => /event/.test(x || ''));
+    ok(f.slice(ev + 2).some(Boolean), `${date} ${km}: na de rustige dag ga je verder: ${f}`);
+    if (ev === 0) ok(!fnsOf(ws[w.idx - 1], s)[6], `${date} ${km}: zondag ervoor vrij`);
+    if (w.swap && ev === 2) ok(/long/.test(f.join()), `doordeweeks ruilt niet met je lange training: ${f}`);
+  }
+});
+t('Rust: ook met een langere rust nooit twee herstelweken op rij', () => {
+  for (const [date, km, sport] of [['2027-01-24', 80, 'Ride'], ['2027-03-21', 10, 'Run'], ['2027-05-09', 10, 'Run'], ['2027-08-15', 10, 'Run']]) {
+    const s = { ...restPlan, mids: [{ name: 'M', date, km, sport }], restWeeks: [addDays(date, 1)] }; const ws = season(s);
+    ok(!ws.some((w, i) => w.recovery && ws[i + 1]?.recovery), date);
+  }
+});
 t('Rust: vraagt je lichaam om meer, dan wordt de week erna herstel en de week daarna niet', () => {
   const s = { ...restPlan, restWeeks: ['2027-04-19', '2027-06-07'] }; const ws = season(s); const at = (d) => ws.find((w) => w.start === d);
   for (const d of s.restWeeks) { ok(at(d).recovery && at(d).longer, d); ok(!ws[at(d).idx + 1].recovery, `na ${d}`); }
@@ -1220,6 +1235,15 @@ t('Slecht geslapen en al een rustige training: advies en vraag in één blok', (
   const { open, yes } = nightEasy; eq([open.adv, open.ask, yes.adv, yes.ask].join(), '0,1,0,1', open.all.slice(0, 600));
   ok(/^Klopt het dat je slecht geslapen hebt\?.*45\. Je training is al rustig en kan zo blijven\.Ja/.test(open.text), open.text); ok(!/Rustiger aan vandaag|Je sliep slecht/.test(open.all), open.all.slice(0, 600));
   ok(/^Slecht geslapen, dat klopt\. Je training is al rustig en kan zo blijven\.Wijzig/.test(yes.text), yes.text);
+});
+// Mild advies bij een stevige training: de slaapvraag is één regel in het advies, boven de knoppen.
+const nightMild = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'basis', indoor: true }, frozen: true } }, days: { [localToday()]: { l: 'oranje', s: ['slaap'], shown: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 27000, sleepScore: 45 }], act: async ({ doc }) => {
+  doc().querySelector('[data-tab=vandaag]').click(); const ask = [...doc().querySelectorAll('.ask-slaap')]; const open = { n: ask.length, tag: ask[0]?.tagName, next: ask[0]?.nextElementSibling?.textContent, all: doc().querySelector('main').textContent };
+  ask[0]?.querySelector('button')?.click(); const no = doc().querySelector('.ask-slaap'); return { open, no: no?.textContent, label: no?.querySelector('button')?.getAttribute('aria-label') };
+} });
+t('Mild advies: de slaapvraag is één regel boven de knoppen', () => {
+  const { open, no, label } = nightMild; eq(open.n, 1, open.all.slice(0, 700)); eq(open.tag, 'P'); ok(/Houd het plan/.test(open.next), open.next); ok(!/Je sliep (slecht|onrustig)/.test(open.all), open.all.slice(0, 700));
+  ok(/^Je sliep goed/.test(no), no); eq(label, 'Wijzig hoe je sliep');
 });
 // In de echte app: gisteren was je tussendoel.
 const afterMid = (extra, acts = []) => inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -70), eventDate: addDays(weekStart(localToday()), 160), kidsMode: 'never', gymMode: 'none', mids: [{ name: 'Rondje', date: addDays(localToday(), -1), km: 120 }], ...(extra.settings || {}) }, extra: { checkins: extra.checkins || {} }, notes: [], acts, act: async ({ doc, w }) => {
