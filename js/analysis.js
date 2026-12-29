@@ -1,5 +1,6 @@
 import { addDays } from './dates.js';
 import { blockLine } from './check.js';
+import { isHiddenAct } from './engine.js';
 // Analyse van een gereden training: was hij te licht, goed of te zwaar?
 // Werkt op hartslag (Vivoactive, borstband) en, als die er is, vermogen (trainer,
 // powermeter). Puur rekenwerk, zodat het te testen is.
@@ -322,8 +323,11 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
     const [n, o] = [best(now, is), best(old, is)];
     if (o && n >= o + 10) add('up', `Langste ${w}`, `${hours(n)}, eerder was dat ${hours(o)}.`);
   }
-  const before = old.filter((x) => day(x) > back(56)).length;
-  if (now.length) add(before && now.length > before ? 'up' : now.length <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
+  // Ritten via Strava zijn leeg, maar je ging wel: voor de regelmaat tellen ze mee, één per dag en niet naast een rit die wel binnenkwam.
+  const seen = new Set(moves.map(day)); const blind = [...new Set(acts.filter((a) => isHiddenAct(a) && day(a) && day(a) <= t && !seen.has(day(a))).map(day))];
+  const count = now.length + blind.filter((d) => d > back(28)).length;
+  const before = old.filter((x) => day(x) > back(56)).length + blind.filter((d) => d <= back(28) && d > back(56)).length;
+  if (count) add(before && count > before ? 'up' : count <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${count} ${count === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
   const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name) && !(x.name === 'Fitheid' && !a)) || before > 0; // vanaf nul is er nog niets om mee te vergelijken
   const lower = lines.some((x) => x.name === 'Fitheid' && x.way === 'down'); // daalt je fitheid, dan houd je hem niet vast

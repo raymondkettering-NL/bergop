@@ -199,6 +199,14 @@ const extRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', plan
   const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return [...doc().querySelectorAll('#main .act')].map((x) => x.textContent); };
   return { today: go('vandaag'), week: go('week'), progress: go('voortgang'), miss: (go('week'), doc().querySelector('.act-miss')?.textContent), oudNieuw: oudNieuw(doc()) };
 } });
+// Dezelfde lege rit bij het schema van Bergop zelf: dan vraagt hij of het je training was, en zegt hij niet dat je hem miste.
+const strayRes = await inApp({ settings: { planStart: addDays(localToday(), -21), eventDate: addDays(localToday(), 200), eventSport: 'Ride', holidays: false, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 90, 90], kids: [60, 60, 60, 60, 60, 90, 90] } }, notes: [], acts: [0, 1, 2, 3, 4, 5, 6].map((n) => (
+  { id: `s${n}`, start_date_local: `${addDays(localToday(), -n)}T08:00:00`, source: 'STRAVA', _note: 'STRAVA activities are not available via the API' })), act: async ({ doc }) => {
+  await new Promise((r) => { setTimeout(r, 300); });
+  const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return doc().querySelector('#main').textContent; };
+  const week = go('week'); const today = go('vandaag'); const btn = [...doc().querySelectorAll('#main button')].find((b) => b.textContent === 'Dit was mijn training');
+  const had = !!btn; btn?.click(); return { week, today, had, after: go('vandaag'), progress: go('voortgang') };
+} });
 // Horloge en trainerapp koppelen: elke keuze in de lijst.
 const connRes = await inApp({ notes: [], act: async ({ doc, w }) => {
   doc().querySelector('#nav [data-tab=instellingen]').click(); doc().querySelector('[data-set=link]').click();
@@ -1134,11 +1142,22 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
 });
 
 t('een rit via Strava: geen 0 minuten, maar uitleg', () => {
-  const { miss, oudNieuw: _, ...tabs } = extRes; eq(miss, 'Zonder je training via extern.'); for (const [k, list] of Object.entries(tabs)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
+  const { miss, oudNieuw: _, ...tabs } = extRes; eq(miss, '1 training via extern telt hier niet mee.'); for (const [k, list] of Object.entries(tabs)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
   ok(extRes.progress.some((x) => /^Rondje/.test(x) && !/extern/.test(x)), extRes.progress.join('|'));
 });
 t('met Oud en Nieuw blijft elke tekst boven de berg leesbaar', () => {
   eq(extRes.oudNieuw.length, 5); for (const [text, c] of extRes.oudNieuw) ok(c >= 4.5, `${text}: ${c.toFixed(1)}`);
+});
+t('een rit via Strava bij het eigen schema: vragen, niet gemist noemen', () => {
+  const r = strayRes; ok(/Rit via extern/.test(r.today) && /Rit via extern/.test(r.week), 'staat er niet');
+  ok(!/niet gedaan|Niet gelukt/.test(r.week), 'Week noemt hem gemist'); ok(!/niet gelukt/i.test(r.today), 'Vandaag noemt hem gemist');
+  ok(/via extern tel(t|len) hier niet mee/.test(r.week) && /via extern tel(t|len) hier niet mee/.test(r.progress), 'het totaal zegt niet wat ontbreekt');
+  if (r.had) ok(!/Rit via extern/.test(r.after), 'na afvinken blijft hij staan');
+});
+t('Regelmaat telt een rit via Strava mee, één per dag', () => {
+  const day = (n, x) => ({ start_date_local: `${addDays('2027-03-01', -n)}T08:00:00`, ...x }); const hid = { source: 'STRAVA' }; const ride = { type: 'Ride', moving_time: 3600 };
+  const p = progress({ t: '2027-03-01', acts: [day(1, hid), day(1, ride), day(3, hid), day(3, hid), day(5, ride)] });
+  ok(/^3 ritten en lopen in vier weken/.test(p.lines.find((x) => x.name === 'Regelmaat').text), JSON.stringify(p.lines));
 });
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
