@@ -1385,7 +1385,9 @@ dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 /* Een telefoon op zijn kant: smaller, zodat de berg in beeld past. */
 @media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) {
-  .hero { max-width: 480px; margin-inline: auto; } .plan-mtn .mtn { display: block; max-width: 480px; margin-inline: auto; }
+  main[data-tab="vandaag"] > .hero:has(> .hero-mtn) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-content: start; align-items: start; }
+  .hero:has(> .hero-mtn) > * { grid-column: 2; min-width: 0; } .hero > .hero-mtn { grid-column: 1; grid-row: 1 / span 20; margin: 0; }
+  .plan-mtn .mtn { display: block; max-width: 480px; margin-inline: auto; }
 }
 
 /* ------------------------------------------------------------ laptop: de berg als etappeprofiel over de volle breedte */
@@ -1425,3 +1427,6 @@ dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
   main[data-tab="instellingen"]:has(> .sec [data-set] ~ [data-set]) { columns: 2; column-gap: 24px; } main[data-tab="instellingen"]:has(> .sec [data-set] ~ [data-set]) > * { break-inside: avoid; margin-top: 0; padding-bottom: 28px; }
 }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) { .day-h[aria-expanded="true"] { background: #ffffff14; } }
+/* Heel grote letters: dan schuift er niets over elkaar, maar gaat het naar een volgende regel. */
+@media (max-width: 999px) { .hero-day { max-width: calc(100vw - 210px); text-align: right; } }
+.fields.brief { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); }

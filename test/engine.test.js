@@ -1319,6 +1319,17 @@ const byKeys = await inApp({ token: '', settings: { planStart: addDays(weekStart
   step(1); step(Math.min(2, s.options.length - 1)); await wait(); const still = n() === was; const btns = [...s.parentNode.querySelectorAll('.pick-go')].map((x) => x.textContent).join();
   s.parentNode.querySelector('.pick-go')?.click(); await wait(); return { still, btns, done: n() > was || !!doc.querySelector('dialog[open]') };
 } });
+t('Op weg naar een loop groeit de langste loop hooguit een kwartier per keer', () => {
+  const free = [0, 60, 60, 60, 0, 120, 210];
+  for (const km of [15.1, 21.1, 42.2]) {
+    const s = { ...restPlan, holidays: false, avail: { free, kids: free }, mids: [{ name: 'L', date: '2027-05-16', km, sport: 'Run' }] }; let top = 0; let n = 0;
+    for (const w of season(s)) if (w.toCross) {
+      const best = Math.max(0, ...generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => /^run/.test(x.spec.fn)).map((x) => x.spec.min));
+      if (top) { ok(best <= top + 15, `${km} km, ${w.start}: ${best} na ${top}`); n++; } top = Math.max(top, best);
+    }
+    ok(n > 3, `${km}: ${n} weken`);
+  }
+});
 t('Met de pijltjes door de lijst met dagen: pas verplaatsen als je op de knop drukt', () => eq([byKeys.still, byKeys.btns, byKeys.done].join(), 'true,Verplaats,true', JSON.stringify(byKeys)));
 t('Na een slechte nacht alleen de keuzes, en "Ik sliep goed" haalt ze weg', () => {
   const { open, no, label } = nightMild; eq(open.n, 1, open.all.slice(0, 700)); eq(open.btns, 'Rustiger, 40 min*|Houd het plan|Ik sliep goed'); ok(/Je sliep slecht\. Kies wat vandaag past\./.test(open.all), open.all.slice(0, 700));

@@ -117,7 +117,7 @@ function extraAct(a, main) {
   const load = a.icu_training_load || 0; const min = (a.moving_time || 0) / 60; const hour = min ? (load * 60) / min : 0;
   if (!(min > 0) || !(load > 0) || (a.start_date_local || '') < '2026-12-29') return false;
   if (main.run) return !/^Hardlopen|^Lopen en wandelen/.test(main.raw) && isRunAct(a) && min < main.min * (/^Lange duurloop/.test(main.raw) ? 0.5 : 0.6) && hour < 75;
-  const share = /^Lange rit/.test(main.raw) || main.min >= 100 ? 1 / 3 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
+  const share = /^Lange rit/.test(main.raw) || main.min >= 100 ? 0.5 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
   if (!share || !isRideAct(a)) return false;
   return min < main.min * share ? hour < 48 : share === 0.6 && hour < 35;
 }
