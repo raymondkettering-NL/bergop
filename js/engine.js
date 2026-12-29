@@ -927,7 +927,7 @@ function generateRideWeek(week, settings, level) {
     const evIdx = dow(settings.eventDate);
     const before = days.filter((x) => x.d < evIdx && x.avail >= 30);
     const last = before.filter((x) => x.d === evIdx - 1)[0] || before[before.length - 1];
-    if (last) add(last, 'ride', { fn: 'openers', min: 40 });
+    if (last) add(last, 'ride', { fn: 'openers', min: Math.min(40, last.avail) });
     const earlier = before.filter((x) => last && x.d <= last.d - 2);
     if (earlier.length) add(earlier[earlier.length - 1], 'ride', { fn: 'z2', min: Math.min(60, earlier[earlier.length - 1].avail) });
     add(days[evIdx], 'ride', { fn: 'event', name: settings.eventName, km: settings.eventKm || MAIN_KM, hm: Number(settings.eventHm) || 0, top: settings.summitName || '', indoor: false });
@@ -1222,13 +1222,13 @@ function generateRunWeek(week, settings, level) {
     // Losmaken: liefst twee dagen van tevoren, zodat de dag ervoor rust is.
     const last = before.filter((x) => x.d <= ev - 2).pop() || before[before.length - 1];
     const bike = week.mid && week.midGoal.sport === 'Ride';
-    if (last) add(last, 'ride', bike ? { fn: 'openers', min: 40 } : { fn: 'runopen', min: 25 });
+    if (last) add(last, 'ride', bike ? { fn: 'openers', min: Math.min(40, last.avail) } : { fn: 'runopen', min: 25 });
     const early = before.filter((x) => last && x.d <= last.d - 2)[0];
     if (early) add(early, 'ride', { fn: 'run', min: 30 });
     if (week.mid) {
       event(days[ev], { name: week.midGoal.name, km: week.midGoal.km, mid: true, main: settings.eventShort || 'de wedstrijd', ...(bike ? { sport: 'Ride', cross: true } : {}) });
       const after = days.find((x) => x.d > ev && x.avail >= 30);
-      if (after && !noBike) add(after, 'ride', { fn: 'recovery', min: 40 });
+      if (after && !noBike) add(after, 'ride', { fn: 'recovery', min: Math.min(40, after.avail) });
       if (ev >= 3 && settings.gymMode !== 'none') add(days[0], 'gym', { fn: 'mat' });
     } else event(days[ev], { name: settings.eventName, km: Number(settings.eventKm) || 42.2, hm: Number(settings.eventHm) || 0 });
     return { week, days };
@@ -1412,7 +1412,8 @@ export function timeAdvice(settings, target = null) {
   const max = run ? 180 : 300;
   const days = grid.map((m, d) => ({ d, m })).filter((x) => x.m >= 30 && x.m < max);
   // Fietsen: de weekenddag met de meeste tijd, want de lange rit telt het meest. Lopen: de dag die het meest oplevert.
-  const long = days.filter((x) => x.d >= 5).sort((a, b) => b.m - a.m || b.d - a.d)[0];
+  // Traint iemand niet in het weekend, dan de dag van de lange rit: die met de meeste tijd.
+  const end = days.filter((x) => x.d >= 5); const long = (end.length ? end : days).slice().sort((a, b) => b.m - a.m || b.d - a.d)[0];
   let best = null;
   for (const { d, m } of !run && long ? [long] : days) {
     for (const more of [30, 60, 90]) {
@@ -1439,14 +1440,14 @@ function midWeek(week, days, settings, add) {
   const ev = dow(g.date);
   const before = days.filter((x) => x.d < ev && x.avail >= 30);
   const last = before[before.length - 1];
-  if (last) add(last, 'ride', g.sport === 'Run' ? { fn: 'runopen', min: 25, indoor: false } : { fn: 'openers', min: 40 });
+  if (last) add(last, 'ride', g.sport === 'Run' ? { fn: 'runopen', min: 25, indoor: false } : { fn: 'openers', min: Math.min(40, last.avail) });
   const early = before.filter((x) => last && x.d <= last.d - 2);
   // Niet op maandag als de lange rit van zondag nog in je benen zit; dan een andere dag, of rustig.
   const sharp = sundayLong(week, settings) ? early.find((x) => x.d > 0) : early[0];
-  if (early.length) add(sharp || early[0], 'ride', { fn: sharp ? 'sweetspot' : 'z2', min: Math.min(60, (sharp || early[0]).avail) });
+  if (early.length) add(sharp || early[0], 'ride', { fn: sharp && sharp.avail >= 40 ? 'sweetspot' : 'z2', min: Math.min(60, (sharp || early[0]).avail) });
   add(days[ev], 'ride', { fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'de grote tocht', indoor: false, ...(g.cross ? { sport: g.sport, cross: true } : {}) });
   const after = days.find((x) => x.d > ev && x.avail >= 30);
-  if (after) add(after, 'ride', { fn: 'recovery', min: 45 });
+  if (after) add(after, 'ride', { fn: 'recovery', min: Math.min(45, after.avail) });
   if (ev >= 3 && settings.gymMode !== 'none') add(days[0], 'gym', { fn: 'mat' });
   return { week, days };
 }

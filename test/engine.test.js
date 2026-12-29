@@ -3387,6 +3387,12 @@ t('een fietsdag van een half uur blijft elke gewone week een rit, en de lange ri
   }
   eq(make({ fn: 'long', min: 30, phase: 'basis' }).minutes, 30);
 });
+t('de week van je tocht past in je dagen: op een dag van een half uur ook een half uur losrijden', () => {
+  const grid = [30, 0, 30, 0, 30, 0, 0]; const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', eventDate: '2027-04-17', eventKm: 240, kidsMode: 'never', gymMode: 'none', holidays: false, longFit: true, mids: [{ name: 'Rondje', date: '2027-02-21', km: 100, sport: 'Ride' }], avail: { free: grid, kids: grid } };
+  let seen = 0;
+  for (const w of season(s)) for (const d of generateWeek(w, s, 1).days) for (const x of d.sessions) if (x.slot === 'ride' && x.spec.fn !== 'event') { if (x.spec.fn === 'openers') seen++; ok(make(x.spec).minutes <= 30, `${d.date} ${x.spec.fn} ${make(x.spec).minutes}`); }
+  ok(seen >= 2, `openers ${seen}`); eq(make({ fn: 'openers', min: 40 }).minutes, 40); eq(make({ fn: 'openers', min: 30 }).minutes, 30);
+});
 t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen ?<b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
 t('Op zondag een dag eraf: de regel zegt dat het een dag minder is', () => { ok(/^Je week met een trainingsdag minder begint/.test(sunLess.ask), sunLess.ask); });
 t('Op zondag: morgen al', () => { ok(sunYes.next[0], `morgen al: ${sunYes.next.join('|')}`); });

@@ -1046,6 +1046,7 @@ function keepPlace(root, build, same = true) {
   const now = [...root.querySelectorAll(FOCUSABLE)]; const twin = now.map((x, i) => [x, Math.abs(i - idx)]).filter(([x]) => nameOf(x) === name).sort((a, b) => a[1] - b[1])[0]?.[0];
   // Heet hij nu anders (Aan wordt Uit, Bekijk wordt Verberg) op dezelfde plek, dan is het dezelfde. Is hij weg, dan de kop erboven.
   const next = now[idx]; const renamed = next?.tagName === was.tagName && (was.matches('input, select, textarea') || (!names.includes(nameOf(next)) && (!idx || nameOf(now[idx - 1]) === names[idx - 1])));
+  if (twin?.disabled) return focusHead(heads[0]); // de eerste of laatste week: verder kan niet, dus naar de titel
   const el = twin || (renamed ? next : null);
   const day = !el && root.querySelector('.day-h[aria-expanded=true]'); if (day) return day.focus({ preventScroll: true }); // in Week: de dag die openstaat
   if (!el) return focusHead(heads.find((x) => x.textContent === above) || heads[0]);
@@ -1693,7 +1694,7 @@ function viewToday() {
   const declined = dl != null && SEV[dl] >= SEV[verdict.level] && verdict.level !== 'groen';
   // Wat je al gedaan hebt, kan niet meer lichter: dan gaat het advies alleen over wat er nog staat.
   const todo = day ? { ...day, sessions: day.sessions.filter((x) => statusOf(t, x)[0] !== 'gedaan') } : null;
-  const proposal = todo?.sessions.length && !declined && !otherPlan() ? adapt(todo, verdict, rug?.value) : null;
+  const proposal = todo?.sessions.length && !declined && !otherPlan() ? softer(todo, verdict, rug?.value) : null;
 
   const rugSec = inj() ? rugSection(t, rug, cur, { compact: cur === 'goed' }) : null;
   const rugOff = !rugSec && !state.demo && state.settings.injury?.offAt === t ? injuryOffRow() : null; // vandaag uitgezet: dan kun je hem hier nog terugzetten
@@ -1707,7 +1708,7 @@ function viewToday() {
   if (day?.extra && real.level !== 'groen') day.extra = null; // op een slechte dag geen extra rit
   const lead = !day && !otherPlan() && t < state.settings.planStart ? firstTraining() : null;
   const pend = strict ? proposal : null; // bij een lichte waarschuwing blijft je plan gewoon staan
-  adviceNow = pend ? { t, plan: pend } : null; // Week zegt hetzelfde als Vandaag
+  adviceNow = pend ? { t, verdict, pain: rug?.value } : null; // Week zegt hetzelfde als Vandaag
   const list = day && !otherPlan() ? materialize(day) : [];
   const first = list.find((x) => x.slot === 'ride') || list[0];
   const open = !!list.length && !pend && !stepsOver(t, list) && stepsShown(t, !!first.ext); // bij een streng advies kies je eerst; daarna horen de stappen bij je keuze
@@ -1919,9 +1920,21 @@ function anywaySheet(t) {
 
 // Het strenge advies van vandaag, zolang je nog niet koos.
 let adviceNow = null;
+// Het advies voor een dag. Rustiger is nooit langer dan de training die er stond.
+function softer(day, verdict, pain) {
+  const p = adapt(day, verdict, pain); const was = day.sessions.find((x) => x.slot === 'ride'); if (!p?.ride || !was) return p;
+  const max = Math.max(20, Math.floor(make(was.spec).minutes / 5) * 5);
+  return p.ride.min > max ? { ...p, ride: { ...p.ride, min: max } } : p;
+}
+// Opnieuw berekend uit de dag zoals hij nu is: na "Drukke week" is het advies ook korter.
+function adviceToday() {
+  const day = adviceNow?.t === today() ? dayPlan(adviceNow.t) : null; if (!day) return null;
+  return softer({ ...day, sessions: day.sessions.filter((x) => statusOf(day.date, x)[0] !== 'gedaan') }, adviceNow.verdict, adviceNow.pain);
+}
 const adviceFor = (day, x) => {
-  if (adviceNow?.t !== day.date || state.overrides[day.date] || dismissedLevel(day.date) != null || !(x.slot in adviceNow.plan)) return '';
-  const to = adviceNow.plan[x.slot]; const text = to ? withMin(make(to)) : x.slot === 'gym' ? 'sla over' : 'rust'; return `advies: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  const plan = adviceNow?.t === day.date && !state.overrides[day.date] && dismissedLevel(day.date) == null ? adviceToday() : null;
+  if (!plan || !(x.slot in plan)) return '';
+  const to = plan[x.slot]; const text = to ? withMin(make(to)) : x.slot === 'gym' ? 'sla over' : 'rust'; return `advies: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 };
 // Twee knoppen onder de coach. Vraagt hij je iets, dan staan ze er stiller bij.
 function todayActs(t, day, { open, asked, extra, wait = false, tip = false }) {
@@ -2081,13 +2094,14 @@ function signature() {
 const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
 // seen: wat je al zag. Tik je zelf op de versie, dan zie je alles.
-function newsSheet(seen = 0) {
+function newsSheet(seen = 0, auto = false) {
   const log = newsLog({ other: otherPlan(), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
   if (!log.length) return newsSeen(); // niets wat jou aangaat
+  const lead = (auto && log.find(([v]) => v === NEWS)) || log[0]; const rest = log.filter((x) => x !== lead); // komt het vanzelf, dan het grote nieuws eerst
   const list = (points) => h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text))));
   const d = h('dialog', { class: 'sheet news-sheet', 'aria-labelledby': 'news-t' },
     h('div', { class: 'news-top' }, h('h2', { id: 'news-t', tabindex: '-1' }, 'Nieuw in Bergop'), h('form', { method: 'dialog' }, h('button', { class: 'linkbtn' }, 'Sluit'))),
-    list(log[0][1]), log.length > 1 ? h('details', { class: 'more' }, h('summary', {}, 'Eerder nieuw'), list(log.slice(1).flatMap(([, points]) => points))) : null,
+    list(lead[1]), rest.length ? h('details', { class: 'more' }, h('summary', {}, lead === log[0] ? 'Eerder nieuw' : 'Meer nieuws'), list(rest.flatMap(([, points]) => points))) : null,
     h('form', { method: 'dialog' }, h('button', { class: 'btn primary' }, 'Aan de slag')));
   d.addEventListener('close', () => { newsSeen(); d.remove(); });
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
@@ -2098,7 +2112,7 @@ function newsOnce(own) {
   let seen = null;
   try { seen = localStorage.getItem(NEWS_KEY); } catch { return; /* privémodus: dan zou het elke keer komen */ }
   if (!own) return newsSeen();
-  if (newsDue(seen, own) && !leaving && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet(seen);
+  if (newsDue(seen, own) && !leaving && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet(seen, true);
 }
 
 function rugSection(t, rug, cur, { compact }) {
@@ -2886,7 +2900,7 @@ function viewWeekTab() {
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
           const [st0, cls] = statusOf(day.date, x); const real = realMin(day.date, x);
           const st = st0 === 'gedaan' && x.slot === 'gym' && !real && !byHand(day.date) ? 'op een andere dag gedaan' : st0;
-          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? ['Loop', h('small', {}, `in plaats van ${showName(x.name).toLowerCase()}`)] : showName(x.name), adviceFor(day, x) || runTerm(x) || gymMoved(day, x) ? h('small', {}, adviceFor(day, x) || runTerm(x) || gymMoved(day, x)) : x.kind === 'gym' && gymTip(day) ? h('small', {}, 'tip: liever een andere dag') : null), x.minutes && st !== 'op een andere dag gedaan' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(shownMin(day.date, x))) : null, st === 'op een andere dag gedaan' || st === 'gedaan' || st === 'niet gedaan' || st === 'gedaan?' ? h('span', { class: `dst ${cls}` }, st) : null);
+          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? ['Loop', h('small', {}, `in plaats van ${showName(x.name).toLowerCase()}`)] : showName(x.name), adviceFor(day, x) || runTerm(x) || gymMoved(day, x) ? h('small', {}, adviceFor(day, x) || runTerm(x) || gymMoved(day, x)) : x.kind === 'gym' && gymTip(day) ? h('small', {}, gymTip(day).querySelector('.primary') ? 'tip: liever een andere dag' : 'tip: sla deze week over') : null), x.minutes && st !== 'op een andere dag gedaan' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(shownMin(day.date, x))) : null, st === 'op een andere dag gedaan' || st === 'gedaan' || st === 'niet gedaan' || st === 'gedaan?' ? h('span', { class: `dst ${cls}` }, st) : null);
         }) : h('span', { class: 'muted' }, day.skipped?.length ? (state.overrides[day.date]?.moved && state.overrides[state.overrides[day.date].moved] ? `verplaatst naar ${dateNice(state.overrides[day.date].moved)}` : 'overgeslagen') : day.free ? `vrij, ${day.free.name}` : did.length ? '' : 'rust'),
           did.map((a) => h('span', { class: 'day-item' }, h('span', { class: 'dn' }, actName(a)), h('span', { class: 'dmin' }, fmtHours(Math.round((a.moving_time || 0) / 60))), h('span', { class: 'dst ok' }, ['gedaan', EFFORTS[effortOf(a)]?.[0].replace(/^[HT]/, (c) => c.toLowerCase())].filter(Boolean).join(', '))))),
         h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true, run: r.sport === 'Run' }) : null; })()), !blank ? h('span', { class: `day-c${isOpen ? ' up' : ''}`, 'aria-hidden': 'true' }, chevron('M5 9l7 7 7-7')) : null)),
@@ -3040,13 +3054,17 @@ function realMin(date, x) {
 const shownMin = (date, x) => (statusOf(date, x)[0] === 'gedaan' && realMin(date, x)) || x.minutes;
 // Blijft de lange rit door weinig uren kort, dan zit er geen klimwerk in. Dan belooft het plan dat ook niet.
 function phaseText(phase, s) {
+  // Zijn je dagen te kort voor zwaarder werk, dan belooft het plan dat ook niet.
+  const hard = otherPlan() ? 1 : weeks().filter((w) => w.phase === phase).flatMap((w) => weekPlan(w).days).flatMap((d) => d.sessions).filter((x) => x.slot === 'ride' && !isLongFn(x.spec.fn) && x.spec.fn !== 'event' && hardFn(x.spec.fn, x.spec.phase)).length;
+  const long90 = () => weeks().filter((w) => w.phase === phase).flatMap((w) => weekPlan(w).days).some((d) => d.sessions.some((x) => x.spec.fn === 'long' && x.spec.min >= 90));
+  if (!hard && !otherPlan() && (phase === 'opbouw' || (phase === 'specifiek' && !isRunGoal(s) && !long90()) || (phase === 'basis' && !isRunGoal(s)))) return `Rustige ${isRunGoal(s) ? 'lopen' : 'ritten'} die passen bij je tijd. Zo bouw je conditie op.`;
   if (phase !== 'specifiek' || isRunGoal(s) || otherPlan()) return phaseGoal(phase, s);
   // Vragen je tussendoelen de meeste weken, dan belooft deze fase geen reeks lange ritten.
   const own = weeks().filter((w) => w.phase === phase); const big = own.filter((w) => weekPlan(w).days.some((d) => d.sessions.some((x) => x.spec.fn === 'long' && x.spec.min >= 90)));
   if (own.some((w) => w.mid) && big.length < own.length / 2) return 'Rond je tussendoelen train je korter, zodat je fris bent. In de weken ertussen komt je langere rit terug.';
   const longs = own.flatMap((w) => weekPlan(w).days).flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'long').map((x) => make(x.spec));
   return !longs.length || longs.some((x) => x.blocks.some((b) => b.steps.some((q) => q.p > 70))) ? phaseGoal(phase, s)
-    : 'Rustige lange ritten, zo lang als je weekuren toelaten. Het zwaardere werk zit in je trainingen door de week.';
+    : `Rustige lange ritten, zo lang als je weekuren toelaten.${hard ? ' Het zwaardere werk zit in je trainingen door de week.' : ''}`;
 }
 // Zolang je zelf geen gymdagen koos, kiest Bergop ze: dan is er ook niets verschoven.
 const gymOwn = () => state.settings.gymPicked || String(state.settings.gymDays) !== String(DEFAULT_SETTINGS.gymDays);
@@ -3171,7 +3189,7 @@ function longerBlock(day) {
     return h('div', { class: 'longer' }, h('p', {}, h('b', {}, `Langer gemaakt: ${fmtHours(spec.min)}.`), ' Deze week kom je daarmee boven je uren.'),
       h('button', { type: 'button', class: 'btn', onclick: () => shorterAgain(day.date, { ...spec, min: was, more: spec.min }) }, `Terug naar ${fmtHours(was)}`));
   }
-  if (!more || (rugOn(today())?.value ?? 0) >= 4) return null;
+  if (!more || (rugOn(today())?.value ?? 0) >= 4 || (adviceNow?.t === today() && dismissedLevel(today()) == null)) return null; // ook niet als herstel vandaag voorgaat
   return h('div', { class: 'longer' }, h('p', {}, h('b', {}, 'Heb je meer tijd?'), ` ${fmtHours(spec.min)} past binnen je weekuren. Kun je een keer langer, maak er dan ${fmtHours(more)} van.`),
     h('button', { type: 'button', class: 'btn', onclick: () => change(day.date, { ride: { ...spec, min: more, was: spec.min } }, `${run ? 'Lange duurloop' : 'Lange rit'} langer gemaakt: ${fmtHours(more)} in plaats van ${fmtHours(spec.min)}`) }, `Maak er ${fmtHours(more)} van`));
 }
@@ -3858,8 +3876,8 @@ function viewPlan() {
   const most = Math.max(1, ...rows.map((x) => x.min));
   // Waar je naartoe werkt: de langste rit of loop die nog komt.
   const long1 = longWhy(rows.reduce((n, x) => Math.max(n, x.long), 0));
-  const top = rows.filter((x) => x.w.end >= t && x.long).reduce((a, b) => (!a || b.long >= a.long ? b : a), null); // even lang: de laatste, net als aan het eind van de wizard
-  if (top) { ahead.hidden = false; ahead.append(`Je langste ${runGoal() ? 'trainingsloop' : 'trainingsrit'} komt ${top.w.start <= t ? 'deze week' : `in de week van ${dateNice(top.w.start)}`}: `, h('b', {}, fmtHours(r5(top.long))), '.', long1 ? ` ${long1}` : ''); }
+  const still = rows.filter((x) => x.w.end >= t && x.long); const top = still.reduce((a, b) => (!a || b.long >= a.long ? b : a), null); const more = top && still.filter((x) => r5(x.long) === r5(top.long)).length > 1; // even lang: de laatste, net als aan het eind van de wizard
+  if (top) { ahead.hidden = false; ahead.append(`Je langste ${runGoal() ? 'trainingsloop' : 'trainingsrit'} is `, h('b', {}, fmtHours(r5(top.long))), `, ${more ? 'voor het laatst ' : ''}${top.w.start <= t ? 'deze week' : `in de week van ${dateNice(top.w.start)}`}.`, long1 ? ` ${long1}` : ''); }
   const row = ({ w, min, goal, long, goals }) => {
     const cur = w.start <= t && t <= w.end;
     const note = [cur ? 'deze week' : null, w.mid ? (w.midGoal?.name?.length > 40 ? midShort(w.midGoal.name) : w.midGoal?.name || 'tussendoel') : w.recovery ? 'herstel' : null, long ? `lange ${runGoal() ? 'loop' : 'rit'} ${fmtHours(r5(long))}` : null, w.kids ? 'druk' : null, !w.mid && weekPlan(w).days.some((d) => d.free) ? 'met feestdagen' : null].filter(Boolean).join(', ');
@@ -4146,7 +4164,7 @@ function viewProgress() {
   const weight = wt?.value;
   if (otherPlan() && !hasLink() && !state.demo && !data.acts.length) return [state.keyGone ? null : linkLine('Voortgang', 'Na het koppelen zie je hier of je conditie stijgt, hoeveel uur je per week traint en hoe je laatste trainingen gingen.'), ...dayGoals(t).map((g) => dayCard(g, t))].filter(Boolean);
   out.push(progressCard(t), recentCard(t));
-  const nums = runGoal() ? runTiles(t, weight, wt) : !f && !weight ? null : f && !weight ? h('section', { class: 'fields two' }, tile('FTP', `${f} W`, ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen'), tile('Gewicht', 'Nog leeg', 'vul het in bij Instellen')) : h('section', { class: 'fields' },
+  const nums = runGoal() ? runTiles(t, weight, wt) : !f && !weight ? null : f && !weight ? h('section', { class: 'fields two' }, tile('FTP', `${f} W`, ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen'), h('button', { type: 'button', class: 'f3 f3-b', onclick: toBody }, h('span', { class: 'f3-l' }, 'Gewicht'), h('b', { class: 'f3-v' }, 'Nog leeg'), h('span', { class: 'f3-s f3-go' }, 'vul het in'))) : h('section', { class: 'fields' },
     tile('FTP', f ? `${f} W` : '–', f ? (ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen') : 'nog niet bekend'),
     tile('Gewicht', weight ? `${num(weight, 1)} kg` : '–', weight ? (wt.own ? 'zelf ingevuld' : wt.old ? `van ${dateNice(wt.date)}, niet recent` : dateNice(wt.date)) : 'nog niet bekend'),
     tile('W/kg', f && weight ? num(f / weight, 2) : '–', f && weight ? 'meer is sneller bergop' : 'volgt uit die twee'));
@@ -4159,7 +4177,7 @@ function viewProgress() {
   if (!hasLink() && !state.demo && !otherPlan() && !data.acts.length) {
     const mine = weeks().filter((w) => w.start <= t).slice(-12).map((w) => ({ w, min: weekPlan(w).days.reduce((n, d) => n + (handSess(d)?.minutes || 0), 0), plan: weekPlan(w).days.flatMap(materialize).reduce((n, x) => n + (x.kind === 'event' ? 0 : x.minutes), 0) }));
     const some = mine.some((x) => x.min);
-    return [some ? card('Uren per week', h('p', { class: 'muted' }, 'Wat je zelf afvinkte, naast wat er gepland stond.'), weekChart(mine.map((x) => ({ label: x.w.end >= t ? 'nu' : `w${x.w.number}`, name: x.w.end >= t ? 'Deze week' : `Week ${x.w.number}, vanaf ${dateNice(x.w.start)}`, plan: x.plan / 60, done: x.min / 60 })), mine.length - 1, (v) => fmtHours(Math.round((v || 0) * 60)))) : null,
+    return [some ? card('Uren per week', h('p', { class: 'muted' }, 'Wat je zelf afvinkte, naast wat er gepland stond.'), weekChart(mine.map((x) => ({ label: x.w.end >= t ? 'nu' : `w${x.w.number}`, name: x.w.end >= t ? 'Deze week' : `Week ${x.w.number}, vanaf ${dateNice(x.w.start)}`, plan: x.plan / 60, done: x.min / 60 })), mine.length - 1, (v) => fmtHours(r5((v || 0) * 60)))) : null,
     card(some ? 'Nog meer zien?' : 'Je voortgang', h('p', {}, some ? `Met een koppeling zie je ook ${runGoal() ? 'je kilometers' : 'je klimmeters'}, je fitheid en wat de coach van je trainingen vindt.` : `Hier zie je straks hoe je vooruitgaat: je uren, ${runGoal() ? 'je kilometers' : 'je klimmeters'} en wat de coach van je trainingen vindt.`),
       h('p', { class: 'muted' }, `Daarvoor heeft Bergop je ritten en lopen nodig. Die komen binnen via intervals.icu.${some ? '' : ' Zonder koppeling vink je je trainingen zelf af op Vandaag; dan staan hier je uren.'}`),
       h('button', { type: 'button', class: 'btn', onclick: openLink }, 'Koppel intervals.icu')), ...dayGoals(t).map((g) => dayCard(g, t)), ...viewLog()].filter(Boolean);
@@ -4934,7 +4952,7 @@ function eventPicker(slot, onPick, show = () => true, cur = null, sport = 'Ride'
     }),
   },
   h('option', { value: '' }, sport === 'Run' ? 'Kies een loop uit de lijst' : 'Kies een tocht uit de lijst'),
-  EVENTS.map((x, n) => { const v = show(x); return v ? h('option', { value: String(n), selected: n === i }, `${x.name} (${evDate(x)})${typeof v === 'string' ? `, ${v}` : ''}`) : null; }));
+  EVENTS.map((x, n) => { const v = show(x); return v ? h('option', { value: String(n), selected: n === i }, `${x.name}, ${dateNice(x.date)}${typeof v === 'string' ? `, ${v}` : ''}`) : null; }));
   const afstand = ev && (now < 0 || ev.routes.length > 1) ? h('select', {
     class: 'pick-route', 'aria-label': `Afstand bij ${ev.name}`,
     onchange: (e) => settle(e, () => { const r = e.target.value === '' ? null : ev.routes[Number(e.target.value)]; if (r) choose(ev, r); }),
@@ -5359,7 +5377,7 @@ function dayField() {
 const RUN_LEVELS = [
   ['new', 'Nog niet, of nauwelijks', 'Je begint met lopen en wandelen om en om.', 'Je begint net met lopen'],
   ['some', 'Af en toe', 'Een halfuur lukt. Je begint rustig, af en toe met een korte versnelling, en zonder test.', 'Je loopt af en toe'],
-  ['weekly', 'Elke week', 'Je begint met een test, zodat je hartslagen kloppen. Met in- en uitlopen 45 minuten.', 'Je loopt elke week'],
+  ['weekly', 'Elke week', 'Past het in je dagen, dan begin je met een test van 45 minuten. Zo kloppen je hartslagen.', 'Je loopt elke week'],
 ];
 // Wat je activiteiten al zeggen: dan hoef je het niet zelf te weten.
 function ranLine() {
@@ -6083,7 +6101,7 @@ function closeWizard() {
   // Zonder doel en zonder koppeling is er niets te zien: terug naar de voorpagina. Zonder herladen, dat flitst.
   if (!hasLink() && !hasGoal()) {
     try { sessionStorage.removeItem('bergop.landed'); } catch { /* privémodus */ }
-    openLanding();
+    openLanding(); focusHead(document.querySelector('.landing h1'));
   }
 }
 

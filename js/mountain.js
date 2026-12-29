@@ -99,7 +99,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
 
   // Het getal in een vak: je uren, eerst op 5 minuten zoals in de lijst eronder. Past het, dan op een half uur, zodat
   // vijf minuten verschil geen heel uur lijkt. De kleur volgt altijd het getal.
-  const whole = (min) => Math.round((Math.round(min / 5) * 5) / 60);
+  // Hele uren: nooit meer dan er in je drukste week past, anders staat er 4 bij een maximum van 3u30.
+  const whole = (min) => Math.min(Math.round((Math.round(min / 5) * 5) / 60), Math.max(1, Math.floor(Math.round(most / 5) / 12)));
   const half = (min) => Math.round((Math.round(min / 5) * 5) / 30) / 2;
   const cell = segs.length > 1 ? X(segs[1].b) - X(segs[1].a) : W; const all5 = segs.map((x) => half(x.w.min || 0));
   const fine = cell >= 15 && innerWidth > 350; const round = fine ? half : whole; // smaller: hele uren, anders loopt het getal over zijn vak
@@ -148,7 +149,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   for (let i = 0; i < 9; i++) if (i % 2 === 0) svg.append(svgEl('rect', { class: 'mtn-pin-i', x: sx - 4.8 + (i % 3) * 3.2, y: fy - 4.8 + Math.floor(i / 3) * 3.2, width: 3.2, height: 3.2 }));
 
   // De finish: naam, hoogte en kilometers.
-  const cut = (txt, n) => (txt.length > n ? `${txt.slice(0, n - 1).trimEnd()}…` : txt);
+  // Een lange naam stopt liefst na een heel woord.
+  const cut = (txt, n) => { if (txt.length <= n) return txt; const s = txt.slice(0, n - 1); const at = txt[n - 1] === ' ' ? n - 1 : s.lastIndexOf(' '); return `${s.slice(0, at > n / 2 ? at : n - 1).trimEnd()}…`; };
   const CH = 6.4; // ruim genomen breedte per teken bij 12,5 px in de smalle letter
   const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
   const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
@@ -157,7 +159,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const signs = placeSigns(mids.sort((a, b) => (a.date < b.date ? -1 : 1))
     .map((m) => {
-      const name = cut(midShort(m.name), names.length > 4 ? 11 : 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
+      const name = cut(midShort(m.name), names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
       return { name, km, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 14, h: km ? 31 : 19 };
     }), { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }], width: W, height: base - 14 });
   for (const m of signs) {

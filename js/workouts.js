@@ -393,15 +393,15 @@ const LIB = {
   },
 
   openers(spec) {
-    const min = clamp(spec.min, 40, 60);
+    const min = clamp(spec.min, 30, 60); const short = min < 40; // op een korte dag korter in- en uitrijden
     return ride({
       key: 'openers', kind: 'quality', hard: false, indoor: spec.indoor, spec,
       name: `Openers ${min}'`, notes: ['Kort en fris: de benen wakker maken, niet vermoeien.', NOTE_POSITION],
       blocks: [
-        WU(10, 50, 65),
-        { title: 'Duur Z2', steps: [{ m: Math.max(5, min - 32), p: 65 }] },
+        WU(short ? 7 : 10, 50, 65),
+        { title: 'Duur Z2', steps: [{ m: Math.max(5, min - (short ? 25 : 32)), p: 65 }] },
         { title: 'Openers', n: 3, steps: [{ m: 1, p: 105 }, { m: 3, p: 55 }] },
-        CD(10, 50),
+        CD(short ? 6 : 10, 50),
       ],
     });
   },

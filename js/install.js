@@ -42,8 +42,8 @@ export function installBar({ always = false, cls = '' } = {}) {
       h('div', { class: 'install-b' },
         ask
           ? h('button', { class: 'btn', onclick: async () => { const e = ask; ask = null; await e.prompt(); const r = await e.userChoice; if (r?.outcome !== 'accepted') redraw(); } }, 'Zet op beginscherm')
-          : h('button', { class: 'btn', 'aria-expanded': String(steps), onclick: () => { steps = !steps; redraw(); } }, steps ? 'Sluit uitleg' : 'Zo doe je dat'),
-        always ? null : h('button', { class: 'linkbtn', onclick: () => { try { localStorage.setItem(LATER, 'later'); } catch { /* privémodus */ } el.remove(); } }, 'Niet nu')),
+          : h('button', { class: 'btn', 'aria-expanded': String(steps), onclick: () => { steps = !steps; redraw(); el.querySelector('button')?.focus({ preventScroll: true }); } }, steps ? 'Sluit uitleg' : 'Zo doe je dat'),
+        always ? null : h('button', { class: 'linkbtn', onclick: () => { try { localStorage.setItem(LATER, 'later'); } catch { /* privémodus */ } const up = [...document.querySelectorAll('main h1, main h2, main h3')].filter((x) => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop(); el.remove(); if (up) { up.tabIndex = -1; up.focus({ preventScroll: true }); } } }, 'Niet nu')),
       steps && !ask ? howTo() : '');
   };
   bars.add({ el, draw }); draw();
