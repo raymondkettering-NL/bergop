@@ -1,11 +1,11 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow, freeDay } from './dates.js';
 import {
   pickDays,
-  DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
+  DEFAULT_SETTINGS, PHASES, setTurn, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
   sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart,
 } from './engine.js';
-import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName } from './workouts.js';
+import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName, calName } from './workouts.js';
 import { courseFor } from './courses.js';
 import { merge } from './samen.js';
 import { dayPlan as eventPlan, profile as courseProfile, altAt, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
@@ -91,6 +91,7 @@ function freshState() {
     sync: {}, // 'kbm-datum-slot' -> { id, fp }
     hornTimes: {}, // datum -> klimtijd van de Horn-test, zoals '52:30'
     log: [],
+    turnId: 1 + Math.floor(Math.random() * 1e6), // je eigen volgorde van trainingen, zolang je niet gekoppeld bent
   };
 }
 
@@ -139,6 +140,7 @@ function loadState() {
 let state = loadState();
 let signedOut = false; // na uitloggen of wissen schrijft een nog lopend verzoek niets meer terug
 const store = () => { if (!signedOut) localStorage.setItem(STORE, JSON.stringify(state)); };
+if (localStorage.getItem(STORE)) store(); // zo blijft turnId gelijk voor wie al een plan had
 let ownSums = false; // wat Bergop zelf uitrekent, is geen wijziging van jou: dan niet naar je andere apparaten
 const save = () => {
   if (ownSums) return store();
@@ -332,7 +334,10 @@ function log(type, text, date = today()) {
 const today = () => (state.demo ? state.demoToday : localToday());
 
 let cache = { key: '', weeks: [] };
+// Je eigen plek in de volgorde. Uit je intervals.icu-account, dus op al je apparaten gelijk; zonder koppeling een vast getal.
+const myTurn = () => { const id = state.demo ? '' : state.athleteIcu || data.athlete?.id || state.turnId || ''; return id ? parseInt(hash(String(id)), 36) : 0; };
 function weeks() {
+  setTurn(myTurn());
   // Een lange rit die je binnen deed, telt niet als stap: de volgende lange rit springt dan niet te ver.
   const inside = Object.keys(state.overrides || {}).filter((d) => state.overrides[d]?.ride?.wasLong).map(weekStart).sort();
   if (inside.join() !== (state.settings.insideWeeks || []).join()) state.settings.insideWeeks = inside;
@@ -1028,6 +1033,8 @@ const isMine = (e) => {
   return ext.startsWith('kbm-') || ((e.description || '').includes(MARK) && !(e.description || '').includes('#kbm-log'));
 };
 
+// Kracht en een rit uit ROUVY houden hun eigen naam: die moet je kunnen terugvinden. De echte naam staat er voor de widget bij.
+const plainTitle = (sess) => ['Ride', 'Run'].includes(sess.sport) && !sess.ext;
 // De coachregel en het statuslabel zijn voor de widget: zo ziet hij dat de coach iets aanpaste, en waarom.
 function eventBody(date, sess) {
   const why = sess.changed ? state.overrides[date]?.why : sess.adj ? `Op basis van je laatste activiteiten iets ${sess.adj}.` : '';
@@ -1037,8 +1044,8 @@ function eventBody(date, sess) {
     category: 'WORKOUT',
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
-    name: sess.name,
-    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(plain) : plain}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}${sess.ext ? ` ${EXT_MARK}` : ''}`,
+    name: plainTitle(sess) ? calName(sess.sport, sess.minutes) : sess.name,
+    description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(plain) : plain}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}${sess.ext ? ` ${EXT_MARK}` : ''}${plainTitle(sess) ? `\n#kbm-naam:${sess.name}` : ''}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
     // ROUVY haalt alleen trainingen op die als binnen zijn aangevinkt.
@@ -2018,7 +2025,9 @@ function doneFor(t, day) {
   const ride = day ? materialize(day).find((x) => x.slot === 'ride') : null;
   return ride ? rideDone(t, ride.spec) : besides(t, day).length > 0;
 }
-const actName = (a) => a.name || (isRunAct(a) ? 'Loop' : /mountain/i.test(a.type) ? 'MTB-rit' : 'Rit');
+// Kreeg je rit de gewone titel uit de kalender, dan staat hier de training zelf.
+const ownName = (a) => (/^(Fietsen|Hardlopen) \d/.test(a.name || '') && state.analysis[a.id]?.name ? showName(state.analysis[a.id].name) : a.name);
+const actName = (a) => ownName(a) || (isRunAct(a) ? 'Loop' : /mountain/i.test(a.type) ? 'MTB-rit' : 'Rit');
 function didRow(a) {
   if (isHiddenAct(a)) return h('div', { class: 'lens did' }, actRow(a), mineBtn(today(), dayPlan(today())));
   const run = isRunAct(a); const hm = Math.round(a.total_elevation_gain || 0);
@@ -2209,7 +2218,7 @@ function actRow(a, { day = false } = {}) {
     load ? `belasting ${load}` : null,
   ].filter(Boolean);
   return h('div', { class: 'act' },
-    h('p', { class: 'act-n' }, a.name || (run ? 'Loop' : ride ? 'Rit' : 'Training')),
+    h('p', { class: 'act-n' }, ownName(a) || (run ? 'Loop' : ride ? 'Rit' : 'Training')),
     h('p', { class: 'act-t' }, fmtHours(Math.round((a.moving_time || 0) / 60))),
     facts.length ? h('p', { class: 'act-f' }, facts.join(', ')) : null);
 }
@@ -3581,7 +3590,7 @@ function calmRide(day, spec) {
 }
 function hiitSheet(day, spec) {
   const w = weekFor(weeks(), day.date); const old = make(spec);
-  const neu = { ...hiitFor(w, parseInt(hash(day.date), 36) % 3), min: 35, lvl: adjustedLvl('hiit', spec.lvl ?? 1), phase: spec.phase, indoor: true, from: spec.min };
+  const neu = { ...hiitFor(turned(w, day.date), parseInt(hash(day.date), 36) % 3), min: 35, lvl: adjustedLvl('hiit', spec.lvl ?? 1), phase: spec.phase, indoor: true, from: spec.min };
   const hard = (x) => x && (hardFn(x.spec.fn, x.spec.phase) || x.spec.fn === 'long');
   const near = [-1, 1].map((n) => addDays(day.date, n)).filter((d) => hard(rideOf(dayPlan(d))));
   const heavy = weekPlan(w).days.filter((d) => d.date !== day.date && hard(rideOf(d))).length;
@@ -3696,7 +3705,7 @@ function runSheet(date, spec) {
   d.addEventListener('close', () => {
     d.remove();
     if (d.returnValue !== 'ja') return;
-    const neu = runSpec(spec, min, runForm('run', state.settings, weekFor(weeks(), date), 1));
+    const neu = runSpec(spec, min, runForm('run', state.settings, turned(weekFor(weeks(), date), date), 1));
     change(date, { ride: neu }, `${old.name} wordt ${make(neu).name}, op eigen verzoek`, { noteTitle: 'Coach: hardlopen in plaats van fietsen' });
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
@@ -3759,7 +3768,7 @@ function shortSpec(date, spec) {
   if (!calm && (kind === 'quality' || kind === 'long')) {
     const k = (parseInt(hash(date), 36) % 3);
     const lvl = adjustedLvl('hiit', spec.lvl ?? w?.lvl ?? 1);
-    return { ...hiitFor(w || { phase: 'basis', number: 1 }, k), min: 35, lvl, phase: spec.phase, indoor: true };
+    return { ...hiitFor(turned(w || { phase: 'basis', number: 1 }, date), k), min: 35, lvl, phase: spec.phase, indoor: true };
   }
   return { ...spec, fn: 'z2', min: 30, indoor: true };
 }

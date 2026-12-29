@@ -308,6 +308,14 @@ function hillRide(spec) {
   });
 }
 
+// De Mixrit in vier versies: dezelfde stukjes in een andere volgorde, dus even zwaar. Elk rondje duurt 11 minuten.
+const MIX = [
+  ['Van rustig naar stevig', [[3, 65], [2, 75], [2, 85], [1, 95], [3, 55]]],
+  ['Op en weer neer', [[3, 65], [1, 75], [1, 85], [1, 95], [1, 85], [1, 75], [3, 55]]],
+  ['Van stevig naar rustig', [[3, 65], [1, 95], [2, 85], [2, 75], [3, 55]]],
+  ['Losse stukjes', [[1, 65], [2, 75], [1, 55], [1, 65], [2, 85], [1, 55], [1, 65], [1, 95], [1, 55]]],
+];
+
 const LIB = {
   hiit: hiitSession,
 
@@ -437,7 +445,7 @@ const LIB = {
 
   // De eerste ritten van het plan: van elk tempo een stukje, en korte prikkels. Licht, want je FTP is dan nog een schatting.
   mix(spec) {
-    const min = clamp(spec.min || 0, 40, 60); const n = spec.both ? 1 : 2; const quick = spec.both ? 8 : 0;
+    const min = clamp(spec.min || 0, 40, 60); const n = spec.both ? 1 : 2; const quick = spec.both ? 8 : 0; const [title, steps] = MIX[spec.v] || MIX[0];
     const rest = min - 15 - n * 11 - quick;
     return ride({
       key: 'mix', kind: 'quality', hard: false, indoor: spec.indoor, spec,
@@ -445,7 +453,7 @@ const LIB = {
         `Van elk tempo een stukje, zodat je weer voelt hoe het zit.${spec.both ? ' Aan het eind vier korte prikkels: trap die sneller rond dan je gewend bent, op een lichter verzet.' : ''}`,
         'Voelt het te zwaar, doe het dan gerust lichter. De zware stukjes zijn kort, zo blijft de rit als geheel licht.', NOTE_POSITION],
       blocks: [WU(10, 50, 65),
-        { title: 'Van rustig naar stevig', n, steps: [{ m: 3, p: 65 }, { m: 2, p: 75 }, { m: 2, p: 85 }, { m: 1, p: 95 }, { m: 3, p: 55 }] },
+        { title, n, steps: steps.map(([m, p]) => ({ m, p })) },
         ...(quick ? [{ title: 'Korte prikkels', n: 4, steps: [{ m: 0.5, p: 100, c: 100 }, { m: 1.5, p: 55 }] }] : []),
         ...(rest > 0 ? [{ title: 'Duur Z2', steps: [{ m: rest, p: 65 }] }] : []), CD(5)],
     });
@@ -716,11 +724,13 @@ export function fmtHours(min) {
   return m ? `${h}u${String(m).padStart(2, '0')}` : `${h}u`;
 }
 
-// Gewone woorden voor de namen van trainingen. In de kalender en op je horloge staat de vakterm; in de app staat die er klein bij.
+// Gewone woorden voor de namen van trainingen. In de app staat de vakterm er klein bij; in de kalender staat een gewone titel (calName).
 const PLAIN = [
   [/^(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
   [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],
 ];
+// De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.
+export const calName = (sport, min) => `${sport === 'Run' ? 'Hardlopen' : 'Fietsen'} ${fmtHours(min)}`;
 export const plainName = (name) => PLAIN.find(([re]) => re.test(name))?.[1] || name;

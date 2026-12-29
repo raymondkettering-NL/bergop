@@ -377,10 +377,11 @@ function profileImage(steps, w, h) {
 function session(e) {
   const desc = e.description || '';
   const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
+  const full = ((desc.match(/^#kbm-naam:(.+)$/m) || [])[1] || e.name || '').trim(); // in de kalender staat een gewone titel, de training zelf staat in de omschrijving
   return {
     date: (e.start_date_local || '').slice(0, 10),
-    name: plainName(rawName(e.name || 'Training').trim()), raw: rawName(e.name || 'Training').trim(),
-    indoor: /\(binnen\)/i.test(e.name || ''),
+    name: plainName(rawName(full || 'Training').trim()), raw: rawName(full || 'Training').trim(),
+    indoor: /\(binnen\)/i.test(full),
     min: Math.round((e.moving_time || 0) / 60), load: e.icu_training_load || 0,
     desc,
     steps: parseSteps(desc),
@@ -388,7 +389,7 @@ function session(e) {
     why: ((desc.match(/^Coach: (.+)$/m) || [])[1] || '').trim(),
     ride: /Ride|Run/.test(e.type || ''), // een loop staat op de plek van de rit
     run: /Run/.test(e.type || ''),
-    gym: /^Gym/.test(e.name || ''),
+    gym: /^Gym/.test(full),
   };
 }
 

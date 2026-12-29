@@ -828,8 +828,8 @@ export const HIIT_BY_PHASE = {
   taper: ['3030'],
 };
 export const hiitFor = (week, k = 0) => {
-  const list = HIIT_BY_PHASE[week.phase] || HIIT_BY_PHASE.basis;
-  return { fn: 'hiit', v: list[(week.number + k * 2) % list.length] };
+  const list = shuffled(HIIT_BY_PHASE[week.phase] || HIIT_BY_PHASE.basis, week.turn);
+  return { fn: 'hiit', v: list[(week.number + k * 2 + (week.turn || 0)) % list.length] };
 };
 
 // Het hardere blok: eerst piramidaal (veel rustig, een deel rond je drempel), in de laatste weken gepolariseerd
@@ -839,7 +839,7 @@ export const readyAt = (settings, week) => (settings?.ready || []).filter((x) =>
 export const hardBlock = (settings, week) => ['specifiek', 'taper'].includes(week.phase) && !!readyAt(settings, week)?.ok;
 const HARD_HIIT = ['3030', 'vo2short', '4020'];
 export function hardFns(week, land) {
-  const h = week.hardIdx; const hiit = { fn: 'hiit', v: HARD_HIIT[week.number % 3] };
+  const h = week.hardIdx; const hiit = { fn: 'hiit', v: shuffled(HARD_HIIT, week.turn)[(week.number + (week.turn || 0)) % 3] };
   if (week.phase === 'taper') return [hiit]; // minder doen, wel scherp blijven
   // Bergen: om de week een klimblok, want daar klim je lang net onder je grens. Anders om de drie weken; op het
   // vlakke is dat blok lang stevig doorrijden. Er is geen onderzoek dat precies dit vergelijkt.
@@ -851,7 +851,7 @@ export function hardFns(week, land) {
 // Op weg naar een tussentocht lijkt de zware training op die tocht: even vaak als anders, met een andere inhoud.
 const HILL_HIIT = ['pyramid', 'dubbel', 'prikken', 'vo2short', 'overunder'];
 function midFns(week, land) {
-  const h = week.hardIdx; const hills = { fn: 'hiit', v: HILL_HIIT[week.number % HILL_HIIT.length] };
+  const h = week.hardIdx; const hills = { fn: 'hiit', v: shuffled(HILL_HIIT, week.turn)[(week.number + (week.turn || 0)) % HILL_HIIT.length] };
   const block = { fn: 'climb', land };
   const one = week.phase === 'basis';
   if (land === 'heuvel' && week.hill) { const ronde = { fn: 'threshold', form: 'heuvel', part: week.hill }; return one ? [ronde] : [ronde, hills]; }
@@ -905,17 +905,17 @@ const BLOCK_TURN = {
   berg: ['kracht', 'op', 'kracht', ''], // zwaar verzet voor de bergen: hooguit één keer per week
 };
 function shapeRides(week, days, settings) {
-  let i = 0; let last = null;
+  let i = 0; let last = null; const own = week.turn || 0;
   const mountains = goalLand(settings) === 'berg' && ['opbouw', 'specifiek'].includes(week.phase);
   const starter = rideTier(settings, week) === 'starter';
   for (const day of days) for (const x of day.sessions) {
     const { spec } = x; if (x.slot !== 'ride' || spec.form) continue;
     let form = '';
-    if (spec.fn === 'z2') { const list = easyTurn(spec, settings); form = list[(week.number * 5 + i) % list.length]; if (form === last) form = list[(week.number * 5 + i + 1) % list.length]; last = form; i++; }
-    else if (spec.fn === 'long') form = week.number % 2 ? 'snel' : '';
+    if (spec.fn === 'z2') { const list = shuffled(easyTurn(spec, settings), own); form = list[(week.number * 5 + own + i) % list.length]; if (form === last) form = list[(week.number * 5 + own + i + 1) % list.length]; last = form; i++; }
+    else if (spec.fn === 'long') form = (week.number + own) % 2 ? 'snel' : '';
     else {
       const turn = BLOCK_TURN[mountains && (spec.fn === 'climb' || (spec.fn === 'sweetspot' && week.phase === 'opbouw')) ? 'berg' : spec.fn];
-      form = turn ? turn[week.hardIdx % turn.length] : '';
+      form = turn ? turn[(week.hardIdx + own) % turn.length] : '';
       if (form === 'kracht' && starter) form = ''; // zwaar trappen pas als je langer fietst
     }
     if (form) x.spec = { ...spec, form };
@@ -929,8 +929,8 @@ export function runForm(fn, settings, week, i = 0) {
   if (!RUN_TURN[fn] || week.recovery || week.calm || ['taper', 'race'].includes(week.phase)) return '';
   const tier = runTier(settings, week); const base = runBase(settings, week);
   if (tier === 'starter' || (base && week.idx < base.noTest) || (!tier && !isRunGoal(settings))) return '';
-  const turn = RUN_TURN[fn];
-  return turn[(fn === 'run' ? week.number * 2 + i : fn === 'runlong' ? week.number : Math.floor(week.hardIdx / 2)) % turn.length];
+  const turn = shuffled(RUN_TURN[fn], week.turn);
+  return turn[((week.turn || 0) + (fn === 'run' ? week.number * 2 + i : fn === 'runlong' ? week.number : Math.floor(week.hardIdx / 2))) % turn.length];
 }
 function shapeRuns(week, days, settings) {
   let i = 0;
@@ -998,7 +998,27 @@ export function insideRide(spec, settings, { calm = false, lvl = spec.lvl ?? 1 }
   if (spec.fn !== 'long') return { ...spec, indoor: true, min: max, out: spec.min };
   return { fn: calm ? 'z2' : spec.phase === 'basis' ? 'tempo' : 'sweetspot', min: max, lvl: calm ? spec.lvl ?? 1 : lvl, phase: spec.phase, indoor: true, out: spec.min, wasLong: true };
 }
+// Ieder een eigen volgorde: twee mensen met hetzelfde doel krijgen dan niet elke dag dezelfde training. Alleen de vorm en
+// de soort HIIT schuiven op; welke dag zwaar is en hoe lang je traint, blijft gelijk. Dagen van voor deze versie blijven staan.
+export const TURN_FROM = '2026-12-30';
+let ownTurn = 0; // 0 = de gewone volgorde
+// Dezelfde lijst, voor iedereen anders geschud. Je loopt hem daarna gewoon rond, dus je krijgt nog steeds alles om de beurt.
+function shuffled(list, turn) {
+  if (!turn) return list;
+  const out = [...list]; let x = turn >>> 0;
+  for (let i = out.length - 1; i > 0; i--) { x = (Math.imul(x ^ (x >>> 15), 2654435761) + 12345) >>> 0; const j = (x >>> 8) % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+export const setTurn = (n) => { ownTurn = n || 0; };
+export const turned = (week, date) => (ownTurn && date >= TURN_FROM ? { ...week, turn: ownTurn } : week);
 export function generateWeek(week, now, level = 1) {
+  if (!ownTurn || week.end < TURN_FROM) return planWeek(week, now, level);
+  const own = planWeek({ ...week, turn: ownTurn }, now, level);
+  if (!(week.start < TURN_FROM)) return own;
+  const was = planWeek(week, now, level);
+  return { ...own, days: own.days.map((d, i) => (d.date < TURN_FROM ? was.days[i] : d)) };
+}
+function planWeek(week, now, level) {
   const settings = now.weekWas?.start === week.start ? { ...now, ...now.weekWas.keys } : now; // deze week houdt je vorige indeling
   const build = isRunGoal(settings) ? generateRunWeek : generateRideWeek;
   const plan = week.swap ? swapWeek(week, settings, build({ ...week, mid: false, swapIn: dow(week.midGoal.date) >= 4 }, settings, level)) : build(week, settings, level);
@@ -1271,7 +1291,7 @@ function generateRideWeek(week, settings, level) {
     const before = days.filter((x) => x.d < qDays[0].d && x.avail >= 40 && x.sessions.some((s) => s.slot === 'ride' && s.spec.fn === 'z2'));
     before.slice(0, 2).forEach((x, i) => {
       const s = x.sessions.find((y) => y.slot === 'ride');
-      s.spec = { ...s.spec, fn: i ? 'prik' : 'mix', min: clamp(x.avail, 40, 50), ...(before.length === 1 ? { both: true } : {}), ...(settings.outdoorPower || settings.trainer === false ? {} : { indoor: true }) };
+      s.spec = { ...s.spec, fn: i ? 'prik' : 'mix', min: clamp(x.avail, 40, 50), ...(before.length === 1 ? { both: true } : {}), ...(week.turn && !i ? { v: week.turn % 4 } : {}), ...(settings.outdoorPower || settings.trainer === false ? {} : { indoor: true }) };
     });
   }
   // Voor een test: de rustige rit van de dag ervoor (of twee dagen ervoor, met rust ertussen) wordt kort, met een paar

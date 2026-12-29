@@ -1,8 +1,8 @@
 import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
-import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn, TURN_FROM } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
+import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName, calName } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart, profileChart } from '../js/ui.js';
 import { MAT, GYM, GYM_TEXT, exerciseSheet } from '../js/exercises.js';
 import { addDays, dow, weekStart, localToday, easter, freeDay, freeFor } from '../js/dates.js';
@@ -105,7 +105,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: GOAL, eventKm: 200, eventHm: 3000, autoSync: false, holidays: false, ...settings };
-  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, settings: goal, ...extra }));
+  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, turnId: 1, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
   const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 500 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
@@ -125,6 +125,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
     return new Response(JSON.stringify(json), { headers: { 'content-type': 'application/json' } });
   };
   w.confirm = () => true;
+  if (!DRAWS) closeAnyway(w);
   sessionStorage.setItem('kbm.cloudtest', '1');
   if (gate) sessionStorage.setItem('bergop.gatetest', G);
   w.kbm.state.apiToken = token;
@@ -150,6 +151,16 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
 const note = (st, id = 9) => ({ id, category: 'NOTE', external_id: 'kbm-state', description: `x\n\n${JSON.stringify(st)}` });
 const plan = { updatedAt: 1000, settings: { eventDate: GOAL, eventShort: 'Test' } };
 const after = ({ doc, calls }) => ({ calls: [...calls], landing: !!doc().querySelector('.landing'), full: /20\d\d, [\d.]+ km/.test(doc().querySelector('.landing')?.textContent || ''), left: localStorage.getItem('kbm.v1') });
+// Staat het browservenster niet in beeld, dan tekent Chrome niets en komt 'close' van een venster nooit aan. Dan geven we hem zelf door.
+const DRAWS = await Promise.race([new Promise((r) => { requestAnimationFrame(() => r(true)); }), new Promise((r) => { setTimeout(() => r(false), 1000); })]);
+function closeAnyway(w) {
+  const P = w.HTMLDialogElement.prototype; const { showModal } = P;
+  P.showModal = function open() {
+    showModal.call(this); let told = false; this.addEventListener('close', () => { told = true; }, { once: true });
+    const look = setInterval(() => { if (told) return clearInterval(look); if (!this.open) { clearInterval(look); this.dispatchEvent(new w.Event('close')); } return null; }, 20);
+  };
+}
+const titleRes = await inApp({ settings: { gymMode: 'gym', gymDays: [0, 2] }, act: async ({ w, calls }) => { calls.length = 0; await w.kbm.syncRange(w.kbm.weeks()[0].start, 21); return { sent: calls.map((c) => c[2]).filter((b) => b?.category === 'WORKOUT') }; } });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
 const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
 const appWipeFail = await inApp({ notes: [note(plan)], fail: true, act: async (x) => { await x.click('Alles wissen'); return { ...after(x), toast: x.doc().querySelector('.toast.bad')?.textContent }; } });
@@ -650,7 +661,8 @@ const wG = {
 const wDay = async (events, acts, family = 'medium') => (await runWidget({ inWidget: true, family, store: { 'bergop.intervals.token': 't' }, reply: (u) => (/oldest=2000-01-01/.test(u) ? wReply(u) : { json: /activities/.test(u) ? acts : /\/events/.test(u) ? events : {} }) })).texts.join('|');
 const wEv = (n, name, type = 'Ride') => ({ category: 'WORKOUT', type, name, moving_time: 3000, start_date_local: `${addDays(localToday(), n)}T09:00:00`, description: '- 10m 50%\n- 30m 70%\n#kbm' });
 const wMix = wEv(2, "Mixrit 50' (binnen)"); const wZ2 = wEv(0, "Z2 duur 50'"); const wMtb = { ...mtb, average_heartrate: 122, lthr: 160 };
-const wLook = { rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
+const wCal = { ...wEv(0, "Fietsen 50 min"), description: `${wZ2.description}\n#kbm-naam:Z2 duur 50'` };
+const wLook = { cal: await wDay([wCal], []), rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
   short: await wDay([wZ2], [{ ...wMtb, moving_time: 600 }]), ebike: await wDay([wZ2], [{ ...wMtb, type: 'EBikeRide' }]), both: await wDay([wZ2], [wMtb, { ...wMtb, id: 'm2', type: 'Run', name: 'Lunchloop', moving_time: 1900 }]),
   gym: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining')], [wMtb]), gymDone: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining'), wMix], [{ id: 'g', type: 'WeightTraining', moving_time: 1740 }]), lock: await wDay([wMix], [wMtb], 'accessoryRectangular'), large: await wDay([wMix], [wMtb], 'large'), empty: await wDay([], [{ type: 'Ride' }]) };
 // Gymdag, na je training, zonder internet en de dag van je doel.
@@ -1288,12 +1300,31 @@ t('Regelmaat telt een rit via Strava mee, één per dag', () => {
   const p = progress({ t: '2027-03-01', acts: [day(1, hid), day(1, ride), day(3, hid), day(3, hid), day(5, ride)] });
   ok(/^3 ritten en lopen in vier weken/.test(p.lines.find((x) => x.name === 'Regelmaat').text), JSON.stringify(p.lines));
 });
+t('Ieder een eigen volgorde: andere vormen, dezelfde dagen, tijden en soorten', () => {
+  const s = { ...DEFAULT_SETTINGS, eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, planStart: '2026-12-28', outdoorPower: true, mids: [], holidays: false }; const ws = season(s); const all = (n) => { setTurn(n); const r = ws.map((w) => generateWeek(w, s, 1)); setTurn(0); return r; };
+  const flat = (p, key) => p.flatMap((x) => x.days.flatMap((d) => d.sessions.map((y) => key(y, d)))); const same = (y, d) => [d.date, y.slot, y.spec.fn, y.spec.min, y.spec.lvl, y.spec.indoor].join();
+  const shape = (y) => [y.spec.form, y.spec.v].join(); const base = all(0); const load = (p) => flat(p, (y) => make(y.spec).load || 0).reduce((a, b) => a + b, 0);
+  for (const n of [1, 2, 3, 4, 5, 123456]) { const p = all(n); eq(flat(p, same).join('|'), flat(base, same).join('|'), `indeling bij ${n}`); ok(Math.abs(load(p) / load(base) - 1) < 0.03, `belasting bij ${n}: ${load(p)} tegen ${load(base)}`); }
+  const [a, b] = [flat(all(1), shape), flat(all(2), shape)]; ok(a.filter((x, i) => x !== b[i]).length > 20, 'te vaak gelijk');
+  setTurn(5); const w = { ...ws[2], start: '2026-12-28', end: '2027-01-03' }; const now = generateWeek(w, s, 1); setTurn(0); const was = generateWeek(w, s, 1);
+  now.days.forEach((d, i) => { if (d.date < TURN_FROM) eq(JSON.stringify(d), JSON.stringify(was.days[i]), 'wat geweest is, blijft'); });
+});
+t('Widget leest de echte naam bij een gewone titel', () => { eq(JSON.stringify(wLook.cal).replaceAll(wCal.name, ''), JSON.stringify(wLook.plan)); ok(!JSON.stringify(wLook.cal).includes('Fietsen 50')); });
+t('Mixrit: vier versies, even lang en even zwaar', () => {
+  for (const both of [false, true]) for (const min of [40, 50, 60]) { const l = [0, 1, 2, 3].map((v) => make({ fn: 'mix', min, v, both, indoor: true })); eq(new Set(l.map((x) => `${x.minutes} ${x.load}`)).size, 1, l.map((x) => x.load).join()); eq(new Set(l.map((x) => x.text)).size, 4); }
+});
+t('Gewone titel in de kalender, de echte naam in de omschrijving', () => {
+  eq(calName('Ride', 50), 'Fietsen 50 min'); eq(calName('Run', 40), 'Hardlopen 40 min'); eq(calName('Ride', 165), 'Fietsen 2u45');
+  const rides = titleRes.sent.filter((b) => ['Ride', 'Run'].includes(b.type)); ok(rides.length > 3, 'niets verstuurd');
+  for (const b of rides) { ok(/^(Fietsen|Hardlopen) \d/.test(b.name), b.name); ok(/\n#kbm-naam:\S/.test(b.description), b.description); ok(!/bergop/i.test(b.name + b.description), 'geen Bergop'); }
+  ok(titleRes.sent.filter((b) => b.type === 'WeightTraining').every((b) => /^Gym/.test(b.name)), 'gym houdt zijn naam');
+});
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '119:2,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '119:2,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '119:2,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '119:2,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '119:2,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2119:2,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
