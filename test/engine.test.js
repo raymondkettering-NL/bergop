@@ -1172,6 +1172,42 @@ const mostRes = await inApp({ settings: { planStart: addDays(localToday(), -21),
 t('kwam het meeste via Strava en miste je iets, dan oordeelt de coach niet en blijft je niveau gelijk', () => {
   ok(mostRes.level === 1, `niveau ${mostRes.level} ${JSON.stringify(mostRes.reviewed)}`); ok(!/Er kwam iets tussen/.test(mostRes.text), 'noemt het een gemiste week');
 });
+// Een afgevinkte lange rit via Strava telt mee voor je langste rit en in je totalen, zonder je niveau op te krikken.
+const ownSun = addDays(localToday(), -(dow(localToday()) + 1));
+const ownTickRes = await inApp({ settings: { planStart: addDays(localToday(), -28), grow: addDays(localToday(), -28), eventDate: addDays(localToday(), 200), eventSport: 'Ride', kidsMode: 'never', avail: { free: [0, 60, 0, 60, 0, 0, 180], kids: [0, 60, 0, 60, 0, 0, 180] } }, notes: [], acts: [
+  { id: 's1', start_date_local: `${ownSun}T08:00:00`, source: 'STRAVA', _note: 'STRAVA activities are not available via the API' },
+  { id: 'r1', start_date_local: `${addDays(ownSun, -8)}T08:00:00`, type: 'Ride', moving_time: 2400, distance: 18000, icu_training_load: 25 }], act: async ({ doc, w }) => {
+  const S = w.kbm.state; const best = () => S.settings.fit?.at(-1)?.rideBest || 0; const go = async (k) => { doc().querySelector(`#nav [data-tab=${k}]`).click(); await new Promise((r) => { setTimeout(r, 150); }); return doc().querySelector('#main').textContent; };
+  const plan = w.kbm.materialize(w.kbm.dayPlan(ownSun)).find((x) => x.slot === 'ride').minutes; const before = best(); const log = S.log.map((x) => x.text).join(' ');
+  await go('week'); if (!doc().querySelector('main').textContent.includes('gedaan?')) { doc().querySelector('.weeknav button').click(); await new Promise((r) => { setTimeout(r, 150); }); }
+  const row = [...doc().querySelectorAll('.day')].find((x) => x.textContent.includes('gedaan?')); row.querySelector('.day-h').click(); await new Promise((r) => { setTimeout(r, 150); });
+  [...doc().querySelectorAll('.day button')].find((b) => b.textContent === 'Ja, gedaan').click(); await new Promise((r) => { setTimeout(r, 150); });
+  return { plan, before, log, after: best(), level: S.level, total: await go('voortgang') };
+} });
+t('een afgevinkte lange rit via extern telt mee voor je langste rit en je totalen', () => {
+  ok(ownTickRes.plan >= 60, `lange rit van ${ownTickRes.plan}`); ok(ownTickRes.before < 60, `vooraf ${ownTickRes.before}`); ok(Math.abs(ownTickRes.after - ownTickRes.plan) <= 5, `${ownTickRes.after} in plaats van ${ownTickRes.plan}`);
+  ok(/die Bergop kon lezen/.test(ownTickRes.log), ownTickRes.log); ok(/2\s*ritten/.test(ownTickRes.total), 'telt niet mee in het totaal'); ok(/Wat je zelf afvinkte telt mee/.test(ownTickRes.total), 'geen uitleg'); ok(ownTickRes.level <= 1, `niveau ${ownTickRes.level}`);
+});
+const goneRes = await inApp({ settings: { planStart: addDays(localToday(), -90), eventDate: addDays(localToday(), -1), eventSport: 'Ride' }, notes: [], acts: [
+  { id: 'r1', start_date_local: `${addDays(localToday(), -9)}T08:00:00`, type: 'Ride', moving_time: 3600, distance: 25000, icu_training_load: 45 }], act: async ({ doc, w }) => {
+  const see = async (k) => { doc().querySelector(`#nav [data-tab=${k}]`).click(); await new Promise((r) => { setTimeout(r, 150); }); return doc().querySelector('#main').textContent; };
+  const today = await see('vandaag'); const plan = await see('plan'); const week = await see('week'); await see('vandaag');
+  [...doc().querySelectorAll('button')].find((b) => b.textContent === 'Ja, gelukt')?.click(); await new Promise((r) => { setTimeout(r, 200); });
+  return { today, plan, week, after: await see('vandaag'), ticked: !!w.kbm.state.tickedRide[addDays(localToday(), -1)] };
+} });
+t('de dag na je hoofddoel zonder rit: geweest, een vraag, en pas na "Ja, gelukt" gereden', () => {
+  const r = goneRes; ok(/geweest/.test(r.today) && /geweest/.test(r.plan), 'zegt niet geweest'); ok(!/✓[^a-z]*gereden/.test(r.today + r.plan), 'zegt al gereden');
+  ok(/Is je tocht gisteren gelukt\?/.test(r.today), 'geen vraag'); ok(!/niet gedaan/.test(r.week), 'Week noemt hem niet gedaan'); ok(r.ticked && /gereden/.test(r.after), 'na het antwoord klopt het niet');
+});
+const keptRes = await inApp({ settings: { planStart: addDays(localToday(), -dow(localToday())), eventDate: addDays(localToday(), 200), eventSport: 'Ride', kidsMode: 'never', avail: { free: [60, 60, 0, 60, 0, 0, 120], kids: [60, 60, 0, 60, 0, 0, 120] } }, notes: [], acts: [
+  { id: 'r1', start_date_local: `${addDays(localToday(), -9)}T08:00:00`, type: 'Ride', moving_time: 3600, distance: 25000, icu_training_load: 45 }], act: async ({ w }) => {
+  const S = w.kbm.state; const d = Object.keys(S.asPlanned).filter((x) => x > localToday()).sort()[0]; if (!d) return null;
+  const D = w.Date; const off = new D(`${d}T12:00:00`) - D.now(); w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } };
+  for (const x of w.kbm.weeks()) S.reviewed[x.start] = { skipped: true }; // geen terugblik: het gaat hier alleen om de bijsturing
+  const lvl = () => w.kbm.dayPlan(d).sessions.find((x) => x.spec.fn === S.asPlanned[d].fn)?.spec.lvl; const was = lvl(); const min = S.asPlanned[d].lvl;
+  S.adj = { ...S.adj, [S.asPlanned[d].fn]: min > 0 ? -3 : 3 }; await w.kbm.loadData(); return { d, was, min, now: lvl() };
+} });
+t('wat je zware training de coach leert, verandert de training van vandaag niet meer', () => { if (keptRes) ok(keptRes.was === keptRes.min && keptRes.now === keptRes.was, JSON.stringify(keptRes)); });
 t('Regelmaat telt een rit via Strava mee, één per dag', () => {
   const day = (n, x) => ({ start_date_local: `${addDays('2027-03-01', -n)}T08:00:00`, ...x }); const hid = { source: 'STRAVA' }; const ride = { type: 'Ride', moving_time: 3600 };
   const p = progress({ t: '2027-03-01', acts: [day(1, hid), day(1, ride), day(3, hid), day(3, hid), day(5, ride)] });
@@ -2315,7 +2351,7 @@ t('Bordjes op het profiel lezen niet als een adres', () => {
   for (const x of ['5 km', '10 km', '42,2 km']) { ok(!/(^|[^\u2060])\d/.test(noAddress(x)), x); eq(noAddress(x).replace(/\u2060/g, ''), x); }
 });
 t('Kracht zelf afvinken als achtervang', () => {
-  eq(tickRes.gym, true, 'er staat vandaag kracht'); ok(/horloge.*Gedaan$/.test(tickRes.start), tickRes.start);
+  eq(tickRes.gym, true, 'er staat vandaag kracht'); ok(/Gedaan$/.test(tickRes.start), tickRes.start);
   eq(tickRes.done, 'gedaan'); eq(tickRes.saved, `{"${localToday()}":true}`); ok(/Zelf afgevinkt/.test(tickRes.own), tickRes.own);
   eq(tickRes.undone, ''); ok(/Gedaan$/.test(tickRes.again));
   eq(tickRes.ride, 'gedaan', 'ook je rit of loop'); eq(tickRes.rideSaved, localToday()); eq(tickRes.rideOff, ''); eq(tickRes.offs, 1, 'één knop om terug te draaien');
