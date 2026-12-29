@@ -138,7 +138,9 @@ function loadState() {
 let state = loadState();
 let signedOut = false; // na uitloggen of wissen schrijft een nog lopend verzoek niets meer terug
 const store = () => { if (!signedOut) localStorage.setItem(STORE, JSON.stringify(state)); };
+let ownSums = false; // wat Bergop zelf uitrekent, is geen wijziging van jou: dan niet naar je andere apparaten
 const save = () => {
+  if (ownSums) return store();
   if (!state.demo) state.updatedAt = Date.now();
   store();
   schedulePush();
@@ -151,7 +153,7 @@ if (state.keyGone) store(); // de oude sleutel ook echt uit de opslag
 // Alleen inloggen doe je per apparaat. Wie het laatst iets veranderde, wint.
 const CLOUD_DATE = '2000-01-01';
 const CLOUD_EXT = 'kbm-state';
-const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId'];
+const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'lastSync'];
 let pushTimer = null;
 let pushing = null; // het bewaren dat nu bezig is: wissen wacht daarop
 // Ook aan de inhoud te herkennen, voor het geval intervals.icu het external_id weglaat.
@@ -199,7 +201,8 @@ async function doPush() {
 }
 
 // Haalt de bewaarde stand op. Geeft true als die nieuwer was en is overgenomen.
-async function pullState() {
+// fits: mag het nog? Begon je tijdens het ophalen iets te wijzigen, dan niet.
+async function pullState(fits = () => true) {
   if (cloudOff() || state.demo || !api) return false;
   // Staan er meer, dan telt de nieuwste met een echt plan.
   let found = [];
@@ -211,6 +214,7 @@ async function pullState() {
         try { return { id: e.id, st: JSON.parse(desc.slice(desc.indexOf('{'))) }; } catch { return { id: e.id, st: null }; }
       });
   } catch { return false; }
+  if (!fits()) return false;
   // Elk plan onthoudt wanneer er voor het laatst gewist is (wipedAt). Een plan van vóór de laatste
   // keer wissen telt nooit meer mee, ook niet als een ander apparaat daarna nog iets bewaarde.
   const wipedAt = Math.max(0, ...found.map((x) => x.st?.wipedAt || 0));
@@ -249,6 +253,31 @@ async function pullState() {
   cache.key = '';
   return true;
 }
+
+// Wijzigde je iets op een ander apparaat? Dan neemt een app die openstaat dat over: meteen als je terugkomt, en anders
+// elke halve minuut. Raak je de app een kwartier niet aan, dan eens per vijf minuten. Nooit terwijl je iets invult of
+// een venster open hebt: dan komt het erna.
+let planAt = 0; let touchedAt = Date.now();
+const midEdit = () => !!wiz || !!pushTimer || !!pushing || !!document.querySelector('dialog[open]') || !!document.activeElement?.matches?.('input:not([type=checkbox], [type=radio]), textarea, select');
+const planSig = () => { const p = cloudPayload(); delete p.updatedAt; return JSON.stringify(p); };
+async function lookForPlan(force = false) {
+  const idle = Date.now() - touchedAt > 15 * 60e3;
+  if (document.visibilityState !== 'visible' || Date.now() - planAt < (force ? 5e3 : idle ? 295e3 : 25e3)) return false;
+  const from = api; const fits = () => from && from === api && !cloudOff() && !state.demo && !state.setup && state.cloudSeen && data.loadedAt && !data.loading && !syncBusy && !leaving && !signedOut && !midEdit();
+  if (!fits()) return false;
+  planAt = Date.now();
+  const before = planSig(); const mine = JSON.stringify([state.settings, state.overrides]);
+  const got = await pullState(fits);
+  if (got === 'gewist') { toast('Je plan is op een ander apparaat gewist. Kies een nieuw doel.'); loadData(); return true; }
+  if (got !== true || planSig() === before) return false;
+  for (const a of data.acts) a.role = state.actRole?.[a.id];
+  ownSums = true; try { render(); } finally { ownSums = false; } // anders blijven twee open apparaten elkaar bijwerken
+  if (JSON.stringify([state.settings, state.overrides]) !== mine) toast('Bijgewerkt met je andere apparaat');
+  return true;
+}
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { const away = Date.now() - touchedAt > 15 * 60e3; touchedAt = Date.now(); if (away) lookForPlan(true); }, { passive: true });
+addEventListener('focus', () => { touchedAt = Date.now(); lookForPlan(true); });
+setInterval(() => lookForPlan(), 30e3);
 
 function log(type, text, date = today()) {
   state.log.unshift({ t: new Date().toISOString(), date, type, text, demo: state.demo || undefined });
@@ -427,7 +456,12 @@ async function loadData() {
   for (const a of data.acts) { if (state.actRole?.[a.id]) a.role = state.actRole[a.id]; (actsBy[(a.start_date_local || '').slice(0, 10)] ||= []).push(a); }
   wellBy = {};
   for (const w of data.wellness) wellBy[w.id] = w;
-  if (!data.error) { keepPlanned(); runAnalysis(); runReviews(); const was = JSON.stringify(state.settings); if ([updateRest(), updateFit(), updateReady()].some(Boolean)) { keepPast(was, false); save(); } keepPlanned(); save(); autoSync(); }
+  if (!data.error) {
+    const before = planSig(); ownSums = true;
+    try { keepPlanned(); runAnalysis(); runReviews(); const was = JSON.stringify(state.settings); if ([updateRest(), updateFit(), updateReady()].some(Boolean)) keepPast(was, false); keepPlanned(); } finally { ownSums = false; }
+    if (planSig() !== before) save(); else store();
+    autoSync();
+  }
   render();
   if (!data.error) { checkGate(); lookNow(); lookFurther(); if (fewActs()) checkConns(); checkLate(); checkBlocks(); }
 }
@@ -695,11 +729,11 @@ async function autoSync() {
   try {
     const r = await syncRange(today(), 14);
     state.lastSync = { at: new Date().toISOString(), ...r };
-    save();
+    if (r.made || r.changed || r.removed) save(); else store();
     if (r.made || r.changed || r.removed) render();
   } catch (e) {
     state.lastSync = { at: new Date().toISOString(), error: e.message };
-    save();
+    store();
   } finally { syncBusy = false; }
 }
 
@@ -6528,10 +6562,10 @@ $nav.addEventListener('click', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') { splashSeen(); return; }
+  if (document.visibilityState !== 'visible') { if (pushTimer && !signedOut) { clearTimeout(pushTimer); pushState(); } splashSeen(); return; } // je laatste wijziging gaat nog mee
   if (!document.querySelector('dialog[open]')) splash({ back: true }); // alleen als je een uur weg was
   lookVersion(); if (fewActs()) { connsAt = 0; checkConns(); lookForActs(true); }
-  if (data.loadedAt && Date.now() - data.loadedAt > 3 * 60e3) loadData(); else checkWeight();
+  if (data.loadedAt && Date.now() - data.loadedAt > 3 * 60e3) loadData(); else { touchedAt = Date.now(); lookForPlan(true).then(checkWeight); }
 });
 
 // Nieuwe versie: een app op het beginscherm komt na het wegleggen terug zonder te herladen.
@@ -6560,7 +6594,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // Voor de tests en om te debuggen.
-window.kbm = { get state() { return state; }, get data() { return data; }, weeks, weekPlan, dayPlan, materialize, syncRange, loadData, linkWith, render };
+window.kbm = { get state() { return state; }, get data() { return data; }, weeks, weekPlan, dayPlan, materialize, syncRange, loadData, lookForPlan, linkWith, render };
 
 if (state.demo && !hasGoal()) { state.demo = false; save(); } // een demo zonder doel heeft niets te laten zien
 if (hasLink() && state.settings.example) dropExample(); // gekoppeld en toch nog een voorbeelddoel

@@ -147,7 +147,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
 }
 const note = (st, id = 9) => ({ id, category: 'NOTE', external_id: 'kbm-state', description: `x\n\n${JSON.stringify(st)}` });
 const plan = { updatedAt: 1000, settings: { eventDate: GOAL, eventShort: 'Test' } };
-const after = ({ doc, calls }) => ({ calls, landing: !!doc().querySelector('.landing'), full: /20\d\d, [\d.]+ km/.test(doc().querySelector('.landing')?.textContent || ''), left: localStorage.getItem('kbm.v1') });
+const after = ({ doc, calls }) => ({ calls: [...calls], landing: !!doc().querySelector('.landing'), full: /20\d\d, [\d.]+ km/.test(doc().querySelector('.landing')?.textContent || ''), left: localStorage.getItem('kbm.v1') });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
 const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
 const appWipeFail = await inApp({ notes: [note(plan)], fail: true, act: async (x) => { await x.click('Alles wissen'); return { ...after(x), toast: x.doc().querySelector('.toast.bad')?.textContent }; } });
@@ -157,6 +157,21 @@ const appNewer = await inApp({ notes: [note({ wipedAt: 500 })], act: goalNow });
 const bare = (st) => ({ ...note(st), external_id: null });
 const appBare = await inApp({ notes: [bare({ wipedAt: 2000 })], act: goalNow });
 const planB = { ...plan, settings: { eventDate: GOAL2, eventShort: 'Oud' } };
+// Twee apparaten open: wat je op het ene wijzigt, neemt het andere over zonder herladen.
+const liveNotes = [note({ ...plan, settings: { ...plan.settings, eventDate: GOAL } })];
+const liveRes = await inApp({ notes: liveNotes, act: async ({ w, doc, calls }) => {
+  const S = () => w.kbm.state; const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }); const RD = w.Date; let ahead = 0;
+  w.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + ahead); } static now() { return RD.now() + ahead; } }; // elke keer een minuut verder
+  await wait(3000); const other = (name, at) => { ahead += 60e3; liveNotes[0] = note({ ...JSON.parse(JSON.stringify(S())), updatedAt: at, settings: { ...S().settings, eventShort: name } }); };
+  const r = {}; const base = Date.now() + 1e6; calls.length = 0;
+  other('Eerste', base); r.took = await w.kbm.lookForPlan(); r.name = S().settings.eventShort; r.seen = doc().body.textContent.includes('Eerste'); r.toast = /Bijgewerkt met je andere apparaat/.test(doc().body.textContent); r.token = S().apiToken;
+  await wait(2800); r.stamp = S().updatedAt === base; r.pushed = calls.length; // geen heen en weer
+  other('Tijdens', base + 1); const i = doc().createElement('input'); doc().body.append(i); i.focus(); r.typing = await w.kbm.lookForPlan(); r.typed = S().settings.eventShort; i.remove();
+  const d = doc().createElement('dialog'); doc().body.append(d); d.showModal(); ahead += 60e3; r.dialog = await w.kbm.lookForPlan(); d.close(); d.remove();
+  ahead += 60e3; r.after = await w.kbm.lookForPlan(); r.then = S().settings.eventShort;
+  other('Ouder', base - 5); r.old = await w.kbm.lookForPlan(); r.kept = S().settings.eventShort;
+  await wait(2800); other('Zelfde', base + 2); r.soon = [await w.kbm.lookForPlan(), await w.kbm.lookForPlan()].join(); return r;
+} });
 const appFresh = await inApp({ cloudSeen: false, notes: [note(planB)], pick: 'Nieuw plan maken', act: (x) => ({ ...after(x), asked: x.asked, goal: goalNow(x), wizard: !!x.doc().querySelector('#wizard') }) });
 const appKeep = await inApp({ cloudSeen: false, notes: [note(planB)], act: (x) => ({ asked: x.asked, goal: goalNow(x), calls: x.calls.length }) });
 const appClean = await inApp({ cloudSeen: false, notes: [note({ wipedAt: 2000 })], act: (x) => ({ asked: x.asked, goal: goalNow(x) }) });
@@ -1208,6 +1223,13 @@ const keptRes = await inApp({ settings: { planStart: addDays(localToday(), -dow(
   S.adj = { ...S.adj, [S.asPlanned[d].fn]: min > 0 ? -3 : 3 }; await w.kbm.loadData(); return { d, was, min, now: lvl() };
 } });
 t('wat je zware training de coach leert, verandert de training van vandaag niet meer', () => { if (keptRes) ok(keptRes.was === keptRes.min && keptRes.now === keptRes.was, JSON.stringify(keptRes)); });
+t('wijzig je iets op een ander apparaat, dan neemt een open app dat over', () => {
+  const r = liveRes; eq(r.took, true); eq(r.name, 'Eerste'); ok(r.seen, 'niet in beeld'); ok(r.toast, 'geen melding'); eq(r.token, 'nep', 'je blijft ingelogd');
+});
+t('overnemen van een ander apparaat stuurt niets terug, zodat ze elkaar niet blijven bijwerken', () => { ok(liveRes.stamp, 'het tijdstip schoof op'); eq(liveRes.pushed, 0); });
+t('niet overnemen terwijl je typt of een venster open hebt, wel daarna, en nooit een oudere stand', () => {
+  const r = liveRes; eq([r.typing, r.typed, r.dialog].join(), 'false,Eerste,false'); eq([r.after, r.then].join(), 'true,Tijdens'); eq([r.old, r.kept].join(), 'false,Tijdens'); eq(r.soon, 'true,false', 'niet twee keer vlak na elkaar');
+});
 t('een kortere tussentocht kunnen laat je lange rit niet stilstaan als je einddoel verder is', () => {
   const s = { eventKm: 240, fit: [{ from: '2027-01-04', ride: 210 }] };
   eq(goalReady(s, { start: '2027-02-08', toMid: 4, toMidKm: 120 }), false); eq(goalReady({ ...s, eventKm: 120 }, { start: '2027-02-08', toMid: 4, toMidKm: 120 }), true);
@@ -1222,7 +1244,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:1', 'andere app'); eq(seen({ run: true }, '101'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:1115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
