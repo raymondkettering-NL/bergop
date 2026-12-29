@@ -1416,7 +1416,7 @@ function tickBox(date, sess) {
   const gym = sess.slot === 'gym'; const own = gym ? byHand(date) : handRide(date);
   if (date > t || date < addDays(t, -13) || (!own && statusOf(date, sess)[0] === 'gedaan')) return null;
   const set = (on) => setTick(date, sess.slot, on);
-  if (own) return h('p', { class: 'hint tick' }, 'Zelf afgevinkt. ', date === t && !gym ? null : h('button', { type: 'button', class: 'linkbtn', onclick: () => set(false) }, 'Toch niet gedaan'));
+  if (own) return h('p', { class: 'hint tick' }, 'Zelf afgevinkt. ', date === t && !gym && tab === 'vandaag' ? null : h('button', { type: 'button', class: 'linkbtn', onclick: () => set(false) }, 'Toch niet gedaan'));
   const no = `${date} ${sess.slot}`; const past = date < t && !hasLink();
   const setNo = (on) => { state.notDone ||= {}; if (on) state.notDone[no] = true; else delete state.notDone[no]; save(); render(); };
   if (past && state.notDone?.[no]) return h('p', { class: 'hint tick' }, 'Niet gedaan. Dat kan gebeuren, je hoeft niets in te halen. ', h('button', { type: 'button', class: 'linkbtn', onclick: () => setNo(false) }, 'Toch gedaan?'));
@@ -2804,11 +2804,15 @@ function hero(t, ctx) {
   const countBtn = h('button', { type: 'button', class: `hero-count${m ? ' on-mtn' : ''}`, 'aria-label': m ? `${left}, ${g.short}, ${dateNice(s.eventDate)}. ${only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen'}` : null, title: only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen', onclick: showGoals }, count, chevron('M9 5l7 7-7 7'));
   if (m?.card) { const c = m.card; const pc = (n) => `${((n / c.W) * 100).toFixed(2)}%`; Object.assign(countBtn.style, { width: pc(c.w), aspectRatio: `${c.w} / ${c.h}`, marginLeft: pc(c.x), marginTop: pc(c.y) }); }
   const side = m && innerWidth >= 1000; // laptop: het woord van de coach en de knoppen staan naast je training, in het opengeklapte vak
+  const note = ctx.swap || ctx.choice ? null : lastRideNote(t, ctx);
   const after = [ctx.sleepUp, !top && ctx.sleepUp && ctx.verdict.level === 'groen' && !ctx.choice ? null : say, // eerst hoe je sliep, dan pas wat de coach ervan vindt
-    ctx.choice, ...((note) => (ctx.facts && !top ? [ctx.acts, note] : [note, ctx.acts]))(ctx.swap || ctx.choice ? null : lastRideNote(t, ctx))]; // vraagt de coach iets, dan blijft het daarbij
+    ctx.choice, ...(ctx.facts && !top ? [ctx.acts, note] : [note, ctx.acts])]; // vraagt de coach iets, dan blijft het daarbij
   const box = !m ? null : inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null;
   // Wat de coach over je training zegt, staat bij je training. Niet als hij eerst naar je slaap vraagt, en op een lage telefoon gaan de knoppen voor.
-  if (box && !side && say && !ctx.sleepUp && innerHeight >= 500 && !(innerWidth < 500 && innerHeight <= 700)) { after.splice(after.indexOf(say), 1); box.append(say); }
+  if (box && !side && say && !ctx.sleepUp && innerHeight >= 500 && !(innerWidth < 500 && innerHeight <= 700)) { after.splice(after.indexOf(say), 1); box.append(say); if (top && note) { after.splice(after.indexOf(note), 1); box.append(note); } }
+  if (box && side && say && !ctx.sleepUp && !ctx.swap && !box.querySelector('.profile')) { after.splice(after.indexOf(say), 1); box.append(say); } // laptop, een rustdag of alleen kracht: het woord van de coach vult het vak
+  // Telefoon op zijn kant: vraagt de coach iets, dan staan zijn keuzes naast de berg in plaats van eronder.
+  const aside = box && ctx.swap && inPlan && !side && innerHeight < 500; if (aside) after.unshift(h('div', { class: 'hero-aside' }, box));
   return h('header', { class: `hero${fst ? ` feest-${fst.kind}` : ''}` },
     fst ? corner(fst.kind) : null,
     h('p', { class: 'hero-brand' }, wordmark({ under: true })),
@@ -2820,7 +2824,7 @@ function hero(t, ctx) {
     ctx.facts,
     // Wat je buiten je schema deed, staat boven de berg; in de berg staat je plan.
     did.length ? h('div', { class: 'hero-did' }, did.map(didRow), mineBtn(t, ctx.day)) : null,
-    m ? h('div', { class: `hero-mtn${mood}` }, countBtn, m.svg, m.slide, side ? h('div', { class: `hero-open${box ? '' : ' solo'}` }, box, h('div', { class: 'hero-side' }, after)) : box) : null,
+    m ? h('div', { class: `hero-mtn${mood}` }, countBtn, m.svg, m.slide, side ? h('div', { class: `hero-open${box ? '' : ' solo'}` }, box, h('div', { class: 'hero-side' }, after)) : aside ? null : box) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
     m && !ctx.lead && t < s.planStart && (g.alt || m.hours) ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null,
     ...(side ? [] : after));
@@ -3160,7 +3164,7 @@ function lastRideNote(t, { day, verdict, pain }) {
   const x = lookBack({ when: a.date === yest ? 'gisteren' : dayLong(a.date), kind, verdict: a.verdict, reasons: a.reasons, next: QUALITY_FNS.has(a.fam) ? (FAM_PLAIN[a.fam] || FAM_NAME[a.fam]).replace(/^./, (x) => x.toLowerCase()) : '', pick });
   // Na een zware training geen "op schema", maar wat het voor vandaag betekent.
   if (a.verdict === 'zwaar') {
-    const next = day && !(now?.hard && verdict.level === 'groen') && clockHour() < 21 && !(now && rideDone(t, now.spec)) ? afterHeavy({ kind: now?.kind, eased: verdict.level !== 'groen' }) : '';
+    const next = now && !(now.hard && verdict.level === 'groen') && clockHour() < 21 && !(now && rideDone(t, now.spec)) ? afterHeavy({ kind: now?.kind, eased: verdict.level !== 'groen' }) : '';
     return note(x, { cls: a.verdict, flow: next });
   }
   return note(x, { cls: a.verdict, flow });
