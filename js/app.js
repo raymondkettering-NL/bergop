@@ -1644,9 +1644,9 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
   const tot = Object.values(split).reduce((a, b) => a + b, 0);
   const used = ZONES.filter((z) => split[z.id]);
   const rows = []; const feel = hr ? !L : !f; // geen FTP of drempel bekend: dan op gevoel, zonder lege kolom
-  // Elke waarde heeft een eigen kader. Staat er al een gevoel én een hartslag, dan past rpm er niet naast: dan onder de tijd.
-  const rpm = !isRun && (feel || !hr); const cols = 3 + (hr && !feel ? 1 : 0) + (rpm ? 1 : 0);
-  const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? `${st.c}\u00a0rpm` : 'Vrij', h('small', { class: 'cad' }, 'Cadans')) : null);
+  // Links in één balk wat je doet en hoe lang, met de kleur van de zone; rechts je cadans. Staat rechts al je hartslag, dan staat rpm onder de tijd.
+  const rpm = !isRun && (feel || !hr); const cols = 1 + (hr && !feel ? 1 : 0) + (rpm ? 1 : 0);
+  const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? `${st.c}\u00a0rpm` : 'Vrij') : null);
   for (const b of sess.blocks) {
     rows.push(h('tr', { class: 'bt' }, h('th', { colspan: cols, scope: 'rowgroup' }, STEP_PLAIN[b.title] || b.title, b.n > 1 ? h('span', { class: 'rep' }, `${b.n} keer`) : null)));
     for (const st of b.steps) {
@@ -1654,11 +1654,11 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
       const z = stepZone({ ...st, title: b.title }, isRun);
       const [lo, hi] = st.hr || hrBand(mid);
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
-        h('td', { class: 'sw' }, h('span', { class: `swatch z${z.id}`, title: z.name })),
-        h('td', { class: 'num' }, minutesLabel(st.m), st.c && !rpm ? h('small', { class: 'cad' }, `${st.c} rpm`) : null),
-        feel || hr ? h('td', { class: 'feel bx' }, isRun && st.m < 0.7 && mid > 95 ? 'Vlot, maar geen sprint' : isRun && mid > 88 && mid <= 100 ? 'Zwaar, korte zinnen lukken nog' : !isRun && z.id === 2 ? easyFeel(mid) : (isRun ? RUN_FEEL : FEEL)[z.id]) : null,
-        feel ? null : hr ? h('td', { class: 'num w bx' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '', L ? h('small', { class: 'cad' }, 'slagen') : null)
-          : h('td', { class: 'num w bx' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)}\u00a0W` : `${Math.round((st.p * f) / 100)} W`, h('small', { class: 'cad' }, `${z.name}, ${st.from != null ? `${st.from} tot ${st.to}` : st.p}%`)),
+        h('td', { class: 'bx todo' }, h('div', { class: `go z${z.id}` }, h('span', { class: 'sr' }, `${z.name}: `),
+          feel || hr ? h('span', { class: 'what feel' }, isRun && st.m < 0.7 && mid > 95 ? 'Vlot, maar geen sprint' : isRun && mid > 88 && mid <= 100 ? 'Zwaar, korte zinnen lukken nog' : !isRun && z.id === 2 ? easyFeel(mid) : (isRun ? RUN_FEEL : FEEL)[z.id])
+            : h('span', { class: 'what' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)}\u00a0W` : `${Math.round((st.p * f) / 100)}\u00a0W`),
+          h('span', { class: 'long' }, minutesLabel(st.m), st.c && !rpm ? h('small', { class: 'cad' }, `${st.c} rpm`) : null))),
+        hr && !feel ? h('td', { class: 'num w bx' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '') : null,
         cad(st)));
     }
   }
@@ -1676,12 +1676,8 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
     noteText(sess.notes, hr ? !!L : true),
     bare || flat ? acts : null,
     steps(h('table', { class: `sched${feel || hr ? ' by-feel' : ''}` },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Zone')), h('th', { scope: 'col', class: 'num' }, 'Tijd'),
-        feel || hr ? h('th', { scope: 'col', class: 'feel' }, 'Zo voelt het') : null,
-        feel ? null : h('th', { scope: 'col', class: 'num w' }, hr ? 'Hartslag' : 'Vermogen'),
-        rpm ? h('th', { scope: 'col', class: 'num rpm' }, 'Omwentelingen per minuut') : null)),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Doel'), hr && !feel ? h('th', { scope: 'col', class: 'w' }, 'Hartslag') : null, rpm ? h('th', { scope: 'col', class: 'rpm' }, 'Cadans') : null)),
       h('tbody', {}, rows))),
-    feel || hr ? null : h('p', { class: 'hint sched-ftp' }, `De percentages zijn van je FTP, ${f} W.`),
     feel && !state.demo ? h('p', { class: 'hint' }, hr ? 'Koppel je horloge, dan staan je eigen hartslagen erbij.' : [h('button', { type: 'button', class: 'linkbtn', onclick: toBody }, 'Vul je FTP in'), `, dan staan je eigen watts erbij.${inside() || state.settings.outdoorPower ? ' Weet je hem niet, dan volgt hij uit je eerste test.' : ''}`]) : null,
     bare || flat ? null : acts,
     sess.simple && hasLink() && !state.demo ? watchSteps() : null);

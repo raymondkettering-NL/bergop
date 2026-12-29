@@ -150,18 +150,6 @@ select.btn { appearance: auto; border-color: var(--edge); }
 
 .note { font-size: 14px; color: var(--slate); margin: 16px 0 6px; }
 /* Vaste kolommen: kop en waarden staan op dezelfde lijn, en "80 min" breekt nooit af. */
-.sched { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
-.sched th { text-align: left; font: 600 16px var(--num); padding: 14px 0 4px; }
-.sched .rep { font: 500 14px var(--text); color: var(--slate); margin-left: 8px; }
-.sched td { padding: 6px 0; border-top: 1px solid #1f2a2c12; white-space: nowrap; }
-.sched tr.in-rep td:first-child { box-shadow: inset 2px 0 0 var(--rule); }
-.sched .sw { padding-left: 8px; }
-.sched thead th:nth-child(1) { width: 26px; }
-.sched thead th:nth-child(2) { width: 70px; }
-.sched thead th:nth-child(4) { width: 104px; }
-.sched td.num { font-family: var(--num); font-size: 17px; }
-.sched .w { text-align: right; color: var(--slate); }
-.sched .cad { display: block; font: 500 13px/1.2 var(--text); color: var(--slate); }
 .rest { margin: 0 18px; font-size: 16px; }
 
 .mini { margin-top: 8px; }
@@ -538,7 +526,6 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
   .segh { color: #bcbcb9; }
   .btn.danger { border-color: #ec6a5866; }
   .profile .guide, .chart .grid { stroke: #ffffff17; }
-  .sched td { border-top-color: #ffffff12; }
   .day + .day { border-top-color: #ffffff14; }
   .chip { background: #2b2b2b; color: var(--slate); }
   .chip.now { color: #141414; }
@@ -750,9 +737,6 @@ dialog.sheet form.row { display: flex; gap: 10px; justify-content: flex-end; }
   nav button.on { background: #ffffff12; }
 }
 @media (prefers-color-scheme: dark) { .f3.warn .f3-v { color: var(--warn); } }
-.sched thead th { font: 600 13px/1.35 var(--text); color: var(--slate); padding: 4px 0 6px; border-bottom: 1px solid var(--rule); vertical-align: bottom; }
-.sched thead th:nth-child(3) { padding-right: 12px; }
-.sched thead th.w { text-align: right; }
 .advice .effect { margin: 10px 0 0; font-size: 15px; }
 .os-h { font: 600 15px var(--num); margin: 6px 0 12px; color: var(--slate); }
 .os-h ~ .os-h { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); }
@@ -1229,7 +1213,6 @@ details.tips { margin-top: 0; }
   .lens-adv .row .btn { flex: 1 0 100%; } /* drie knoppen onder elkaar in plaats van vier regels tekst */
 }
 /* Stappen op gevoel, voor wie zijn FTP of drempel nog niet kent. */
-.sched td.feel { white-space: normal; }
 /* Alle zeven gymdagen passen naast elkaar. */
 .row.wrap:has(> .check:nth-child(7)) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
 .row.wrap:has(> .check:nth-child(7)) .check { flex-direction: column; gap: 4px; }
@@ -1624,8 +1607,6 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (prefers-color-scheme: dark) { .day-h.one[aria-expanded=true] .tn { background: #ededeb; color: #1c1c1c; } }
 .dmin, .wk-h { font: 600 14px/1.35 var(--text); font-variant-numeric: tabular-nums; }
 .day-item .dmin { font-size: 14px; }
-.sched tbody th { font: 600 14px/1.35 var(--text); }
-.sched td.num { font: 500 15px/1.4 var(--text); font-variant-numeric: tabular-nums; }
 .segl { font: 600 15px/1.3 var(--text); }
 .exs h4 { font: 600 15px/1.35 var(--text); } .ex-head span { font: 500 14px/1.35 var(--text); }
 .ana-d { font: 500 13px/1.4 var(--text); }
@@ -1639,7 +1620,6 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .day-p .profile .ftp-l { stroke: none; }
 .day-h.one[aria-expanded=true] .tn { margin-left: 0; } .day-h[aria-expanded=true] .day-prof { visibility: hidden; } /* de grote blokken staan er vlak onder */
 .day-p .profile:not(.mini) { padding-bottom: 5px; }
-.sched td.num ~ td.num { font-weight: 400; }
 @media (min-width: 1000px) { .day-p .detail:has(> .profile-fig) { margin-top: 14px; } .days .day-h[aria-expanded=true] .dmin { margin-top: 4px; } }
 .day-h.one[aria-expanded=true] .tn + small { margin-top: 6px; }
 /* Meer trainingen op één dag: dan staat het blokje op de kop van elke training eronder. */
@@ -1671,23 +1651,6 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (min-width: 1000px) { .hero-open:has(.advice > .swap):not(:has(.profile)) .hero-side, .hero-open:has(.advice > .swap):not(:has(.profile)) .hero-acts { justify-content: flex-start; text-align: left; margin-top: 0; } }
 .day-ext > .btn { margin-top: 10px; }
 /* De stappen: elke waarde heeft een eigen afgerond kader. */
-.sched { border-collapse: separate; border-spacing: 6px; width: calc(100% + 12px); margin-inline: -6px; }
-.sched.sched thead th { border: 0; padding-block: 0; font-size: 0; line-height: 0; } /* de eenheid staat in het kader; de kop is er voor een schermlezer */
-.sched-ftp { margin-top: 6px; }
-.sched thead th:nth-child(1) { width: 20px; } .sched thead th:nth-child(2) { width: 60px; }
-.sched.by-feel thead th.rpm { width: 76px; } .sched:not(.by-feel) thead th.rpm { width: 30%; }
-.sched:not(.by-feel) thead th:nth-child(n + 3), .sched th.rpm, .sched td.rpm, .sched:not(.by-feel) td.bx { text-align: center; padding-inline: 4px; }
-.sched thead th:nth-child(3) { padding-right: 4px; }
-.sched td { border-top: 0; vertical-align: middle; } .sched .sw { padding-left: 6px; }
-.sched td.bx { background: #1f2a2c0a; border: 1px solid #1f2a2c24; border-radius: 10px; padding-block: 5px; white-space: normal; }
-.sched tbody th { padding: 10px 0 0; } .sched td.num.w { color: var(--granite); }
-.sched tr.in-rep td:first-child { box-shadow: none; position: relative; }
-.sched tr.in-rep td:first-child::before { content: ''; position: absolute; left: 0; top: -3px; bottom: -3px; width: 2px; background: var(--rule); }
-.sched td.feel.bx { padding-inline: 10px; }
-.sched.by-feel .w { text-align: center; } .sched.by-feel thead th.w { width: 92px; }
-@media (max-width: 370px) { .sched { border-spacing: 4px 6px; } .sched thead th:nth-child(2) { width: 60px; } }
-@media (min-width: 700px) { .sched thead th:nth-child(2) { width: 76px; } .sched:not(.by-feel) thead th.rpm { width: 40%; } }
-@media (prefers-color-scheme: dark) { .sched td.bx { background: #ffffff0a; border-color: #ffffff26; } }
 /* Eén regel onder slaap, herstel en vorm: wat er van je nacht gemeten is. */
 .hero > .ask-line.ask-line { margin: 10px 0 2px; font: 400 14px/1.35 var(--text); color: var(--slate); }
 /* Je eigen antwoord: links wat je zei, rechts een klein knopje. Het tikvlak is hoger dan je ziet. */
@@ -1697,3 +1660,21 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .hero > .slept.done > .linkbtn::before { content: ''; position: absolute; inset: 6px 0; z-index: -1; border: 1px solid #1f2a2c2e; border-radius: 10px; background: #1f2a2c08; }
 @media (prefers-color-scheme: dark) { .hero > .slept.done > .linkbtn::before { border-color: #ffffff2e; background: #ffffff0a; } }
 @media (min-width: 1000px) { .hero > .fields.brief ~ .ask-line.ask-line { margin: 8px 0 0 200px; } .hero > .fields.brief ~ .slept.done.done { justify-content: flex-start; margin: 4px 0 0 200px; } }
+
+/* De stappen: een donkere balk met de kleur van de zone, wat je doet en hoe lang, en ernaast je cadans of hartslag. */
+.sched { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 4px; margin-top: 8px; font: 500 15px/1.35 var(--text); font-variant-numeric: tabular-nums; }
+.sched thead th { font: 500 13px/1.35 var(--text); color: var(--slate); text-align: left; padding: 0 0 2px; }
+.sched thead th.rpm, .sched thead th.w { width: 92px; text-align: center; }
+.sched tbody th { text-align: left; font: 600 14px/1.35 var(--text); padding: 10px 0 2px; }
+.sched .rep { font-weight: 500; color: var(--slate); margin-left: 8px; }
+.sched td { padding: 0; border: 0; }
+.sched .go { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px 6px 40px; position: relative; overflow: hidden; border-radius: 8px 0 0 8px; background: #2c383b; color: #fff; }
+.sched .go::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 28px; background: var(--zc); }
+.sched .go.z1 { --zc: var(--z1); } .sched .go.z2 { --zc: var(--z2); } .sched .go.z3 { --zc: var(--z3); } .sched .go.z4 { --zc: var(--z4); }
+.sched .go.z5 { --zc: var(--z5); } .sched .go.z6 { --zc: var(--z6); } .sched .go.z7 { --zc: var(--z7); }
+.sched .what { flex: 1; font-weight: 600; } .sched .what.feel { font-weight: 500; }
+.sched .long { text-align: right; white-space: nowrap; } .sched .cad { display: block; font-size: 13px; }
+.sched td.todo:last-child .go { border-radius: 8px; }
+.sched td.num { text-align: center; background: #1f2a2c12; border-radius: 0 8px 8px 0; white-space: nowrap; }
+.acts + .sched { margin-top: 20px; }
+@media (prefers-color-scheme: dark) { .sched .go { background: #3a4245; } .sched td.num { background: #ffffff12; } }

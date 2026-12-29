@@ -1678,9 +1678,9 @@ t('Cadans: elke stap van elke fietstraining heeft er een, en binnen gaat hij mee
   const horn = make({ fn: 'horntest', min: 85 }); ok(/^- 60m 80%$/m.test(horn.text) && !/Zet ERG aan/.test(horn.text), horn.text);
   const out = make({ fn: 'z2', min: 60 }); ok(!/rpm|ERG/.test(out.text) && out.blocks[0].steps[0].c === 85, out.text);
 });
-t('Cadans: in een eigen kader bij de stappen, en in wat MyWhoosh, ROUVY en Zwift krijgen', () => {
+t('Cadans: naast je watts bij de stappen, zonder percentage, en in wat MyWhoosh, ROUVY en Zwift krijgen', () => {
   for (const [app, { row, text }] of Object.entries(cadRun)) { const lines = text.split('\n').filter((l) => /^- /.test(l));
-    ok(/^200 W.*, 100%\|100\srpmCadans$/.test(row), `${app}: ${row}`); ok(lines.length > 5 && lines.every((l) => / \d+rpm$/.test(l)), text); eq(/ramp/.test(text), app === 'zwift', app); }
+    ok(/^Zwaar: 200\sW30 s\|100\srpm$/.test(row), `${app}: ${row}`); ok(lines.length > 5 && lines.every((l) => / \d+rpm$/.test(l)), text); eq(/ramp/.test(text), app === 'zwift', app); }
 });
 t('Afwisseling: de Heuvelronde groeit naar de tocht, en rustige ritten zijn niet steeds hetzelfde', () => {
   eq(variedWeeks.filter(({ w }) => w.hill).map(({ w }) => w.hill).join(), '1,2,3');
