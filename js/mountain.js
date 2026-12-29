@@ -89,6 +89,7 @@ function follow(svg, { read, count, say, index, now }) {
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
+const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = false }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   // pano: op een laptop is de berg een breed etappeprofiel. pz: hoeveel pixels een eenheid daar is.
@@ -195,9 +196,11 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
 
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const list = mids.sort((a, b) => (a.date < b.date ? -1 : 1)).map((m) => {
-    // Veel tussendoelen: liever een heel woord dan een halve naam.
+    // Veel tussendoelen: liever een heel woord dan een halve naam. "Ronde van" en "Halve" vallen dan als eerste weg.
     const full = midShort(m.name); const most = pano ? 22 : names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16;
-    const name = names.length > 4 && !pano && full.length > most && full.split(' ')[0].length <= most ? cut(full, most).replace(/( (de|het|van|der|of))?…$/, '') : cut(full, most); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
+    const whole = (x) => { const w = x.split(' '); let out = w[0]; for (const y of w.slice(1)) { if (`${out} ${y}`.length > most) break; out += ` ${y}`; } return out.replace(/ (de|het|van|der|of)$/, ''); };
+    const bare = full.replace(/^(ronde|tour|halve|marathon|toertocht|klassieker)( (van|de|het|der|of))* (?=\S)/i, ''); const word = full.length <= most ? full : whole(cap1(bare));
+    const name = names.length > 4 && !pano ? cut(word, most) : cut(full, most); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
     return { name, km, date: m.date, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12 * kh, h: (km ? 28 : 17) * kh };
   });
   const lost = (o) => o.signs.filter((m) => m.y == null).length;

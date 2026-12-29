@@ -183,12 +183,12 @@ function flat(blocks) {
 
 // Vermogensprofiel van een workout: elke stap een blok in de kleur van zijn zone.
 // mini = klein, zonder assen (voor in een lijst).
-export function profileChart(blocks, { mini = false, ftp = null, run = false } = {}) {
+export function profileChart(blocks, { mini = false, ftp = null, run = false, tall = 120 } = {}) { // tall: hoogte van de tekening; lager tekenen in plaats van platdrukken
   const steps = flat(blocks);
   const total = steps.reduce((t, x) => t + x.m, 0);
   if (!total) return null;
   const W = mini ? 120 : 340;
-  const H = mini ? 30 : 120;
+  const H = mini ? 30 : tall;
   const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : 14; const pb = mini ? 0 : 16;
   const maxP = Math.max(112, ...steps.map((x) => (x.from != null ? Math.max(x.from, x.to) : x.p))) + 5;
   const x = (m) => pl + (m * (W - pl - pr)) / total;

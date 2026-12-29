@@ -93,8 +93,8 @@ export const MAIN_HM = 4400;
 
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één zwaardere training per week, nog zonder haast.' },
-  opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Eén of twee zwaardere trainingen per week.' },
-  specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. Af en toe zit er een kortere tussen.' },
+  opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden.' },
+  specifiek: { name: 'Doelgericht', goal: 'Een lange rit met het klimwerk aan het eind, zoals op de dag zelf. In een lichte of drukke week is hij korter.' },
   taper: { name: 'Afbouw', goal: 'Kortere trainingen, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },
   na: { name: 'Na je doel', goal: 'Eerst herstellen, dan rustig door naar de tocht die je daarna nog rijdt.' },
@@ -120,8 +120,8 @@ export function terrain(km, hm) {
 }
 export const goalLand = (s) => (isRunGoal(s) ? null : terrain(s.eventKm, s.eventHm));
 const LAND_GOAL = {
-  heuvel: 'Lange ritten met korte klimmetjes aan het eind, zoals op de dag zelf. Af en toe zit er een kortere tussen.',
-  vlak: 'Lange ritten waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. Af en toe zit er een kortere tussen.',
+  heuvel: 'Een lange rit met korte klimmetjes aan het eind, zoals op de dag zelf. In een lichte of drukke week is hij korter.',
+  vlak: 'Een lange rit waarin je aan het eind stevig doorrijdt, zoals op de dag zelf. In een lichte of drukke week is hij korter.',
 };
 // Wie nog niet elke week loopt, krijgt in het begin geen tempo of intervallen: dan moet de tekst dat ook niet beloven.
 const RUN_NEW_GOAL = {
@@ -310,7 +310,7 @@ function rhythm(weeks, settings, setRest) {
     const cost = (run, end) => (RUN_COST[run] ?? 100000 * (run - 4)) + (run === 3 ? 0 : b - end); // wijkt het af, dan zo laat mogelijk
     const at = (i) => { // wat kost een herstelweek hier
       const w = weeks[i]; if (w.start < REST_FROM) return Infinity;
-      return 500 + (w.kids ? 0 : 300) + (w.swap || weeks[i - 1]?.swap ? 6000 : 0);
+      return 500 + (w.kids ? 0 : settings.kidsMode !== 'never' && (weeks[i - 1]?.kids || weeks[i + 1]?.kids) ? 2600 : 300) + (w.swap || weeks[i - 1]?.swap ? 6000 : 0);
     };
     const best = { [a - 1]: { c: 0, from: null } };
     for (let i = a; i <= b; i++) {
@@ -1103,13 +1103,16 @@ function generateRideWeek(week, settings, level) {
   let longMin = r5(longDay.avail * f);
   const target = longTarget(week, settings);
   if (target && !settings.longFit) longMin = Math.max(longMin, target);
+  // Koos je dat hij binnen je tijd blijft, dan mag hij die tijd in de laatste maanden wel helemaal gebruiken.
+  if (target && settings.longFit && week.start >= REST_FROM && ['opbouw', 'specifiek'].includes(week.phase)) longMin = Math.max(longMin, Math.min(target, longDay.avail));
   if (week.kids) longMin = Math.min(longMin, 120);
   if (week.recovery) longMin = Math.min(longMin, 120);
   if (week.phase === 'taper') longMin = Math.min(longMin, 150);
   // Schuift de lange rit voor een feestdag naar een dag met minder tijd, dan past hij zich aan die dag aan.
   if (!target || days.some((x) => x.free && (settings.avail[type][x.d] || 0) > longDay.avail)) longMin = Math.min(longMin, longDay.avail);
   // Begin je net met fietsen, dan groeit de lange rit vanaf anderhalf uur met een kwartier per week.
-  const fresh = rideTier(settings, week) === 'starter' && ['basis', 'opbouw'].includes(week.phase);
+  // Is de aanloop kort, dan begint het plan meteen in de laatste fase. Ook dan eerst acht weken rustig aan.
+  const fresh = rideTier(settings, week) === 'starter' && (['basis', 'opbouw'].includes(week.phase) || (week.phase === 'specifiek' && week.idx < 8 && week.start >= REST_FROM));
   const grown = longGrown(settings, week);
   if (fresh && !week.toMid && grown === Infinity) longMin = Math.min(longMin, 90 + 15 * week.idx);
   // Je lichaam gaat voor: nooit langer dan waar je naartoe groeide. In een herstelweek een kwart korter.
@@ -1351,6 +1354,7 @@ function runQuality(week, settings) {
     if (week.idx < base.noTest) return 'runstrides';
   }
   if (week.ftpTest) return 'runtest';
+  if (week.past?.big) return 'runstrides'; // je benen herstellen nog van de wedstrijd
   const odd = week.hardIdx % 2 === 1;
   switch (week.phase) {
     case 'basis': return odd ? 'runtempo' : 'runstrides';
@@ -1429,7 +1433,7 @@ function generateRunWeek(week, settings, level) {
   // Loop je nog niet elke week, dan blijven de andere lopen duidelijk korter dan je lange duurloop, en groeien ze mee.
   const fresh = runBase(settings, week) && !['regular', 'strong'].includes(runTier(settings, week));
   const soft = fresh && week.idx < 12 ? clamp(r5(longMin * Math.min(0.85, 0.6 + 0.03 * week.idx)), 20, 60) : Infinity;
-  const hard = new Set([longDay.d]);
+  const hard = new Set([longDay.d]); const heavy = !!week.past?.big; // na een zware wedstrijd pas donderdag weer iets pittigs
   const runDays = new Set([longDay.d]);
   const near = (d) => runDays.has(mod(d - 1, 7)) || runDays.has(mod(d + 1, 7));
   // Op weg naar een fietstocht: de dag met de meeste tijd naast de lange duurloop is voor een
@@ -1442,7 +1446,7 @@ function generateRunWeek(week, settings, level) {
   const q = runQuality(week, settings);
   if (q) {
     const tired = !!week.past || (days.some((x) => x.free) && sundayLong(week, settings)); // gisteren liep je lang of was je tussendoel
-    const day = rest().filter((x) => x.avail >= 40 && !near(x.d) && !(tired && x.d === 0)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
+    const day = rest().filter((x) => x.avail >= 40 && !near(x.d) && !(tired && x.d === 0) && !(heavy && x.d < 3)).sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
     if (day) {
       const min = clamp(r5(day.avail * f), 40, week.phase === 'taper' ? 40 : 60);
       add(day, 'ride', { fn: q, min: Math.min(min, day.avail, Math.max(soft, 30)), rp });

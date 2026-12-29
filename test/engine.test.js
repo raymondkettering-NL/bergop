@@ -1319,6 +1319,17 @@ const byKeys = await inApp({ token: '', settings: { planStart: addDays(weekStart
   step(1); step(Math.min(2, s.options.length - 1)); await wait(); const still = n() === was; const btns = [...s.parentNode.querySelectorAll('.pick-go')].map((x) => x.textContent).join();
   s.parentNode.querySelector('.pick-go')?.click(); await wait(); return { still, btns, done: n() > was || !!doc.querySelector('dialog[open]') };
 } });
+t('Na een zware loop alleen rustig, herstel in de drukke week, en een beginner één zware training per week', () => {
+  const free = [0, 60, 0, 60, 0, 60, 180]; const kids = [0, 45, 0, 45, 0, 0, 75]; const base = { ...restPlan, holidays: false, longFit: true, gymMode: 'none', gymDays: [], mids: [] };
+  const hardOn = (w, s) => generateWeek(w, s, 1).days.filter((d) => d.sessions.some((x) => ['tempo', 'sweetspot', 'threshold', 'vo2', 'hiit', 'over', 'climb', 'runtempo', 'runint', 'runmp', 'runtest'].includes(x.spec.fn))).map((d) => d.d);
+  const run = { ...base, eventSport: 'Run', eventKm: 42.2, eventHm: '', eventDate: '2027-06-06', runBase: 'weekly', avail: { free, kids }, mids: [{ name: 'H', date: '2027-03-07', km: 21.1, sport: 'Run' }] };
+  const after = season(run).find((w) => w.past?.big); ok(after); eq(hardOn(after, run).join(), '', 'week na de halve marathon');
+  const alt = { ...base, kidsMode: 'alternate', kidsAnchor: '2027-01-04', planStart: '2027-01-04', grow: '2027-01-04', eventDate: '2027-06-12', eventKm: 150, eventHm: 1500, avail: { free: [0, 60, 0, 75, 0, 60, 180], kids: [0, 60, 0, 60, 0, 0, 90] } };
+  const rest = season(alt).filter((w) => w.recovery && !w.after); ok(rest.length > 2); ok(rest.every((w) => w.kids), rest.map((w) => `${w.start}${w.kids ? '' : ' vrij'}`).join());
+  const best = Math.max(...season({ ...alt, kidsMode: 'never' }).flatMap((w) => generateWeek(w, { ...alt, kidsMode: 'never' }, 1).days).flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'long').map((x) => x.spec.min)); eq(best, 180, 'de lange rit groeit tot de tijd van die dag');
+  const fresh = { ...base, rideBase: 'starter', rideNow: 45, eventKm: 80, eventHm: 500, eventDate: '2027-03-06', planStart: '2027-01-04', grow: '2027-01-04', avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 60] } };
+  for (const w of season(fresh)) ok(hardOn(w, fresh).length <= 1, `${w.start}: ${hardOn(w, fresh)}`);
+});
 t('Op weg naar een loop groeit de langste loop hooguit een kwartier per keer', () => {
   const free = [0, 60, 60, 60, 0, 120, 210];
   for (const km of [15.1, 21.1, 42.2]) {
