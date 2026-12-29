@@ -1087,7 +1087,13 @@ function keepPlace(root, build, same = true) {
   if (el && !(el.tagName === 'SELECT' && touch())) el.focus({ preventScroll: true });
 }
 
+// Staat de tekst op je telefoon veel groter, dan komen groet en datum onder het logo en groeien ze mee.
+function bigText() {
+  const w = (adj) => { const el = h('span', { 'aria-hidden': 'true' }, 'mmmmmmmm'); el.style.cssText = `position:absolute;visibility:hidden;font:16px sans-serif;${adj ? '-webkit-text-size-adjust:100%;text-size-adjust:100%' : ''}`; document.body.append(el); const n = el.offsetWidth; el.remove(); return n; };
+  document.body.classList.toggle('big-text', w(false) > w(true) * 1.25);
+}
 function render() {
+  bigText();
   ownGym();
   asDrawn = JSON.stringify(state.settings);
   rideCtx();
@@ -2817,7 +2823,7 @@ function hero(t, ctx) {
     fst ? corner(fst.kind) : null,
     h('p', { class: 'hero-brand' }, wordmark({ under: true })),
     m ? null : countBtn,
-    h('div', { class: 'hero-now' }, h('div', { class: 'hero-who' }, h('p', { class: 'hero-hi' }, greeting(clockHour(), callName())), h('h1', { class: 'hero-day' }, cap(`${dayLong(t)} ${dateNice(t)}`))),
+    h('div', { class: 'hero-now' }, h('div', { class: 'hero-who' }, h('p', { class: 'hero-hi' }, greeting(clockHour()), callName() ? [', ', h('b', {}, callName())] : null), h('h1', { class: 'hero-day' }, cap(`${dayLong(t)} ${dateNice(t)}`))),
     api && !state.demo ? h('button', { type: 'button', class: `hero-sync${data.loading ? ' busy' : ''}`, 'aria-busy': String(!!data.loading), 'aria-label': 'Haal je laatste trainingen op', title: 'Haal je laatste trainingen op', onclick: syncNow }, svgEl('svg', { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svgEl('path', { d: 'M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6' }))) : null),
     where ? h('p', { class: 'hero-where' }, where) : null,
     fst ? h('p', { class: 'feest-groet' }, fst.groet) : null,

@@ -1502,11 +1502,14 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (min-width: 1000px) { .hero-now { align-items: flex-start; } .hero-who { display: flex; flex-direction: column-reverse; text-align: left; } .hero-day { text-align: left; } .hero-hi { max-width: 190px; color: var(--p-mute); } }
 .hero .lens > .last-ride { margin: 4px 0 2px; font-size: 16px; line-height: 1.45; }
 @media (max-width: 999px) { .hero-now { top: 16px; } .hero-who > * { line-height: 1.2; } } /* lucht tussen de datum en de tegels */
-@media (max-width: 999px) and (min-height: 701px) { .hero:has(> .brief) .hero-brand { margin-bottom: 14px; } }
+@media (max-width: 999px) and (min-height: 701px) { .hero:has(> .brief) .hero-brand { margin-bottom: 24px; } }
+@media (max-width: 499px) and (max-height: 700px) { .hero { padding-top: 10px; } .hero-now { top: 8px; } .hero:has(> .brief) .hero-brand { margin-bottom: 18px; } .hero .lens-adv { padding-inline: 18px; } }
+@media (max-width: 999px) { .big-text .hero-now { position: static !important; height: auto; justify-content: space-between; margin: -4px 0 14px; } .big-text .hero-who { text-align: left; }
+  .big-text :is(.hero-hi, .hero-day) { max-width: none; overflow: visible; text-align: left; white-space: normal; -webkit-text-size-adjust: inherit; text-size-adjust: inherit; } }
 .hero-aside { --p-lens: #dfe6e2; --p-ink: #1c1c1c; --p-mute: #5c5c5c; --p-accent: #1f2a2c; margin-top: 10px; border-radius: 14px; overflow: hidden; } .hero-aside .lens-adv { padding: 10px 14px; }
 @media (min-width: 1000px) { .hero-open .lens > .coach { max-width: 46ch; } }
 @media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) { /* liggend: de keuzes van de coach in beeld */
-  .hero:has(> .hero-aside) .fields.brief .meter, .hero-aside .swap-prof { display: none; } .hero:has(> .hero-aside) .hero-brand { margin-bottom: 8px; }
+  .hero:has(> .hero-aside) .fields.brief .meter, .hero-aside .swap-prof { display: none; } .hero:has(> .hero-aside) .hero-brand { margin-bottom: 16px; }
   .hero-aside .lens-adv { padding: 8px 12px; } .hero-aside .advice { display: flex; flex-direction: column; } .hero-aside .advice > * { margin-block: 0 4px; } .hero-aside .advice .hint { font-size: 14px; line-height: 1.35; }
   .hero-aside .advice .btn { padding-block: 4px; line-height: 1.15; } .hero-aside .advice > .row { margin-top: 2px; }
 }
@@ -1516,3 +1519,6 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Een rustdag heeft geen grafiek: dan krijgt de uitleg de brede kolom, en blijft er geen leeg vlak over. */
 @media (min-width: 1000px) { .hero-open .lens-adv .advice:has(> .swap):not(:has(.profile)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); } }
 @media (min-width: 1280px) { .hero-open:has(> .lens-adv):not(:has(.profile)) .hero-side { padding-left: calc((100% - 84px) * .3922 + 60px); } }
+@media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) { .hero:has(> .brief) .hero-brand { margin-bottom: 18px; } }
+.hero-hi b { font-weight: 600; color: var(--p-ink); }
+@media (prefers-color-scheme: dark) { .hero-hi b { color: #f3c31b; } } /* je naam in het geel van Bergop; op wit is geel niet te lezen */

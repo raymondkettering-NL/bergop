@@ -3316,7 +3316,7 @@ t('De coach stuurt een loper met een zware loop niet op de fiets', async () => {
 });
 t('De groet staat bij de datum, en niet voor de zin van de coach', async () => {
   const src = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
-  ok(/class: 'hero-hi' \}, greeting\(clockHour\(\), callName\(\)\)/.test(src), 'groet bovenaan'); ok(!/class: 'coach' \}, callName\(\)/.test(src), 'niet meer voor de coach');
+  ok(/class: 'hero-hi' \}, greeting\(clockHour\(\)\), callName\(\)/.test(src), 'groet bovenaan'); ok(!/class: 'coach' \}, callName\(\)/.test(src), 'niet meer voor de coach');
 });
 t('Na een zware tocht of loop geen gewichten voor woensdag, behalve op dagen die je zelf koos', () => {
   const grid = [0, 60, 0, 60, 0, 90, 180]; const base = { ...restPlan, holidays: false, longFit: true, gymMode: 'gym', rideNow: 120, eventDate: '2027-06-27', eventKm: 177, eventHm: 5000, avail: { free: grid, kids: grid }, mids: [{ name: 'H', date: '2027-03-07', km: 21.1, sport: 'Run' }] };
