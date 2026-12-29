@@ -1860,7 +1860,9 @@ function viewToday() {
   const hardRide = day ? materialize(day).find((x) => x.slot === 'ride' && x.sport === 'Ride' && x.kind === 'quality' && x.hard) : null;
   const test = !state.demo && verdict.level === 'oranje' && !(rug?.value >= 4) && hardRide && !trained(t) ? warmTest(data.acts, t, ftp(), hardRide.spec.indoor) : null;
   const adv = otherPlan() ? otherAdvice(verdict) : adviceSection(t, day, verdict, proposal, { declined, strict, test, other: todo?.sessions.length ? otherWay(todo, verdict, proposal, rug?.value) : null });
-  const ask = busy || goalDay || state.demo || !speak || (declined && !strict) || (state.overrides[t] && !state.overrides[t].frozen && !said.slaap) ? null : askSection(t, { sleepH, sleepScore, charged });
+  // Is je slaap gemeten en was die slecht, dan vraagt Bergop niets: je kiest zelf tussen rustiger en je plan.
+  const measured = questions(state.days[t]).includes('slaap');
+  const sleepNote = busy || goalDay || state.demo || !speak || !measured || said.slaap || trained(t) || (declined && !strict) || (state.overrides[t] && !state.overrides[t].frozen) ? null : nightLine({ sleepH, sleepScore, charged });
 
   // Voor de start: niet wachten tot het begint, maar je eerste rit al laten zien.
   if (day?.extra && real.level !== 'groen') day.extra = null; // op een slechte dag geen extra rit
@@ -1909,43 +1911,19 @@ function viewToday() {
   }
 
   const slept = sleptWell({ hours: sleepH, score: sleepScore, felt: sleepFelt || (charged?.good ? 'goed' : null) });
-  const sleepQ = !busy && sleepScore == null && !lead && !finished(t) && !state.demo && !data.loading && !ask?.sleep ? sleepSection(t, sleepFelt, charged) : null;
+  const sleepQ = !busy && sleepScore == null && !lead && !finished(t) && !state.demo && !data.loading && !measured ? sleepSection(t, sleepFelt, charged) : null;
   const late = !hasLink() && !state.demo; // nog niet gekoppeld: eerst je training, dan pas de koppeling
   const light = proposal && !strict; // een lichte waarschuwing: je keuze staat direct onder de coach
   const night = light && !!adv?.classList.contains('night'); // alleen je nacht: dan alleen de keuzes
   // Blessure melden zit bij "Vandaag anders"; zonder eigen training staat die knop er los.
   const hurtBtn = rugSec || state.demo ? null : injuryBtn();
-  // Een streng advies komt op de plek van je training, met de vraag naar je slaap ervoor.
-  const sleepAsk = pend || light ? ask?.el.find((e) => e.classList.contains('ask-slaap')) || null : null;
-  // Klopt de meting niet, dan verandert het advies: daarom één regel boven de knoppen. Is hij beantwoord, dan staat het antwoord eronder.
-  if (sleepAsk && adv) {
-    const row = adv.querySelector('.row'); const no = [...sleepAsk.querySelectorAll('.segb')].pop(); const fact = light && sleepAsk.querySelector('.hint')?.textContent;
-    // De vraag staat er nog: dan niet alvast zeggen dat je slecht sliep.
-    if (no && night) { row.after(h('p', { class: 'ask-slaap' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, 'Ik sliep goed'))); }
-    else if (no && row && light) for (const p of adv.querySelectorAll('p')) { const txt = p.firstChild; if (txt?.nodeType === 3) txt.data = txt.data.replace(/^Je sliep (?:slecht|onrustig)\. /, ''); }
-    if (night) { /* staat er al */ } else if (no && row) row.before(h('p', { class: 'hint ask-slaap' }, `${fact ? `${fact} ` : ''}${sleepAsk.querySelector('h2').textContent} `, h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, no.textContent)));
-    else adv.append(sleepAsk);
-  }
-  // Verandert er niets aan je training en gaat het alleen om je nacht, dan staan het advies en de vraag in één blok.
-  const nightAsk = verdict.level === 'oranje' && adv?.classList.contains('keep') ? ask?.el.find((e) => e.classList.contains('ask-slaap')) || null : null;
-  if (nightAsk) {
-    const say = adv.querySelector('.effect') ? ' Je training is al rustig en kan zo blijven.' : ''; const p = nightAsk.querySelector('p');
-    if (p) p.textContent += say; else if (say) nightAsk.querySelector('h2').after(h('p', { class: 'hint' }, say.trim()));
-  }
   const sleepUp = sleepQ && !pend && first?.slot === 'ride' && first.kind !== 'event' && !sleepQ.classList.contains('done') ? sleepQ : null; // het advies hangt ervan af, dus eerst de vraag
-  // Je cijfers staan kort boven je training, op de laptop naast de datum, met de vraag naar je nacht op één regel. Zo hoef je er niet voor te scrollen.
+  // Je cijfers staan kort boven je training, op de laptop naast de datum, met je nacht op één regel. Zo hoef je er niet voor te scrollen.
   const up = !late && !nothing && fields.classList.contains('fields') && !fields.querySelector('.well-tip');
-  const doneAsk = up ? ask?.el.find((e) => e.classList.contains('done')) || null : null;
-  const upAsk = up && !doneAsk ? ask?.el.find((e) => e !== sleepAsk && e.classList.contains('ask-slaap')) || null : null;
+  const noteUp = up && !pend && !light ? sleepNote : null;
+  const nightOnly = !!noteUp && verdict.level === 'oranje' && !!adv?.classList.contains('keep'); // je training is al rustig: dan is die ene regel genoeg
   let facts = null;
-  if (up) {
-    fields.classList.add('brief'); facts = [fields, doneAsk];
-    if (upAsk) {
-      const no = [...upAsk.querySelectorAll('.segb')].pop();
-      facts = [fields, h('div', { class: 'hint ask-slaap ask-line' }, h('p', {}, upAsk.dataset.brief), h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, 'Ik sliep goed'))];
-    }
-  }
-  const below = (e) => e !== sleepAsk && e !== doneAsk && e !== upAsk;
+  if (up) { fields.classList.add('brief'); facts = [fields, noteUp ? h('p', { class: 'hint ask-line' }, noteUp) : null]; }
   const tip = pend || light || real.level !== 'groen' || !day ? null : gymTip(day); // staat er een tip, dan is dat de enige vraag
   const rough = said.slaap !== 'nee' && sleepWords({ sleepH, sleepScore, sleepFelt, charged }).word === 'Slecht';
   out.push(hero(t, { facts, rough, night, sleepUp, day, lead, verdict, hrv, base, slept, proposal: pend, swap: pend ? [adv] : null, pain: inj() && rug?.value >= 4 ? inj() : null, choice: light ? adv : tip,
@@ -1966,7 +1944,7 @@ function viewToday() {
   const inst = !state.demo && state.wizardDone && !linkFirst && !talk && !holi ? installBar() : null; // pas als er een plan is
   const wideDay = innerWidth >= 1000; // laptop: eerst de linkerkolom, dan de rechter, ook met het toetsenbord
   const top = linkFirst && otherPlan() ? fields : null; // met een andere app doet Bergop zonder koppeling bijna niets
-  out.push(top, holi, calm ? null : rugSec, light || pend || nightAsk ? null : adv, open || pend || real.level !== 'groen' ? null : climbTip(t, first), !late && !up && !wideDay && fields.classList.contains('fields') ? fields : null, roadbook, !late && !up && wideDay && fields.classList.contains('fields') ? fields : null, sleepUp ? null : sleepQ, ...(ask?.el || []).filter(below), late || up || fields.classList.contains('fields') ? null : fields, calm ? rugSec || rugOff : null, tomorrow, linkFirst && !top ? fields : null, (day && !otherPlan()) || rugOff ? null : hurtBtn);
+  out.push(top, holi, calm ? null : rugSec, light || pend || nightOnly ? null : adv, open || pend || real.level !== 'groen' ? null : climbTip(t, first), !late && !up && !wideDay && fields.classList.contains('fields') ? fields : null, roadbook, !late && !up && wideDay && fields.classList.contains('fields') ? fields : null, sleepUp ? null : sleepQ, late || up || fields.classList.contains('fields') ? null : fields, calm ? rugSec || rugOff : null, tomorrow, linkFirst && !top ? fields : null, (day && !otherPlan()) || rugOff ? null : hurtBtn);
   out.push(mapCard, talk);
   out.push(limitAsk(t, limits));
   out.push(inst);
@@ -2397,7 +2375,7 @@ function sleepSection(t, cur, charged = null) {
     render();
     document.querySelector('.slept button')?.focus({ preventScroll: true });
   };
-  if (charged && !cur) return null; // je batterij staat al bij je cijfers; bij een lage vraagt de coach het zelf
+  if (charged && !cur) return null; // je batterij staat al bij je cijfers, daar hoeft geen vraag bij
   if (cur && !sleepOpen) {
     const line = `Slaap: ${SLEPT[cur][0].toLowerCase()}.`; // de coach zegt hierboven al hoe je sliep
     return h('section', { class: 'sec slept done' }, cur === 'slecht' ? null : h('p', {}, line), // slecht: dat zegt de coach al
@@ -2474,39 +2452,10 @@ const finished = (t) => {
   return ride ? rideDone(t, ride.spec) : trained(t) || byHand(t);
 };
 
-// Waarschuwt een meting, dan vraagt de coach naar die waarde zelf. Je antwoord telt meteen mee in het advies.
-function askSection(t, { sleepH, sleepScore, charged }) {
-  const d = state.days[t];
-  const keys = questions(d).filter((k) => d.q?.[k] || !trained(t)); // na je training vraagt hij het niet meer
-  if (!keys.length) return null;
-  const short = sleepH != null && sleepH < 6;
-  const Q = {
-    slaap: {
-      ask: short ? `Klopt het dat je maar ${fmtHours(Math.round(sleepH * 60))} sliep?` : 'Klopt het dat je slecht geslapen hebt?',
-      fact: short ? null : sleepScore != null ? `Je horloge gaf je slaap een ${Math.round(sleepScore)}.` : charged ? `Je batterij kwam tot ${Math.round(charged.value)}. Normaal is dat bij jou ${Math.round(charged.normal)}.` : null,
-      // Voor de ene regel onder je cijfers: kort genoeg om naast de knop te passen.
-      brief: short ? `Je sliep ${fmtHours(Math.round(sleepH * 60))}` : sleepScore != null ? `Je slaapscore is ${Math.round(sleepScore)}` : charged ? `Batterij tot ${Math.round(charged.value)}, normaal ${Math.round(charged.normal)}` : 'Slecht geslapen?',
-      opts: { ja: 'Ja, dat klopt', nee: 'Nee, ik sliep goed' }, done: { ja: short ? 'Kort geslapen, dat klopt.' : 'Slecht geslapen, dat klopt.', nee: 'Je sliep goed, de meting telt niet mee.' },
-    },
-  };
-  const set = (key, k) => {
-    d.q = { ...d.q, [key]: k }; if (!k) delete d.q[key];
-    if (key === 'slaap' && sleepScore == null) { // ook voor de terugblik op je week telt jouw antwoord
-      const c = { ...(state.checkins[t] || {}) };
-      if (k === 'nee') c.sleep = 'goed'; else delete c.sleep;
-      if (Object.keys(c).length) state.checkins[t] = c; else delete state.checkins[t];
-    }
-    delete state.dismissed[t]; // nieuw nieuws: dan mag de coach opnieuw iets voorstellen
-    save(); if (k) log('advies', Q[key].done[k], t); if (key === 'slaap') restNow(); render();
-    const b = document.querySelector(`.ask-${key} button`); b?.focus({ preventScroll: true }); b?.closest(`.ask-${key}`).scrollIntoView({ block: 'nearest' }); // het antwoord niet achter de menubalk
-  };
-  return { sleep: keys.includes('slaap'), el: keys.map((key) => {
-    const q = Q[key]; const a = d.q?.[key]; const n = Object.keys(q.opts).length;
-    if (a) return h('section', { class: `sec slept done ask-${key}` }, h('p', { id: `done-${key}` }, q.done[a]), trained(t) ? null : h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', 'aria-describedby': `done-${key}`, onclick: () => set(key) }, 'Wijzig'));
-    return h('section', { class: `sec rug compact slept ask-${key}`, 'data-brief': q.brief }, h('h2', { id: `ask-${key}` }, q.ask), q.fact ? h('p', { class: 'hint' }, q.fact) : null,
-      h('div', { class: `seg3 seg${n}`, role: 'group', 'aria-labelledby': `ask-${key}` }, Object.entries(q.opts).map(([k, l]) => h('button', { type: 'button', class: 'segb', onclick: () => set(key, k) }, h('span', { class: 'segl' }, l)))));
-  }) };
-}
+// Wat je horloge van je nacht mat, als ene korte regel onder je cijfers.
+const nightLine = ({ sleepH, sleepScore, charged }) => (sleepH != null && sleepH < 6 ? `Je sliep ${fmtHours(Math.round(sleepH * 60))}`
+  : sleepScore != null ? `Je slaapscore is ${Math.round(sleepScore)}`
+    : charged ? `Batterij tot ${Math.round(charged.value)}, normaal ${Math.round(charged.normal)}` : null);
 // De proef in je warming-up, met je eigen getallen.
 const testText = (x) => `Rijd na een paar rustige minuten 10 minuten op ${x.watts} watt. Normaal is je hartslag dan rond ${x.hr}. Komt hij boven ${x.max}, rijd dan rustig uit. Anders doe je je blokken.`;
 

@@ -1455,19 +1455,24 @@ t('Lopen: de lange loop in de afbouw is korter dan je langste, ook met korte dag
 });
 // Slechte nacht op een dag die al rustig is: het advies en de vraag staan in één blok.
 const nightEasy = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [{ name: 'Rondje', date: addDays(localToday(), -1), km: 120 }], gymMode: 'none', avail: { free: Array(7).fill(60), kids: Array(7).fill(60) } }, extra: { days: { [localToday()]: { l: 'oranje', s: ['slaap'], shown: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 27000, sleepScore: 45 }], act: async ({ doc }) => {
-  const see = () => ({ adv: doc().querySelectorAll('.advice.keep').length, ask: doc().querySelectorAll('.ask-slaap').length, text: doc().querySelector('.ask-slaap')?.textContent || '', all: doc().querySelector('main').textContent });
-  doc().querySelector('[data-tab=vandaag]').click(); const open = see(); [...doc().querySelectorAll('.ask-slaap button')].find((b) => /^Ik sliep goed/.test(b.textContent))?.click(); const yes = see();
-  return { open, yes };
+  doc().querySelector('[data-tab=vandaag]').click(); const line = [...doc().querySelectorAll('.ask-line')];
+  return { adv: doc().querySelectorAll('.advice.keep').length, n: line.length, text: line[0]?.textContent, btns: line[0]?.querySelectorAll('button').length, all: doc().querySelector('main').textContent };
 } });
 t('Slecht geslapen en al een rustige training: één regel boven je training, geen apart advies', () => {
-  const { open, yes } = nightEasy; eq([open.adv, open.ask, yes.adv, yes.ask].join(), '0,1,0,1', open.all.slice(0, 600));
-  eq(open.text, 'Je slaapscore is 45Ik sliep goed'); ok(!/Rustiger aan vandaag|Je sliep slecht/.test(open.all), open.all.slice(0, 600));
-  eq(yes.text, 'Je sliep goed, de meting telt niet mee.Wijzig');
+  const x = nightEasy; eq([x.adv, x.n, x.btns].join(), '0,1,0', x.all.slice(0, 600));
+  eq(x.text, 'Je slaapscore is 45'); ok(!/Rustiger aan vandaag|Je sliep slecht|sliep goed|Klopt het|Hoe sliep je/.test(x.all), x.all.slice(0, 600));
 });
-// Mild advies bij een stevige training: de slaapvraag is één regel in het advies, boven de knoppen.
+// Alleen korte slaapuren, zonder score: ook dat is gemeten, dus geen vraag hoe je sliep.
+const nightShort = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'basis', indoor: true }, frozen: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 16560 }], act: async ({ doc }) => {
+  doc().querySelector('[data-tab=vandaag]').click(); return { btns: [...doc().querySelectorAll('.advice button')].map((b) => b.textContent).join('|'), all: doc().querySelector('main').textContent };
+} });
+t('Kort geslapen volgens je horloge: wel de keuzes, geen vraag hoe je sliep', () => {
+  eq(nightShort.btns, 'Rustiger, 40 min|Houd het plan', nightShort.all.slice(0, 700)); ok(!/Hoe sliep je|Klopt het|sliep goed/i.test(nightShort.all), nightShort.all.slice(0, 700));
+});
+// Mild advies bij een stevige training: alleen de keuzes, geen vraag of de meting klopt.
 const nightMild = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'basis', indoor: true }, frozen: true } }, days: { [localToday()]: { l: 'oranje', s: ['slaap'], shown: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 27000, sleepScore: 45 }], act: async ({ doc }) => {
-  doc().querySelector('[data-tab=vandaag]').click(); const ask = [...doc().querySelectorAll('.ask-slaap')]; const open = { n: ask.length, btns: [...doc().querySelectorAll('.advice button')].map((b) => b.textContent + (b.classList.contains('primary') ? '*' : '')).join('|'), all: doc().querySelector('main').textContent };
-  ask[0]?.querySelector('button')?.click(); const no = doc().querySelector('.ask-slaap'); return { open, no: no?.textContent, label: no?.querySelector('button')?.getAttribute('aria-label') };
+  doc().querySelector('[data-tab=vandaag]').click(); const open = { btns: [...doc().querySelectorAll('.advice button')].map((b) => b.textContent + (b.classList.contains('primary') ? '*' : '')).join('|'), all: doc().querySelector('main').textContent };
+  [...doc().querySelectorAll('.advice button')].find((b) => b.textContent === 'Houd het plan')?.click(); return { open, kept: doc().querySelector('main').textContent, adv: doc().querySelectorAll('.advice .row button').length };
 } });
 t('De lange training groeit zonder grote sprong, en na een zware tocht rust tot woensdag', () => {
   const free = [0, 60, 0, 60, 0, 75, 165]; const more = [0, 60, 60, 60, 0, 90, 240]; const short = [0, 45, 0, 45, 0, 0, 90];
@@ -1535,10 +1540,10 @@ t('Op weg naar een loop groeit de langste loop hooguit een kwartier per keer', (
   }
 });
 t('Met de pijltjes door de lijst met dagen: pas verplaatsen als je op de knop drukt', () => eq([byKeys.still, byKeys.btns, byKeys.done].join(), 'true,Verplaats,true', JSON.stringify(byKeys)));
-t('Na een slechte nacht alleen de keuzes, en "Ik sliep goed" haalt ze weg', () => {
-  const { open, no, label } = nightMild; eq(open.n, 1, open.all.slice(0, 700)); eq(open.btns, 'Rustiger, 40 min*|Houd het plan|Ik sliep goed'); ok(/Je sliep slecht\. Kies wat vandaag past\./.test(open.all), open.all.slice(0, 700));
+t('Na een slechte nacht alleen de keuzes, en "Houd het plan" laat je training staan', () => {
+  const { open, kept, adv } = nightMild; eq(open.btns, 'Rustiger, 40 min*|Houd het plan'); ok(/Je sliep slecht\. Kies wat vandaag past\./.test(open.all), open.all.slice(0, 700));
   ok(!/Je sliep (slecht[^.]|onrustig)|Kies je voor rustiger|Vandaag anders|Bekijk de stappen|alcohol/i.test(open.all), open.all.slice(0, 700));
-  ok(/^Je sliep goed/.test(no), no); eq(label, 'Wijzig hoe je sliep');
+  eq(adv, 0, kept.slice(0, 700)); ok(/60 min|59 min/.test(kept) && !/Klopt het|sliep goed/.test(open.all + kept), kept.slice(0, 700));
 });
 t('Ritme: drie weken opbouwen, één lichter, en nooit meer dan vier gewone weken op rij', () => {
   const easy = (w, s) => { const a = s.avail.free; const n = a.reduce((x, y) => x + y, 0); return w.recovery || (w.mid && !w.swap) || w.after || ['taper', 'race'].includes(w.phase) || a.reduce((x, v, d) => x + (freeFor(s, addDays(w.start, d)) ? v : 0), 0) >= n / 3; };

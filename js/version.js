@@ -77,7 +77,7 @@ const points116 = ({ other = false, ext = false }) => [...(other ? [['Ritten die
   : ext ? [['Ritten die Bergop niet mag lezen', 'Kwam een rit via Strava binnen, dan vraagt Bergop of het je training was. Je vinkt hem zelf af.']] : []),
   ['Sneller gelijk op al je apparaten', 'Wijzig je iets op je laptop, dan staat het meestal binnen een halve minuut ook op je telefoon, en andersom.']];
 const points117 = ({ other = false, run = false }) => (other || run ? [] : [['Cadans bij elke fietstraining', 'Bij elke stap zie je je vermogen en hoe snel je rondtrapt, elk in een eigen kader. Bij binnenritten gaat dat mee naar je trainingsapp, als die cadans laat zien.'], ['Wel of geen ERG', 'Bij binnenritten lees je of je ERG op je trainer aanzet.']]);
-const points118 = ({ other = false, linked = true }) => (other || !linked ? [] : [['Rustiger onder je slaap', 'Je meting en "Ik sliep goed" staan nu op één korte regel.']]);
+const points118 = ({ other = false, linked = true }) => (other || !linked ? [] : [['Geen vraag meer als je slaap gemeten is', 'Na een slechte nacht kies je zelf: rustiger of je plan houden.']]);
 const LOG = [[118, points118], [117, points117], [116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
