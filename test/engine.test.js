@@ -1164,6 +1164,14 @@ t('ritten via Strava: de terugblik zegt dat ze via extern kwamen, en kijkt opnie
   ok(/gedaan\?/.test(r.last) && !/gedaan\?/.test(r.ticked), 'afvinken werkt niet'); ok(!/Vink ze af in Week/.test(lastWeek(r.later)), lastWeek(r.later));
   ok(!/niet gedaan/.test(r.old), 'langer terug staat er toch "niet gedaan"');
 });
+const mostRes = await inApp({ settings: { planStart: addDays(localToday(), -21), eventDate: addDays(localToday(), 200), eventSport: 'Ride', holidays: false, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 90, 90], kids: [60, 60, 60, 60, 60, 90, 90] } }, notes: [], acts: strayDays.map((n) => addDays(localToday(), -n)).filter((d) => ![1, 3].includes(dow(d))).map((d) => (
+  { id: `m${d}`, start_date_local: `${d}T08:00:00`, source: 'STRAVA', _note: 'STRAVA activities are not available via the API' })), act: async ({ doc, w }) => {
+  await new Promise((r) => { setTimeout(r, 300); }); doc().querySelector('#nav [data-tab=voortgang]').click();
+  return { level: w.kbm.state.level, reviewed: w.kbm.state.reviewed, text: doc().querySelector('#main').textContent };
+} });
+t('kwam het meeste via Strava en miste je iets, dan oordeelt de coach niet en blijft je niveau gelijk', () => {
+  ok(mostRes.level === 1, `niveau ${mostRes.level} ${JSON.stringify(mostRes.reviewed)}`); ok(!/Er kwam iets tussen/.test(mostRes.text), 'noemt het een gemiste week');
+});
 t('Regelmaat telt een rit via Strava mee, één per dag', () => {
   const day = (n, x) => ({ start_date_local: `${addDays('2027-03-01', -n)}T08:00:00`, ...x }); const hid = { source: 'STRAVA' }; const ride = { type: 'Ride', moving_time: 3600 };
   const p = progress({ t: '2027-03-01', acts: [day(1, hid), day(1, ride), day(3, hid), day(3, hid), day(5, ride)] });

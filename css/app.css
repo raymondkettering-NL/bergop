@@ -1564,11 +1564,28 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Een rit via extern op Vandaag: laag vak, met de vraag ernaast, zodat je knoppen in beeld blijven. */
 .lens.did:has(> .act-ext):has(> .linkbtn) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding-block: 5px; }
 .lens.did > .act-ext { flex: 1 1 0; min-width: 0; } .lens.did > .act-ext:has(+ .linkbtn)[open] { flex-basis: 100%; }
-.lens.did > .act-ext + .linkbtn { margin: 0; max-width: 46%; text-align: right; }
-@media (max-width: 390px) { .lens.did > .act-ext:not([open]) + .linkbtn { max-width: 96px; } }
+.lens.did > .act-ext + .linkbtn { margin: 0; }
 .lens.did .act-ext > summary::after { border-color: #3c4a4d; }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) {
   main[data-tab="vandaag"] > .hero > .hero-did + .hero-mtn.hero-mtn.hero-mtn { margin-top: -12px; border-radius: 0 0 18px 18px; }
   main[data-tab="vandaag"] > .hero.feest-nieuw > .hero-mtn { border-radius: 18px; overflow: hidden; }
 }
 .last-ride .linkbtn { margin: -12px 0; padding-inline: 0; color: inherit; }
+/* Het pijltje staat direct achter de naam, zodat de vraag ernaast op één regel past. */
+.lens.did .act-ext > summary::after { display: none; }
+.lens.did .act-ext .act-n { padding-right: 0; }
+.lens.did .act-ext .act-n::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 10px; border: solid #3c4a4d; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+.lens.did .act-ext[open] .act-n::after { margin-bottom: -1px; transform: rotate(-135deg); }
+@media (max-width: 430px) { .lens.did:has(> .act-ext):has(> .linkbtn) { padding-block: 2px; column-gap: 8px; } }
+@media (min-width: 1000px) {
+  .hero:has(> .fields.brief) > .hero-where { margin-top: 22px; } .hero > .hero-where + .fields.brief { margin-top: -64px; }
+  main[data-tab="vandaag"] > .roadbook.other { padding-block: 16px; }
+}
+/* De vraag bij een rit via extern is een echte knop, even hoog als de twee regels ernaast. */
+.lens.did > .act-ext + .linkbtn { position: relative; max-width: none; min-height: 36px; padding: 0 12px; border: 1px solid #9dbfa8; border-radius: 9px; background: #fff; color: #1f2a2c; font: 600 14px/1.2 var(--text); text-align: center; text-decoration: none; white-space: nowrap; }
+.lens.did > .act-ext + .linkbtn::after { content: ""; position: absolute; inset: -5px 0; } /* raakvlak 44 px */
+.lens.did:has(> .act-ext):has(> .linkbtn) { padding-block: 5px; }
+.lens.did .act-ext > summary { align-content: center; }
+@media (max-width: 390px) { .lens.did > .act-ext + .linkbtn { padding: 0 9px; font-size: 13px; } .lens.did:has(> .linkbtn) .act-ext .act-f { font-size: 13px; } }
+@media (max-width: 430px) { .lens.did:has(> .act-ext):has(> .linkbtn) { padding-block: 2px; } }
+.big-text .lens.did > .act-ext { flex-basis: 100%; } .big-text .lens.did > .act-ext + .linkbtn { width: 100%; min-height: 44px; margin: 6px 0; font-size: inherit; white-space: normal; }
