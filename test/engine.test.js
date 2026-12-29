@@ -1,4 +1,4 @@
-import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, lvlCap, easeAfter } from '../js/engine.js';
+import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
@@ -1327,6 +1327,18 @@ t('Een fietser op weg naar een loop begint met een halfuur en loopt vlak voor ee
   ok(top >= 90, runs.join()); eq(runs[runs.length - 2], top, runs.join());
   const sum = (w) => mins(w).reduce((n, x) => n + x.spec.min, 0); const at = all.findIndex((w) => w.mid);
   ok(sum(all[at + 1]) <= Math.max(...all.slice(0, at).map(sum)) * 1.12, 'de week erna springt niet omhoog');
+});
+t('Rond een lange zondag, een eerste snelle training en de weken na een halve blijft de opbouw rustig', () => {
+  const hard = ['tempo', 'sweetspot', 'threshold', 'vo2', 'hiit', 'over', 'climb'];
+  const ride = { ...restPlan, holidays: false, longFit: true, gymMode: 'none', gymDays: [], rideBase: 'strong', rideNow: 180, planStart: '2027-03-15', grow: '2027-03-15', eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, kidsMode: 'alternate', kidsAnchor: '2027-03-22', avail: { free: [60, 90, 60, 90, 0, 120, 300], kids: [60, 60, 60, 60, 0, 60, 60] }, mids: [] };
+  const weeksOf = season(ride).map((w) => generateWeek(w, ride, 1).days); let long = 0;
+  weeksOf.forEach((d, i) => { if (!i || !weeksOf[i - 1][6].sessions.some((x) => x.spec.fn === 'long' && x.spec.min >= 150)) return; long++; ok(!d[0].sessions.some((x) => hard.includes(x.spec.fn)), `week ${i + 1}: zware maandag na een lange zondag`); });
+  ok(long > 3, 'er zijn lange zondagen');
+  const fresh = { ...restPlan, holidays: false, longFit: true, gymMode: 'none', gymDays: [], eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'new', planStart: '2027-01-04', eventDate: '2027-07-04', avail: { free: [0, 60, 45, 60, 0, 45, 150], kids: [0, 60, 45, 60, 0, 45, 150] }, mids: [] };
+  let most = 0; for (const w of season(fresh)) { const q = generateWeek(w, fresh, 1).days.flatMap((d) => d.sessions).filter((x) => /^run/.test(x.spec.fn) && x.spec.fn !== 'runlong').map((x) => x.spec.min || 0); const top = Math.max(0, ...q); if (most && top) ok(top <= Math.max(30, most) + 15, `week ${w.number}: ${top} na ${most}`); most = Math.max(most, top); }
+  const run = { ...fresh, runBase: 'weekly', eventDate: '2027-10-17', planStart: '2027-05-03', mids: [{ name: 'H', date: '2027-08-28', km: 21.1, sport: 'Run' }] };
+  const all = season(run); const lr = all.map((w) => Math.max(0, ...generateWeek(w, run, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'runlong').map((x) => x.spec.min))); const at = all.findIndex((w) => w.mid);
+  ok(at > 0 && lr[at + 2] <= Math.max(...lr.slice(0, at)), `twee weken na de halve: ${lr.slice(at - 3, at + 4).join()}`);
 });
 t('Na een zware loop alleen rustig, herstel in de drukke week, en een beginner één zware training per week', () => {
   const free = [0, 60, 0, 60, 0, 60, 180]; const kids = [0, 45, 0, 45, 0, 0, 75]; const base = { ...restPlan, holidays: false, longFit: true, gymMode: 'none', gymDays: [], mids: [] };
@@ -3300,6 +3312,8 @@ t('De lange rit blijft binnen je tijd als je dat wilt', () => {
 });
 t('Wie de afstand al reed, krijgt geen waarschuwing over het doel', () => {
   const s = { ...ownBase, eventKm: 240, eventHm: 2700, avail: { free: days3, kids: days3 } };
+  // Klimmen telt mee in hoe lang je langste rit fijn is, tot hooguit vierenhalf uur.
+  eq(Math.round(longNeed(100, 500)), 120); eq(Math.round(longNeed(100, 0)), 120); ok(longNeed(177, 5000) > longNeed(177, 800)); eq(longNeed(177, 5000), 270); ok(longNeed(240, 3300) >= longNeed(240, 0));
   ok(!reach(s).ok); ok(reach({ ...s, rode: { km: 240, real: 240, date: '2026-04-18' } }).ok);
 });
 const wkEnd = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), 0), eventDate: addDays(weekStart(localToday()), 251), eventKm: 216, eventHm: 4400, mids: [], kidsMode: 'never', gymMode: 'none', avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 60, 90] } }, act: async ({ doc: page, w }) => { const doc = page();

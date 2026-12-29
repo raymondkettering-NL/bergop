@@ -1377,7 +1377,7 @@ dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .hero:has(> .brief) .lens .profile { margin-top: -14px; } .hero:has(> .brief) .coach { margin-top: 11px; } .hero:has(> .brief) :is(.hero-acts, .advice .row) { margin-top: 11px; } .hero-acts + .last-ride { margin-top: 14px; }
 @media (max-width: 999px) { .hero:has(> .brief) .hero-mtn, .hero:has(> .brief) .hero-did { margin-top: 9px; } .hero:has(> .brief) .hero-did + .hero-mtn { margin-top: -12px; } .hero:has(> .brief) .hero-brand { margin-bottom: 10px; } }
 @media (min-width: 1000px) { .hero-now { position: relative !important; top: 0; right: 0; justify-content: space-between; height: 28px; margin-bottom: 4px; } } /* geen logo op de kaart: dan begint die met de datum */
-@media (max-width: 499px) and (min-height: 701px) { .hero .lens .profile { height: 92px; } .hero:has(> .ask-line) .lens .profile { height: 78px; } } /* ruimte voor de streepjes onder slaap, herstel en vorm */
+@media (max-width: 499px) and (min-height: 701px) { .hero .lens .profile { height: 84px; } .hero:has(> .ask-line) .lens .profile { height: 70px; } } /* ruimte voor de streepjes onder slaap, herstel en vorm */
 /* Een lage telefoon, zoals de iPhone SE: de knoppen voor de uitleg, anders vallen ze achter de menubalk. */
 @media (max-width: 499px) and (max-height: 700px) {
   .hero:has(> .hero-acts) { display: flex; flex-direction: column; } .hero > .hero-acts { order: 1; } .hero > .hero-acts ~ *, .hero:has(> .hero-acts) > .coach { order: 2; }
@@ -1457,7 +1457,7 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .uw-now { flex-wrap: wrap; } .uw-now > * { min-width: 0; }
 @media (min-width: 1000px) {
   /* Slaap, herstel en vorm staan naast de datum: zo zie je alles voor je besluit in één beeld. */
-  .hero > .fields.brief { width: min(480px, 46%); margin: -36px auto 0 200px; } .hero > .fields.brief + .hero-mtn { margin-top: -18px; }
+  .hero > .fields.brief { width: min(480px, 46%); margin: -36px auto 0 200px; } .hero > .fields.brief + .hero-mtn { margin-top: 14px; }
   /* Gaat herstel voor, dan dezelfde indeling als anders: links wat je doet, rechts waarom en de knoppen. */
   .hero-open .lens-adv .advice:has(> .swap) { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 36px; align-content: start; }
   .lens-adv .advice:has(> .swap) > * { grid-column: 2; } .lens-adv .advice > .swap { grid-column: 1; grid-row: 1 / span 20; margin: 0; }
@@ -1469,7 +1469,18 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (min-width: 1000px) { .f3-s, .fields .f3-s, .day-d small, .chip, .sess-dur small, .avail label, .avail small, .rugcal-h { font-size: 13px; } .day-d small { font-family: var(--text); } }
 @media (min-width: 1000px) {
   .hero > .fields.brief ~ .ask-line, .hero > .fields.brief ~ .slept.done { margin: 8px 0 0 200px; }
-  .hero > .fields.brief ~ :is(.ask-line, .slept.done, .hero-did) + .hero-mtn { margin-top: 0; }
+  .hero > .fields.brief ~ :is(.ask-line, .slept.done, .hero-did) + .hero-mtn { margin-top: 10px; }
 }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) { .hero > .fields.brief + .hero-mtn { margin-top: 14px; } .hero > .fields.brief ~ :is(.ask-line, .slept.done, .hero-did) + .hero-mtn { margin-top: 12px; } }
-@media (min-width: 1000px) and (max-width: 1279px) and (prefers-color-scheme: light) { .hero > .fields.brief + .hero-mtn { margin-top: 0; } } /* smaller: de bordjes komen hoger */
+@media (min-width: 1000px) and (max-width: 1279px) { .hero-open .lens-adv .advice .row .btn { flex: 1 0 100%; } } /* smalle kolom: knoppen onder elkaar in plaats van drie regels tekst */
+@media (min-width: 1000px) {
+  /* Herstel gaat voor: "Vandaag anders" hoort bij de knoppen, en de herstelrit krijgt een gewone grafiek. */
+  .hero-open:has(> .lens-adv) .hero-side { padding: 0 24px 16px calc((100% - 84px) * .6078 + 60px); }
+  .lens-adv .swap .swap-prof .profile { height: 150px; } .lens-adv .swap .swap-prof .profile .axis { font-size: 8px; }
+  dialog.sheet select.btn { text-align: center; text-align-last: center; }
+}
+@media (min-width: 1000px) and (prefers-color-scheme: dark) {
+  /* Geen kader in een kader: de witte berg is hier zelf de kaart. */
+  main[data-tab="vandaag"] > .hero, main[data-tab="vandaag"]:has(> .banner) > .hero { background: none; box-shadow: none; padding: 0; } .hero .hero-mtn { margin-inline: 0; }
+}
+@media (min-width: 1000px) { .roadbook .num, .sig p, .sig-v { font-size: 13px; } }

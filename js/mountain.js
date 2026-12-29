@@ -203,8 +203,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     const name = names.length > 4 && !pano ? cut(word, most) : cut(full, most); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
     return { name, km, date: m.date, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12 * kh, h: (km ? 28 : 17) * kh };
   });
-  // Een smalle telefoon met veel tussendoelen: op Vandaag alleen een bordje voor de eerstvolgende twee, de rest is een stip. Op Plan staan ze allemaal.
-  const calm = info && zoom && !pano && innerWidth < 500 && list.length > 4 ? list.filter((m) => !m.past).slice(0, 2) : null;
+  // Veel tussendoelen: op Vandaag alleen een bordje voor de eerstvolgende twee, de rest is een stip. Op Plan staan ze allemaal.
+  const calm = info && zoom && list.length > 4 ? list.filter((m) => !m.past).slice(0, 2) : null;
   const dots = calm ? list.filter((m) => !calm.includes(m)) : []; if (calm) list.splice(0, list.length, ...calm);
   const lost = (o) => o.signs.filter((m) => m.y == null).length;
   const setOut = (more, of = list) => placeSigns(of, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W, height: base - 14 });
