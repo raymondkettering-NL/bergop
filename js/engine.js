@@ -862,10 +862,10 @@ function midFns(week, land) {
 
 // Kwaliteitstrainingen per week. In kidsweken (weinig tijd, binnen) kort en fel: HIIT.
 // Fiets je hooguit drie keer per week, dan is er na twee zware trainingen en je lange rit geen rustige rit meer over. Dan
-// is er om de week één zware, en in de week ertussen twee. In een drukke week zijn ze al kort.
+// is er om de week één zware, en in de week ertussen twee.
 function qualityFns(week, settings, rides = 7) {
   const list = allQuality(week, settings);
-  return rides <= 3 && !week.kids && week.start >= REST_FROM && list.length > 1 && (week.hardIdx % 2 === 0 || rideTier(settings, week) === 'starter') ? list.slice(0, 1) : list;
+  return rides <= 3 && week.start >= REST_FROM && list.length > 1 && (week.hardIdx % 2 === 0 || rideTier(settings, week) === 'starter') ? list.slice(0, 1) : list;
 }
 function allQuality(week, settings) {
   if (week.recovery) return [];

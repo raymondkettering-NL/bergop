@@ -155,7 +155,7 @@ if (state.keyGone) store(); // de oude sleutel ook echt uit de opslag
 // het zonder klok of er iets nieuws staat. Veranderde je op twee apparaten iets, dan blijven beide wijzigingen staan.
 const CLOUD_DATE = '2000-01-01';
 const CLOUD_EXT = 'kbm-state';
-const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'cloudBase', 'lastSync'];
+const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'cloudBase', 'cloudWas', 'seen', 'lastSync'];
 let pushTimer = null;
 let pushing = null; // het bewaren dat nu bezig is: wissen wacht daarop
 // Ook aan de inhoud te herkennen, voor het geval intervals.icu het external_id weglaat.
@@ -193,15 +193,16 @@ async function doPush() {
   const sig = planSig();
   const got = await pullState(may, true);
   if (got === 'wacht') { schedulePush(); return; }
+  if (got === 'gewist') { showPulled(got); return; }
   if (got === null || !may()) return; // niet te lezen: dan ook niets overschrijven
-  if (got) { if (planSig() !== sig || got === 'gewist') showPulled(got); if (got === 'gewist' || !dirty()) return; }
-  const sent = cloudPayload();
+  if (got) { if (planSig() !== sig) showPulled(got); if (!dirty()) return; }
+  const sent = { ...cloudPayload(), seen: state.cloudBase?.updatedAt || 0 }; // zo ziet een ander apparaat of zijn laatste wijziging erin zit
   const body = {
     category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
     name: 'Bergop: instellingen (niet weghalen)',
     description: `Hier bewaart de app je instellingen, zodat je ze op al je apparaten hebt.\n\n${JSON.stringify(sent)}`,
   };
-  const kept = () => { state.cloudBase = JSON.parse(JSON.stringify(sent)); store(); };
+  const kept = () => { state.cloudWas = state.cloudBase; state.cloudBase = JSON.parse(JSON.stringify(sent)); store(); };
   try {
     if (state.cloudId) {
       try { await api.updateEvent(state.cloudId, body); kept(); return; } catch (e) { if (e.status !== 404) throw e; }
@@ -257,8 +258,10 @@ async function pullState(fits = () => true, forPush = false) {
   const base = state.cloudBase; const later = () => { if (!forPush) schedulePush(); };
   if (remote && base && !first && !wipedLater && (state.wipedAt || 0) <= wipedAt) {
     if (!news) { if (dirty()) later(); return false; } // niets nieuws
-    if (dirty()) { // hier én daar iets veranderd
-      const mine = cloudPayload(); const both = merge(base, mine, remote, (state.updatedAt || 0) >= (remote.updatedAt || 0));
+    // Schreven twee apparaten op hetzelfde moment, dan mist hun stand onze laatste wijziging: vergelijk dan met die ervoor.
+    const missed = !!state.cloudWas && remote.seen === state.cloudWas.updatedAt && remote.seen < base.updatedAt;
+    if (dirty() || missed) { // hier én daar iets veranderd
+      const mine = cloudPayload(); const both = merge(missed ? state.cloudWas : base, mine, remote, (state.updatedAt || 0) >= (remote.updatedAt || 0));
       takeOver(both, remote, wipedAt);
       state.updatedAt = Math.max(Date.now(), (remote.updatedAt || 0) + 1, (mine.updatedAt || 0) + 1);
       store(); later();
@@ -280,7 +283,7 @@ async function pullState(fits = () => true, forPush = false) {
 }
 function takeOver(from, remote, wipedAt) {
   const keep = Object.fromEntries(LOCAL_ONLY.map((k) => [k, state[k]]));
-  const next = { ...freshState(), ...JSON.parse(JSON.stringify(from)), ...keep, cloudBase: remote };
+  const next = { ...freshState(), ...JSON.parse(JSON.stringify(from)), ...keep, cloudBase: remote, cloudWas: state.cloudBase };
   next.settings = { ...DEFAULT_SETTINGS, ...(next.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(next.settings?.avail || {}) } };
   fixKitz(next.settings);
   next.wipedAt = wipedAt;
@@ -1547,7 +1550,7 @@ function tickBox(date, sess) {
     h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast('Afgevinkt'); } }, 'Gedaan'),
     h('button', { type: 'button', class: 'btn', onclick: () => setNo(true) }, 'Niet gelukt'));
   // Een dag die voorbij is: zeg welke training je afvinkt.
-  if (date < t) return h('div', { class: 'tick' }, h('p', { class: 'hint' }, !gym && strayOn(date) ? `${extCame(strayOn(date))} Was dat je ${sess.kind === 'event' ? goalWord(sess.sport === 'Run') : 'training'}? Vink hem dan af.` : `${showName(sess.name)} toch gedaan?`),
+  if (date < t) return h('div', { class: 'tick' }, h('p', { class: 'hint' }, !gym && strayOn(date) ? `${extCame(strayOn(date))} Was dat je ${sess.kind === 'event' ? goalWord(sess.sport === 'Run') : 'training'}? Vink hem dan af.` : sess.kind === 'event' ? `Is je ${goalWord(sess.sport === 'Run')} gelukt?` : `${showName(sess.name)} toch gedaan?`),
     h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, 'Ja, gedaan'));
   return h('div', { class: 'tick' },
     h('p', { class: 'hint' }, hasLink() ? 'Neem je hem op met je horloge, dan vinkt Bergop hem vanzelf af. Horloge niet gebruikt?' : 'Klaar? Vink hem af.'),
@@ -2565,7 +2568,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
     return h('section', { class: `advice lv-${verdict.level}${night ? ' night' : ''}` },
       h('h2', { class: strict ? '' : 'sr' }, strict ? verdict.title : 'Liever rustiger vandaag?'),
       strict ? [reasons, h('ul', { class: 'swap' }, lines)]
-        : night ? null : h('p', { class: 'effect' }, inj() && rugOn(t)?.value >= 4 ? h('span', { class: 'why-s' }, `Je ${inj()} ${rugOn(t).value >= 6 ? 'doet pijn' : 'is gevoelig'}. `) : null, `${soft.length ? `${soft.join('. ')}. ` : ''}${'gym' in proposal && !('ride' in proposal) && before.some((x) => x.slot === 'ride') ? `Kies je voor rustiger, dan blijft je ${before.find((x) => x.slot === 'ride').sport === 'Run' ? 'loop' : 'rit'} staan. In plaats van kracht doe je dan` : 'Kies je voor rustiger, dan wordt het'}: ${softer.map((x) => x[0].toLowerCase() + x.slice(1)).join(' en ')}.`),
+        : night ? null : h('p', { class: 'effect' }, inj() && rugOn(t)?.value >= 4 ? h('span', { class: 'why-s' }, `Je ${inj()} ${rugOn(t).value >= 6 ? 'doet pijn' : 'is gevoelig'}. `) : null, `${soft.length ? `${soft.join('. ')}. ` : ''}Rustiger kan zo: ${'gym' in proposal && !('ride' in proposal) && before.some((x) => x.slot === 'ride') ? `je ${before.find((x) => x.slot === 'ride').sport === 'Run' ? 'loop' : 'rit'} blijft, en in plaats van kracht doe je ` : ''}${softer.map((x) => x[0].toLowerCase() + x.slice(1)).join(' en ')}.`),
       test && !night ? h('p', { class: 'effect' }, h('b', {}, 'Of doe eerst de proef. '), testText(test)) : null,
       strict ? h('div', { class: 'row wrap' },
         h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, other || proposal.ride === null ? way(proposal) : 'Rustiger'),
@@ -3438,10 +3441,13 @@ function onceHint(root) { [...root.querySelectorAll('.tick > .hint')].filter((x)
 // Passen de knoppen op je telefoon niet boven het menu, dan komt het woord van de coach eronder te staan.
 function fitHero() {
   if (tab !== 'vandaag' || innerWidth >= 500 || !$main.querySelector) return;
-  const say = $main.querySelector('.hero .lens > .coach'); const own = $main.querySelector('.hero > .hero-acts'); const acts = own || $main.querySelector('.hero .advice .row'); if (!acts) return;
+  const say = $main.querySelector('.hero .lens > .coach'); const own = $main.querySelector('.hero > .hero-acts'); const acts = $main.querySelector('.hero .advice .row') || own; if (!acts) return; // vraagt de coach iets, dan tellen zijn knoppen
   const low = () => acts.getBoundingClientRect().bottom + window.scrollY > $nav.getBoundingClientRect().top - 6;
-  if (own && say && low()) own.after(say);
-  if (low()) $main.querySelector('.hero')?.classList.add('tight'); // past het dan nog niet, dan mag de tekening weg: de blokken staan ook in Week
+  const hero = $main.querySelector('.hero'); const why = hero.querySelector('.why-s'); const talk = hero.querySelector('.coach');
+  if (why && talk && !talk.children.length) { const rest = talk.textContent.replace(why.textContent.trim(), '').replace('Doe het vandaag liever rustig aan.', '').trim(); if (rest) talk.textContent = rest; else talk.remove(); } // de reden staat al boven de knoppen
+  if (own && own === acts && say && low()) own.after(say);
+  if (low()) hero.classList.add('snug'); // eerst de tekening lager
+  if (low()) hero.classList.add('tight'); // past het dan nog niet, dan mag de tekening weg: de blokken staan ook in Week
 }
 // De knoppen per training: ride en gym horen bij hun eigen training, rest is voor een dag waar de rit is overgeslagen.
 function dayActs(day) {
@@ -3982,7 +3988,7 @@ function busyDay(t, day) {
 }
 function busySheet(t, day, ov, w, { title: head = '', more = [] } = {}) {
   const names = (list) => list.map((x) => `${showName(make(x).name)} (${fmtHours(make(x).minutes)})`).join(' en ');
-  const short = (list) => list.map((x) => `${showName(make(x).name)}, ${fmtHours(make(x).minutes)}.`).join(' '); // wat je had, staat al op Vandaag
+  const short = (list) => list.map((x) => `${showName(make(x).name)}, ${fmtHours(make(x).minutes).replace(' ', '\u00a0')}.`).join(' '); // wat je had, staat al op Vandaag
   const old = ov ? names(Object.keys(ov).map((slot) => day.sessions.find((x) => x.slot === slot).spec)) : '';
   const neu = ov ? names(Object.values(ov)) : '';
   const soft = calmShort(ov?.ride); const calm = soft ? { ...ov, ride: soft } : null;

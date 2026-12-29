@@ -183,7 +183,13 @@ const bothRes = await inApp({ notes: bothNotes, act: async ({ w, calls }) => {
   const tap = async () => { const b = [...w.document.querySelectorAll('#nav [data-tab]')].find((x) => x.dataset.tab === 'instellingen'); b.click(); w.document.querySelector('[data-set=name]').click(); const i = w.document.querySelector('main input[type=text]'); return i; };
   other({ planNote: 'daar' }); const i = await tap(); i.value = 'Nieuw'; i.dispatchEvent(new w.Event('change')); calls.length = 0; await wait(3600);
   const after = read().settings; r.cloud = [after.callName, after.planNote].join(); r.here = [S().settings.callName, S().settings.planNote].join(); r.pushes = calls.filter((c) => c[0] === 'PUT').length;
-  calls.length = 0; await wait(3000); r.quiet = calls.length; return r;
+  calls.length = 0; await wait(3000); r.quiet = calls.length;
+  // Precies tegelijk geschreven: het andere apparaat had onze naam nog niet gezien.
+  const x = read(); const was = S().cloudWas; bothNotes[0] = note({ ...was, seen: was.updatedAt, updatedAt: x.updatedAt + 5, settings: { ...was.settings, planNote: 'tegelijk' } }); w.document.activeElement?.blur?.();
+  const RD = w.Date; w.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + 60e3); } static now() { return RD.now() + 60e3; } };
+  await w.kbm.lookForPlan(true); r.race = [S().settings.callName, S().settings.planNote].join(); await wait(3200); const y = read().settings; r.raceCloud = [y.callName, y.planNote].join();
+  // Op het andere apparaat gewist, en hier tik je nog iets aan.
+  bothNotes[0] = note({ wipedAt: RD.now() + 90e3 }); const k = await tap(); k.value = 'Te laat'; k.dispatchEvent(new w.Event('change')); await wait(3600); r.wiped = [/op een ander apparaat gewist/.test(w.document.body.textContent), S().settings.eventDate || 'leeg', /Te laat/.test(bothNotes[0].description)].join(); return r;
 } });
 const appFresh = await inApp({ cloudSeen: false, notes: [note(planB)], pick: 'Nieuw plan maken', act: (x) => ({ ...after(x), asked: x.asked, goal: goalNow(x), wizard: !!x.doc().querySelector('#wizard') }) });
 const appKeep = await inApp({ cloudSeen: false, notes: [note(planB)], act: (x) => ({ asked: x.asked, goal: goalNow(x), calls: x.calls.length }) });
@@ -1240,7 +1246,7 @@ t('wijzig je iets op een ander apparaat, dan neemt een open app dat over', () =>
   const r = liveRes; eq(r.took, true); eq(r.name, 'Eerste'); ok(r.seen, 'niet in beeld'); ok(r.toast, 'geen melding'); eq(r.token, 'nep', 'je blijft ingelogd');
 });
 t('wijzig je op twee apparaten tegelijk iets, dan blijven beide wijzigingen staan, ook als een klok achterloopt', () => {
-  const r = bothRes; ok(r.base && r.clean, 'onthoudt niet wat er stond, of stuurt dat mee'); eq(r.cloud, 'Nieuw,daar'); eq(r.here, 'Nieuw,daar'); eq(r.pushes, 1); eq(r.quiet, 0, 'blijft schrijven');
+  const r = bothRes; ok(r.base && r.clean, 'onthoudt niet wat er stond, of stuurt dat mee'); eq(r.cloud, 'Nieuw,daar'); eq(r.here, 'Nieuw,daar'); eq(r.pushes, 1); eq(r.quiet, 0, 'blijft schrijven'); eq(r.race, 'Nieuw,tegelijk'); eq(r.raceCloud, 'Nieuw,tegelijk'); ok(/^true,.*,false$/.test(r.wiped), `na wissen: ${r.wiped}`);
 });
 t('samenvoegen: per instelling en per dag, een doel blijft één geheel, weggehaald blijft weg', () => {
   const b = { updatedAt: 1, settings: { eventName: 'A', eventDate: '1', ftp: 200, avail: { free: [1], kids: [1] }, mids: [1] }, overrides: { x: { ride: 1 }, y: { ride: 1 } }, log: [{ t: '1', text: 'oud' }] };
@@ -1249,10 +1255,12 @@ t('samenvoegen: per instelling en per dag, een doel blijft één geheel, weggeha
   const o = c((x) => { x.settings.eventName = 'B'; x.settings.avail.free = [3]; x.overrides.y = { ride: 2 }; x.overrides.z = { gym: 1 }; x.log.unshift({ t: '2', text: 'daar' }); });
   const r = merge(b, m, o, false); eq(r.settings.ftp, 210); eq([r.settings.eventName, r.settings.eventDate].join(), 'B,1', 'twee halve doelen'); eq(merge(b, m, o, true).settings.eventDate, '2');
   eq(JSON.stringify(r.settings.avail), '{"free":[3],"kids":[2]}'); eq(JSON.stringify(r.overrides), '{"y":{"ride":2},"z":{"gym":1}}'); eq(r.log.map((x) => x.text).join(), 'hier,daar,oud'); eq(merge(b, m, b, false).settings.ftp, 210);
+  eq(JSON.stringify(merge(b, c((x) => { x.overrides.y = { ride: 5 }; }), c((x) => { x.overrides.y = { ride: 1, tick: 1 }; }), true).overrides.y), '{"ride":5}', 'een dag gemengd');
+  const g = (n) => c((x) => { x.settings.mids = [{ name: n, date: n }]; }); b.settings.mids = []; eq(merge(b, g('1'), g('2'), true).settings.mids.length, 2, 'een tussendoel kwijt');
 });
 t('drie ritten per week: om de week een rustige rit, en een beginner nooit twee zware', () => {
-  for (const rideBase of ['starter', 'regular', 'strong']) {
-    const s = { ...DEFAULT_SETTINGS, eventSport: 'Ride', eventDate: '2027-05-29', planStart: '2027-01-04', grow: '2027-01-04', eventKm: 150, eventHm: 1000, rideBase, gymMode: 'none', gymDays: [], matDays: [], kidsMode: 'never', holidays: false, mids: [], longFit: true, avail: { free: [0, 45, 0, 45, 0, 0, 150], kids: [0, 45, 0, 45, 0, 0, 150] } };
+  for (const rideBase of ['starter', 'regular', 'strong']) for (const kidsMode of ['never', 'even']) {
+    const s = { kidsStart: '2027-01-04', busyFrom: '2027-01-04', ...DEFAULT_SETTINGS, eventSport: 'Ride', eventDate: '2027-05-29', planStart: '2027-01-04', grow: '2027-01-04', eventKm: 150, eventHm: 1000, rideBase, gymMode: 'none', gymDays: [], matDays: [], kidsMode, holidays: false, mids: [], longFit: true, avail: { free: [0, 45, 0, 45, 0, 0, 150], kids: [0, 45, 0, 45, 0, 0, 150] } };
     let row = 0; let most = 0;
     for (const w of season(s)) { const n = generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride' && !['z2', 'recovery', 'long', 'openers', 'mix', 'prik', 'event'].includes(x.spec.fn)).length; if (n >= 2) { row++; most = Math.max(most, row); if (rideBase === 'starter') ok(false, `beginner, ${w.start}`); } else if (!w.recovery) row = 0; }
     ok(most <= 1, `${rideBase}: ${most} weken achter elkaar zonder rustige rit`);

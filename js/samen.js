@@ -6,15 +6,16 @@ const sorted = (x) => (Array.isArray(x) ? x.map(sorted) : plain(x) ? Object.from
 export const same = (a, b) => a === b || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
 // Deze velden horen bij elkaar: de naam van het ene doel met de datum van het andere zou onzin zijn.
-const GROUPS = [/^(event|summit)/, /^(gymDays|gymPicked|gymMode|matDays)$/, /^planStart$|^grow$/];
+const GROUPS = [/^(event|summit)|^planStart$|^grow$/, /^(gymDays|gymPicked|gymMode|matDays)$/];
 const groupOf = (k) => GROUPS.findIndex((g) => g.test(k));
 // Hier telt elk onderdeel apart: per instelling, per vinkje, per dag. Dieper niet: een dag blijft één geheel.
-const DEEP = 1;
+const DEEP = 0;
 
 function pick(base, mine, theirs, mineLast, depth, name) {
   if (same(mine, theirs) || same(theirs, base)) return mine;
   if (same(mine, base)) return theirs;
   if (name === 'log') return logs(base, mine, theirs);
+  if (name === 'mids' && [mine, theirs].every(Array.isArray)) return goals(base, mine, theirs, mineLast);
   if ((depth <= DEEP || name === 'avail') && plain(mine) && plain(theirs)) return each(plain(base) ? base : {}, mine, theirs, mineLast, depth + 1, name);
   return mineLast ? mine : theirs;
 }
@@ -31,6 +32,12 @@ function each(base, mine, theirs, mineLast, depth, name) {
     if (v !== undefined) out[k] = v; // weggehaald blijft weg
   }
   return out;
+}
+
+// Tussendoelen horen bij hun naam en datum: voeg je er op allebei een toe, dan heb je ze allebei.
+function goals(base, mine, theirs, mineLast) {
+  const map = (list) => Object.fromEntries((Array.isArray(list) ? list : []).map((x) => [`${x?.date}|${x?.name}`, x]));
+  return Object.values(each(map(base), map(mine), map(theirs), mineLast, 9, '')).sort((a, b) => String(a?.date).localeCompare(String(b?.date)));
 }
 
 // Het logboek: alles van allebei, nieuwste eerst, en niets dubbel.
