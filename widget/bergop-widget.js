@@ -37,6 +37,7 @@ const C = {
   paper: new Color('#1e1e1e'), text: new Color('#ededeb'), soft: new Color('#a8a8a5'), accent: new Color('#f3c31b'),
   lens: new Color('#dfe6e2'), done: new Color('#cfe5d6'), ink: new Color('#1f2a2c'), inkSoft: new Color('#46524f'),
   sign: new Color('#1c1c1c'), white: new Color('#ffffff'), chip: new Color('#1f6b41'),
+  rule: new Color('#1f2a2c', 0.2), tray: new Color('#1f2a2c', 0.07), // het lijntje onder de naam, en het kader om de kleurblokken
 };
 // Wat de coach deed, met een eigen kleur. De app zet dit als "#kbm-st:..." in je kalender.
 const STATUS = {
@@ -349,22 +350,24 @@ function profileImage(steps, w, h) {
   ctx.opaque = false;
   ctx.respectScreenScale = true;
   const top = Math.min(130, Math.max(80, ...steps.map((s) => (s.from != null ? Math.max(s.from, s.to) : s.p)))); // het hoogste blok vult de hoogte
-  const y = (p) => h - (Math.min(p, top) / top) * h;
-  let x = 0;
+  // Net als in de app: afgeronde blokken in een zacht kader. Is het te laag, dan alleen de blokken.
+  const boxed = h >= 26; const px = boxed ? 9 : 0; const py = boxed ? 7 : 0; const iw = w - 2 * px; const base = h - py; const ih = h - 2 * py;
+  const block = (x, y, bw, bh, r, color) => { const p = new Path(); p.addRoundedRect(new Rect(x, y, bw, bh), r, r); ctx.addPath(p); ctx.setFillColor(color); ctx.fillPath(); };
+  if (boxed) block(0, 0, w, h, 9, C.tray);
+  const y = (p) => base - (Math.min(p, top) / top) * ih;
+  let x = px;
   for (const s of steps) {
-    const sw = (s.m / total) * w;
+    const sw = (s.m / total) * iw; const bw = Math.max(1.5, sw - 1.6);
     if (s.from != null) {
-      // Ramp in een paar treden, elk in zijn eigen zonekleur.
-      const k = 4;
-      for (let i = 0; i < k; i++) {
-        const p = s.from + ((s.to - s.from) * (i + 0.5)) / k;
-        ctx.setFillColor(zoneColor(p));
-        ctx.fillRect(new Rect(x + (sw * i) / k, y(p), Math.max(1, sw / k - 0.5), h - y(p)));
+      // Een oplopend blok: een schuine bovenkant, met de kleur per zone.
+      const at = (f) => s.from + (s.to - s.from) * f;
+      const cuts = [0, ...ZONES.map(([max]) => (max - s.from) / ((s.to - s.from) || 1)).filter((f) => f > 0 && f < 1).sort((a, b) => a - b), 1];
+      for (let i = 1; i < cuts.length; i++) {
+        const [a, b] = [cuts[i - 1], cuts[i]]; const p = new Path();
+        p.move(new Point(x + bw * a, base)); p.addLine(new Point(x + bw * a, y(at(a)))); p.addLine(new Point(x + bw * b, y(at(b)))); p.addLine(new Point(x + bw * b, base)); p.closeSubpath();
+        ctx.addPath(p); ctx.setFillColor(zoneColor(at((a + b) / 2))); ctx.fillPath();
       }
-    } else {
-      ctx.setFillColor(zoneColor(s.p));
-      ctx.fillRect(new Rect(x, y(s.p), Math.max(1, sw - 0.8), h - y(s.p)));
-    }
+    } else block(x, y(s.p), bw, base - y(s.p), Math.min(3, bw / 2, (base - y(s.p)) / 2), zoneColor(s.p));
     x += sw;
   }
   return ctx.getImage();
@@ -437,7 +440,7 @@ async function load() {
 // ---- bouwstenen -----------------------------------------------------------------
 function text(stack, s, size, color, weight = 'regular', lines = 1) {
   const t = stack.addText(s);
-  // De smalle letter van de app voor namen en cijfers.
+  // De smalle letter is voor het woordmerk en het aftellen. Namen en tijden staan in de gewone letter, net als in de app.
   t.font = weight === 'title' ? new Font('AvenirNextCondensed-Bold', size) : weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size);
   t.textColor = color;
   t.lineLimit = lines;
@@ -478,10 +481,12 @@ function panel(w, color, top, bottom) {
 const mins = (m) => (m ? fmtMin(m) : '');
 function titleRow(s, name, min, size, lines = 1) {
   const row = s.addStack(); row.centerAlignContent();
-  text(row, name, size, C.ink, 'title', lines);
+  text(row, name, size, C.ink, 'semibold', lines);
   row.addSpacer();
-  if (min) { row.addSpacer(8); text(row, min, size, C.ink, 'title'); }
+  if (min) { row.addSpacer(8); text(row, min, size, C.ink, 'semibold'); }
 }
+function rule(s, width) { s.addSpacer(6); const l = s.addStack(); l.size = new Size(width, 1); l.backgroundColor = C.rule; s.addSpacer(6); }
+const RULE = 13; const NAME = 17; // de hoogte van het lijntje met wat lucht, en van een regel met een naam
 // Een klein bordje: groen voor gedaan, zwart voor de dag, net als je doelen in de berg.
 function plate(row, label, color, size, radius) {
   const s = row.addStack(); s.backgroundColor = color; s.cornerRadius = radius; s.setPadding(1, 6, 1, 6);
@@ -495,17 +500,16 @@ const brief = (name) => name.replace(/ \d+ x \d.*$/, '');
 function didPanel(w, x, small, room, more = false) {
   const s = panel(w, C.done, small && !more ? 7 : 5, small && !more ? 8 : 6);
   if (small && more) {
-    text(s, brief(x.name), 15, C.ink, 'title');
+    text(s, brief(x.name), 14, C.ink, 'semibold');
     const row = s.addStack(); row.centerAlignContent();
     text(row, mins(x.min), 12, C.inkSoft, 'semibold'); doneChip(row); row.addSpacer();
     return;
   }
   if (small) {
-    const size = room < 158 ? 15 : 17;
-    text(s, x.name, size, C.ink, 'title', 2);
-    text(s, mins(x.min), size, C.ink, 'title');
+    text(s, x.name, 14, C.ink, 'semibold', 2);
+    text(s, mins(x.min), 14, C.ink, 'semibold');
     s.addSpacer();
-  } else titleRow(s, x.name, mins(x.min), 18);
+  } else { titleRow(s, x.name, mins(x.min), 14); s.addSpacer(2); }
   const row = s.addStack(); row.centerAlignContent();
   if (x.color) { const b = row.addStack(); b.size = new Size(9, 9); b.backgroundColor = x.color; b.cornerRadius = 1; row.addSpacer(5); }
   const facts = small ? x.facts.slice(0, 1) : x.facts;
@@ -518,25 +522,25 @@ function didPanel(w, x, small, room, more = false) {
 function nextPanel(w, n, { when = null, done = false, width, ph, small = false, large = false, room, lines = 2, above = 0 }) {
   const s = panel(w, done ? C.done : C.lens, 6, small && room < 158 ? 5 : 8);
   if (small) {
-    if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 3); top.addSpacer(); text(top, mins(n.min), 12, C.inkSoft, 'semibold'); s.addSpacer(3); }
+    if (when) { const top = s.addStack(); plate(top, cap(when), C.sign, 11, 5); top.addSpacer(); text(top, mins(n.min), 12, C.inkSoft, 'semibold'); s.addSpacer(3); }
     // Is er plek voor het profiel, dan staat de naam op één regel.
-    const ph = Math.min(40, Math.floor(room - HEAD - EDGE - SLACK - FLEX - above - (14 + 13 * SYS + 2 + 3 + 15 * TITLE)));
+    const ph = Math.min(40, Math.floor(room - HEAD - EDGE - SLACK - FLEX - above - (14 + 13 * SYS + 2 + 3 + NAME)));
     const lift = when && above && n.steps.length && ph >= 14;
     const one = lift || lines === 1 || room < 158;
-    titleRow(s, one ? brief(n.name) : n.name, '', 15, one ? 1 : 2);
+    titleRow(s, one ? brief(n.name) : n.name, '', 14, one ? 1 : 2);
     if (lift) { s.addSpacer(); profile(s, n, width, ph); return; }
     if (!when) text(s, mins(n.min), 12, C.inkSoft, 'semibold');
     s.addSpacer();
     return;
   }
   const row = s.addStack(); row.centerAlignContent();
-  if (when) { plate(row, cap(when), C.sign, 12, 3); row.addSpacer(7); }
-  text(row, n.name, 16, C.ink, 'title');
+  if (when) { plate(row, cap(when), C.sign, 12, 5); row.addSpacer(7); }
+  text(row, n.name, 14, C.ink, 'semibold');
   if (done) doneChip(row);
-  row.addSpacer();
-  text(row, mins(n.min), 16, C.ink, 'title');
+  row.addSpacer(); row.addSpacer(8);
+  text(row, mins(n.min), 14, C.ink, 'semibold');
   if (!large) { s.addSpacer(); profile(s, n, width, ph); return; }
-  s.addSpacer(12);
+  rule(s, width); s.addSpacer(6);
   if (n.steps.length) { profile(s, n, width, ph); s.addSpacer(12); }
   const note = noteOf(n);
   if (note) text(s, note, 13, C.inkSoft, 'regular', 4);
@@ -563,14 +567,14 @@ function contentWidth(fam) {
 // ---- beginscherm ------------------------------------------------------------------
 // Eén regel: de dag, de naam en de duur. Zo passen er twee onder wat je al deed.
 function slimPanel(w, n, { when = null, done = false, room, last = false }) {
-  const size = room < 164 ? 13 : 14;
+  const size = room < 164 ? 12 : 13;
   const s = panel(w, done ? C.done : C.lens, 4, 4);
   const row = s.addStack(); row.centerAlignContent();
-  if (when) { plate(row, cap(when), C.sign, 12, 3); row.addSpacer(7); }
-  text(row, n.name, size, C.ink, 'title');
+  if (when) { plate(row, cap(when), C.sign, 12, 5); row.addSpacer(7); }
+  text(row, n.name, size, C.ink, 'semibold');
   if (done) doneChip(row);
   row.addSpacer(); row.addSpacer(8);
-  text(row, mins(n.min), size, C.ink, 'title');
+  text(row, mins(n.min), size, C.ink, 'semibold');
   if (last) s.addSpacer();
 }
 const hms = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
@@ -661,13 +665,13 @@ function home(d, fam) {
   const todo = r && !d.done ? r : d.gymLeft;
   const n = todo || d.next;
   const when = !todo ? n && whenNice(n.date) : todo === r ? null : lower(todayWord());
-  const line = 14 + 16 * TITLE;
+  const line = 14 + NAME;
 
   // Je hebt vandaag al iets gedaan: dat staat groen bovenaan, met eronder wat er nog komt.
   if (d.extra || mine) {
     const box = frame(w);
     didPanel(box, d.extra || mine, small, room, !!n);
-    const used = 11 + 18 * TITLE + 11 * SYS + 2 + line;
+    const used = 11 + NAME + 2 + 11 * SYS + 2 + line;
     // Twee dingen gedaan, of er komt nog gym: dan passen er twee regels onder, als het scherm hoog genoeg is.
     const two = !small && !large && room >= 158;
     const gym = todo && !todo.ride && d.next;
@@ -689,36 +693,40 @@ function home(d, fam) {
     const s = panel(w, null, 1, 6);
     if (r) {
       const row = s.addStack(); row.centerAlignContent();
-      text(row, r.name, small ? 17 : 20, C.text, 'title'); row.addSpacer();
-      if (!small) { row.addSpacer(8); text(row, mins(r.min), 20, C.text, 'title'); }
+      text(row, r.name, small ? 14 : 16, C.text, 'semibold'); row.addSpacer();
+      if (!small) { row.addSpacer(8); text(row, mins(r.min), 16, C.text, 'semibold'); }
       text(s, small ? `${todayWord()}, ${mins(r.min)}` : [todayWord(), ...d.others.map((o) => `ook ${lower(o.name)}`)].join(', '), 13, C.soft);
     } else {
-      text(s, d.holiday ? 'Vrij' : 'Rustdag', small ? 18 : 20, C.text, 'title');
+      text(s, d.holiday ? 'Vrij' : 'Rustdag', 16, C.text, 'semibold');
       if (!small) text(s, d.holiday ? `${cap(d.holiday)}. Er hoeft niets.` : 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
       else if (d.holiday || !d.next) text(s, d.holiday ? cap(d.holiday) : 'Vroeg naar bed.', 13, C.soft);
     }
-    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + 20 * TITLE + 13 * SYS + line), small, large, room, lines: r || d.holiday ? 1 : 2, above: r || d.holiday ? 7 + 17 * TITLE + 13 * SYS : 7 + 18 * TITLE });
+    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + 16 * SYS + 13 * SYS + line), small, large, room, lines: r || d.holiday ? 1 : 2, above: r || d.holiday ? 7 + 16 * SYS + 13 * SYS : 7 + 16 * SYS });
     else w.addSpacer();
     return w;
   }
 
   // Je training van vandaag: naam en duur, waar, en het profiel.
   const s = panel(frame(w), C.lens, small ? 7 : 8, small ? 8 : 10);
-  if (small) {
-    titleRow(s, r.name, '', 17, 2);
-  } else titleRow(s, r.name, mins(r.min), 24);
+  if (small) { titleRow(s, r.name, '', 15, 2); s.addSpacer(4); }
+  else {
+    const top = s.addStack(); top.centerAlignContent();
+    plate(top, todayWord(), C.sign, 12, 5); top.addSpacer(8); text(top, r.name, 14, C.ink, 'semibold');
+    top.addSpacer(); top.addSpacer(8); text(top, mins(r.min), 14, C.ink, 'semibold');
+    rule(s, width);
+  }
   const meta = s.addStack(); meta.centerAlignContent();
   const gym = d.others.some((o) => o.gym);
   const where = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
   // Op klein past de dag alleen als er verder niets bij staat.
-  const day = small && (gym || r.status) ? '' : todayWord();
+  const day = !small || gym || r.status ? '' : todayWord();
   const about = !gym ? where : where ? `${where}, en gym` : 'Ook gym';
-  if (day) { plate(meta, day, C.sign, 12, 3); if (about || r.status) meta.addSpacer(7); }
+  if (day) { plate(meta, day, C.sign, 12, 5); if (about || r.status) meta.addSpacer(7); }
   if (about) text(meta, about, 13, C.inkSoft, 'semibold');
   if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
   if (large) s.addSpacer(12); else s.addSpacer();
-  profile(s, r, width, large ? 96 : forProfile(small ? 15 + 2 * 17 * TITLE + 12 * SYS + 2 : 18 + 24 * TITLE + 12 * SYS + 2));
+  profile(s, r, width, large ? 96 : forProfile(small ? 19 + 2 * 15 * SYS + 12 * SYS + 2 : 18 + NAME + RULE + (about || r.status ? 13 * SYS : 0)));
 
   if (large) {
     s.addSpacer(12);
