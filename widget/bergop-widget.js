@@ -116,7 +116,8 @@ function extraAct(a, main) {
   if (a.role) return a.role === 'extra';
   const share = main.run ? 0 : /^Lange rit/.test(main.raw) || main.min >= 100 ? 1 / 3 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
   if (!share || !isRideAct(a) || !(a.moving_time > 0) || (a.start_date_local || '') < '2026-12-29') return false;
-  return a.moving_time < main.min * 60 * share && a.icu_training_load > 0 && (a.icu_training_load * 3600) / a.moving_time < 48;
+  const hour = (a.icu_training_load * 3600) / a.moving_time;
+  return a.icu_training_load > 0 && (a.moving_time < main.min * 60 * share ? hour < 48 : share === 0.6 && hour < 35);
 }
 // main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
 function didToday(acts, main, ticked = false, tickedRide = false) {

@@ -320,6 +320,8 @@ function rhythm(weeks, settings, setRest) {
     for (let i = a; i < b; i++) if (weeks[i].start >= REST_FROM && !!weeks[i].recovery !== rest.has(i)) setRest(weeks[i], rest.has(i));
     a = b;
   }
+  // Een week met veel feestdagen is zelf al de lichte week: niet nog eens korter.
+  for (const w of weeks) if (w.recovery && !w.after && !w.longer && w.start >= REST_FROM && holidayWeek(w, settings)) setRest(w, false);
   // Naast een week die om een andere reden al rustig is, blijft geen herstelweek staan.
   for (const w of weeks) if (w.recovery && !w.after && !w.longer && w.start >= REST_FROM && [weeks[w.idx - 1], weeks[w.idx + 1]].some((x) => x && (x.recovery || (x.mid && !x.swap)))) setRest(w, false);
   // Welke soort zware training aan de beurt is, telt over de weken die echt zwaar zijn.
@@ -1122,7 +1124,8 @@ function generateRideWeek(week, settings, level) {
   if (longCross && !week.ftpTest && !week.hornTest) {
     const day = usable.filter((x) => x !== longDay && !hard.has(x.d - 1) && !hard.has(x.d + 1) && !(x.d === 0 && hard.has(6)))
       .sort((a, b) => b.avail - a.avail || a.d - b.d)[0];
-    const min = day ? crossRunMin(week, day.avail, isBusy(week, settings)) : 0;
+    const own = settings.longFit && week.start >= REST_FROM ? day?.avail : Infinity; // je koos: nooit langer dan de tijd van die dag
+    const min = day ? Math.min(own, crossRunMin(week, day.avail, isBusy(week, settings))) : 0;
     if (min > 60) {
       crossDay = day; hard.add(day.d);
       add(day, 'ride', { fn: 'runlong', min, indoor: false });
@@ -1758,7 +1761,9 @@ export function isExtraAct(a, spec) {
   if (a.role) return a.role === 'extra';
   const share = spec.fn === 'long' ? 1 / 3 : hardFn(spec.fn, spec.phase) && !isRunFn(spec.fn) ? 0.6 : 0;
   if (!share || !isRideAct(a) || !(a.moving_time > 0) || !(spec.min > 0) || (a.start_date_local || '') < EXTRA_FROM) return false;
-  return a.moving_time < spec.min * 60 * share && a.icu_training_load > 0 && (a.icu_training_load * 3600) / a.moving_time < 48;
+  const hour = (a.icu_training_load * 3600) / a.moving_time; // belasting per uur
+  // Was de rit wel lang genoeg maar heel rustig, dan was het ook niet die zware training.
+  return a.icu_training_load > 0 && (a.moving_time < spec.min * 60 * share ? hour < 48 : share === 0.6 && hour < 35);
 }
 // Hoeveel deed je vandaag al, los van wat er nog komt? null als dat te weinig is om de training erna aan te passen.
 export function didEnough(acts) {

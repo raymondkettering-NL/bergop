@@ -788,7 +788,7 @@ t('Al getraind vandaag: de coach laat je kiezen, een kort ritje vinkt je zware r
 t('Een kort en rustig ritje is iets extra\'s, en de widget rekent hetzelfde', () => {
   const spec = { fn: 'sweetspot', min: 60, phase: 'basis' }; const ride = (m, l, x = {}) => ({ type: 'Ride', moving_time: m * 60, icu_training_load: l, start_date_local: '2026-12-30T07:00:00', ...x });
   const wd = new Function(`${widgetText.match(/^const isRideAct[\s\S]*?^const isTrainRide.*$/m)[0]}\n${widgetText.match(/^function extraAct[\s\S]*?^}/m)[0]}\nreturn extraAct;`)();
-  for (const [a, want] of [[ride(30, 20), true], [ride(30, 35), false], [ride(50, 30), false], [ride(30, 0), false], [ride(30, 20, { start_date_local: '2026-12-20T07:00:00' }), false], [ride(30, 20, { role: 'mine' }), false], [ride(60, 60, { role: 'extra' }), true]]) {
+  for (const [a, want] of [[ride(30, 20), true], [ride(30, 35), false], [ride(50, 32), false], [ride(50, 20), true], [ride(65, 30), true], [ride(30, 0), false], [ride(30, 20, { start_date_local: '2026-12-20T07:00:00' }), false], [ride(30, 20, { role: 'mine' }), false], [ride(60, 60, { role: 'extra' }), true]]) {
     eq(sessionDone({ slot: 'ride', spec }, [a]), !want, JSON.stringify(a)); eq(wd(a, { min: 60, load: 60, raw: 'Sweetspot' }), want, `widget ${JSON.stringify(a)}`);
   }
   ok(sessionDone({ slot: 'ride', spec: { fn: 'z2', min: 60 } }, [ride(30, 20)]), 'een rustige rit blijft gewoon afgevinkt');
@@ -1199,6 +1199,17 @@ t('Rust: nooit twee herstelweken achter elkaar, en geen vaste herstelweek na een
     ws.forEach((w, k) => { ok(!(w.recovery && ws[k + 1]?.recovery), `${base.eventKm} ${km} week ${i}: twee op rij vanaf ${w.start}`); ok(!(w.mid && ws[k + 1]?.recovery), `${km} week ${i}: herstel na het doel`); });
     if (!km) ok(!ws.some((w) => w.recovery && ['2027-03-15', '2027-03-29'].includes(w.start)), 'herstelweek naast Pasen');
   }
+});
+t('Rust: een week met veel feestdagen wordt niet ook nog een herstelweek', () => {
+  for (const base of [restPlan, restRun]) for (let i = 0; i < 6; i++) { // het ritme begint steeds een week later
+    const s = { ...base, mids: [], planStart: addDays('2027-01-04', i * 7) };
+    for (const w of season(s)) if (w.recovery && !w.after && !w.longer) { let n = 0; for (let d = 0; d < 7; d++) n += freeDay(addDays(w.start, d)) ? 1 : 0; ok(n < 2, `${w.start}: ${n} feestdagen en herstel`); }
+  }
+});
+t('Fietser met een looptussendoel: de lange loop blijft binnen de tijd van die dag als je dat koos', () => {
+  const grid = [0, 60, 0, 60, 0, 75, 180]; const top = (longFit) => { const s = { ...restPlan, longFit, holidays: false, avail: { free: grid, kids: grid }, mids: [{ name: 'M', date: '2027-06-06', km: 21.1, sport: 'Run' }] };
+    return Math.max(...season(s).filter((w) => w.toCross).flatMap((w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions.filter((x) => x.spec.fn === 'runlong').map((x) => x.spec.min - d.avail))), -99); };
+  ok(top(true) <= 0, String(top(true))); ok(top(false) > 0, `zonder die keuze mag het wel: ${top(false)}`);
 });
 t('Rust: 10 km lopen ruilt met de lange rit, en de maandag erna is actief herstel', () => {
   const ws = season(restPlan); const w = ws.find((x) => x.midGoal?.name === 'Loopje'); const f = fnsOf(w, restPlan);
@@ -2438,6 +2449,14 @@ t('van sleutel naar inloggen: sleutel gewist, plan en kalender blijven, zonder v
   }
   eq(keyNewer.after.goal, GOAL2, 'een nieuwer plan van een ander apparaat wint');
   ok(!keyOther.after.own, 'een ander account neemt niets over');
+});
+// De dag van je tocht na een korte nacht: geen streng advies, wel een geruststelling. Ben je echt vermoeid, dan blijft dat advies staan.
+const goalNight = (tired) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -70), eventName: 'Test', eventShort: 'Test', eventDate: localToday(), eventKm: 100, kidsMode: 'never', gymMode: 'none', mids: [] },
+  well: Array.from({ length: 60 }, (_, i) => ({ id: addDays(localToday(), -i), ctl: 50, atl: tired ? 95 : 45, restingHR: 50, hrv: i ? 65 : 40, sleepSecs: (i ? 7.5 : 4.5) * 3600, sleepScore: i ? 80 : 40 })),
+  act: async ({ doc }) => { doc().querySelector('[data-tab=vandaag]').click(); return doc().querySelector('main').textContent; } });
+const goalNights = [await goalNight(false), await goalNight(true)];
+t('Dag van je tocht na een korte nacht: geruststellen, en alleen bij echte vermoeidheid streng', () => {
+  const [short, tired] = goalNights; ok(/Eén nacht maakt weinig uit/.test(short) && !/Herstel gaat voor/.test(short), short.slice(0, 500)); ok(!/Slecht geslapen\?.*Rustiger/.test(short), short.slice(0, 500)); ok(/Herstel gaat voor/.test(tired), tired.slice(0, 500));
 });
 const peakRead = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventName: 'Test', eventShort: 'Test', eventDate: addDays(weekStart(localToday()), 139), eventKm: 200, mids: [{ name: 'Amstel Gold Race toerversie', date: addDays(weekStart(localToday()), 75), km: 240 }], kidsMode: 'never', gymMode: 'none' }, act: async ({ doc: page, w }) => {
   const doc = page(); const svg = doc.querySelector('.hero .mtn'); const slide = doc.querySelector('.mtn-slide'); const says = () => [...doc.querySelectorAll('.hero .mtn-info')].map((x) => x.textContent.replace(/\u2060/g, '')).join(' | ');
