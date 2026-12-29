@@ -2601,7 +2601,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
     line = goodTxt + pick(['Vandaag mag het harder. Laat zien wat je in je hebt.', 'Stevig vandaag. Begin beheerst, dan heb je aan het eind nog over.']);
   } else if (ride.sport === 'Run' && ride.kind === 'long') {
     line = goodTxt + pick([`Lange duurloop, ${roughly(ride.minutes)}. Loop hem langzaam, zo werk je naar ${trainsFor('Run', t)}.`, `${cap(roughly(ride.minutes))} lopen vandaag. Rustig beginnen en genieten.`]);
-  } else if (runGoal() && ride.kind !== 'run' && ride.kind !== 'long') {
+  } else if (runGoal() && ride.sport !== 'Run' && ride.kind !== 'long') {
     line = goodTxt + pick(['Vandaag op de fiets: conditie zonder klappen op je benen.', `${cap(roughly(ride.minutes))} rustig fietsen. Je benen herstellen en je blijft toch bezig.`]);
   } else if (ride.spec.fn === 'ramptry') {
     line = goodTxt + 'Vandaag oefen je voor de test. Rustig opbouwen en op tijd stoppen, voluit gaan komt later.';
@@ -2619,7 +2619,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
     line = goodTxt + pick(['Vandaag een stevige training. Begin beheerst, dan houd je iets over voor het eind.', 'Vandaag mag het hard. Begin beheerst, dan houd je het tot het eind vol.', `Vandaag mag je diep gaan. ${cap(mainGoal().toWhat)} komt weer een stukje dichterbij.`]);
   } else if (ride.kind === 'long') {
     line = goodTxt + pick([`Lange rit, ${roughly(ride.minutes)} in het zadel. Vergeet niet te eten, zo werk je naar ${trainsFor('Ride', t)}.`, `${cap(roughly(ride.minutes))} op de fiets vandaag. Begin rustig en neem genoeg te eten mee.`]);
-  } else if (ride.kind === 'run') {
+  } else if (ride.kind === 'run' || ride.sport === 'Run') {
     line = goodTxt + pick([`Loopschoenen aan: ${roughly(ride.minutes)} op praattempo.`, `${cap(roughly(ride.minutes))} hardlopen. Rustig houden, dan zijn je benen morgen weer fris.`]);
   } else {
     line = goodTxt + pick(recovery ? ['Herstelweek: rustig rijden, volgende week gaan we weer verder.', 'Lekker losrijden. Deze week is er om bij te komen.']

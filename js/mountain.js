@@ -207,7 +207,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const calm = info && zoom && list.length > 4 ? list.filter((m) => !m.past).slice(0, 2) : null;
   const dots = calm ? list.filter((m) => !calm.includes(m)) : []; if (calm) list.splice(0, list.length, ...calm);
   const lost = (o) => o.signs.filter((m) => m.y == null).length;
-  const setOut = (more, of = list) => placeSigns(of, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W, height: base - 14 });
+  const setOut = (more, of = list) => placeSigns(of, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W - 12, height: base - 14 }); // rechts op één lijn met het bord van je einddoel
   // Is het te vol, dan staat op de bordjes van je tussendoelen alleen de naam. De kilometers vind je bij je doelen.
   const plainList = list.map((m) => ({ ...m, km: '', w: m.name.length * CH + 12 * kh, h: 17 * kh }));
   const tightList = plainList.map((m) => ({ ...m, w: m.name.length * 5 * k + 7 * kh })); // en past dat nog niet, dan zitten ze krap om de naam

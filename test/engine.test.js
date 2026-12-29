@@ -3310,6 +3310,10 @@ t('De lange rit blijft binnen je tijd als je dat wilt', () => {
   const top = (x) => Math.max(...daysOn({ ...ownBase, avail: { free: days3, kids: days3 }, ...x }).filter((y) => y.w.phase !== 'race').flatMap((y) => y.d).flatMap((d) => d.sessions).filter((q) => q.spec.fn === 'long').map((q) => q.spec.min));
   ok(top({ longFit: true }) <= 180, String(top({ longFit: true }))); ok(top({}) > 180, String(top({})));
 });
+t('De coach stuurt een loper met een zware loop niet op de fiets', async () => {
+  const src = await (await fetch('../js/app.js')).text(); const bike = src.indexOf("'Vandaag op de fiets: conditie zonder klappen op je benen.'"); ok(bike > 0);
+  ok(/ride\.sport !== 'Run'[^\n]*\{\s*$/.test(src.slice(src.lastIndexOf('} else if', bike), src.lastIndexOf('\n', bike))), 'alleen bij een rit');
+});
 t('Wie de afstand al reed, krijgt geen waarschuwing over het doel', () => {
   const s = { ...ownBase, eventKm: 240, eventHm: 2700, avail: { free: days3, kids: days3 } };
   // Klimmen telt mee in hoe lang je langste rit fijn is, tot hooguit vierenhalf uur.

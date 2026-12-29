@@ -1484,7 +1484,7 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   main[data-tab="vandaag"] > .hero, main[data-tab="vandaag"]:has(> .banner) > .hero { background: none; box-shadow: none; padding: 0; overflow: visible; border-radius: 0; } main[data-tab="vandaag"] > .hero :is(.hero-mtn, .hero-did) { margin-inline: 0; }
 }
 @media (min-width: 1000px) { .roadbook .num, .sig p, .sig-v { font-size: 13px; } }
-.hero-brand { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* de B is een tekening: anders groeit alleen "ergop" */
+.hero-brand, .hero-day { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* de B is een tekening: anders groeit alleen "ergop", en schuift de datum achter de tegels */
 .f3-s, .fields .f3-s, .day-d small { font-size: 13px; }
-.day .dn { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 13 6 5; }
+@media (max-width: 1179px) { .day-item { display: flex; flex-wrap: wrap; } .day-item .dn { flex: 1 1 0; min-width: min-content; max-width: 100%; overflow-wrap: break-word; } .day-item .dst { flex: 1 0 100%; } } /* grote letters: de tijd gaat naar de volgende regel, het woord blijft heel */
 .day-h:focus-visible { outline-offset: -3px; border-radius: 10px; }
