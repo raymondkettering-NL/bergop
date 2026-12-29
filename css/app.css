@@ -1688,3 +1688,10 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 370px) { .sched { border-spacing: 4px 6px; } .sched thead th:nth-child(2) { width: 60px; } }
 @media (min-width: 700px) { .sched thead th:nth-child(2) { width: 76px; } .sched:not(.by-feel) thead th.rpm { width: 40%; } }
 @media (prefers-color-scheme: dark) { .sched td.bx { background: #ffffff0a; border-color: #ffffff26; } }
+/* Eén regel onder slaap, herstel en vorm: links wat er gemeten is, rechts een klein knopje. Het tikvlak is hoger dan je ziet. */
+.hero > .ask-line.ask-line, .hero > .slept.done.done { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 -4px; padding: 0; border: 0; font: 400 14px/1.35 var(--text); color: var(--slate); }
+.hero > :is(.ask-line, .slept.done) > p { margin: 0; font: inherit; color: inherit; text-wrap: balance; }
+.hero > :is(.ask-line, .slept.done) > .linkbtn { position: relative; flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font: 500 14px/1 var(--text); color: var(--granite); text-decoration: none; white-space: nowrap; z-index: 0; }
+.hero > :is(.ask-line, .slept.done) > .linkbtn::before { content: ''; position: absolute; inset: 6px 0; z-index: -1; border: 1px solid #1f2a2c2e; border-radius: 10px; background: #1f2a2c08; }
+@media (prefers-color-scheme: dark) { .hero > :is(.ask-line, .slept.done) > .linkbtn::before { border-color: #ffffff2e; background: #ffffff0a; } }
+@media (min-width: 1000px) { .hero > .fields.brief ~ .ask-line.ask-line, .hero > .fields.brief ~ .slept.done.done { justify-content: flex-start; margin: 4px 0 0 200px; } }

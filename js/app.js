@@ -1941,8 +1941,8 @@ function viewToday() {
   if (up) {
     fields.classList.add('brief'); facts = [fields, doneAsk];
     if (upAsk) {
-      const no = [...upAsk.querySelectorAll('.segb')].pop(); const fact = upAsk.querySelector('.hint')?.textContent || '';
-      facts = [fields, h('p', { class: 'hint ask-slaap ask-line' }, `${fact.replace(' Je training is al rustig en kan zo blijven.', '') || upAsk.querySelector('h2').textContent} `, h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, 'Ik sliep goed'))];
+      const no = [...upAsk.querySelectorAll('.segb')].pop();
+      facts = [fields, h('div', { class: 'hint ask-slaap ask-line' }, h('p', {}, upAsk.dataset.brief), h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, 'Ik sliep goed'))];
     }
   }
   const below = (e) => e !== sleepAsk && e !== doneAsk && e !== upAsk;
@@ -2484,7 +2484,9 @@ function askSection(t, { sleepH, sleepScore, charged }) {
     slaap: {
       ask: short ? `Klopt het dat je maar ${fmtHours(Math.round(sleepH * 60))} sliep?` : 'Klopt het dat je slecht geslapen hebt?',
       fact: short ? null : sleepScore != null ? `Je horloge gaf je slaap een ${Math.round(sleepScore)}.` : charged ? `Je batterij kwam tot ${Math.round(charged.value)}. Normaal is dat bij jou ${Math.round(charged.normal)}.` : null,
-      opts: { ja: 'Ja, dat klopt', nee: 'Nee, ik sliep goed' }, done: { ja: short ? 'Kort geslapen, dat klopt.' : 'Slecht geslapen, dat klopt.', nee: 'Je sliep goed. Deze meting telt vandaag niet mee.' },
+      // Voor de ene regel onder je cijfers: kort genoeg om naast de knop te passen.
+      brief: short ? `Je sliep ${fmtHours(Math.round(sleepH * 60))}` : sleepScore != null ? `Je slaapscore is ${Math.round(sleepScore)}` : charged ? `Batterij tot ${Math.round(charged.value)}, normaal ${Math.round(charged.normal)}` : 'Slecht geslapen?',
+      opts: { ja: 'Ja, dat klopt', nee: 'Nee, ik sliep goed' }, done: { ja: short ? 'Kort geslapen, dat klopt.' : 'Slecht geslapen, dat klopt.', nee: 'Je sliep goed, de meting telt niet mee.' },
     },
   };
   const set = (key, k) => {
@@ -2501,7 +2503,7 @@ function askSection(t, { sleepH, sleepScore, charged }) {
   return { sleep: keys.includes('slaap'), el: keys.map((key) => {
     const q = Q[key]; const a = d.q?.[key]; const n = Object.keys(q.opts).length;
     if (a) return h('section', { class: `sec slept done ask-${key}` }, h('p', { id: `done-${key}` }, q.done[a]), trained(t) ? null : h('button', { type: 'button', class: 'linkbtn', 'aria-label': 'Wijzig hoe je sliep', 'aria-describedby': `done-${key}`, onclick: () => set(key) }, 'Wijzig'));
-    return h('section', { class: `sec rug compact slept ask-${key}` }, h('h2', { id: `ask-${key}` }, q.ask), q.fact ? h('p', { class: 'hint' }, q.fact) : null,
+    return h('section', { class: `sec rug compact slept ask-${key}`, 'data-brief': q.brief }, h('h2', { id: `ask-${key}` }, q.ask), q.fact ? h('p', { class: 'hint' }, q.fact) : null,
       h('div', { class: `seg3 seg${n}`, role: 'group', 'aria-labelledby': `ask-${key}` }, Object.entries(q.opts).map(([k, l]) => h('button', { type: 'button', class: 'segb', onclick: () => set(key, k) }, h('span', { class: 'segl' }, l)))));
   }) };
 }
