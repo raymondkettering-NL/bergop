@@ -1125,7 +1125,8 @@ details.tips { margin-top: 0; }
   .roadbook, .days, .weeks { overflow: hidden; border: 1px solid var(--rule); border-radius: 14px; }
   .sess.big:first-child { border-top: 0; }
   .sess.big:last-child { border-bottom: 0; }
-  .plan-mtn { max-width: 860px; margin-inline: 0; padding-inline: 18px; border-radius: 14px; }
+  .plan-mtn { margin-inline: 0; padding-inline: 18px; border-radius: 14px; } .plan-mtn .mtn { display: block; max-width: 860px; margin-inline: auto; }
+  .profile:not(.mini), .lens .profile { height: auto; max-width: 620px; } /* breder: niet uitrekken, anders worden de cijfers plat */
 }
 @media (min-width: 1000px) { .days, .weeks { margin-inline: 0; } }
 .acts + .sched { margin-top: 20px; }
@@ -1290,6 +1291,10 @@ html:has(.late-line.stick) { scroll-padding-bottom: calc(190px + env(safe-area-i
 @media (min-width: 1000px) { .late-line.stick { bottom: 16px; } }
 /* Een half uur erbij is een smal getal: iets kleiner, zodat het binnen zijn vak blijft. */
 .mtn-hrs.half { font-size: 12px; letter-spacing: -.04em; }
+.mtn.big .mtn-hrs { font-size: 9px; } .mtn.big .mtn-hrs.half { font-size: 8.8px; }
+@media (max-width: 999px) { html { scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom)); } } /* wat je met Tab bereikt, blijft boven de balk */
+dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.hint a, .muted a { padding-block: 12px; } /* meer ruimte om te tikken, zonder dat de regel hoger wordt */
 .f3-go { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 350px) { .pick select { letter-spacing: -.035em; } .mtn-hrs.half { font-size: 12.4px; letter-spacing: -.05em; } }
 /* Laptop: de zijbalk is asfalt, zoals op de landingspagina, met het grote logo en de weg eronder. */

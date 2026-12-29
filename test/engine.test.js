@@ -401,12 +401,12 @@ const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', even
   const b = [...doc().querySelectorAll('.mtn-sign rect')].map(box); let overlap = 0;
   b.forEach((p, i) => b.slice(i + 1).forEach((q) => { if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) overlap++; }));
   doc().querySelector('.hero-count').click(); // je doelen staan achter het aftellen
-  return { names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ').replace(/\u2060/g, '')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
+  return { tab: doc().querySelector('#main').dataset.tab, names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ').replace(/\u2060/g, '')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
 } });
 const hero2 = await heroOf([{ name: 'Amstel Gold Race toerversie', date: '2091-04-17', km: 240 }, { name: 'Eiberrun', date: '2091-06-06', km: 21.1, sport: 'Run' }]);
 const hero8 = await heroOf([3, 4, 5, 6].flatMap((m) => [5, 20].map((d) => ({ name: 'Zonnebloemstraatse Heuvellandtocht', date: `2091-0${m}-${String(d).padStart(2, '0')}`, km: 125 }))));
 const heroDone = await heroOf([{ name: 'Eiberrun', date: '2020-06-06', km: 21.1, sport: 'Run' }, { name: 'Eiberrun', date: '2091-09-26', km: 21.1, sport: 'Run' }]);
-const heroRes = { ...hero8, last: heroDone.rows, few: hero2.names, top: hero2.top, rows: hero2.rows };
+const heroRes = { ...hero8, last: heroDone.rows, lastTab: heroDone.tab, few: hero2.names, top: hero2.top, rows: hero2.rows };
 // Van een API-sleutel (tot versie 75) naar inloggen: de sleutel verdwijnt, het plan blijft.
 const moveKey = (extra, remote) => inApp({ token: '', updatedAt: 5000, extra: { apiKey: 'oudesleutel', athleteName: 'T', overrides: { '2090-01-01': { why: 'ik' } }, sync: { 'kbm-x-ride': { id: 1, fp: 'f' } }, ...extra }, notes: [note(remote)], act: async ({ doc, w, calls }) => {
   const st = () => w.kbm.state; const main = doc().querySelector('main').textContent;
@@ -2268,7 +2268,7 @@ t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, eind
   eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, 'Horn 1.670 m 200 km');
   eq(heroRes.stops, 8); ok(heroRes.shown >= 6, `${heroRes.shown} bordjes`); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);
   eq(heroRes.rows, 'Volgend doel Amstel 17 apr 240 km | Einddoel Test 5 sep 200 km');
-  eq(heroRes.last, 'Einddoel Test 5 sep 200 km', 'tussendoel geweest: alleen het einddoel');
+  eq(`${heroRes.last}${heroRes.lastTab}`, 'plan', 'tussendoel geweest: alleen het einddoel, dus meteen naar Plan');
 });
 t('andere app: niets gepland, alleen eigen trainingen gaan uit de kalender', () => {
   eq(otherRes.planned.join(), 'event'); eq(otherRes.calendar.join(), 'DELETE 1');
@@ -2919,11 +2919,12 @@ const anyway = await (async () => {
     const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const btn = (re, at) => byText(doc, re, at);
     const r = { menu: doc().querySelector('.hero-acts')?.textContent || '' }; btn(/^Toch trainen$/, '.hero-acts')?.click(); await wait(80);
     const sheet = () => { const d = doc().querySelector('dialog[open]'); return [...d.querySelectorAll('[aria-checked=true]')].map((b) => b.textContent).concat([...d.querySelectorAll('.seg3, .stepper')].filter((x) => !x.hidden).length, d.querySelector('.step-v').textContent).join(); };
+    const until = async (f) => { for (let k = 0; k < 60 && !f(); k++) await wait(50); }; // wacht tot het gebeurd is: het sluiten van een venster duurt niet altijd even lang
     const day0 = localToday(); const ov = w.kbm.state.overrides; r.kinds = [sheet()];
     for (const k of ['Lopen', 'Gym']) {
-      btn(new RegExp(`^${k}$`), 'dialog').click(); r.kinds.push(sheet()); btn(/^Zet in mijn schema$/, 'dialog').click(); await wait(250);
+      btn(new RegExp(`^${k}$`), 'dialog').click(); r.kinds.push(sheet()); btn(/^Zet in mijn schema$/, 'dialog').click(); await until(() => !doc().querySelector('dialog') && w.kbm.dayPlan(day0).sessions.length); await wait(80);
       r[k] = w.kbm.dayPlan(day0).sessions.map((y) => [y.slot, y.spec.fn, y.spec.min || ''].join(' ')).join(); r[`${k}Hero`] = doc().querySelector('.hero')?.textContent || '';
-      delete ov[day0]; await w.kbm.loadData().catch(() => {}); doc().querySelector('#nav [data-tab=vandaag]').click(); await wait(80); btn(/^Toch trainen$/, '.hero-acts')?.click(); await wait(80);
+      delete ov[day0]; await w.kbm.loadData().catch(() => {}); doc().querySelector('#nav [data-tab=vandaag]').click(); await wait(80); await until(() => btn(/^Toch trainen$/, '.hero-acts')); btn(/^Toch trainen$/, '.hero-acts')?.click(); await until(() => doc().querySelector('dialog[open]'));
     }
     r.sheet = doc().querySelector('dialog[open]')?.textContent || ''; btn(/^Zet in mijn schema$/, 'dialog')?.click();
 
@@ -3392,6 +3393,18 @@ t('de week van je tocht past in je dagen: op een dag van een half uur ook een ha
   let seen = 0;
   for (const w of season(s)) for (const d of generateWeek(w, s, 1).days) for (const x of d.sessions) if (x.slot === 'ride' && x.spec.fn !== 'event') { if (x.spec.fn === 'openers') seen++; ok(make(x.spec).minutes <= 30, `${d.date} ${x.spec.fn} ${make(x.spec).minutes}`); }
   ok(seen >= 2, `openers ${seen}`); eq(make({ fn: 'openers', min: 40 }).minutes, 40); eq(make({ fn: 'openers', min: 30 }).minutes, 30);
+});
+t('Voortgang: na een stille maand zegt de coach niet dat je conditie goed vastzit', () => {
+  const T = '2026-12-29'; const a = (n) => ({ type: 'Ride', start_date_local: `${addDays(T, -n)}T10:00:00`, moving_time: 3600 });
+  eq(progress({ acts: [a(3), ...[30, 34, 38, 42, 46, 50].map(a)], t: T }).head, 'Het ging even rustiger.');
+  eq(progress({ acts: [...[3, 7, 11, 15, 19].map(a), ...[30, 34, 38, 42, 46, 50].map(a)], t: T }).head, 'Je houdt je conditie goed vast.');
+});
+t('een drukke week is voor een loper nooit langer dan dezelfde week zonder drukte', () => {
+  for (const [km, runBase] of [[10, 'new'], [21.1, 'sometimes'], [42.2, 'weekly']]) for (const grid of [[30, 30, 30, 30, 30, 0, 0], [0, 60, 0, 60, 0, 0, 90]]) {
+    const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', eventSport: 'Run', eventDate: '2027-05-30', eventKm: km, runBase, gymMode: 'none', holidays: false, longFit: true, kidsMode: 'never', mids: [], avail: { free: grid, kids: grid } };
+    const sum = (w, o) => generateWeek({ ...w, kids: o }, { ...s, kidsMode: 'pick' }, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride' && x.spec.fn !== 'event').reduce((n, x) => n + make(x.spec).minutes, 0);
+    for (const w of season(s)) ok(sum(w, true) <= sum(w, false), `${km} ${runBase} week ${w.number}: ${sum(w, true)} tegen ${sum(w, false)}`);
+  }
 });
 t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen ?<b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
 t('Op zondag een dag eraf: de regel zegt dat het een dag minder is', () => { ok(/^Je week met een trainingsdag minder begint/.test(sunLess.ask), sunLess.ask); });

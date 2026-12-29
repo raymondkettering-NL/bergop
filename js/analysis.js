@@ -323,7 +323,7 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
     if (o && n >= o + 10) add('up', `Langste ${w}`, `${hours(n)}, eerder was dat ${hours(o)}.`);
   }
   const before = old.filter((x) => day(x) > back(56)).length;
-  if (now.length) add(before && now.length > before ? 'up' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
+  if (now.length) add(before && now.length > before ? 'up' : now.length <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
   const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name)) || before > 0;
   const head = !known ? 'Je bent begonnen.' : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger.' : 'Je houdt je conditie goed vast.';

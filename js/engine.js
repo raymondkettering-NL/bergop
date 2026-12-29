@@ -1308,6 +1308,14 @@ function generateRunWeek(week, settings, level) {
   }
   easeIn(week, days, settings);
   withinHours(days, 'runlong');
+  // In een drukke week wordt ook voor een loper geen dag langer dan in dezelfde week zonder drukte.
+  if (busy) {
+    const plain = generateRunWeek({ ...week, kids: false }, settings, level).days;
+    for (const x of days) for (const y of x.sessions) {
+      const was = plain[x.d].sessions.find((q) => q.slot === 'ride')?.spec;
+      if (y.slot === 'ride' && was?.min >= 20 && y.spec.min > was.min && ['run', 'runlong', 'z2', 'recovery'].includes(y.spec.fn)) y.spec = isRunFn(y.spec.fn) || was.min >= 30 ? { ...y.spec, min: was.min } : { ...was }; // een rit duurt minstens een half uur
+    }
+  }
   shapeRuns(week, days, settings);
   placeGym(week, days, settings, hard, add);
   return { week, days };

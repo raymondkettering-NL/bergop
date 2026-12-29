@@ -64,7 +64,7 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
@@ -95,7 +95,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const tap = (el, map) => { if (map) { el.classList.add('tap'); el.addEventListener('click', () => openCourse(map)); } return el; };
   const mids = midGoals(s).filter((m) => m.date > first && m.date < last);
   const names = mids.map((m) => `${midShort(m.name)} ${kmText(m.km)} km`);
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'mtn', role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: `mtn${big ? ' big' : ''}`, role: 'img', 'aria-label': `Je seizoen als hoogteprofiel naar ${g.toWhat}. Je bent op ${Math.round(fNow * 100)} procent.${names.length ? ` Onderweg: ${names.join(', ')}.` : ''}` });
 
   // Het getal in een vak: je uren, eerst op 5 minuten zoals in de lijst eronder. Past het, dan op een half uur, zodat
   // vijf minuten verschil geen heel uur lijkt. De kleur volgt altijd het getal.
@@ -104,10 +104,11 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const half = (min) => Math.round((Math.round(min / 5) * 5) / 30) / 2;
   const cell = segs.length > 1 ? X(segs[1].b) - X(segs[1].a) : W; const all5 = segs.map((x) => half(x.w.min || 0));
   const fine = cell >= 15 && innerWidth > 350; const round = fine ? half : whole; // smaller: hele uren, anders loopt het getal over zijn vak
-  const heat = (min) => { const r = round(min) / (round(most) || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
+  // De kleur rekent altijd met halve uren: zo is hij op elk scherm gelijk.
+  const heat = (min) => { const r = half(min) / (half(most) || 1); return !known ? 2 : r < 0.45 ? 1 : r < 0.65 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; };
   const hrsOf = (w) => round(w.min || 0); const word = (n) => String(n).replace('.', ',');
   // Raken de cijfers elkaar, dan om de week een getal, met de drukste week er altijd bij.
-  const need = fine ? (all5.some((n) => n >= 10 && n % 1) ? 27 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8;
+  const need = (big ? 0.72 : 1) * (fine ? (all5.some((n) => n >= 10 && n % 1) ? 27 : all5.some((n) => n % 1) ? 19.5 : 13) : segs.some((x) => hrsOf(x.w) > 9) ? 13 : 8); // big: groot getekend, dus dan mag het cijfer kleiner
   const slim = segs.length > 1 && cell < need; const peak = Math.max(0, all5.indexOf(Math.max(...all5)));
   // Deze week krijgt zijn getal ook, ook als de drukste week ernaast staat: dan valt dat getal weg.
   const cur = segs.findIndex(({ w }) => w.start <= t && t < addDays(w.start, 7));
@@ -204,5 +205,5 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Van een plek op het scherm naar een punt op de route.
   const fracAt = (clientX) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, ((clientX - r.left) / r.width * W - L) / (W - L - R))); };
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
-  return { svg, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, hours: !!svg.querySelector('.mtn-hrs'), round };
+  return { svg, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, hours: !!svg.querySelector('.mtn-hrs'), round: half };
 }
