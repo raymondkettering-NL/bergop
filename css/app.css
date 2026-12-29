@@ -1669,3 +1669,4 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 499px) { .hero.hero.snug .lens .profile.profile { height: 58px; } }
 @media (max-width: 370px) { .hero .advice .row:has(> .btn:nth-of-type(3)) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .hero .advice .row:has(> .btn:nth-of-type(3)) > :is(.btn.primary, .effect) { grid-column: 1 / -1; } }
 @media (min-width: 1000px) { .hero-open:has(.advice > .swap):not(:has(.profile)) .hero-side, .hero-open:has(.advice > .swap):not(:has(.profile)) .hero-acts { justify-content: flex-start; text-align: left; margin-top: 0; } }
+.day-ext > .btn { margin-top: 10px; }

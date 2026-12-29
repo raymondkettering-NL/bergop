@@ -34,9 +34,12 @@ function each(base, mine, theirs, mineLast, depth, name) {
   return out;
 }
 
-// Tussendoelen horen bij hun naam en datum: voeg je er op allebei een toe, dan heb je ze allebei.
+// Voeg je op allebei een tussendoel toe, dan heb je ze allebei. Je herkent een doel aan zijn naam, zodat het bij een
+// andere datum hetzelfde doel blijft. Staat een naam er vaker in, dan telt de datum mee.
 function goals(base, mine, theirs, mineLast) {
-  const map = (list) => Object.fromEntries((Array.isArray(list) ? list : []).map((x) => [`${x?.date}|${x?.name}`, x]));
+  const lists = [base, mine, theirs].map((l) => (Array.isArray(l) ? l : []));
+  const twice = (name) => !name || lists.some((l) => l.filter((x) => x?.name === name).length > 1);
+  const map = (list) => Object.fromEntries((Array.isArray(list) ? list : []).map((x) => [twice(x?.name) ? `${x?.date}|${x?.name}` : `=${x.name}`, x]));
   return Object.values(each(map(base), map(mine), map(theirs), mineLast, 9, '')).sort((a, b) => String(a?.date).localeCompare(String(b?.date)));
 }
 

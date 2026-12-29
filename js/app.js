@@ -1551,7 +1551,7 @@ function tickBox(date, sess) {
     h('button', { type: 'button', class: 'btn', onclick: () => setNo(true) }, 'Niet gelukt'));
   // Een dag die voorbij is: zeg welke training je afvinkt.
   if (date < t) return h('div', { class: 'tick' }, h('p', { class: 'hint' }, !gym && strayOn(date) ? `${extCame(strayOn(date))} Was dat je ${sess.kind === 'event' ? goalWord(sess.sport === 'Run') : 'training'}? Vink hem dan af.` : sess.kind === 'event' ? `Is je ${goalWord(sess.sport === 'Run')} gelukt?` : `${showName(sess.name)} toch gedaan?`),
-    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, 'Ja, gedaan'));
+    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, sess.kind === 'event' && !strayOn(date) ? 'Ja, gelukt' : 'Ja, gedaan'));
   return h('div', { class: 'tick' },
     h('p', { class: 'hint' }, hasLink() ? 'Neem je hem op met je horloge, dan vinkt Bergop hem vanzelf af. Horloge niet gebruikt?' : 'Klaar? Vink hem af.'),
     h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, 'Gedaan'));
@@ -2544,7 +2544,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
         neu?.blocks ? h('span', { class: 'swap-prof' }, profileChart(neu.blocks, innerWidth >= 1000 ? { run: neu.sport === 'Run', tall: 100 } : { mini: true, run: neu.sport === 'Run' })) : null));
     }
     const toBike = proposal.ride && !isRunFn(proposal.ride.fn) && before.some((x) => x.slot === 'ride' && x.sport === 'Run');
-    const softer = ['ride', 'gym'].filter((x) => x in proposal).map((x) => (proposal[x] ? `${x === 'ride' && toBike ? 'fietsen in plaats van lopen, ' : ''}${withMin(make(proposal[x]))}` : x === 'ride' ? 'een rustdag' : 'geen gym'));
+    const softer = ['ride', 'gym'].filter((x) => x in proposal).map((x) => (proposal[x] ? `${withMin(make(proposal[x]))}${x === 'ride' && toBike ? ', in plaats van lopen' : ''}` : x === 'ride' ? 'een rustdag' : 'geen gym'));
     // Niet alleen waarom, ook wat de wijziging voor je doet.
     const effects = [];
     for (const slot of ['ride', 'gym']) {

@@ -1257,6 +1257,7 @@ t('samenvoegen: per instelling en per dag, een doel blijft één geheel, weggeha
   eq(JSON.stringify(r.settings.avail), '{"free":[3],"kids":[2]}'); eq(JSON.stringify(r.overrides), '{"y":{"ride":2},"z":{"gym":1}}'); eq(r.log.map((x) => x.text).join(), 'hier,daar,oud'); eq(merge(b, m, b, false).settings.ftp, 210);
   eq(JSON.stringify(merge(b, c((x) => { x.overrides.y = { ride: 5 }; }), c((x) => { x.overrides.y = { ride: 1, tick: 1 }; }), true).overrides.y), '{"ride":5}', 'een dag gemengd');
   const g = (n) => c((x) => { x.settings.mids = [{ name: n, date: n }]; }); b.settings.mids = []; eq(merge(b, g('1'), g('2'), true).settings.mids.length, 2, 'een tussendoel kwijt');
+  b.settings.mids = [{ name: 'X', date: '1' }]; const v = (date) => c((x) => { x.settings.mids = [{ name: 'X', date }]; }); eq(JSON.stringify(merge(b, v('2'), v('3'), true).settings.mids), '[{"name":"X","date":"2"}]', 'een verplaatst tussendoel dubbel');
 });
 t('drie ritten per week: om de week een rustige rit, en een beginner nooit twee zware', () => {
   for (const rideBase of ['starter', 'regular', 'strong']) for (const kidsMode of ['never', 'even']) {
