@@ -146,8 +146,8 @@ export function barChart(items, { height = 160, unit = '', planned = true, name 
   }
   items.forEach((it, i) => {
     const x0 = pl + i * bw;
-    if (planned) svg.append(s('rect', { x: x0 + bw * 0.12, y: y(it.plan || 0), width: bw * 0.36, height: Math.max(0, H - pb - y(it.plan || 0)), class: 'bar-plan', rx: 2 }));
-    svg.append(s('rect', { x: x0 + bw * (planned ? 0.52 : 0.2), y: y(it.done || 0), width: bw * (planned ? 0.36 : 0.6), height: Math.max(0, H - pb - y(it.done || 0)), class: 'bar-done', rx: 2 }));
+    if (planned) svg.append(s('rect', { x: x0 + bw * 0.12, y: y(it.plan || 0), width: bw * 0.36, height: Math.max(0, H - pb - y(it.plan || 0)), class: 'bar-plan', rx: 3 }));
+    svg.append(s('rect', { x: x0 + bw * (planned ? 0.52 : 0.2), y: y(it.done || 0), width: bw * (planned ? 0.36 : 0.6), height: Math.max(0, H - pb - y(it.done || 0)), class: 'bar-done', rx: 3 }));
     if ((items.length - 1 - i) % Math.ceil(items.length / 6) === 0) svg.append(s('text', { x: x0 + bw / 2, y: H - 5, class: 'axis', 'text-anchor': 'middle' }, it.label));
   });
   const legend = h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan'));
