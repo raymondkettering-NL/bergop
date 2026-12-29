@@ -2499,7 +2499,7 @@ function meter({ label, key, word, sub, now, prev, lo, hi, low = null, high = nu
 const mainGoal = () => goalInfo(state.settings);
 // Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
 const weekMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.kind !== 'event' ? x.minutes || 0 : 0), 0);
-const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, days = '') => drawMountain({ days, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
+const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, info = null) => drawMountain({ info, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
 const feest = (t) => (state.settings.feest === false ? null : feestOn(t));
 
 // Hoogtemeters uit je ritten.
@@ -2752,9 +2752,9 @@ function hero(t, ctx) {
   const count = toEvent >= 0 && !gone
     ? toEvent === 0 ? [h('b', {}, 'Vandaag'), h('span', {}, g.toWhat)] : [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
     : [h('b', {}, '✓'), h('span', {}, `${g.short} ${!gone && !hasLink() ? 'geweest' : run ? 'gelopen' : 'gereden'}`)];
-  // De dagen staan groot rechtsboven in de berg, bij de naam van je top. Die hoek is ook de knop naar je doelen.
+  // Je tocht staat in een kadertje linksboven in de berg. Dat kadertje is ook de knop naar je doelen.
   const left = toEvent < 0 || gone ? `✓ ${count[1].textContent.split(' ').pop()}` : toEvent === 0 ? 'Vandaag' : `Nog ${toEvent} ${toEvent === 1 ? 'dag' : 'dagen'}`;
-  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, left) : null;
+  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, [left, `${g.short}, ${dateNice(s.eventDate)}`, [g.km ? `${kmText(g.km)} km` : '', Number(s.eventHm) > 0 ? `${Number(s.eventHm).toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ')]) : null;
   const only = goals.length === 1 && maps.find((x) => x.date === s.eventDate);
   const plain = goals.length === 1 && !only && !otherPlan(); // één doel zonder tochtkaart: een venster met één regel voegt niets toe
   const showGoals = only ? () => openCourse(only) : plain ? () => { tab = 'plan'; render(); $main.querySelector(HEAD_TAGS)?.focus(); } : () => goalsSheet(goals.map(goal), maps.length);
@@ -2779,7 +2779,7 @@ function hero(t, ctx) {
   // Staat het advies van de coach al in je berg, dan zegt hij het niet nog eens.
   const say = ctx.swap && inPlan && !top ? null : h('p', { class: 'coach' }, callName() ? `${greeting(clockHour(), callName())}. ` : null, coachLine(t, ctx));
   const countBtn = h('button', { type: 'button', class: `hero-count${m ? ' on-mtn' : ''}`, title: only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen', onclick: showGoals }, count, chevron('M9 5l7 7-7 7'));
-  if (m) countBtn.style.width = `${(((360 - m.topBox.x) / 360) * 100).toFixed(1)}%`;
+  if (m?.card) { const c = m.card; const pc = (n) => `${((n / c.W) * 100).toFixed(2)}%`; Object.assign(countBtn.style, { width: pc(c.w), aspectRatio: `${c.w} / ${c.h}`, marginLeft: pc(c.x), marginTop: pc(c.y) }); }
   return h('header', { class: `hero${fst ? ` feest-${fst.kind}` : ''}` },
     fst ? corner(fst.kind) : null,
     h('p', { class: 'hero-brand' }, wordmark({ under: true })),

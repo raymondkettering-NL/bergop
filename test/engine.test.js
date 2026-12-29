@@ -403,12 +403,12 @@ const heroOf = async (mids) => inApp({ settings: { planStart: '2091-01-01', even
   const b = [...doc().querySelectorAll('.mtn-sign rect')].map(box); let overlap = 0;
   b.forEach((p, i) => b.slice(i + 1).forEach((q) => { if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) overlap++; }));
   doc().querySelector('.hero-count').click(); // je doelen staan achter het aftellen
-  return { tab: doc().querySelector('#main').dataset.tab, days: doc().querySelector('.mtn-days')?.textContent || '', names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ').replace(/\u2060/g, '')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
+  return { tab: doc().querySelector('#main').dataset.tab, days: doc().querySelector('.mtn-days')?.textContent || '', info: [...doc().querySelectorAll('.mtn-info')].map((x) => x.textContent).join(' ').replace(/\u2060/g, ''), names: [...doc().querySelectorAll('.mtn-sign')].map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).join(' ').replace(/\u2060/g, '')), top: [...doc().querySelectorAll('.mtn-label')].map((x) => x.textContent).join(' '), stops: doc().querySelectorAll('.mtn-stop').length, shown: b.length, overlap, outside: b.filter((p) => p.x < 0 || p.y < 0 || p.x + p.w > 360).length, rows: [...doc().querySelectorAll('.goal')].map((x) => [...x.children].map((y) => y.textContent).join(' ')).join(' | ') };
 } });
 const hero2 = await heroOf([{ name: 'Amstel Gold Race toerversie', date: '2091-04-17', km: 240 }, { name: 'Eiberrun', date: '2091-06-06', km: 21.1, sport: 'Run' }]);
 const hero8 = await heroOf([3, 4, 5, 6].flatMap((m) => [5, 20].map((d) => ({ name: 'Zonnebloemstraatse Heuvellandtocht', date: `2091-0${m}-${String(d).padStart(2, '0')}`, km: 125 }))));
 const heroDone = await heroOf([{ name: 'Eiberrun', date: '2020-06-06', km: 21.1, sport: 'Run' }, { name: 'Eiberrun', date: '2091-09-26', km: 21.1, sport: 'Run' }]);
-const heroRes = { ...hero8, last: heroDone.rows, lastTab: heroDone.tab, few: hero2.names, top: hero2.top, days: hero2.days, rows: hero2.rows };
+const heroRes = { ...hero8, last: heroDone.rows, lastTab: heroDone.tab, few: hero2.names, top: hero2.top, days: hero2.days, info: hero2.info, rows: hero2.rows };
 // Van een API-sleutel (tot versie 75) naar inloggen: de sleutel verdwijnt, het plan blijft.
 const moveKey = (extra, remote) => inApp({ token: '', updatedAt: 5000, extra: { apiKey: 'oudesleutel', athleteName: 'T', overrides: { '2090-01-01': { why: 'ik' } }, sync: { 'kbm-x-ride': { id: 1, fp: 'f' } }, ...extra }, notes: [note(remote)], act: async ({ doc, w, calls }) => {
   const st = () => w.kbm.state; const main = doc().querySelector('main').textContent;
@@ -2440,7 +2440,7 @@ t('van sleutel naar inloggen: sleutel gewist, plan en kalender blijven, zonder v
   ok(!keyOther.after.own, 'een ander account neemt niets over');
 });
 t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, einddoel ook met km', () => {
-  eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, 'Horn 1.670 m 200 km'); ok(/^Nog \d+ dagen$/.test(heroRes.days), heroRes.days);
+  eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, 'Horn 1.670 m'); ok(/5 sep 200 km/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
   eq(heroRes.stops, 8); ok(heroRes.shown >= 6, `${heroRes.shown} bordjes`); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);
   eq(heroRes.rows, 'Volgend doel Amstel 17 apr 240 km | Einddoel Test 5 sep 200 km');
   eq(`${heroRes.last}${heroRes.lastTab}`, 'plan', 'tussendoel geweest: alleen het einddoel, dus meteen naar Plan');
