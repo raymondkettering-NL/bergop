@@ -1561,3 +1561,14 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .lens.did > .linkbtn { padding-left: 0; color: #1f2a2c; } .lens.did:has(> .act-ext):has(> .linkbtn) { padding-bottom: 2px; }
 .hero.feest-nieuw > p:is(.hint, .muted), .hero.feest-nieuw > .slept > p { color: var(--p-mute); }
 @media (min-width: 1000px) { .hero-did { margin-inline: -24px; } .hero-did .lens.did { padding-inline: 24px; } }
+/* Een rit via extern op Vandaag: laag vak, met de vraag ernaast, zodat je knoppen in beeld blijven. */
+.lens.did:has(> .act-ext):has(> .linkbtn) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding-block: 5px; }
+.lens.did > .act-ext { flex: 1 1 0; min-width: 0; } .lens.did > .act-ext:has(+ .linkbtn)[open] { flex-basis: 100%; }
+.lens.did > .act-ext + .linkbtn { margin: 0; max-width: 46%; text-align: right; }
+@media (max-width: 390px) { .lens.did > .act-ext:not([open]) + .linkbtn { max-width: 96px; } }
+.lens.did .act-ext > summary::after { border-color: #3c4a4d; }
+@media (min-width: 1000px) and (prefers-color-scheme: dark) {
+  main[data-tab="vandaag"] > .hero > .hero-did + .hero-mtn.hero-mtn.hero-mtn { margin-top: -12px; border-radius: 0 0 18px 18px; }
+  main[data-tab="vandaag"] > .hero.feest-nieuw > .hero-mtn { border-radius: 18px; overflow: hidden; }
+}
+.last-ride .linkbtn { margin: -12px 0; padding-inline: 0; color: inherit; }

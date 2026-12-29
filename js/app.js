@@ -1400,6 +1400,9 @@ const byHand = (date) => !!state.ticked?.[date] && !(actsBy[date] || []).some(is
 const handRide = (date) => !!state.tickedRide?.[date] && !(actsBy[date] || []).some((a) => isTrainRide(a) || isRunAct(a));
 // Kwam er een rit via Strava binnen, dan is er wel iets gedaan, maar Bergop weet niet wat. Dan vragen, en niet zeggen dat je training gemist is.
 const strayOn = (date) => { const acts = actsBy[date] || []; return otherPlan() || handRide(date) || acts.some((a) => !isHiddenAct(a) && (isTrainRide(a) || isRunAct(a))) ? null : acts.find(isHiddenAct) || null; };
+const extName = (a) => `${isRunAct(a) ? 'Loop' : !a.type && runGoal() ? 'Training' : 'Rit'} via extern`;
+const extCame = (a) => `Er kwam een ${/^Rit/.test(extName(a)) ? 'rit' : 'training'} binnen die Bergop niet mag lezen.`;
+const goalWord = (run) => (run ? 'loop' : 'tocht');
 const strayText = (n) => `${n === 1 ? '1 training via extern telt' : `${n} trainingen via extern tellen`} hier niet mee.`;
 const handSess = (day) => {
   const own = materialize(day).filter((x) => (x.slot === 'gym' ? byHand(day.date) : handRide(day.date)));
@@ -1410,11 +1413,17 @@ function setTick(date, slot, on) {
   state[key] = { ...state[key] }; if (on) state[key][date] = true; else delete state[key][date];
   // Wat je afvinkte, ligt vast: een drukke week of andere uren veranderen het niet meer.
   const day = dayPlan(date); const ov = state.overrides[date];
-  if (on && day && !ov?.frozen) { const of = (s) => day.sessions.find((x) => x.slot === s)?.spec || null; state.overrides[date] = { ...ov, ride: of('ride'), gym: of('gym'), frozen: true, tick: true, ...(ov ? { was: ov } : {}) }; }
+  if (on && day && !ov?.frozen && !(slot === 'ride' && rideOf(day)?.spec.fn === 'event')) { const of = (s) => day.sessions.find((x) => x.slot === s)?.spec || null; state.overrides[date] = { ...ov, ride: of('ride'), gym: of('gym'), frozen: true, tick: true, ...(ov ? { was: ov } : {}) }; }
   else if (!on && (ov?.tick || ((ov?.ride?.extra || ov?.gym?.extra) && date < today())) && !state.ticked?.[date] && !state.tickedRide?.[date]) {
     if (ov.was && !((ov.was.ride?.extra || ov.was.gym?.extra) && date < today())) state.overrides[date] = ov.was; else delete state.overrides[date]; // weer zoals voor het vinkje
   }
-  cache.key = ''; save(); render();
+  cache.key = ''; redoReviews(date); save(); render();
+}
+// Vink je iets af in een week die al beoordeeld is, dan kijkt de coach opnieuw naar die week en wat erna kwam.
+function redoReviews(date) {
+  const ws = weekStart(date); if (state.demo || otherPlan() || !data.loadedAt || data.error || !state.reviewed[ws] || state.reviewed[ws].skipped) return;
+  for (const k of Object.keys(state.reviewed)) if (k >= ws && !state.reviewed[k].skipped) { const w = weeks().find((x) => x.start === k); delete state.reviewed[k]; if (w) state.log = state.log.filter((x) => !(x.type === 'week' && x.date === w.end)); }
+  runReviews();
 }
 // Een vinkje hoort bij een training, niet bij een dag: komt er iets anders te staan, dan gaat het vinkje weg.
 function dropTick(date, slots) {
@@ -1433,7 +1442,7 @@ function tickBox(date, sess) {
     h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast('Afgevinkt'); } }, 'Gedaan'),
     h('button', { type: 'button', class: 'btn', onclick: () => setNo(true) }, 'Niet gelukt'));
   // Een dag die voorbij is: zeg welke training je afvinkt.
-  if (date < t) return h('div', { class: 'tick' }, h('p', { class: 'hint' }, strayOn(date) ? `Er kwam een rit binnen die Bergop niet mag lezen. Was dat je training? Vink hem dan af.` : `${showName(sess.name)} toch gedaan?`),
+  if (date < t) return h('div', { class: 'tick' }, h('p', { class: 'hint' }, !gym && strayOn(date) ? `${extCame(strayOn(date))} Was dat je ${sess.kind === 'event' ? goalWord(sess.sport === 'Run') : 'training'}? Vink hem dan af.` : `${showName(sess.name)} toch gedaan?`),
     h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, 'Ja, gedaan'));
   return h('div', { class: 'tick' },
     h('p', { class: 'hint' }, hasLink() ? 'Neem je hem op met je horloge, dan vinkt Bergop hem vanzelf af. Horloge niet gebruikt?' : 'Klaar? Vink hem af.'),
@@ -1455,7 +1464,7 @@ function statusOf(date, sess) {
   if (done) return ['gedaan', 'ok'];
   // Zonder koppeling weet Bergop niet of je hem deed: dan vragen, en niet zeggen dat je hem miste.
   if (date < t && sess.slot === 'gym') return ['extra', '']; // kracht mag altijd, en telt nooit als gemist
-  if (date < t && strayOn(date) && date >= addDays(t, -13)) return ['gedaan?', ''];
+  if (date < t && strayOn(date)) return [date >= addDays(t, -13) ? 'gedaan?' : 'onbekend', '']; // langer terug kun je hem niet meer afvinken, maar gemist is hij niet
   if (date < t) return hasLink() || state.demo || state.notDone?.[`${date} ${sess.slot}`] ? ['niet gedaan', ''] : date < addDays(t, -13) ? ['gepland', ''] : ['gedaan?', '']; // langer terug kun je hem niet meer afvinken
   if (date === t) return ['vandaag', 'now'];
   return ['gepland', ''];
@@ -1893,9 +1902,10 @@ function setRole(acts, role) {
   state.actRole = Object.fromEntries(Object.entries(state.actRole).slice(-60));
 }
 function mineBtn(date, day) {
-  const x = day ? rideOf(day) : null; if (!x || x.spec.fn === 'event' || otherPlan() || state.demo || rideDone(date, x.spec)) return null;
+  const x = day ? rideOf(day) : null; if (!x || otherPlan() || state.demo || rideDone(date, x.spec)) return null; const goal = x.spec.fn === 'event';
   // Een rit via Strava kan Bergop niet zelf herkennen. Voor een dag die voorbij is, staat de vraag al bij de training.
-  if (date === today() && strayOn(date)) return h('button', { type: 'button', class: 'linkbtn', onclick: () => { setTick(date, 'ride', true); toast('Afgevinkt'); } }, 'Dit was mijn training');
+  if (date === today() && strayOn(date)) return h('button', { type: 'button', class: 'linkbtn', onclick: () => { setTick(date, 'ride', true); toast('Afgevinkt'); } }, goal ? `Dit was mijn ${goalWord(materialize(day).find((y) => y.slot === 'ride')?.sport === 'Run')}` : 'Dit was mijn training');
+  if (goal) return null;
   const run = isRunFn(x.spec.fn); const a = (actsBy[date] || []).find((y) => (run ? isRunAct(y) : isTrainRide(y)) && isExtraAct(y, x.spec)); if (!a) return null;
   return h('button', { type: 'button', class: 'linkbtn', onclick: () => { setRole([a], 'mine'); runAnalysis(); cache.key = ''; save(); render(); toast('Afgevinkt'); } }, 'Dit was mijn training');
 }
@@ -1933,7 +1943,7 @@ function lens(t, day, asked, first = false, tired = false) {
   const to = state.overrides[day.date]?.moved; const gone = day.skipped?.length ? day.skipped.map((x) => showName(make(x.spec).name)).join(', ') : '';
   const skipped = gone ? h('p', { class: 'lens-s' }, to && state.overrides[to] ? `${gone} verplaatst naar ${dateFull(to)}` : `Overgeslagen: ${gone}`) : null;
   if (!main) return h('div', { class: 'lens' }, h('div', { class: 'lens-h' }, h('h2', {}, day.free ? 'Vrij' : skipped ? 'Vandaag rust' : 'Rustdag')),
-    day.free ? h('p', { class: 'lens-s' }, tired ? `${cap(day.free.name)}.` : `${cap(day.free.name)}. ${extraText(day)}`) : null, skipped); // ben je erg moe, dan geen uitnodiging om toch te gaan
+    day.free ? h('p', { class: 'lens-s' }, tired || !(canExtra(day) || isEve(day.date) || (day.date === today() && strayOn(day.date))) ? `${cap(day.free.name)}.` : `${cap(day.free.name)}. ${extraText(day)}`) : null, skipped); // ben je erg moe, dan geen uitnodiging om toch te gaan
   const done = (x) => (statusOf(t, x)[0] === 'gedaan' ? [' ', chip('gedaan', 'ok')] : null);
   const term = first ? '' : (termOf(main.name).match(/\d+ x \d[^,]*/) || [''])[0];
   const about = [term || null, first ? `je eerste ${main.sport === 'Run' ? 'loop' : 'rit'}` : null, asked ? 'gepland' : null, main.sport === 'Ride' && main.kind !== 'event' ? (main.indoor ? 'binnen' : 'buiten') : null, main.changed ? (main.spec?.extra ? 'extra' : 'aangepast') : null].filter(Boolean).join(', ');
@@ -1952,6 +1962,7 @@ const extraName = (day) => { const x = make(day.extra); return `${showName(x.nam
 const isEve = (date) => !!dayPlan(addDays(date, 1))?.sessions.some((x) => x.spec.fn === 'event');
 const canExtra = (day) => !!day.extra && !isEve(day.date) && day.date >= today() && !day.sessions.some((x) => x.slot === 'ride') && !(actsBy[day.date] || []).some((a) => isTrainRide(a) || isRunAct(a));
 function extraText(day) {
+  if (day.date === today() && strayOn(day.date)) return `Er kwam al een ${/^Rit/.test(extName(strayOn(day.date))) ? 'rit' : 'training'} binnen. Meer hoeft vandaag niet.`;
   if (canExtra(day)) return `Er hoeft niets. Heb je zin, dan is dit een mooie: ${extraName(day)}.`;
   if (isEve(day.date)) return 'Morgen is het zover. Rust vandaag lekker uit en eet goed.';
   return 'Er hoeft niets. Ga je toch, dan is dat mooi meegenomen.';
@@ -2090,7 +2101,7 @@ function otherSheet(t, extra) {
 
 function actRow(a, { day = false } = {}) {
   if (isHiddenAct(a)) { // geen "0 min": dat lijkt op een fout
-    const what = isRunAct(a) ? 'Loop' : !a.type && runGoal() ? 'Training' : 'Rit'; const d = (a.start_date_local || '').slice(0, 10);
+    const what = extName(a).split(' ')[0]; const d = (a.start_date_local || '').slice(0, 10);
     return h('details', { class: 'act act-ext' },
       h('summary', {}, h('span', { class: 'act-n' }, `${what} via extern`), h('span', { class: 'act-f' }, `${day && d ? `${cap(dayShort(d))} ${dateNice(d)}. ` : ''}Bergop mag deze niet lezen.`)),
       h('p', { class: 'act-f' }, `Strava geeft hem niet door, dus de uren tellen niet mee. ${what === 'Rit' ? 'Met MyWhoosh, je horloge of je fietscomputer' : 'Met je horloge'}, gekoppeld aan intervals.icu, lukt het wel.`));
@@ -2563,6 +2574,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
   const toMid = nextMid ? daysBetween(t, nextMid.date) : -1;
   const goodTxt = freshLine(!!(hrv && base && hrv >= base), !!slept);
   const early = !day && t < s.planStart;
+  if (ride && !doneToday && strayOn(t) && (ride.kind === 'event' || (verdict.level === 'groen' && !pain))) return `Was dit je ${ride.kind === 'event' ? goalWord(ride.sport === 'Run') : 'training'}? Vink hem dan af.`;
   const next = dayPlan(addDays(t, 1)); const tm = next ? materialize(next).find((x) => x.slot === 'ride') : null;
   const tmHard = tm?.hard && (tm.kind === 'quality' || tm.kind === 'test');
   const recovery = !!weekFor(weeks(), t)?.recovery;
@@ -3002,13 +3014,14 @@ function weekHours(w) {
 }
 // Hoe een week ging: uren gedaan tegenover gepland, en hoeveel ritten of lopen niet doorgingen.
 function weekFacts(w) {
-  let pm = 0; let dm = 0; let missed = 0; let did = 0;
+  let pm = 0; let dm = 0; let missed = 0; let did = 0; let blind = 0; let open = false;
   for (const day of weekPlan(w).days) {
-    for (const x of materialize(day)) { if (x.kind !== 'event') pm += x.minutes; if (day.date < today() && x.kind !== 'event') { if (statusOf(day.date, x)[0] === 'gedaan') did += 1; else if (x.slot === 'ride' && !rideDone(day.date, x.spec)) missed += 1; } }
+    const stray = strayOn(day.date); if (stray) { blind += 1; open ||= day.date >= addDays(today(), -13); }
+    for (const x of materialize(day)) { if (stray && x.slot === 'ride') continue; if (x.kind !== 'event') pm += x.minutes; if (day.date < today() && x.kind !== 'event') { if (statusOf(day.date, x)[0] === 'gedaan') did += 1; else if (x.slot === 'ride' && !rideDone(day.date, x.spec)) missed += 1; } }
     for (const a of actsBy[day.date] || []) dm += (a.moving_time || 0) / 60;
     dm += handSess(day)?.minutes || 0;
   }
-  return { missed, most: missed > did, hours: pm ? dm / pm : null, none: missed > 0 && !did };
+  return { blind, open, missed, most: missed > did, hours: pm ? dm / pm : null, none: missed > 0 && !did };
 }
 // Speelt je blessure op, dan zegt Week dat je schema er nog gewoon staat, maar niet vanzelf doorgaat.
 const painLine = (t) => { const v = inj() ? rugOn(t)?.value ?? 0 : 0; return rugKey(v) !== 'goed' ? `Je ${inj()} ${rugKey(v) === 'slecht' ? 'doet pijn' : 'is gevoelig'}. Bergop kijkt elke dag opnieuw of je training doorgaat.` : ''; };
@@ -3077,9 +3090,9 @@ function viewWeekTab() {
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
           const [st0, cls] = statusOf(day.date, x); const real = realMin(day.date, x);
           const st = st0 === 'gedaan' && x.slot === 'gym' && !real && !byHand(day.date) ? 'op een andere dag gedaan' : st0;
-          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? ['Loop', h('small', {}, `in plaats van ${showName(x.name).toLowerCase()}`)] : showName(x.name), adviceFor(day, x) || runTerm(x) || gymMoved(day, x) ? h('small', {}, adviceFor(day, x) || runTerm(x) || gymMoved(day, x)) : x.kind === 'gym' && gymTip(day) ? h('small', {}, gymTip(day).querySelector('.primary') ? 'tip: liever een andere dag' : 'tip: houd het licht') : null), x.minutes && st !== 'op een andere dag gedaan' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(shownMin(day.date, x))) : null, st === 'op een andere dag gedaan' || st === 'gedaan' || st === 'niet gedaan' || st === 'gedaan?' ? h('span', { class: `dst ${cls}` }, st) : null);
+          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? ['Loop', h('small', {}, `in plaats van ${showName(x.name).toLowerCase()}`)] : showName(x.name), adviceFor(day, x) || runTerm(x) || gymMoved(day, x) ? h('small', {}, adviceFor(day, x) || runTerm(x) || gymMoved(day, x)) : x.kind === 'gym' && gymTip(day) ? h('small', {}, gymTip(day).querySelector('.primary') ? 'tip: liever een andere dag' : 'tip: houd het licht') : null), x.minutes && st !== 'op een andere dag gedaan' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(shownMin(day.date, x))) : null, st === 'op een andere dag gedaan' || ['gedaan', 'niet gedaan', 'gedaan?', 'onbekend'].includes(st) ? h('span', { class: `dst ${cls}` }, st) : null);
         }) : h('span', { class: 'muted' }, day.skipped?.length ? (state.overrides[day.date]?.moved && state.overrides[state.overrides[day.date].moved] ? `verplaatst naar ${dateNice(state.overrides[day.date].moved)}` : 'overgeslagen') : day.free ? `vrij, ${day.free.name}` : did.length || stray ? '' : 'rust'),
-          stray ? h('span', { class: 'day-item' }, h('span', { class: 'dn' }, 'Rit via extern')) : null,
+          stray ? h('span', { class: 'day-item' }, h('span', { class: 'dn' }, extName(stray))) : null,
           did.map((a) => h('span', { class: 'day-item' }, h('span', { class: 'dn' }, actName(a)), h('span', { class: 'dmin' }, fmtHours(Math.round((a.moving_time || 0) / 60))), h('span', { class: 'dst ok' }, ['gedaan', EFFORTS[effortOf(a)]?.[0].replace(/^[HT]/, (c) => c.toLowerCase())].filter(Boolean).join(', '))))),
         h('span', { class: 'day-prof' }, (() => { const r = sess.find((x) => x.blocks); return r ? profileChart(r.blocks, { mini: true, run: r.sport === 'Run' }) : null; })()), !blank ? h('span', { class: `day-c${isOpen ? ' up' : ''}`, 'aria-hidden': 'true' }, chevron('M5 9l7 7 7-7')) : null)),
       isOpen ? dayPanel(day, sess) : null);
@@ -3181,8 +3194,11 @@ function lastRideNote(t, { day, verdict, pain }) {
   const a = list[0];
   // Alleen vragen naar een gemiste rit als je verder wel traint, anders is het zeuren.
   const other = (actsBy[yest] || []).some((x) => (isRideAct(x) && !isShortRide(x)) || isRunAct(x)); // iets anders gedaan is niet gemist
-  if (a?.date !== yest && y.planned && !y.done && !other && !pain && !data.error && week.some((x) => x.done)) {
-    if (strayOn(yest)) return note({ head: 'Was dat je training, gisteren?', text: 'Er kwam een rit binnen die Bergop niet mag lezen. Vink je training af in Week, dan telt hij mee.' }, { cls: 'gemist' });
+  if (a?.date !== yest && y.planned && !y.done && !other && !pain && !data.error && (strayOn(yest) || week.some((x) => x.done))) {
+    if (strayOn(yest)) { // meteen af te vinken, zonder zoeken
+      const p = note({ head: y.ride.kind === 'event' ? `Is je ${goalWord(y.ride.sport === 'Run')} gelukt gisteren?` : 'Was dat gisteren je training?', text: `${extCame(strayOn(yest))} ` }, { cls: 'gemist' });
+      p.append(h('button', { type: 'button', class: 'linkbtn', onclick: () => { setTick(yest, 'ride', true); toast('Afgevinkt'); } }, y.ride.kind === 'event' ? 'Ja, gelukt' : 'Ja, vink af')); return p;
+    }
     return note(missedLine(verdict.level !== 'groen' || !materialize(day || { sessions: [] }).some((x) => x.slot === 'ride'), pick, !!state.notDone?.[`${yest} ride`]), { cls: 'gemist' });
   }
   if (!a) return flow ? note(null, { flow }) : null;
@@ -3296,7 +3312,7 @@ function dayPanel(day, sess) {
   const mine = day.date <= t ? mineBtn(day.date, day) : null; if (mine) panel.append(mine);
   if (canLate(day.date, day)) panel.append(h('p', {}, 'Er stond niets. Ging je toch op pad?'), h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(day.date) }, 'Toch getraind'));
   if (day.date < t) return panel;
-  if (!sess.length && (day.free || canAnyway(day.date, day))) panel.append(h('p', {}, extraText(day)), extraBtn(day) || (canAnyway(day.date, day) ? h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(day.date) }, 'Toch trainen') : ''));
+  if (!sess.length && (day.free || canAnyway(day.date, day))) panel.append(h('p', {}, extraText(day)), stray ? '' : extraBtn(day) || (canAnyway(day.date, day) ? h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(day.date) }, 'Toch trainen') : ''));
   const longer = longerBlock(day);
   if (longer) panel.append(longer);
   if (acts.rest) panel.append(acts.rest);
@@ -4396,7 +4412,7 @@ function viewProgress() {
     return { label: now ? 'nu' : `w${w.number}`, name: now ? 'Deze week' : `Week ${w.number}, vanaf ${dateNice(w.start)}`, plan: plan / 60, done: done / 60, ...(now ? { left: left / 60, extra: done > 0 && !own } : {}), ahead: w.start > t };
   });
   const hoursOf = (v) => fmtHours(r5((v || 0) * 60)); // op vijf minuten, net als in Week en Plan
-  const since = otherPlan() ? addDays(weekStart(t), -77) : wk[0]?.start; const hidden = new Set(data.acts.filter((a) => isHiddenAct(a) && a.start_date_local?.slice(0, 10) >= since && !handRide(a.start_date_local.slice(0, 10))).map((a) => a.id)).size;
+  const since = otherPlan() ? addDays(weekStart(t), -77) : wk[0]?.start; const hidden = !otherPlan() ? Object.keys(actsBy).filter((d) => d >= since && d <= t && strayOn(d)).length : new Set(data.acts.filter((a) => isHiddenAct(a) && a.start_date_local?.slice(0, 10) >= since && !handRide(a.start_date_local.slice(0, 10))).map((a) => a.id)).size;
   if (items.length) out.push(card('Uren per week', weekChart(items, Math.max(0, items.filter((x) => !x.ahead).length - 1), hoursOf), hidden ? h('p', { class: 'small muted act-miss' }, strayText(hidden)) : null));
   const fit = ctl.filter((x) => x != null); const fitAt = out.length;
   if (nums) out.push(card('Je cijfers', nums));
@@ -4436,7 +4452,7 @@ function viewProgress() {
   if (otherPlan()) out.push(analysisCard());
   const perWeek = otherPlan() ? null : h('details', { class: 'more' }, h('summary', {}, 'Per week'), reviews.length ? fold(reviews, 3, (w) => {
     const r = state.reviewed[w.start];
-    return h('li', {}, h('b', {}, `Week ${w.number}: `), `${weekHours(w)}. `, h('span', { class: 'muted' }, ((x) => (x === lastWord ? '' : (lastWord = x)))(plainWeek(r, { ...weekFacts(w), easy: w.recovery || weekPlan(w).days.some((d) => d.free) }))));
+    return h('li', {}, h('b', {}, `Week ${w.number}: `), `${weekHours(w)}. `, r.compliance != null && weekFacts(w).blind ? `${strayText(weekFacts(w).blind)} ` : null, h('span', { class: 'muted' }, ((x) => (x === lastWord ? '' : (lastWord = x)))(plainWeek(r, { ...weekFacts(w), easy: w.recovery || weekPlan(w).days.some((d) => d.free) }))));
   }) : h('p', { class: 'muted' }, hasLink() || state.demo ? 'Na de eerste week verschijnt hier de terugblik.' : 'Koppel intervals.icu bij Instellen, dan zie je hier per week hoe het ging.'));
   out.push(limitCard(t));
   // Het logboek hoort bij je voortgang: wat de coach besloot en waarom.

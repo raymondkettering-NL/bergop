@@ -68,10 +68,11 @@ export const plainAna = (r) => r
 
 // Terugblik op een week. factor onder de 1: de coach maakt de volgende weken iets lichter.
 // missed: geplande ritten of lopen die niet doorgingen. hours: gedane uren gedeeld door geplande uren.
-export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = null, easy = false, none = false, most = false } = {}) {
+export function plainWeek({ compliance, reasons = [] }, { missed = 0, hours = null, easy = false, none = false, most = false, blind = 0, open = false } = {}) {
   const c = compliance == null ? null : hours ?? compliance;
   if (reasons.some((r) => /matig of slecht/.test(r))) return 'Je lichaam vroeg om rust. We bouwen rustig weer op.';
   if (reasons.some((r) => /steeg te snel/.test(r))) return 'Je gaat hard vooruit. Even iets rustiger, dan houd je dat vast.';
+  if (c == null && blind) return `Je trainingen kwamen via extern binnen. ${open ? 'Vink ze af in Week, dan tellen ze mee.' : 'Hoeveel het was, kan Bergop niet zien.'}`;
   if (c == null) return 'Een week zonder plan.';
   if (c < 0.6) return 'Er kwam iets tussen, dat kan. We bouwen rustig weer op.';
   if (c > 1.1 && reasons.some((r) => /herstelweek/.test(r))) return 'Je deed meer dan gepland in je herstelweek. Met een paar vrije dagen haal je er het meeste uit.';

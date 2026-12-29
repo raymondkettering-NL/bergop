@@ -200,12 +200,16 @@ const extRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', plan
   return { today: go('vandaag'), week: go('week'), progress: go('voortgang'), miss: (go('week'), doc().querySelector('.act-miss')?.textContent), oudNieuw: oudNieuw(doc()) };
 } });
 // Dezelfde lege rit bij het schema van Bergop zelf: dan vraagt hij of het je training was, en zegt hij niet dat je hem miste.
-const strayRes = await inApp({ settings: { planStart: addDays(localToday(), -21), eventDate: addDays(localToday(), 200), eventSport: 'Ride', holidays: false, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 90, 90], kids: [60, 60, 60, 60, 60, 90, 90] } }, notes: [], acts: [0, 1, 2, 3, 4, 5, 6].map((n) => (
+const strayDays = [...Array(23)].map((_, n) => n);
+const strayRes = await inApp({ settings: { planStart: addDays(localToday(), -21), eventDate: addDays(localToday(), 200), eventSport: 'Ride', holidays: false, kidsMode: 'never', avail: { free: [60, 60, 60, 60, 60, 90, 90], kids: [60, 60, 60, 60, 60, 90, 90] } }, notes: [], acts: strayDays.map((n) => (
   { id: `s${n}`, start_date_local: `${addDays(localToday(), -n)}T08:00:00`, source: 'STRAVA', _note: 'STRAVA activities are not available via the API' })), act: async ({ doc }) => {
   await new Promise((r) => { setTimeout(r, 300); });
   const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return doc().querySelector('#main').textContent; };
   const week = go('week'); const today = go('vandaag'); const btn = [...doc().querySelectorAll('#main button')].find((b) => b.textContent === 'Dit was mijn training');
-  const had = !!btn; btn?.click(); return { week, today, had, after: go('vandaag'), progress: go('voortgang') };
+  const had = !!btn; btn?.click(); const after = go('vandaag'); const progress = go('voortgang');
+  const back = () => { go('week'); doc().querySelector('.weeknav button').click(); return doc().querySelector('#main').textContent; };
+  const last = back(); doc().querySelector('.tick-all')?.click(); const ticked = back(); const later = go('voortgang'); back(); doc().querySelector('.weeknav button').click(); const old = doc().querySelector('#main').textContent;
+  return { week, today, had, after, progress, last, ticked, later, old };
 } });
 // Horloge en trainerapp koppelen: elke keuze in de lijst.
 const connRes = await inApp({ notes: [], act: async ({ doc, w }) => {
@@ -1153,6 +1157,12 @@ t('een rit via Strava bij het eigen schema: vragen, niet gemist noemen', () => {
   ok(!/niet gedaan|Niet gelukt/.test(r.week), 'Week noemt hem gemist'); ok(!/niet gelukt/i.test(r.today), 'Vandaag noemt hem gemist');
   ok(/via extern tel(t|len) hier niet mee/.test(r.week) && /via extern tel(t|len) hier niet mee/.test(r.progress), 'het totaal zegt niet wat ontbreekt');
   if (r.had) ok(!/Rit via extern/.test(r.after), 'na afvinken blijft hij staan');
+});
+t('ritten via Strava: de terugblik zegt dat ze via extern kwamen, en kijkt opnieuw na afvinken', () => {
+  const r = strayRes; const lastWeek = (x) => x.slice(x.indexOf('Per week')).split(/Week \d+: /)[1];
+  ok(/kwamen via extern binnen\. Vink ze af in Week/.test(lastWeek(r.progress)), lastWeek(r.progress)); ok(!/Er kwam iets tussen|zonder plan/.test(r.progress), r.progress.slice(r.progress.indexOf("Per week")).slice(0, 700));
+  ok(/gedaan\?/.test(r.last) && !/gedaan\?/.test(r.ticked), 'afvinken werkt niet'); ok(!/Vink ze af in Week/.test(lastWeek(r.later)), lastWeek(r.later));
+  ok(!/niet gedaan/.test(r.old), 'langer terug staat er toch "niet gedaan"');
 });
 t('Regelmaat telt een rit via Strava mee, één per dag', () => {
   const day = (n, x) => ({ start_date_local: `${addDays('2027-03-01', -n)}T08:00:00`, ...x }); const hid = { source: 'STRAVA' }; const ride = { type: 'Ride', moving_time: 3600 };
