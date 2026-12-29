@@ -787,6 +787,14 @@ const insideRun = await (async () => {
       return r;
     } });
 })();
+// Cadans van de stappen op je scherm tot in de kalender: ook als de warming-up voor MyWhoosh in trapjes gaat.
+const cadRun = await (async () => {
+  const d0 = new Date(); const pad = (n) => String(n).padStart(2, '0'); const now = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}`; const r = {};
+  for (const app of ['mywhoosh', 'rouvy', 'zwift']) r[app] = await inApp({ notes: [], settings: { planStart: now, trainerApp: app, ftp: 200 }, extra: { overrides: { [now]: { ride: { fn: 'mix', both: true, min: 50, indoor: true } } } },
+    act: async ({ doc, w, calls }) => { openSteps(doc); const row = [...doc().querySelectorAll('.sched tbody tr')].find((x) => /30\s*s/.test(x.textContent));
+      await w.kbm.syncRange(now, 1); return { row: [...(row?.querySelectorAll('.bx') || [])].map((x) => x.textContent).join('|'), text: calls.filter(([, , b]) => b?.category === 'WORKOUT' && /-ride$/.test(b.external_id)).pop()?.[2]?.description || '' }; } });
+  return r;
+})();
 // De eenvoudige horlogeversie, van de knop bij de loop tot in de kalender.
 const watchRun = await (async () => {
   const d0 = new Date(); const pad = (n) => String(n).padStart(2, '0'); const now = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}`;
@@ -1115,8 +1123,8 @@ t('zomerweek met lange rit: maar één intervaltraining', () => {
 t('tekstformaat voor intervals.icu', () => {
   const w = make({ fn: 'sweetspot', min: 75, lvl: 1, phase: 'opbouw', indoor: true });
   ok(/^\dx$/m.test(w.text), 'geen herhaling');
-  ok(/^- 12m 88%$/m.test(w.text), w.text);
-  ok(/^- 10m ramp 50-68%$/m.test(w.text), 'geen ramp');
+  ok(/^- 12m 88% 85rpm$/m.test(w.text), w.text);
+  ok(/^- 10m ramp 50-68% 85rpm$/m.test(w.text), 'geen ramp');
 });
 
 t('hartslag: buiten zonder vermogensmeter', () => {
@@ -1127,7 +1135,7 @@ t('hartslag: buiten zonder vermogensmeter', () => {
   ok(!/^- .* \d+%$/m.test(w.text), 'nog vermogensstappen');
   ok(w.notes.some((n) => n.includes('staat in hartslag')), 'uitleg ontbreekt');
   const binnen = make({ fn: 'z2', min: 90, indoor: true });
-  ok(!binnen.onHr && /^- 75m 65%$/m.test(binnen.text), 'binnen hoort in vermogen');
+  ok(!binnen.onHr && /^- 75m 65% 85rpm$/m.test(binnen.text), 'binnen hoort in vermogen');
   ok(!make({ fn: 'ramptest', min: 40 }).onHr, 'test hoort binnen');
 });
 
@@ -1285,7 +1293,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -1623,6 +1631,20 @@ t('Cadans: één vast getal per stap, ook in woorden, en niet zwaar trappen met 
   setRideContext({ soft: true }); const y = make({ fn: 'climb', form: 'kracht', land: 'berg', min: 75, lvl: 2, indoor: true }); setRideContext({ soft: false });
   ok(!/ (5|6|7)\drpm/.test(y.text) && !/zwaar/.test(y.name), y.text);
   for (const { rides } of variedWeeks) ok(rides.filter((r) => r.spec.form === 'kracht').length <= 1, 'zwaar trappen hooguit één keer per week');
+});
+t('Cadans: elke stap van elke fietstraining heeft er een, en binnen gaat hij mee naar je trainingsapp', () => {
+  const specs = [...['z2', 'recovery', 'tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'long', 'openers', 'mix', 'prik', 'ramptry', 'ramptest'].flatMap((fn) => [0, 3].map((lvl) => ({ fn, lvl }))),
+    ...Object.keys(HIIT).map((v) => ({ fn: 'hiit', v, lvl: 1 })), { fn: 'mix', both: true }, { fn: 'threshold', form: 'heuvel', part: 2 }, ...['gewoon', 'berg', 'heuvel', 'vlak'].map((land) => ({ fn: 'long', phase: 'specifiek', land, lvl: 2, min: 240 }))];
+  for (const s of specs) { const x = make({ min: 60, indoor: true, ...s }); const lines = x.text.split('\n').filter((l) => /^- /.test(l));
+    ok(x.blocks.every((b) => b.steps.every((q) => q.c >= 60 && q.c <= 100)), x.name); ok(lines.length && lines.every((l) => / \d+rpm$/.test(l)), x.text);
+    ok(/Cadans als richtlijn/.test(x.text) && /Zet ERG aan/.test(x.text) && !/undefined|null|NaN/.test(x.text), x.text); }
+  ok(/^- 30s 100% 100rpm$/m.test(make({ fn: 'mix', both: true, min: 50, indoor: true }).text));
+  const horn = make({ fn: 'horntest', min: 85 }); ok(/^- 60m 80%$/m.test(horn.text) && !/Zet ERG aan/.test(horn.text), horn.text);
+  const out = make({ fn: 'z2', min: 60 }); ok(!/rpm|ERG/.test(out.text) && out.blocks[0].steps[0].c === 85, out.text);
+});
+t('Cadans: in een eigen kader bij de stappen, en in wat MyWhoosh, ROUVY en Zwift krijgen', () => {
+  for (const [app, { row, text }] of Object.entries(cadRun)) { const lines = text.split('\n').filter((l) => /^- /.test(l));
+    ok(/^200 W.*, 100%\|100\srpmCadans$/.test(row), `${app}: ${row}`); ok(lines.length > 5 && lines.every((l) => / \d+rpm$/.test(l)), text); eq(/ramp/.test(text), app === 'zwift', app); }
 });
 t('Afwisseling: de Heuvelronde groeit naar de tocht, en rustige ritten zijn niet steeds hetzelfde', () => {
   eq(variedWeeks.filter(({ w }) => w.hill).map(({ w }) => w.hill).join(), '1,2,3');

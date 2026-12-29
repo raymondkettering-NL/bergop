@@ -1670,3 +1670,21 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (max-width: 370px) { .hero .advice .row:has(> .btn:nth-of-type(3)) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .hero .advice .row:has(> .btn:nth-of-type(3)) > :is(.btn.primary, .effect) { grid-column: 1 / -1; } }
 @media (min-width: 1000px) { .hero-open:has(.advice > .swap):not(:has(.profile)) .hero-side, .hero-open:has(.advice > .swap):not(:has(.profile)) .hero-acts { justify-content: flex-start; text-align: left; margin-top: 0; } }
 .day-ext > .btn { margin-top: 10px; }
+/* De stappen: elke waarde heeft een eigen afgerond kader. */
+.sched { border-collapse: separate; border-spacing: 6px; width: calc(100% + 12px); margin-inline: -6px; }
+.sched.sched thead th { border: 0; padding-block: 0; font-size: 0; line-height: 0; } /* de eenheid staat in het kader; de kop is er voor een schermlezer */
+.sched-ftp { margin-top: 6px; }
+.sched thead th:nth-child(1) { width: 20px; } .sched thead th:nth-child(2) { width: 60px; }
+.sched.by-feel thead th.rpm { width: 76px; } .sched:not(.by-feel) thead th.rpm { width: 30%; }
+.sched:not(.by-feel) thead th:nth-child(n + 3), .sched th.rpm, .sched td.rpm, .sched:not(.by-feel) td.bx { text-align: center; padding-inline: 4px; }
+.sched thead th:nth-child(3) { padding-right: 4px; }
+.sched td { border-top: 0; vertical-align: middle; } .sched .sw { padding-left: 6px; }
+.sched td.bx { background: #1f2a2c0a; border: 1px solid #1f2a2c24; border-radius: 10px; padding-block: 5px; white-space: normal; }
+.sched tbody th { padding: 10px 0 0; } .sched td.num.w { color: var(--granite); }
+.sched tr.in-rep td:first-child { box-shadow: none; position: relative; }
+.sched tr.in-rep td:first-child::before { content: ''; position: absolute; left: 0; top: -3px; bottom: -3px; width: 2px; background: var(--rule); }
+.sched td.feel.bx { padding-inline: 10px; }
+.sched.by-feel .w { text-align: center; } .sched.by-feel thead th.w { width: 92px; }
+@media (max-width: 370px) { .sched { border-spacing: 4px 6px; } .sched thead th:nth-child(2) { width: 60px; } }
+@media (min-width: 700px) { .sched thead th:nth-child(2) { width: 76px; } .sched:not(.by-feel) thead th.rpm { width: 40%; } }
+@media (prefers-color-scheme: dark) { .sched td.bx { background: #ffffff0a; border-color: #ffffff26; } }

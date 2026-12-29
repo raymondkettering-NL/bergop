@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '116';
+export const VERSION = '117';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.
@@ -76,7 +76,8 @@ const points115 = ({ other = false }) => (other ? [] : [['Vandaag in één oogop
 const points116 = ({ other = false, ext = false }) => [...(other ? [['Ritten die Bergop niet mag lezen', 'Kwam een rit via Strava binnen, dan zie je geen 0 minuten meer. Tik erop en je leest hoe Bergop hem wel ziet.']]
   : ext ? [['Ritten die Bergop niet mag lezen', 'Kwam een rit via Strava binnen, dan vraagt Bergop of het je training was. Je vinkt hem zelf af.']] : []),
   ['Sneller gelijk op al je apparaten', 'Wijzig je iets op je laptop, dan staat het meestal binnen een halve minuut ook op je telefoon, en andersom.']];
-const LOG = [[116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
+const points117 = ({ other = false, run = false }) => (other || run ? [] : [['Cadans bij elke fietstraining', 'Bij elke stap zie je je vermogen en hoe snel je rondtrapt, elk in een eigen kader. Bij binnenritten gaat dat mee naar je trainingsapp, als die cadans laat zien.'], ['Wel of geen ERG', 'Bij binnenritten lees je of je ERG op je trainer aanzet.']]);
+const LOG = [[117, points117], [116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.
