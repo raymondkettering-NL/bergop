@@ -1672,7 +1672,7 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .sched .go::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 28px; background: var(--zc); border-right: 1px solid #ffffff59; }
 .sched .go.z1 { --zc: var(--z1); } .sched .go.z2 { --zc: var(--z2); } .sched .go.z3 { --zc: var(--z3); } .sched .go.z4 { --zc: var(--z4); }
 .sched .go.z5 { --zc: var(--z5); } .sched .go.z6 { --zc: var(--z6); } .sched .go.z7 { --zc: var(--z7); }
-.sched .what { flex: 1; font-weight: 600; } .sched .what small { display: block; font-size: 13px; font-weight: 500; }
+.sched .what { flex: 1; font-weight: 600; } .sched .what small { display: block; font-size: 13px; font-weight: 500; color: #b8c0c2; }
 .sched .long { text-align: right; white-space: nowrap; } .sched .cad { display: block; font-size: 13px; }
 .sched td.todo:last-child .go { border-radius: 8px; }
 .sched.sched td.num { text-align: center; background: #1f2a2c12; border-radius: 0 8px 8px 0; font-size: inherit; padding-inline: 4px; }

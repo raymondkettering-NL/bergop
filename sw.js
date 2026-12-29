@@ -6,7 +6,7 @@ const VERSION = 'kbm-119';
 const SHELL = {
   './': 'a1ac4881726f',
   'index.html': 'a1ac4881726f',
-  'css/app.css': 'c11bbfbff149',
+  'css/app.css': '28883eb18cb2',
   'manifest.webmanifest': '0dc9473a546c',
   'js/brand.js': 'b26393c30d3e',
   'icon.svg': '4d1a100f6b3e',
