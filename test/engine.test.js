@@ -2450,7 +2450,7 @@ t('berg: ga je over een week, dan vertelt het gele bord erover, en daarna staat 
   ok(/ \| Test, 200 km/.test(peakRead.last), peakRead.last); eq(peakRead.at, 1); ok(/Test, 200 km/.test(peakRead.aria), peakRead.aria); eq(peakRead.max, '19'); eq(peakRead.back, peakRead.home); eq(peakRead.reading, false);
 });
 t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, einddoel ook met km', () => {
-  eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, 'Horn 1.670 m'); ok(/5 sep 200 km/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
+  eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, ''); ok(/5 sep 200 km/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
   eq(heroRes.stops, 8); ok(heroRes.shown >= 6, `${heroRes.shown} bordjes`); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);
   eq(heroRes.rows, 'Volgend doel Amstel 17 apr 240 km | Einddoel Test 5 sep 200 km');
   eq(`${heroRes.last}${heroRes.lastTab}`, 'plan', 'tussendoel geweest: alleen het einddoel, dus meteen naar Plan');

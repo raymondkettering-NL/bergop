@@ -77,6 +77,7 @@ function follow(svg, { read, count, say, index, now }) {
   const el = document.createElement('input'); Object.assign(el, { type: 'range', className: 'sr mtn-slide', min: 0, max: count - 1, step: 1, value: now });
   el.setAttribute('aria-label', 'Loop door je weken'); el.setAttribute('aria-valuetext', say(now));
   el.addEventListener('input', () => { el.setAttribute('aria-valuetext', say(Number(el.value))); show(Number(el.value)); });
+  el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(Number(el.value)); });
   el.addEventListener('blur', () => rest(0));
   return el;
 }
@@ -90,7 +91,7 @@ export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // staat daar je training onder.
 export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
-  const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
+  const W = 360; const H = 194; const top = info ? 64 : 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
   const span = Math.max(1, daysBetween(first, last));
   const fx = (d) => Math.min(1, Math.max(0, daysBetween(first, d) / span));
@@ -171,33 +172,35 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const post = (x, y) => svgEl('line', { class: 'mtn-post', x1: x, x2: x, y1: y, y2: base });
   const startY = Y(0) - 28;
   svg.append(post(L, startY), svgEl('circle', { class: 'mtn-pin', cx: L, cy: startY, r: 8 }), svgEl('path', { class: 'mtn-pin-i', d: `M${L - 2.6} ${startY - 4}l7 4l-7 4z` }));
-  const fy = sy - 27;
+  const fy = info ? sy : sy - 27; // met een bord erboven staat de vlag op de route zelf
   svg.append(post(sx, fy), svgEl('circle', { class: 'mtn-pin', cx: sx, cy: fy, r: 9 }));
   for (let i = 0; i < 9; i++) if (i % 2 === 0) svg.append(svgEl('rect', { class: 'mtn-pin-i', x: sx - 4.8 + (i % 3) * 3.2, y: fy - 4.8 + Math.floor(i / 3) * 3.2, width: 3.2, height: 3.2 }));
 
   // De finish: naam, hoogte en kilometers.
   // Een lange naam stopt liefst na een heel woord.
   const cut = (txt, n) => { if (txt.length <= n) return txt; const s = txt.slice(0, n - 1); const at = txt[n - 1] === ' ' ? n - 1 : s.lastIndexOf(' '); return `${s.slice(0, at > n / 2 ? at : n - 1).trimEnd()}…`; };
-  const small = innerWidth <= 350 ? 1.2 : 1; const CH = 5.6 * small; // ruim genomen breedte per teken bij 11 px in de smalle letter
+  // k: hoe groot de letters op de bordjes zijn ten opzichte van de berg. Op een tablet is de berg breed en blijven de bordjes klein.
+  const wide = innerWidth; const k = wide <= 350 ? 1.2 : wide < 600 ? 1 : wide < 1000 ? Math.max(0.62, 560 / wide) : wide < 1120 && names.length < 5 ? 1.15 : 1; const kh = Math.min(1.1, k);
+  svg.style.setProperty('--k', k.toFixed(3)); const CH = 5.6 * k; // ruim genomen breedte per teken
   const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
   const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
-  const sumBox = { x: sx - 14 - sumW, y: info ? fy + 3 : fy - 11, w: sumW + 26, h: info ? 16 : 32 };
-  // info: je tocht in een kadertje: hoeveel dagen nog, en daaronder wat en hoe ver. Links boven de helling is altijd ruimte.
+  const sumBox = info ? { x: sx - 11, y: fy - 11, w: 22, h: 22 } : { x: sx - 14 - sumW, y: fy - 11, w: sumW + 26, h: 32 };
+  // info: je einddoel als geel bord op zijn paal bij de finish: hoeveel dagen nog, en daaronder wat en hoe ver.
   const facts = info ? info.filter(Boolean).map((x) => cut(x, 22)) : [];
-  const cardOf = (rows) => ({ rows, x: L - 1, y: fy - 10, w: Math.max(...rows.map((x, i) => x.length * (i ? 4.3 : 4.9))) * small + 15, h: 8.5 + rows.length * 12.5 });
+  const cardOf = (rows) => { const w = Math.max(...rows.map((x, i) => x.length * (i ? 4.0 : 4.8))) * k + 15 * kh; const h = (10 + rows.length * 11.5) * kh; return { rows, x: Math.min(sx - w / 2, W - 5 - w), y: fy - 13 - h, w, h }; };
 
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const list = mids.sort((a, b) => (a.date < b.date ? -1 : 1)).map((m) => {
     const name = cut(midShort(m.name), names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
-    return { name, km, date: m.date, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12, h: km ? 28 : 17 };
+    return { name, km, date: m.date, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 12 * kh, h: (km ? 28 : 17) * kh };
   });
   const lost = (o) => o.signs.filter((m) => m.y == null).length;
-  const setOut = (more) => placeSigns(list, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W, height: base - 14 });
-  // De bordjes van je tussendoelen gaan voor: is het te vol, dan vervalt eerst de lijn naar de finish en daarna alles onder de dagen.
-  const lineOf = (c) => ({ x: c.x + c.w, y: fy - 3, w: sx - c.x - c.w, h: 6 });
-  const tries = info ? [facts, facts.slice(0, 1)].map(cardOf).flatMap((card) => [true, false].map((joined) => ({ card, joined, signs: setOut(joined ? [card, lineOf(card)] : [card]) }))) : [{ card: null, joined: false, signs: setOut([]) }];
-  const { card, joined, signs } = tries.reduce((a, b) => (lost(b) < lost(a) ? b : a));
-  const home = joined ? `M${card.x + card.w} ${fy}H${sx - 9}` : ''; const link = svgEl('path', { class: 'mtn-link', d: home, pathLength: 1 }); if (card) svg.append(link);
+  const setOut = (more, of = list) => placeSigns(of, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W, height: base - 14 });
+  // Is het te vol, dan staat op de bordjes van je tussendoelen alleen de naam. De kilometers vind je bij je doelen.
+  const plainList = list.map((m) => ({ ...m, km: '', w: m.name.length * CH + 12 * kh, h: 17 * kh }));
+  const tries = info ? [list, plainList].map((of) => { const card = cardOf(facts); return { card, signs: setOut([card], of) }; }) : [{ card: null, signs: setOut([]) }];
+  const { card, signs } = tries.reduce((a, b) => (lost(b) < lost(a) ? b : a));
+  const link = svgEl('path', { class: 'mtn-link' }); if (card) svg.append(svgEl('line', { class: 'mtn-post', x1: sx, x2: sx, y1: card.y + card.h, y2: fy - 9 }), link);
   for (const m of signs) {
     const c = m.past ? ' past' : '';
     if (m.y != null) {
@@ -205,8 +208,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
       const sign = tap(svgEl('g', { class: `mtn-sign${c}` },
         svgEl('line', { x1: m.px, y1: m.y > m.py ? m.py : m.y + m.h, x2: m.px, y2: m.y > m.py ? m.y : base - 16 }), // stopt boven het aantal uren
         svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, rx: 3 }),
-        svgEl('text', { x: m.x + m.w / 2, y: m.y + 12, 'text-anchor': 'middle' }, m.name),
-        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 23.5, 'text-anchor': 'middle' }, noAddress(m.km)) : null), m.map); svg.append(sign); cells[at]?.push(sign);
+        svgEl('text', { x: m.x + m.w / 2, y: m.y + 12 * kh, 'text-anchor': 'middle' }, m.name),
+        m.km ? svgEl('text', { class: 'mtn-km', x: m.x + m.w / 2, y: m.y + 23.5 * kh, 'text-anchor': 'middle' }, noAddress(m.km)) : null), m.map); svg.append(sign); cells[at]?.push(sign);
     }
     svg.append(svgEl('circle', { class: `mtn-stop${c}`, cx: m.px, cy: m.py, r: 3.4 }));
   }
@@ -221,17 +224,18 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   }
   let up = 0;
   if (trim) { // geen lege ruimte boven de bordjes en de finish
-    up = Math.max(0, Math.min(fy - (card ? 10 : 9), ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
+    up = Math.max(0, Math.min(card ? card.y : fy - 9, ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
     svg.setAttribute('viewBox', `0 ${up} ${W} ${(now ? base + 44 : H) - up}`);
   }
   const plate = svgEl('g');
   const write = (c) => plate.replaceChildren(svgEl('rect', { class: 'mtn-card', x: c.x, y: c.y, width: c.w, height: c.h, rx: 3 }),
-    ...c.rows.map((x, i) => svgEl('text', { class: i ? 'mtn-info' : 'mtn-info mtn-days', x: c.x + 8, y: c.y + 13.5 + i * 12.5 }, noAddress(x))));
+    svgEl('rect', { class: 'mtn-card-in', x: c.x + 2, y: c.y + 2, width: c.w - 4, height: c.h - 4, rx: 1.8 }),
+    ...c.rows.map((x, i) => svgEl('text', { class: i ? 'mtn-info' : 'mtn-info mtn-days', x: c.x + c.w / 2, y: c.y + (14 + i * 11.5) * kh, 'text-anchor': 'middle' }, noAddress(x))));
   if (card) write(card);
   const at = (f) => `translate(${X(f).toFixed(1)} ${Y(f).toFixed(1)})`;
   svg.append(
     ...(card ? [plate] : []),
-    svgEl('text', { class: 'mtn-label', x: sx - 14, y: card ? fy + 15 : fy, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
+    card ? '' : svgEl('text', { class: 'mtn-label', x: sx - 14, y: fy, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
     card ? '' : svgEl('text', { class: 'mtn-label km', x: sx - 14, y: fy + 14, 'text-anchor': 'end' }, `${kmText(g.km)} km`),
     tap(svgEl('rect', { class: 'mtn-hit', x: sumBox.x, y: fy - 11, width: W - sumBox.x, height: 44 }), maps.find((x) => x.date === s.eventDate)),
     // Jij: een rood ruitje op de route.
@@ -251,10 +255,10 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const read = (i) => {
     if (i === shown) return; shown = i; const s = segs[i];
     svg.classList.toggle('reading', !!s); for (const [k, c] of cells.entries()) for (const el of c) el.classList.toggle('at', k === i);
-    if (!s) { write(card); link.setAttribute('d', home); spot.remove(); return; }
-    const c = cardOf(tell(s.w).filter(Boolean).map((x) => cut(x, 24))); c.w = Math.max(c.w, card.w); write(c);
+    if (!s) { write(card); link.setAttribute('d', ''); spot.remove(); return; }
+    const c = cardOf(tell(s.w).filter(Boolean).map((x) => cut(x, 24))); write(c);
     const goal = signs.find((m) => cells[i].length > 1 && m.date >= s.w.start && m.date < addDays(s.w.start, 7)); const f = goal ? fx(goal.date) : (s.a + s.b) / 2; const x = X(f); const y = Y(f);
-    link.setAttribute('d', x > c.x + c.w + 4 ? `M${c.x + c.w} ${fy}H${x}V${y}` : `M${x} ${c.y + c.h}V${y}`);
+    link.setAttribute('d', x < c.x - 4 ? `M${c.x} ${c.y + 10}H${x}V${y}` : `M${x} ${c.y + c.h}V${y}`);
     spot.setAttribute('cx', x); spot.setAttribute('cy', y); plate.before(spot);
   };
   const slide = tell && card ? follow(svg, { read, count: segs.length, say: (i) => tell(segs[i].w).filter(Boolean).join(', '), index: (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; }, now: Math.max(0, cur) }) : null;

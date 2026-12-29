@@ -2761,7 +2761,7 @@ function hero(t, ctx) {
   const count = toEvent >= 0 && !gone
     ? toEvent === 0 ? [h('b', {}, 'Vandaag'), h('span', {}, g.toWhat)] : [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
     : [h('b', {}, '✓'), h('span', {}, `${g.short} ${!gone && !hasLink() ? 'geweest' : run ? 'gelopen' : 'gereden'}`)];
-  // Je tocht staat in een kadertje linksboven in de berg. Dat kadertje is ook de knop naar je doelen.
+  // Je einddoel staat op een geel bord boven de finish. Dat bord is ook de knop naar je doelen.
   const left = toEvent < 0 || gone ? `✓ ${count[1].textContent.split(' ').pop()}` : toEvent === 0 ? 'Vandaag' : `Nog ${toEvent} ${toEvent === 1 ? 'dag' : 'dagen'}`;
   const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, [left, `${g.short}, ${dateNice(s.eventDate)}`, [g.km ? `${kmText(g.km)} km` : '', Number(s.eventHm) > 0 ? `${Number(s.eventHm).toLocaleString('nl-NL')} hm` : ''].filter(Boolean).join(', ')], tellWeek) : null;
   const only = goals.length === 1 && maps.find((x) => x.date === s.eventDate);
