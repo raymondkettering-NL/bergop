@@ -180,7 +180,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Een lange naam stopt liefst na een heel woord.
   const cut = (txt, n) => { if (txt.length <= n) return txt; const s = txt.slice(0, n - 1); const at = txt[n - 1] === ' ' ? n - 1 : s.lastIndexOf(' '); return `${s.slice(0, at > n / 2 ? at : n - 1).trimEnd()}…`; };
   // k: hoe groot de letters op de bordjes zijn ten opzichte van de berg. Op een tablet is de berg breed en blijven de bordjes klein.
-  const wide = innerWidth; const k = big ? 0.62 : wide <= 350 ? 1.2 : wide < 600 ? 1 : wide < 1000 ? Math.max(0.62, 560 / wide) : wide < 1120 && names.length < 5 ? 1.15 : 1; const kh = Math.min(1.1, k);
+  // Een telefoon op zijn kant: de berg is daar smaller getekend (app.css), dus reken met die breedte.
+  const wide = innerWidth > 480 && innerWidth < 1000 && innerHeight < 500 ? 480 : innerWidth; const k = big ? 0.62 : wide <= 350 ? 1.2 : wide < 600 ? 1 : wide < 1000 ? Math.max(0.62, 560 / wide) : wide < 1120 && names.length < 5 ? 1.15 : 1; const kh = Math.min(1.1, k);
   svg.style.setProperty('--k', k.toFixed(3)); const CH = 5.6 * k; // ruim genomen breedte per teken
   const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
   const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
@@ -200,7 +201,8 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const setOut = (more, of = list) => placeSigns(of, { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }, ...more], width: W, height: base - 14 });
   // Is het te vol, dan staat op de bordjes van je tussendoelen alleen de naam. De kilometers vind je bij je doelen.
   const plainList = list.map((m) => ({ ...m, km: '', w: m.name.length * CH + 12 * kh, h: 17 * kh }));
-  const tries = info ? [list, plainList].map((of) => { const card = cardOf(facts); return { card, signs: setOut([card], of) }; }) : [list, plainList].map((of) => ({ card: null, signs: setOut([], of) }));
+  const tightList = plainList.map((m) => ({ ...m, w: m.name.length * 5 * k + 7 * kh })); // en past dat nog niet, dan zitten ze krap om de naam
+  const tries = info ? [list, plainList, tightList].map((of) => { const card = cardOf(facts); return { card, signs: setOut([card], of) }; }) : [list, plainList, tightList].map((of) => ({ card: null, signs: setOut([], of) }));
   const { card, signs } = tries.reduce((a, b) => (lost(b) < lost(a) ? b : a));
   const link = svgEl('path', { class: 'mtn-link' }); if (card) svg.append(svgEl('line', { class: 'mtn-post', x1: sx, x2: sx, y1: card.y + card.h, y2: fy - 9 }), link);
   // Een bordje onder de route komt over de paaltjes van de andere heen.

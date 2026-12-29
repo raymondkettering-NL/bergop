@@ -1392,3 +1392,7 @@ body:has(.hero-mtn .mtn-card) > .side-signs { display: none; } /* op Vandaag sta
   .hero:has(> .hero-acts) { display: flex; flex-direction: column; } .hero > .hero-acts { order: 1; } .hero > .hero-acts ~ *, .hero:has(> .hero-acts) > .coach { order: 2; }
   .hero:has(> .brief) .lens .profile { height: 88px; }
 }
+/* Een telefoon op zijn kant: smaller, zodat de berg in beeld past. */
+@media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) {
+  .hero { max-width: 480px; margin-inline: auto; } .plan-mtn .mtn { display: block; max-width: 480px; margin-inline: auto; }
+}
