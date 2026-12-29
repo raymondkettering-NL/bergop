@@ -830,7 +830,7 @@ t('gym nooit op de dag vóór een zware training', () => {
 });
 
 t('twee keer gym in een normale week', () => {
-  for (const p of plans.filter((x) => !x.week.recovery && !x.week.mid && ['basis', 'opbouw', 'specifiek'].includes(x.week.phase))) {
+  for (const p of plans.filter((x) => !x.week.recovery && !x.week.mid && !x.week.past?.big && ['basis', 'opbouw', 'specifiek'].includes(x.week.phase))) { // net na een zware tocht is het de eerste dagen matwerk
     const n = p.days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')).length;
     eq(n, 2, `week ${p.week.number}:`);
   }
@@ -3313,6 +3313,17 @@ t('De lange rit blijft binnen je tijd als je dat wilt', () => {
 t('De coach stuurt een loper met een zware loop niet op de fiets', async () => {
   const src = await (await fetch('../js/app.js')).text(); const bike = src.indexOf("'Vandaag op de fiets: conditie zonder klappen op je benen.'"); ok(bike > 0);
   ok(/ride\.sport !== 'Run'[^\n]*\{\s*$/.test(src.slice(src.lastIndexOf('} else if', bike), src.lastIndexOf('\n', bike))), 'alleen bij een rit');
+});
+t('De groet staat bij de datum, en niet voor de zin van de coach', async () => {
+  const src = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
+  ok(/class: 'hero-hi' \}, greeting\(clockHour\(\), callName\(\)\)/.test(src), 'groet bovenaan'); ok(!/class: 'coach' \}, callName\(\)/.test(src), 'niet meer voor de coach');
+});
+t('Na een zware tocht of loop geen gewichten voor woensdag, behalve op dagen die je zelf koos', () => {
+  const grid = [0, 60, 0, 60, 0, 90, 180]; const base = { ...restPlan, holidays: false, longFit: true, gymMode: 'gym', rideNow: 120, eventDate: '2027-06-27', eventKm: 177, eventHm: 5000, avail: { free: grid, kids: grid }, mids: [{ name: 'H', date: '2027-03-07', km: 21.1, sport: 'Run' }] };
+  const gym = (s) => { const w = season(s).find((x) => x.past?.big); ok(w); return generateWeek(w, s, 1).days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')).map((d) => d.d); };
+  const auto = gym({ ...base, gymDays: [0, 2] }); ok(auto.every((d) => d >= 2), `zelf geplaatst: ${auto}`);
+  ok(gym({ ...base, gymDays: [1, 3] }).includes(1), 'andere dagen dan de standaard zijn ook je eigen keuze');
+  ok(gym({ ...base, gymDays: [1, 4], gymPicked: true, gymFix: '2020-01-06' }).includes(1), 'zelf gekozen blijft staan');
 });
 t('Wie de afstand al reed, krijgt geen waarschuwing over het doel', () => {
   const s = { ...ownBase, eventKm: 240, eventHm: 2700, avail: { free: days3, kids: days3 } };

@@ -1313,7 +1313,8 @@ function placeGym(week, days, settings, hard, add) {
   let left = mode === 'none' ? 0 : week.phase === 'taper' ? 1 : Infinity;
   const place = (prefs, fn) => {
     const allowed = (d) => fn === 'mat' || !isHard(d + 1);
-    const best = (d) => fn === 'mat' || (!isHard(d) && !isHard(d + 1));
+    const tender = (d) => !own && !!week.past?.big && d < 2; // net een zware tocht of loop: tot woensdag geen gewichten, behalve als je die dag zelf koos
+    const best = (d) => fn === 'mat' || (!isHard(d) && !isHard(d + 1) && !tender(d));
     for (const pref of prefs) {
       if (left <= 0) return;
       if (days[pref].free) continue; // vrij is vrij: kracht schuift niet door
@@ -1329,7 +1330,7 @@ function placeGym(week, days, settings, hard, add) {
         continue;
       }
       taken.add(d); left--;
-      add(days[d], 'gym', { fn });
+      add(days[d], 'gym', { fn: fn === 'gym' && tender(d) ? 'mat' : fn });
     }
   };
   if (mode === 'mix') {
