@@ -1581,8 +1581,9 @@ function climbTip(date, x) {
 function trekCard(t) {
   const s = state.settings; const n = s.eventDate ? daysBetween(t, s.eventDate) : 0;
   if (state.demo || state.setup || otherPlan() || !hasGoal() || s.example || goalLand(s) !== 'berg' || hurtNow() || n < 35 || n > 112 || state.timeTalk?.trek === s.eventDate) return null;
+  if (midGoals(s).some((g) => Math.abs(daysBetween(t, g.date)) <= 3)) return null; // rond een tussendoel gaat het daarover
   return h('section', { class: 'talk', 'aria-labelledby': 'trek-t' }, h('h2', { id: 'trek-t' }, 'Een fietsweekend in de bergen?'),
-    h('p', {}, 'Dit is er een mooie tijd voor. Je leert er lang klimmen en lang dalen, en dat oefen je thuis bijna niet. Plan het uiterlijk een maand voor je tocht. Kan het niet, dan is je schema ook genoeg.'),
+    h('p', {}, 'Je leert er lang klimmen en lang dalen, en dat oefen je thuis bijna niet. Plan er een, uiterlijk een maand voor je tocht. Kan het niet, dan is je schema ook genoeg.'),
     h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'btn', onclick: () => { said('trek', s.eventDate); save(); render(); } }, 'Leuk idee, begrepen')));
 }
 function sessionRow(date, sess, { detail = false, acts = null, bare = false, lone = false } = {}) {
@@ -1919,13 +1920,13 @@ function didRow(a) {
     h('p', { class: 'lens-s' }, eff ? h('i', { class: `eff z${eff[1]}` }) : null, facts, ' ', chip('gedaan', 'ok')));
 }
 // Wat er vandaag op je plan staat. first: het is nog niet zover, dit is je eerste training.
-function lens(t, day, asked, first = false) {
+function lens(t, day, asked, first = false, tired = false) {
   const list = materialize(day);
   const main = list.find((x) => x.slot === 'ride') || list[0];
   const to = state.overrides[day.date]?.moved; const gone = day.skipped?.length ? day.skipped.map((x) => showName(make(x.spec).name)).join(', ') : '';
   const skipped = gone ? h('p', { class: 'lens-s' }, to && state.overrides[to] ? `${gone} verplaatst naar ${dateFull(to)}` : `Overgeslagen: ${gone}`) : null;
   if (!main) return h('div', { class: 'lens' }, h('div', { class: 'lens-h' }, h('h2', {}, day.free ? 'Vrij' : skipped ? 'Vandaag rust' : 'Rustdag')),
-    day.free ? h('p', { class: 'lens-s' }, `${cap(day.free.name)}. ${extraText(day)}`) : null, skipped);
+    day.free ? h('p', { class: 'lens-s' }, tired ? `${cap(day.free.name)}.` : `${cap(day.free.name)}. ${extraText(day)}`) : null, skipped); // ben je erg moe, dan geen uitnodiging om toch te gaan
   const done = (x) => (statusOf(t, x)[0] === 'gedaan' ? [' ', chip('gedaan', 'ok')] : null);
   const term = first ? '' : (termOf(main.name).match(/\d+ x \d[^,]*/) || [''])[0];
   const about = [term || null, first ? `je eerste ${main.sport === 'Run' ? 'loop' : 'rit'}` : null, asked ? 'gepland' : null, main.sport === 'Ride' && main.kind !== 'event' ? (main.indoor ? 'binnen' : 'buiten') : null, main.changed ? (main.spec?.extra ? 'extra' : 'aangepast') : null].filter(Boolean).join(', ');
@@ -2596,7 +2597,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
   } else if (!ride && sess.some((x) => x.kind === 'gym' || x.kind === 'mat')) {
     line = restLine({ gym: sess.some((x) => x.kind === 'gym'), run: runGoal(), pick });
   } else if (!ride) {
-    line = pick([Object.keys(actsBy).filter((d) => d < t && d >= addDays(t, -3)).length > 1 ? 'Je lichaam verwerkt nu wat je de laatste dagen gedaan hebt.' : 'Vandaag rust. Die hoort net zo goed bij je plan.', 'Een wandeling, wat matoefeningen, en vroeg naar bed.']);
+    line = pick([Object.keys(actsBy).filter((d) => d < t && d >= addDays(t, -3)).length > 1 ? 'Je lichaam verwerkt nu wat je de laatste dagen gedaan hebt.' : 'Vandaag rust. Die hoort net zo goed bij je plan.', 'Vandaag een wandeling, wat matoefeningen, en vroeg naar bed.']);
   } else if (rough && !ride.hard && !['quality', 'test', 'long', 'event'].includes(ride.kind)) {
     line = `Slecht geslapen? Deze ${ride.sport === 'Run' ? 'loop' : 'rit'} is rustig genoeg. Ga op je gevoel af.`;
   } else if (checkins()[t]?.sleep === 'matig' && ['quality', 'test', 'long'].includes(ride.kind)) {
@@ -2626,7 +2627,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
   } else if (ride.kind === 'long') {
     line = goodTxt + pick([`Lange rit, ${roughly(ride.minutes)} in het zadel. Vergeet niet te eten, zo werk je naar ${trainsFor('Ride', t)}.`, `${cap(roughly(ride.minutes))} op de fiets vandaag. Begin rustig en neem genoeg te eten mee.`]);
   } else if (ride.kind === 'run' || ride.sport === 'Run') {
-    line = goodTxt + pick([`Loopschoenen aan: ${roughly(ride.minutes)} op praattempo.`, `${cap(roughly(ride.minutes))} hardlopen. Rustig houden, dan zijn je benen morgen weer fris.`]);
+    line = goodTxt + (tm?.kind === 'event' ? `Kort losmaken voor morgen: ${roughly(ride.minutes)}, met een paar versnellingen.` : pick([`Loopschoenen aan: ${roughly(ride.minutes)} op praattempo.`, `${cap(roughly(ride.minutes))} hardlopen. Rustig houden, dan zijn je benen morgen weer fris.`]));
   } else {
     line = goodTxt + pick(recovery ? ['Herstelweek: rustig rijden, volgende week gaan we weer verder.', 'Lekker losrijden. Deze week is er om bij te komen.']
       : [`Rustige rit, op praattempo. Van deze kilometers heb je plezier op weg naar ${mainGoal().toWhat}.`, 'Rustig aan vandaag. Geniet ervan.', `Lekker rustig rijden vandaag. Ook dit brengt je dichter bij ${mainGoal().toWhat}.`]);
@@ -2813,9 +2814,9 @@ function hero(t, ctx) {
   const note = ctx.swap || ctx.choice ? null : lastRideNote(t, ctx);
   const after = [ctx.sleepUp, !top && ctx.sleepUp && ctx.verdict.level === 'groen' && !ctx.choice ? null : say, // eerst hoe je sliep, dan pas wat de coach ervan vindt
     ctx.choice, ...(ctx.facts && !top ? [ctx.acts, note] : [note, ctx.acts])]; // vraagt de coach iets, dan blijft het daarbij
-  const box = !m ? null : inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null;
+  const box = !m ? null : inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal, false, ctx.verdict.level !== 'groen') : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null;
   // Wat de coach over je training zegt, staat bij je training. Niet als hij eerst naar je slaap vraagt, en op een lage telefoon gaan de knoppen voor.
-  if (box && !side && say && !ctx.sleepUp && innerHeight >= 500 && !(innerWidth < 500 && innerHeight <= 700)) { after.splice(after.indexOf(say), 1); box.append(say); if (top && note) { after.splice(after.indexOf(note), 1); box.append(note); } }
+  if (box && !side && say && !ctx.sleepUp && innerHeight >= 500 && !(innerWidth < 500 && innerHeight <= 700)) { after.splice(after.indexOf(say), 1); box.append(say); if (note && (top || !box.querySelector('.profile'))) { after.splice(after.indexOf(note), 1); box.append(note); } }
   if (box && side && say && !ctx.sleepUp && !ctx.swap && !box.querySelector('.profile')) { after.splice(after.indexOf(say), 1); box.append(say); } // laptop, een rustdag of alleen kracht: het woord van de coach vult het vak
   // Telefoon op zijn kant: vraagt de coach iets, dan staan zijn keuzes naast de berg in plaats van eronder.
   const aside = box && ctx.swap && inPlan && !side && innerHeight < 500; if (aside) after.unshift(h('div', { class: 'hero-aside' }, box));
@@ -5997,7 +5998,9 @@ function longLoop(w) {
 function afterText(w, all, i) {
   const sum = (x) => weekPlan(x).days.flatMap((d) => d.sessions).reduce((n, y) => n + (y.slot === 'ride' && y.spec.fn !== 'event' ? y.spec.min || 0 : 0), 0);
   const usual = Math.max(0, ...all.slice(Math.max(0, i - 5), i - 1).filter((x) => !x.mid && !x.recovery).map(sum)); const what = all[i - 1].midGoal.sport === 'Run' ? 'loop' : 'tocht';
-  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}. Daarna bouw je weer op.` : `Tot woensdag doe je rustig aan, na je ${what}. Daarna volgt je gewone week.`;
+  const own = weekPlan(w).days.slice(0, 2).filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')); // zelf gekozen kracht blijft staan
+  const light = own.length ? ` Houd je kracht op ${own.map((d) => dayLong(d.date)).join(' en ')} licht.` : '';
+  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}. Daarna bouw je weer op.` : `Tot woensdag doe je rustig aan, na je ${what}.${light} Daarna volgt je gewone week.`;
 }
 function crossName(w) {
   const g = midGoals(state.settings).filter((m) => m.sport === 'Run' && m.date > w.end).sort((a, b) => (a.date < b.date ? -1 : 1))[0];

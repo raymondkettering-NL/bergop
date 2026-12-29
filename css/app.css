@@ -1522,3 +1522,11 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) { .hero:has(> .brief) .hero-brand { margin-bottom: 18px; } }
 .hero-hi b { font-weight: 600; color: var(--p-ink); }
 @media (prefers-color-scheme: dark) { .hero-hi b { color: #f3c31b; } } /* je naam in het geel van Bergop; op wit is geel niet te lezen */
+.day-group > small { font-size: 13px; }
+@media (max-width: 499px) and (max-height: 700px) { .hero .lens-adv { padding-top: 8px; } .hero .lens-adv .advice > * { margin-block: 0 6px; } }
+@media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) { .hero:has(> .hero-mtn) .hero-hi { max-width: calc(50vw - 208px); } }
+/* Rit én kracht aangepast: oud en nieuw op één regel en de slaapvraag onder de knoppen, zodat je de keuzes meteen ziet. */
+@media (max-width: 499px) and (max-height: 700px) { .lens-adv .advice:has(> .swap > li + li) { display: flex; flex-direction: column; } .lens-adv .advice:has(> .swap > li + li) > .ask-slaap { order: 2; margin-top: 4px; }
+}
+@media (max-width: 499px) { .lens-adv .swap:has(> li + li) .swap-old { flex: none; } .lens-adv .swap:has(> li + li) > li { flex-wrap: wrap; column-gap: 10px; align-items: baseline; } }
+@media (min-width: 481px) and (max-width: 999px) and (max-height: 499px) { .hero:has(> .hero-aside .swap > li + li) .hero-brand { margin-bottom: 10px; } .hero-aside .swap:has(> li + li) { row-gap: 0; margin: 0; } .hero-aside .swap:has(> li + li) b { font-size: 19px; line-height: 1.1; } .hero-aside .advice:has(> .swap > li + li) .hint { line-height: 1.25; } }

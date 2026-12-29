@@ -142,7 +142,7 @@ export function easeLine(level, pain, pick) {
   if (pain) return level === 'oranje' ? `Je ${pain} is gevoelig. Doe het vandaag liever rustig aan.` : `Je ${pain} gaat vandaag voor. Neem de rust die nodig is.`;
   return level === 'oranje'
     ? pick(['Je plan blijft staan. Voelt het vandaag zwaar, dan mag het rustiger.', 'Begin rustig en voel hoe het gaat. Minder mag ook, herstellen hoort bij trainen.'])
-    : pick(['Doe het vandaag rustig aan. Dat helpt je nu het meest.', 'Doe het vandaag rustig aan. Daar word je nu het meest beter van.']);
+    : pick(['Doe het vandaag rustig aan. Dat helpt je nu het meest.', 'Doe het vandaag rustig aan. Daar knap je nu het meest van op.']);
 }
 
 // Goed hersteld? Zeg het in woorden, de cijfers staan eronder.
