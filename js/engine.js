@@ -92,7 +92,7 @@ export const MAIN_HM = 4400;
 
 export const PHASES = {
   basis: { name: 'Basis', goal: 'Duurvermogen en een sterke romp. Veel rustig rijden, één zwaardere training per week, nog zonder haast.' },
-  opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Een of twee zwaardere trainingen per week.' },
+  opbouw: { name: 'Opbouw', goal: 'Stevige en zware blokken, zodat je langer hard kunt rijden. Eén of twee zwaardere trainingen per week.' },
   specifiek: { name: 'Doelgericht', goal: 'Lange ritten met het klimwerk aan het eind, zoals op de dag zelf. Af en toe zit er een kortere tussen.' },
   taper: { name: 'Afbouw', goal: 'Kortere trainingen, scherp blijven. Je komt fris aan de start.' },
   race: { name: 'Doelweek', goal: 'Korte prikkels, rust en dan je grote dag.' },

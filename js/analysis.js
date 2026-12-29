@@ -326,6 +326,7 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   if (now.length) add(before && now.length > before ? 'up' : now.length <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${now.length} ${now.length === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
   const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name)) || before > 0;
-  const head = !known ? 'Je bent begonnen.' : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger.' : 'Je houdt je conditie goed vast.';
+  const lower = lines.some((x) => x.name === 'Fitheid' && x.way === 'down'); // daalt je fitheid, dan houd je hem niet vast
+  const head = !known ? 'Je bent begonnen.' : lower && ups <= downs ? (lines.some((x) => x.name === 'Regelmaat' && x.way === 'up') ? 'Je pakt het weer op.' : 'Het ging even rustiger.') : ups > 1 && ups > downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger.' : 'Je houdt je conditie goed vast.';
   return { head, lines, known };
 }

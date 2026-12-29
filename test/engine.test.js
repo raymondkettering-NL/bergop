@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '113:1');
+  eq(seen({ hurt: true }, null), '114:1,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '114:1,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '114:1,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '114:1,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '114:1,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '114:1,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3299,13 +3299,13 @@ const holiPick = await inApp({ token: '', settings: { planStart: weekStart(local
 } });
 t('Instellen, Feestdagen: elke dag los te kiezen', () => { eq([holiPick.n, holiPick.train, holiPick.left].join(), '13,Koningsdag,12'); ok(/(training|geen training in je schema)$/.test(holiPick.says), holiPick.says); ok(/behalve 1 dag/.test(holiPick.sum), `samenvatting: ${holiPick.sum}`); });
 // Je dagen aanpassen op dag `day` (0 is maandag), om `hour` uur. free: je dagen ervoor. Elke tik zet die dag aan of uit.
-const lateChange = (hour, free, { day = 0, chip = day === 6 ? 5 : day, taps = 1, busy = false, pick = null, own = null } = {}) => inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', holidays: false, avail: { free, kids: [60, 60, 0, 0, 0, 0, 90] } }, act: async ({ doc: page, w }) => {
+const lateChange = (hour, free, { day = 0, chip = day === 6 ? 5 : day, taps = 1, busy = false, pick = null, own = null, first = null } = {}) => inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', holidays: false, avail: { free, kids: [60, 60, 0, 0, 0, 0, 90] } }, act: async ({ doc: page, w }) => {
   const doc = page(); const wait = () => new Promise((r) => { setTimeout(r, 120); }); const D = w.Date; const t0 = addDays(weekStart(localToday()), day); const [y, m, d] = t0.split('-').map(Number); const off = new Date(y, m - 1, d, hour).getTime() - Date.now();
   w.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } };
   const st = () => w.kbm.state; const tab = async (x) => { doc.querySelector(`[data-tab=${x}]`).click(); await wait(); }; st().overrides = {}; st().late = null; if (own) st().overrides[t0] = { ride: own };
   const plan = (i) => w.kbm.weekPlan(w.kbm.weeks()[i]).days.map((x) => x.sessions.map((y2) => `${y2.spec.fn}${y2.spec.min}`).join('+')); await tab('week'); const r = { before: plan(0), nextWas: plan(1), thirdWas: plan(2) };
   if (busy) { [...doc.querySelectorAll('button')].find((b) => /^Drukke week/.test(b.textContent)).click(); await wait(); }
-  else { await tab('instellingen'); doc.querySelector('[data-set=week]').click(); await wait(); for (let i = 0; i < taps; i++) { doc.querySelectorAll('.day-pick .daychip')[chip].click(); await wait(); } }
+  else { await tab('instellingen'); doc.querySelector('[data-set=week]').click(); await wait(); if (first != null) { doc.querySelectorAll('.day-pick .daychip')[first].click(); await wait(); } for (let i = 0; i < taps; i++) { doc.querySelectorAll('.day-pick .daychip')[chip].click(); await wait(); } }
   const dlg = doc.querySelector('.late-line'); r.ask = dlg?.textContent || ''; r.asks = doc.querySelectorAll('.late-line').length; r.pops = doc.querySelectorAll('dialog.sheet').length;
   if (pick) { [...dlg.querySelectorAll('button')].find((b) => b.textContent === pick).click(); r.focus = doc.activeElement?.tagName; w.kbm.render(); r.stays = doc.activeElement?.tagName; await wait(); r.gone = !doc.querySelector('.late-line'); }
   r.after = plan(0); r.next = plan(1); r.third = plan(2); r.late = (st().settings.lateDays || []).join() === t0; await tab('vandaag'); r.any = [...doc.querySelectorAll('button')].some((b) => /Toch trainen/.test(b.textContent)); return r;
@@ -3348,6 +3348,8 @@ const sunMon = await lateChange(9, noMon, { day: 6, chip: 0 });
 const sunYes = await lateChange(9, noMon, { day: 6, chip: 0, pick: 'Toch morgen al' });
 const sunFri = await lateChange(9, noMon, { day: 6, chip: 4 });
 const sunBack = await lateChange(9, noMon, { day: 6, chip: 0, taps: 2 });
+const sunBoth = await lateChange(9, noMon, { day: 6, first: 4, chip: 0 });
+t('Op zondag twee keer wijzigen: wat al inging, blijft', () => { ok(sunBoth.next[4] && !sunBoth.next[0] && sunBoth.third[0] && sunBoth.asks === 1, JSON.stringify(sunBoth)); });
 const sunTwice = await lateChange(9, noMon, { day: 6, chip: 0, taps: 3 });
 t('Op zondag vraagt Bergop of je nieuwe week morgen al ingaat', () => {
   ok(/^Je week met extra trainingsdag begint ma\s.* De komende week blijft zoals hij was\.Toch morgen al$/.test(sunMon.ask) && sunMon.asks === 1 && !sunMon.pops, sunMon.ask);
@@ -3406,6 +3408,16 @@ t('een drukke week is voor een loper nooit langer dan dezelfde week zonder drukt
     for (const w of season(s)) ok(sum(w, true) <= sum(w, false), `${km} ${runBase} week ${w.number}: ${sum(w, true)} tegen ${sum(w, false)}`);
   }
 });
+t('Voortgang: daalt je fitheid, dan heet dat niet "goed vast"', () => {
+  const T = '2026-12-29'; const a = (n) => ({ type: 'Ride', start_date_local: `${addDays(T, -n)}T10:00:00`, moving_time: 2400 }); const well = { [T]: { ctl: 45, atl: 45 }, [addDays(T, -28)]: { ctl: 55, atl: 55 } };
+  const p = progress({ acts: [...[2, 5, 9, 12, 16, 20, 24].map(a), ...[30, 36, 42, 48].map(a)], well, t: T }); ok(p.lines.some((x) => x.name === 'Fitheid' && x.way === 'down'), JSON.stringify(p)); eq(p.head, 'Je pakt het weer op.');
+});
+const setBack = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [] }, act: async ({ doc: page }) => {
+  const doc = page(); const go = async (s) => { doc.querySelector(s).click(); await new Promise((r) => { setTimeout(r, 200); }); };
+  await go('[data-tab=instellingen]'); await go('[data-set=feest]'); await go('[data-tab=vandaag]'); await go('[data-tab=instellingen]'); await go('[data-set=week]'); await go('.set-back');
+  return { menu: !!doc.querySelector('[data-set=week]'), focus: doc.activeElement?.dataset.set };
+} });
+t('Instellen: terug brengt je naar het menu, ook als je eerder via de onderbalk wegging', () => { eq(JSON.stringify(setBack), '{"menu":true,"focus":"week"}'); });
 t('Laptop: de bordjes van je volgende doel en je einddoel staan in de zijbalk', () => { eq(sideSign.text.length, 2); ok(/Eigen ?<b>rondje<\/b>.*100\s*km/.test(sideSign.text[0]) && /Cauberg.*240\s*km/.test(sideSign.text[1]), sideSign.text.join(' | ')); eq([sideSign.html, sideSign.nav > 0].join(), 'false,true'); eq(sideSign.cap, 'Tussendoel,Hoofddoel'); });
 t('Op zondag een dag eraf: de regel zegt dat het een dag minder is', () => { ok(/^Je week met een trainingsdag minder begint/.test(sunLess.ask), sunLess.ask); });
 t('Op zondag: morgen al', () => { ok(sunYes.next[0], `morgen al: ${sunYes.next.join('|')}`); });

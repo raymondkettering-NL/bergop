@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '113';
+export const VERSION = '114';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.
@@ -71,7 +71,8 @@ const points111 = ({ other = false }) => (other ? [] : [['Kies je vrije feestdag
 const points112 = ({ other = false }) => (other ? [] : [['Je ziet wanneer je wijziging ingaat', 'Gaat een wijziging in je week pas later in, dan zie je vanaf wanneer. Met één tik gaat het eerder in.'], ['De coach over je voortgang', 'Op Voortgang zie je eerst of je vooruitgaat, en waar de coach dat aan ziet.'], ['Je doelen op de laptop', 'Op een groot scherm staan de bordjes van je doelen in het menu.']]);
 // Kleine verbeteringen: wel in de lijst, geen eigen venster (NEWS blijft 112).
 const points113 = ({ other = false }) => (other ? [] : [['Ook een half uur telt', 'Kies je een trainingsdag van een half uur, dan houdt je schema die ook in rustige weken vast.']]);
-const LOG = [[113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
+const points114 = ({ other = false }) => (other ? [] : [['Elke week je uren', 'Op een groot scherm staan bij Plan nu de uren van elke week in de berg.']]);
+const LOG = [[114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

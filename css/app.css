@@ -1015,7 +1015,7 @@ dialog.sheet .day-head h2 { margin: 0; }
 .goal-tip { margin: 8px 0 0; font-size: 13px; color: var(--p-mute); }
 .mtn .tap { cursor: pointer; }
 .mtn-hit { fill: transparent; }
-@media (max-width: 350px) { .goal-b { gap: 7px; } .goal-n { white-space: normal; overflow-wrap: anywhere; } .goals .goal-b .goal-d { width: 68px; font-size: 12px; } .goal-b .goal-k { min-width: 52px; } }
+@media (max-width: 350px) { .goal-b { gap: 7px; } .goal-n { white-space: normal; overflow-wrap: anywhere; } .goals .goal { flex-wrap: wrap; row-gap: 0; } .goals .goal .goal-d { width: 100%; font-size: 12px; } .goal-b .goal-k { min-width: 52px; } }
 
 /* ------------------------------------------------------------ eerste kennismaking (83) */
 .link-card p { margin: 0 0 12px; }
@@ -1294,7 +1294,8 @@ html:has(.late-line.stick) { scroll-padding-bottom: calc(190px + env(safe-area-i
 .mtn.big .mtn-hrs { font-size: 9px; } .mtn.big .mtn-hrs.half { font-size: 8.8px; }
 @media (max-width: 999px) { html { scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom)); } } /* wat je met Tab bereikt, blijft boven de balk */
 dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-.hint a, .muted a { padding-block: 12px; } /* meer ruimte om te tikken, zonder dat de regel hoger wordt */
+.btn + .reach-or { margin-top: 16px; }
+.hint a, .muted a { padding-block: 13px; } /* meer ruimte om te tikken, zonder dat de regel hoger wordt */
 .f3-go { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 350px) { .pick select { letter-spacing: -.035em; } .mtn-hrs.half { font-size: 12.4px; letter-spacing: -.05em; } }
 /* Laptop: de zijbalk is asfalt, zoals op de landingspagina, met het grote logo en de weg eronder. */
