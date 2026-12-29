@@ -140,7 +140,7 @@ function ride({ key, name, kind, hard, indoor, notes = [], blocks: plain, spec }
   // Buiten zonder vermogensmeter staat de rit in hartslag; anders is hartslag de back-up.
   const onHr = !indoor && !ctx.outdoorPower && kind !== 'test';
   const hrNote = kind === 'test' ? null
-    : onHr ? 'Je buitenfiets meet geen vermogen, dus deze rit staat in hartslag: procenten van je drempelhartslag.'
+    : onHr ? 'Je buitenfiets meet geen vermogen, dus deze rit staat in hartslag.'
       : hrBackup(blocks);
   // Intervallen buiten zonder vermogen: korte harde stukken gaan op gevoel, want je hartslag komt dan te laat.
   const quick = onHr && blocks.some((b) => b.steps.some((s) => s.m <= 3 && stepP(s) >= 100));

@@ -1664,17 +1664,17 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* De stappen: een donkere balk met de kleur van de zone, wat je doet en hoe lang, en ernaast je cadans of hartslag. */
 .sched { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 4px; margin-top: 8px; font: 500 15px/1.35 var(--text); font-variant-numeric: tabular-nums; }
 .sched thead th { font: 500 13px/1.35 var(--text); color: var(--slate); text-align: left; padding: 0 0 2px; }
-.sched thead th.rpm, .sched thead th.w { width: 92px; text-align: center; }
+.sched thead th.rpm, .sched thead th.w { width: 7.2em; text-align: center; }
 .sched tbody th { text-align: left; font: 600 14px/1.35 var(--text); padding: 10px 0 2px; }
-.sched .rep { font-weight: 500; color: var(--slate); margin-left: 8px; }
+.sched .rep { display: inline-block; font: 600 13px/1.35 var(--text); margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: #1f2a2c1a; }
 .sched td { padding: 0; border: 0; }
 .sched .go { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px 6px 40px; position: relative; overflow: hidden; border-radius: 8px 0 0 8px; background: #2c383b; color: #fff; }
-.sched .go::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 28px; background: var(--zc); }
+.sched .go::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 28px; background: var(--zc); border-right: 1px solid #ffffff59; }
 .sched .go.z1 { --zc: var(--z1); } .sched .go.z2 { --zc: var(--z2); } .sched .go.z3 { --zc: var(--z3); } .sched .go.z4 { --zc: var(--z4); }
 .sched .go.z5 { --zc: var(--z5); } .sched .go.z6 { --zc: var(--z6); } .sched .go.z7 { --zc: var(--z7); }
 .sched .what { flex: 1; font-weight: 600; } .sched .what.feel { font-weight: 500; }
 .sched .long { text-align: right; white-space: nowrap; } .sched .cad { display: block; font-size: 13px; }
 .sched td.todo:last-child .go { border-radius: 8px; }
-.sched td.num { text-align: center; background: #1f2a2c12; border-radius: 0 8px 8px 0; white-space: nowrap; }
+.sched.sched td.num { text-align: center; background: #1f2a2c12; border-radius: 0 8px 8px 0; font-size: inherit; padding-inline: 4px; }
 .acts + .sched { margin-top: 20px; }
-@media (prefers-color-scheme: dark) { .sched .go { background: #3a4245; } .sched td.num { background: #ffffff12; } }
+@media (prefers-color-scheme: dark) { .sched .go { background: #3a4245; } .sched.sched td.num { background: #ffffff12; } .sched .rep { background: #ffffff24; } }

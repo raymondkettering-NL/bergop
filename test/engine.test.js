@@ -1,5 +1,5 @@
 import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
-import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn, TURN_FROM } from '../js/engine.js';
+import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName, calName } from '../js/workouts.js';
@@ -105,7 +105,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
   const keep = [localStorage, sessionStorage].map((s) => ({ ...s }));
   localStorage.clear(); sessionStorage.clear();
   const goal = { eventName: 'Test', eventShort: 'Test', eventDate: GOAL, eventKm: 200, eventHm: 3000, autoSync: false, holidays: false, ...settings };
-  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, turnId: 1, settings: goal, ...extra }));
+  localStorage.setItem('bergop.news', '999'); localStorage.setItem('kbm.v1', JSON.stringify({ wizardDone: true, updatedAt, cloudSeen, turn: { n: 1, from: '2026-12-30' }, settings: goal, ...extra }));
   sessionStorage.setItem('bergop.splashSkip', '1');
   const f = document.createElement('iframe'); f.src = '../index.html';
   const loaded = () => new Promise((r) => { f.onload = async () => { for (let i = 0; i < 500 && !(f.contentWindow?.kbm && f.contentDocument.querySelector('main, .landing')?.textContent); i++) await new Promise((q) => { setTimeout(q, 10); }); setTimeout(r, 30); }; });
@@ -160,6 +160,20 @@ function closeAnyway(w) {
     const look = setInterval(() => { if (told) return clearInterval(look); if (!this.open) { clearInterval(look); this.dispatchEvent(new w.Event('close')); } return null; }, 20);
   };
 }
+const y1 = addDays(localToday(), -7); const orderBase = { gymMode: 'none', holidays: false, mids: [] };
+const orderRes = {
+  old: await inApp({ settings: { ...orderBase, planStart: y1 }, extra: { turn: null }, act: async ({ w }) => { w.kbm.state.turn = null; await w.kbm.loadData(); return w.kbm.state.turn; } }),
+  again: await inApp({ settings: { ...orderBase, planStart: y1 }, extra: { turn: null }, act: async ({ w }) => { w.kbm.state.turn = null; await w.kbm.loadData(); return w.kbm.state.turn; } }),
+  loose: await inApp({ token: '', settings: { ...orderBase, planStart: y1 }, extra: { turn: null }, act: ({ w }) => w.kbm.state.turn }),
+  ahead: await inApp({ settings: { ...orderBase, planStart: addDays(localToday(), 7) }, extra: { turn: null }, act: ({ w }) => w.kbm.state.turn }),
+  other: await inApp({ settings: { ...orderBase, planStart: y1 }, extra: { turn: null }, notes: [note({ ...plan, updatedAt: 5000, turn: { n: 77, from: '2026-12-30' } })], act: ({ w }) => w.kbm.state.turn }),
+};
+// Een ander apparaat zette een andere training met dezelfde titel in de kalender.
+const swapRes = await inApp({ notes: [], settings: { ...orderBase, planStart: weekStart(localToday()) }, extra: { overrides: { [localToday()]: { ride: { fn: 'z2', min: 50, lvl: 1, phase: 'basis', indoor: true } } } }, act: async ({ w, calls }) => {
+  const t = localToday(); const mine = () => calls.filter(([, , b]) => b?.external_id === `kbm-${t}-ride`); await w.kbm.syncRange(t, 1); const b = mine().pop()[2]; const r = {}; const orig = w.fetch;
+  w.kbm.state.sync[`kbm-${t}-ride`].id = 5; const cal = (description) => { w.fetch = (u, o = {}) => (/\/events\?/.test(String(u)) && (o.method || 'GET') === 'GET' ? Promise.resolve(new Response(JSON.stringify([{ ...b, id: 5, description }]), { headers: { 'content-type': 'application/json' } })) : orig(u, o)); };
+  calls.length = 0; cal(b.description); await w.kbm.syncRange(t, 1); r.same = mine().length; cal(b.description.replace(/#kbm-naam:.*/, "#kbm-naam:Sweet spot 3x10'")); await w.kbm.syncRange(t, 1); r.other = mine().length; return r;
+} });
 const titleRes = await inApp({ settings: { gymMode: 'gym', gymDays: [0, 2] }, act: async ({ w, calls }) => { calls.length = 0; await w.kbm.syncRange(w.kbm.weeks()[0].start, 21); return { sent: calls.map((c) => c[2]).filter((b) => b?.category === 'WORKOUT') }; } });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
 const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
@@ -1306,10 +1320,14 @@ t('Ieder een eigen volgorde: andere vormen, dezelfde dagen, tijden en soorten', 
   const shape = (y) => [y.spec.form, y.spec.v].join(); const base = all(0); const load = (p) => flat(p, (y) => make(y.spec).load || 0).reduce((a, b) => a + b, 0);
   for (const n of [1, 2, 3, 4, 5, 123456]) { const p = all(n); eq(flat(p, same).join('|'), flat(base, same).join('|'), `indeling bij ${n}`); ok(Math.abs(load(p) / load(base) - 1) < 0.03, `belasting bij ${n}: ${load(p)} tegen ${load(base)}`); }
   const [a, b] = [flat(all(1), shape), flat(all(2), shape)]; ok(a.filter((x, i) => x !== b[i]).length > 20, 'te vaak gelijk');
-  setTurn(5); const w = { ...ws[2], start: '2026-12-28', end: '2027-01-03' }; const now = generateWeek(w, s, 1); setTurn(0); const was = generateWeek(w, s, 1);
-  now.days.forEach((d, i) => { if (d.date < TURN_FROM) eq(JSON.stringify(d), JSON.stringify(was.days[i]), 'wat geweest is, blijft'); });
+  setTurn(5, '2026-12-30'); const w = { ...ws[2], start: '2026-12-28', end: '2027-01-03' }; const now = generateWeek(w, s, 1); setTurn(0); const was = generateWeek(w, s, 1);
+  now.days.forEach((d, i) => { if (d.date < '2026-12-30') eq(JSON.stringify(d), JSON.stringify(was.days[i]), 'wat geweest is, blijft'); });
 });
 t('Widget leest de echte naam bij een gewone titel', () => { eq(JSON.stringify(wLook.cal).replaceAll(wCal.name, ''), JSON.stringify(wLook.plan)); ok(!JSON.stringify(wLook.cal).includes('Fietsen 50')); });
+t('Eigen volgorde: gaat in op de dag na je update, op elk apparaat gelijk', () => {
+  const tom = addDays(localToday(), 1); eq(orderRes.old.from, tom); eq(JSON.stringify(orderRes.again), JSON.stringify(orderRes.old)); ok(orderRes.loose.n > 0 && orderRes.loose.from === tom); eq(orderRes.ahead.from, localToday()); eq(JSON.stringify(orderRes.other), '{"n":77,"from":"2026-12-30"}');
+});
+t('Kalender: dezelfde titel met een andere training wordt toch bijgewerkt', () => eq([swapRes.same, swapRes.other].join(), '0,1'));
 t('Mixrit: vier versies, even lang en even zwaar', () => {
   for (const both of [false, true]) for (const min of [40, 50, 60]) { const l = [0, 1, 2, 3].map((v) => make({ fn: 'mix', min, v, both, indoor: true })); eq(new Set(l.map((x) => `${x.minutes} ${x.load}`)).size, 1, l.map((x) => x.load).join()); eq(new Set(l.map((x) => x.text)).size, 4); }
 });
@@ -1324,7 +1342,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '119:2,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '119:2,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '119:2,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '119:2,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '119:2,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2119:2,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });

@@ -91,7 +91,7 @@ function freshState() {
     sync: {}, // 'kbm-datum-slot' -> { id, fp }
     hornTimes: {}, // datum -> klimtijd van de Horn-test, zoals '52:30'
     log: [],
-    turnId: 1 + Math.floor(Math.random() * 1e6), // je eigen volgorde van trainingen, zolang je niet gekoppeld bent
+    turn: null, // { n, from }: je eigen volgorde van trainingen, en vanaf welke dag (zie setOrder)
   };
 }
 
@@ -140,7 +140,6 @@ function loadState() {
 let state = loadState();
 let signedOut = false; // na uitloggen of wissen schrijft een nog lopend verzoek niets meer terug
 const store = () => { if (!signedOut) localStorage.setItem(STORE, JSON.stringify(state)); };
-if (localStorage.getItem(STORE)) store(); // zo blijft turnId gelijk voor wie al een plan had
 let ownSums = false; // wat Bergop zelf uitrekent, is geen wijziging van jou: dan niet naar je andere apparaten
 const save = () => {
   if (ownSums) return store();
@@ -288,6 +287,8 @@ function takeOver(from, remote, wipedAt) {
   const next = { ...freshState(), ...JSON.parse(JSON.stringify(from)), ...keep, cloudBase: remote, cloudWas: state.cloudBase };
   next.settings = { ...DEFAULT_SETTINGS, ...(next.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(next.settings?.avail || {}) } };
   fixKitz(next.settings);
+  // Werkte je twee apparaten op een andere dag bij, dan geldt de eerste dag.
+  if (state.turn && next.turn?.n === state.turn.n && state.turn.from < next.turn.from) next.turn.from = state.turn.from;
   next.wipedAt = wipedAt;
   state = fixInjury(next);
   cache.key = '';
@@ -334,10 +335,16 @@ function log(type, text, date = today()) {
 const today = () => (state.demo ? state.demoToday : localToday());
 
 let cache = { key: '', weeks: [] };
-// Je eigen plek in de volgorde. Uit je intervals.icu-account, dus op al je apparaten gelijk; zonder koppeling een vast getal.
-const myTurn = () => { const id = state.demo ? '' : state.athleteIcu || data.athlete?.id || state.turnId || ''; return id ? parseInt(hash(String(id)), 36) : 0; };
+// Je eigen volgorde, één keer gekozen. Uit je intervals.icu-account, dus op al je apparaten gelijk; zonder koppeling uit
+// het toeval. Had je al een plan, dan gaat hij morgen in: wat je al reed en wat er vandaag staat, verandert niet.
+function setOrder() {
+  const s = state.settings; if (state.turn || state.demo || signedOut || wiz || state.setup || !hasGoal() || s.example) return;
+  const id = state.athleteIcu || data.athlete?.id; if (hasLink() && !id) return;
+  state.turn = { n: id ? parseInt(hash(String(id)), 36) || 1 : 1 + Math.floor(Math.random() * 1e6), from: s.planStart > today() ? today() : addDays(today(), 1) };
+  cache.key = ''; if (id) save(); else store(); // zonder koppeling telt dit niet als wijziging van jou, anders wint het straks van je plan in je account
+}
 function weeks() {
-  setTurn(myTurn());
+  setTurn(state.demo ? 0 : state.turn?.n, state.turn?.from);
   // Een lange rit die je binnen deed, telt niet als stap: de volgende lange rit springt dan niet te ver.
   const inside = Object.keys(state.overrides || {}).filter((d) => state.overrides[d]?.ride?.wasLong).map(weekStart).sort();
   if (inside.join() !== (state.settings.insideWeeks || []).join()) state.settings.insideWeeks = inside;
@@ -469,7 +476,7 @@ window.addEventListener('pageshow', (e) => {
 
 async function loadData() {
   api = makeApi();
-  if (!api) { data = { ...data, error: null, loadedAt: null }; restNow(); render(); return; }
+  if (!api) { data = { ...data, error: null, loadedAt: null }; setOrder(); restNow(); render(); return; }
   data.loading = true;
   render();
   // Eerst de bewaarde stand: misschien heb je op een ander apparaat iets veranderd.
@@ -496,6 +503,7 @@ async function loadData() {
     if ([wellness, acts, events].some((x) => x && !Array.isArray(x)) || typeof athlete === 'string') throw new Error('intervals.icu gaf 502');
     data = { athlete, wellness: wellness || [], acts: acts || [], events: events || [], loadedAt: new Date(), error: null, loading: false };
     if (data.athlete?.name && !state.demo && state.athleteName !== data.athlete.name) { state.athleteName = data.athlete.name; save(); }
+    setOrder();
   } catch (e) {
     if (leaving) return;
     data = { ...data, error: e.message || String(e), loading: false };
@@ -1080,11 +1088,12 @@ async function syncRange(from, days) {
     let ex = byExt.get(ext);
     // Geruild voor ROUVY, of juist terug: opnieuw aanmaken, zodat er geen blokken of belasting van de vorige achterblijven.
     const swapped = (x) => (x.description || '').includes(EXT_MARK);
+    const real = (x) => (x.description || '').match(/^#kbm-naam:(.+)$/m)?.[1].trim(); // de titel is vaak gelijk, de training niet
     if (ex && swapped(ex) !== swapped(body)) { await api.deleteEvent(ex.id); byExt.delete(ext); delete state.sync[ext]; ex = null; }
     if (ex) {
       byExt.delete(ext);
       // Ook naar de kalender zelf kijken: een ander apparaat kan er iets anders in gezet hebben.
-      if (state.sync[ext]?.fp === fp && ex.name === body.name && ex.type === body.type) continue;
+      if (state.sync[ext]?.fp === fp && ex.name === body.name && ex.type === body.type && real(ex) === real(body)) continue;
       await api.updateEvent(ex.id, body);
       state.sync[ext] = { id: ex.id, fp };
       changed++;
@@ -1628,7 +1637,7 @@ function noteText(notes, known = true) {
 const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt hele zinnen praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukt nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Bijna voluit' };
 const STEP_PLAIN = { 'Duur Z2': 'Rustig rijden', 'Sweet spot': 'Stevig blok', Drempel: 'Zwaar blok', VO2max: 'Kort zwaar blok', Tempo: 'Vlot blok', Ramp: 'Oplopend' };
 // Binnen de rustige zone zit verschil: anders staat er vier keer dezelfde zin.
-const easyFeel = (p) => (p < 63 ? 'Licht, praten kost geen moeite' : p >= 69 ? 'Rustig, je praat nog in hele zinnen, maar je merkt dat je werkt' : FEEL[2]);
+const easyFeel = (p) => (p < 63 ? 'Licht, praten kost geen moeite' : p >= 69 ? 'Rustig, maar je merkt dat je werkt' : FEEL[2]);
 const RUN_FEEL = { ...FEEL, 1: 'Wandelen of heel rustig dribbelen', 2: 'Rustig lopen, je kunt hele zinnen praten' };
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 // acts: de knoppen bij deze training. Ze staan na de uitleg en voor de tabel, zodat je er niet voor hoeft te scrollen.
@@ -1676,7 +1685,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
     noteText(sess.notes, hr ? !!L : true),
     bare || flat ? acts : null,
     steps(h('table', { class: `sched${feel || hr ? ' by-feel' : ''}` },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Doel'), hr && !feel ? h('th', { scope: 'col', class: 'w' }, 'Hartslag') : null, rpm ? h('th', { scope: 'col', class: 'rpm' }, 'Cadans') : null)),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, feel || hr ? 'Zo voelt het' : 'Vermogen'), hr && !feel ? h('th', { scope: 'col', class: 'w' }, 'Hartslag') : null, rpm ? h('th', { scope: 'col', class: 'rpm' }, 'Cadans') : null)),
       h('tbody', {}, rows))),
     feel && !state.demo ? h('p', { class: 'hint' }, hr ? 'Koppel je horloge, dan staan je eigen hartslagen erbij.' : [h('button', { type: 'button', class: 'linkbtn', onclick: toBody }, 'Vul je FTP in'), `, dan staan je eigen watts erbij.${inside() || state.settings.outdoorPower ? ' Weet je hem niet, dan volgt hij uit je eerste test.' : ''}`]) : null,
     bare || flat ? null : acts,
