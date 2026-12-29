@@ -1167,7 +1167,7 @@ const restPlan = { ...structuredClone(DEFAULT_SETTINGS), planStart: '2026-12-28'
 const restRun = { ...restPlan, eventSport: 'Run', eventKm: 42.2, eventHm: '', eventDate: '2027-06-06', runBase: 'weekly', mids: [{ name: 'Rit', date: '2027-03-14', km: 80, sport: 'Ride' }] };
 const fnsOf = (w, s) => generateWeek(w, s, 1).days.map((d) => d.sessions.map((x) => x.spec.fn).join('+'));
 t('Rust: nooit twee herstelweken achter elkaar, en geen vaste herstelweek na een tussendoel of naast Pasen', () => {
-  for (const base of [restPlan, restRun]) for (const [km, sport] of [[0], [10, 'Run'], [80, 'Ride'], [240, 'Ride']]) for (let i = 4; i < 20; i++) for (const d of [5, 6]) {
+  for (const base of [restPlan, restRun]) for (const [km, sport] of [[0], [10, 'Run'], [21.1, 'Run'], [80, 'Ride'], [240, 'Ride']]) for (let i = 4; i < 20; i++) for (const d of [5, 6]) {
     const ws = season({ ...base, mids: km ? [{ name: 'M', date: addDays('2026-12-28', i * 7 + d), km, sport }] : [] });
     ws.forEach((w, k) => { ok(!(w.recovery && ws[k + 1]?.recovery), `${base.eventKm} ${km} week ${i}: twee op rij vanaf ${w.start}`); ok(!(w.mid && ws[k + 1]?.recovery), `${km} week ${i}: herstel na het doel`); });
     if (!km) ok(!ws.some((w) => w.recovery && ['2027-03-15', '2027-03-29'].includes(w.start)), 'herstelweek naast Pasen');
@@ -1175,12 +1175,18 @@ t('Rust: nooit twee herstelweken achter elkaar, en geen vaste herstelweek na een
 });
 t('Rust: 10 km lopen ruilt met de lange rit, en de maandag erna is actief herstel', () => {
   const ws = season(restPlan); const w = ws.find((x) => x.midGoal?.name === 'Loopje'); const f = fnsOf(w, restPlan);
-  eq(f[6], 'event'); ok(!f.join().includes('long'), f.join()); ok(f.filter((x) => /z2|recovery/.test(x)).length >= 2, `gewone week: ${f}`);
+  eq(f[6], 'event'); ok(!f.join().includes('long'), f.join()); ok(!w.recovery && ws[w.idx + 2].recovery, 'de vaste herstelweek schuift een week op'); ok(/sweetspot|threshold|climb|vo2|hiit/.test(f.join()), `gewone week: ${f}`);
   const nx = ws[w.idx + 1]; const g = fnsOf(nx, restPlan); ok(!nx.recovery); eq(g[0], 'recovery'); eq(g[6], 'long'); ok(/sweetspot|threshold|climb|vo2|hiit/.test(g.slice(1).join()), `daarna weer verder: ${g}`);
 });
 t('Rust: bij een loper komt een korte rit in de plaats van de lange loop', () => {
   const ws = season(restRun); const w = ws.find((x) => x.mid); const f = fnsOf(w, restRun);
   eq(f[6], 'event'); ok(!f.join().includes('runlong'), f.join()); const g = fnsOf(ws[w.idx + 1], restRun); ok(!ws[w.idx + 1].recovery); eq(g[0], 'recovery'); eq(g[6], 'runlong');
+});
+t('Rust: een korte wedstrijd in je eigen sport ruilt ook, een lange niet', () => {
+  const at = (base, km, sport) => { const s = { ...base, mids: [{ name: 'Kort', date: '2027-03-14', km, sport }] }; const ws = season(s); const w = ws.find((x) => x.mid); return { w, f: fnsOf(w, s), next: fnsOf(ws[w.idx + 1], s), spec: generateWeek(w, s, 1).days[6].sessions[0].spec }; };
+  const ride = at(restPlan, 80, 'Ride'); ok(ride.w.swap); eq(ride.f[6], 'event'); ok(!ride.f.join().includes('long') && !ride.spec.cross, ride.f.join()); ok(/threshold|sweetspot|tempo|hiit/.test(ride.f.join()), `gewone training blijft: ${ride.f}`); eq(ride.next[6], 'long');
+  const run = at(restRun, 10, 'Run'); ok(run.w.swap); eq(run.f[6], 'event'); ok(!run.f.join().includes('runlong') && !run.spec.cross, run.f.join()); eq(run.next[6], 'runlong');
+  for (const x of [at(restPlan, 150, 'Ride'), at(restPlan, 21.1, 'Run'), at(restRun, 21.1, 'Run')]) ok(!x.w.swap, 'langer: rustige week');
 });
 t('Rust: vraagt je lichaam om meer, dan wordt de week erna herstel en de week daarna niet', () => {
   const s = { ...restPlan, restWeeks: ['2027-04-19', '2027-06-07'] }; const ws = season(s); const at = (d) => ws.find((w) => w.start === d);
@@ -3458,7 +3464,7 @@ t('een fietsdag van een half uur blijft elke gewone week een rit, en de lange ri
   eq(make({ fn: 'long', min: 30, phase: 'basis' }).minutes, 30);
 });
 t('de week van je tocht past in je dagen: op een dag van een half uur ook een half uur losrijden', () => {
-  const grid = [30, 0, 30, 0, 30, 0, 0]; const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', eventDate: '2027-04-17', eventKm: 240, kidsMode: 'never', gymMode: 'none', holidays: false, longFit: true, mids: [{ name: 'Rondje', date: '2027-02-21', km: 100, sport: 'Ride' }], avail: { free: grid, kids: grid } };
+  const grid = [30, 0, 30, 0, 30, 0, 0]; const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', eventDate: '2027-04-17', eventKm: 240, kidsMode: 'never', gymMode: 'none', holidays: false, longFit: true, mids: [{ name: 'Rondje', date: '2027-02-21', km: 120, sport: 'Ride' }], avail: { free: grid, kids: grid } };
   let seen = 0;
   for (const w of season(s)) for (const d of generateWeek(w, s, 1).days) for (const x of d.sessions) if (x.slot === 'ride' && x.spec.fn !== 'event') { if (x.spec.fn === 'openers') seen++; ok(make(x.spec).minutes <= 30, `${d.date} ${x.spec.fn} ${make(x.spec).minutes}`); }
   ok(seen >= 2, `openers ${seen}`); eq(make({ fn: 'openers', min: 40 }).minutes, 40); eq(make({ fn: 'openers', min: 30 }).minutes, 30);

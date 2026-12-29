@@ -149,8 +149,8 @@ const hardFn = (fn, phase) => {
 // Rust is geen vaste prijs voor een tussendoel. De dag erna is rustig, en alleen als je slaap, je blessure of hoe zwaar het
 // was daarom vraagt (restWeeks) wordt het een week. Weken van voor deze datum blijven zoals ze waren.
 const REST_FROM = '2027-01-04';
-// Een korte loop voor een fietser, of een korte rit voor een loper: die komt in de plaats van je lange training.
-const isSwapGoal = (g) => g.cross && (g.sport === 'Run' ? g.km <= 15 : g.km <= 100);
+// Een korte loop of rit, in welke sport ook: die komt in de plaats van je lange training van dat weekend.
+const isSwapGoal = (g) => (g.sport === 'Run' ? g.km <= 15 : g.km <= 100);
 // Kosten feestdagen minstens een derde van je week, dan is die week al rustig.
 function holidayWeek(week, settings) {
   const time = settings.avail?.[week.kids ? 'kids' : 'free'] || []; const all = time.reduce((n, m) => n + (Number(m) || 0), 0);
@@ -199,7 +199,7 @@ export function season(settings) {
   // Een week met veel feestdagen is al rustig: dan geen herstelweek er vlak voor of vlak na.
   for (const w of weeks) if (w.recovery && !w.after && w.start >= REST_FROM && [weeks[w.idx - 1], weeks[w.idx + 1]].some((x) => x && !x.recovery && holidayWeek(x, settings))) setRest(w, false);
   // Tussendoelen: die week een mini-taper rond de tocht, en in de weken ervoor groeit de lange rit naar de
-  // afstand toe. Een korte loop of rit in de andere sport vraagt dat niet: die ruilt met je lange training.
+  // afstand toe. Een korte loop of rit vraagt geen rustige week: die ruilt met je lange training.
   const midIdx = [];
   for (const g of midGoals(settings)) {
     const mi = weeks.findIndex((w) => w.start === weekStart(g.date));
@@ -209,6 +209,9 @@ export function season(settings) {
     if (!weeks[mi].swap) weeks[mi].recovery = false;
     midIdx.push(mi);
   }
+  // Past hier een herstelweek? Niet naast een andere en niet naast een week met veel feestdagen. from: de week waar hij vandaan komt.
+  const canRest = (w, from) => !!w && w.start >= REST_FROM && ['basis', 'opbouw', 'specifiek'].includes(w.phase) && !w.mid
+    && [weeks[w.idx - 1], weeks[w.idx + 1]].every((x) => !x || x === from || (!x.recovery && !holidayWeek(x, settings)));
   for (const mi of midIdx) {
     const w = weeks[mi]; const nx = weeks[mi + 1];
     if (w.also && w.swap) { w.swap = false; w.recovery = false; } // twee doelen in één week: dan is die week rustig
@@ -218,8 +221,10 @@ export function season(settings) {
     if (nx.mid || ['race', 'taper'].includes(nx.phase)) continue;
     if (nx.start < REST_FROM) { nx.recovery = true; nx.factor = 0.6; continue; }
     if (nx.after === 1) continue;
-    // Staat er vlak na je tussendoel een vaste herstelweek, dan valt die samen met de week van je tussendoel zelf.
-    if (nx.recovery) { setRest(nx, false); if (w.swap) setRest(w, true); }
+    // Een zwaar tussendoel heeft zelf al een lichte week: een vaste herstelweek vlak erna vervalt. Bij een licht tussendoel
+    // blijven die week en de week erna gewoon: de vaste herstelweek schuift een week op. Past dat niet, dan valt hij samen met die week.
+    if (nx.recovery) { setRest(nx, false); if (w.swap) setRest(canRest(weeks[mi + 2]) ? weeks[mi + 2] : w, true); }
+    else if (w.swap && w.recovery && canRest(weeks[mi - 1], w)) { setRest(w, false); setRest(weeks[mi - 1], true); }
     if (settings.restWeeks?.includes(nx.start)) {
       setRest(nx, true); nx.longer = true;
       const then = weeks[mi + 2]; if (then?.recovery && !then.after) setRest(then, false); // geen twee herstelweken achter elkaar
@@ -232,7 +237,7 @@ export function season(settings) {
       if (weeks[mi].midGoal.cross) break; // andere sport: zie hieronder
       if (w.toMid && w.toMid <= k) continue; // een dichterbij tussendoel gaat voor
       w.toMid = k; w.toMidKm = weeks[mi].midGoal.km; w.toMidHm = weeks[mi].midGoal.hm;
-      if (k <= 2 && w.after !== 1 && !w.longer) w.recovery = false;
+      if (k <= 2 && w.after !== 1 && !w.longer && !weeks[mi].swap) w.recovery = false;
     }
   }
   // Een tussendoel in de andere sport krijgt elke week één groeiende training in die sport:
@@ -374,7 +379,7 @@ function extraTests(weeks) {
 function pickDress(weeks, settings) {
   const off = (w) => [5, 6].some((d) => freeFor(settings, addDays(w.start, d))); // een vrij weekend maakt de lange rit kort
   const at = (n) => weeks[weeks.length - 1 - n];
-  if ([2, 3, 4, 5].some((n) => at(n)?.mid && at(n).midGoal.sport === 'Ride')) return;
+  if ([2, 3, 4, 5].some((n) => at(n)?.mid && !at(n).swap && at(n).midGoal.sport === 'Ride')) return;
   const ok = [at(3), at(4)].filter((w) => w?.phase === 'specifiek' && !w.recovery && !w.mid && !w.past?.big);
   const w = ok.find((x) => !x.kids && !off(x)) || ok.find((x) => !off(x)) || ok.find((x) => !x.kids) || ok[0];
   if (w) w.dress = true;
@@ -917,14 +922,14 @@ function easeDay(day, week, settings) {
   const x = day?.sessions.find((y) => y.slot === 'ride'); if (!x || x.spec.fn === 'event') return;
   x.spec = { lvl: lvlFor(week, settings), phase: week.phase, fn: run ? 'run' : 'recovery', min: Math.min(run ? 30 : 45, x.spec.min || 45, day.avail || 45), indoor: run ? false : day.indoor };
 }
-// Een korte loop voor een fietser of een korte rit voor een loper: een gewone week, met die ene dag in plaats van je
+// Een korte loop of rit als tussendoel: een gewone week, met die ene dag in plaats van je
 // lange training. De dag ervoor maak je je benen los, de dag erna is actief herstel.
 function swapWeek(week, settings, plan) {
   const g = week.midGoal; const ev = dow(g.date); const run = isRunGoal(settings); const { days } = plan;
   const base = { lvl: lvlFor(week, settings), phase: week.phase }; const ride = (d) => days[d]?.sessions.find((x) => x.slot === 'ride');
   const long = days.find((x) => x.d !== ev && ride(x.d)?.spec.fn === (run ? 'runlong' : 'long'));
   if (long) ride(long.d).spec = { ...base, fn: run ? 'run' : 'z2', min: Math.min(run ? 40 : 60, long.avail || 60), indoor: run ? false : long.indoor };
-  days[ev].sessions = [{ slot: 'ride', spec: { ...base, fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'je einddoel', indoor: false, sport: g.sport, cross: true } }];
+  days[ev].sessions = [{ slot: 'ride', spec: { ...base, fn: 'event', name: g.name, km: g.km, mid: true, main: settings.eventShort || 'je einddoel', indoor: false, sport: g.sport, ...(g.cross ? { cross: true } : {}) } }];
   const eve = days[ev - 1];
   if (eve) {
     eve.sessions = eve.sessions.filter((x) => x.slot === 'ride');

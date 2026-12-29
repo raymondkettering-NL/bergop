@@ -3102,7 +3102,7 @@ function phaseText(phase, s) {
   if (phase !== 'specifiek' || isRunGoal(s) || otherPlan()) return phaseGoal(phase, s);
   // Vragen je tussendoelen de meeste weken, dan belooft deze fase geen reeks lange ritten.
   const own = weeks().filter((w) => w.phase === phase); const big = own.filter((w) => weekPlan(w).days.some((d) => d.sessions.some((x) => x.spec.fn === 'long' && x.spec.min >= 90)));
-  if (own.some((w) => w.mid) && big.length < own.length / 2) return 'Rond je tussendoelen train je korter, zodat je fris bent. In de weken ertussen komt je langere rit terug.';
+  if (own.some((w) => w.mid && !w.swap) && big.length < own.length / 2) return 'Rond je tussendoelen train je korter, zodat je fris bent. In de weken ertussen komt je langere rit terug.';
   const longs = own.flatMap((w) => weekPlan(w).days).flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'long').map((x) => make(x.spec));
   return !longs.length || longs.some((x) => x.blocks.some((b) => b.steps.some((q) => q.p > 70))) ? phaseGoal(phase, s)
     : `Rustige lange ritten, zo lang als je tijd toelaat.${hard ? ' Het zwaardere werk zit in je trainingen door de week.' : ''}`;
@@ -4385,8 +4385,9 @@ const INFO = {
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
     'In de 6 weken ervoor groeit de lange rit naar ongeveer 75% van de tochtduur. Zijn de hoogtemeters bekend, dan lijkt ook je zware training op die tocht: korte klimmetjes voor heuvels, lange klimblokken voor bergen, stevig doorrijden als het vlak is. In de laatste 8 weken voor je einddoel gaat je einddoel voor.',
-    'De week zelf is rustig, met een paar korte prikkels. De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
-    'Een loop kan ook. Tot en met 15 km komt die in de plaats van je lange rit. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop. Er blijft in die weken één zware fietstraining over.',
+    'Een korte tocht (tot en met 100 km) of loop (tot en met 15 km) komt in de plaats van je lange rit van dat weekend. De rest van de week blijft gewoon staan. Voor iets langers is de week zelf rustig, met een paar korte prikkels.',
+    'De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
+    'Een loop kan ook. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop. Er blijft in die weken één zware fietstraining over.',
     'Valt je tussendoel tot 8 weken na je einddoel, dan loopt het plan door. De week na je einddoel is altijd herstel.',
   ]],
   trainer: ['Trainen op de trainer', [
@@ -4494,8 +4495,9 @@ const INFO_RUN = {
   ]],
   mids: ['Tussendoelen', [
     'Een wedstrijd onderweg, zoals een halve marathon. Een mooie test van je tempo en je voeding.',
-    'De week zelf is rustig. De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
-    'Een fietstocht kan ook. Tot en met 100 km komt die in de plaats van je lange duurloop. In de 6 weken ervoor wordt één rustige rit per week langer, tot hooguit 3,5 uur. Lopen blijft voorgaan.',
+    'Een korte loop (tot en met 15 km) of fietstocht (tot en met 100 km) komt in de plaats van je lange duurloop van dat weekend. De rest van de week blijft gewoon staan. Voor iets langers is de week zelf rustig.',
+    'De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
+    'Een fietstocht kan ook. In de 6 weken ervoor wordt één rustige rit per week langer, tot hooguit 3,5 uur. Lopen blijft voorgaan.',
     'Valt je tussendoel tot 8 weken na je einddoel, zoals de Amstel na de marathon van Enschede, dan loopt het plan door. De week na je einddoel is altijd herstel: niet lopen, alleen kort en rustig fietsen.',
   ]],
   hours: ['Hoe wordt je week opgebouwd?', [
