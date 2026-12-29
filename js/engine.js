@@ -1814,6 +1814,8 @@ export const isShortRide = (a, min = 0) => isRideAct(a) && a.moving_time > 0 && 
 export const isEbike = (a) => /^e(mountain)?bike/i.test(a.type || '');
 export const isTrainRide = (a, min) => isRideAct(a) && !isEbike(a) && !isShortRide(a, min);
 export const isRunAct = (a) => /run/i.test(a.type || '');
+// Kwam een training via Strava in intervals.icu, dan geeft die hem niet door: er komt een lege regel zonder soort en duur.
+export const isHiddenAct = (a) => /strava/i.test(`${a.source || ''} ${a._note || ''}`) && !(a.moving_time > 0);
 export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
 
 // Een kort en rustig ritje is iets extra's: het vinkt je zware of lange training van die dag niet af. role: 'mine' of 'extra'

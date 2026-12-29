@@ -1,6 +1,6 @@
 // Welke versie je ziet, en of het een bewaarde (oude) kopie is.
 // Ophogen: hier én in sw.js (VERSION); een test bewaakt dat ze gelijk zijn.
-export const VERSION = '115';
+export const VERSION = '116';
 
 // Vergelijkt met wat er nu op de site staat. sw.js gaat nooit via de bewaarde kopie (zie daar).
 // 'ok' = de nieuwste, 'nieuw' = er staat een nieuwere, 'kopie' = de site is niet bereikbaar.
@@ -73,7 +73,8 @@ const points112 = ({ other = false }) => (other ? [] : [['Je ziet wanneer je wij
 const points113 = ({ other = false }) => (other ? [] : [['Ook een half uur telt', 'Kies je een trainingsdag van een half uur, dan houdt je schema die ook in rustige weken vast.']]);
 const points114 = ({ other = false }) => (other ? [] : [['Je doelen onder elkaar', 'Tik op het aantal dagen bovenaan Vandaag: je ziet per doel de datum en de afstand.'], ['Elke week je uren', 'Op een groot scherm staan bij Plan nu de uren van elke week in de berg.']]);
 const points115 = ({ other = false }) => (other ? [] : [['Vandaag in één oogopslag', 'Slaap, herstel en vorm staan boven je training. Veeg over je berg en het gele bord vertelt over elke week. Het rondje naast de datum haalt je laatste training op.'], ['Slecht geslapen of al getraind? Jij kiest', 'Je ziet alleen nog de keuze: rustiger, of je plan houden. Bij "Vandaag anders" zet je er kracht bij.'], ['Meer ritme in je schema', 'Drie weken opbouwen, dan een lichtere. Een korte wedstrijd vervangt je lange training, en na een dag rustig aan train je weer door.']]);
-const LOG = [[115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
+const points116 = ({ other = false }) => (other ? [['Ritten die Bergop niet mag lezen', 'Kwam een rit via Strava binnen, dan zie je geen 0 minuten meer. Tik erop en je leest hoe Bergop hem wel ziet.']] : []);
+const LOG = [[116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

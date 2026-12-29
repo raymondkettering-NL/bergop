@@ -2,7 +2,7 @@ import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, daySho
 import {
   pickDays,
   DEFAULT_SETTINGS, PHASES, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
+  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName } from './workouts.js';
@@ -2082,6 +2082,13 @@ function otherSheet(t, extra) {
 // ---- trainen met een andere app: Bergop laat zien wat je deed, niet wat je moet doen.
 
 function actRow(a, { day = false } = {}) {
+  if (isHiddenAct(a)) { // geen "0 min": dat lijkt op een fout
+    const what = isRunAct(a) ? 'Loop' : !a.type && runGoal() ? 'Training' : 'Rit'; const d = (a.start_date_local || '').slice(0, 10);
+    return h('details', { class: 'act act-ext' },
+      h('summary', {}, h('span', { class: 'act-n' }, `${what} via extern`), h('span', { class: 'act-f' }, `${day && d ? `${cap(dayShort(d))} ${dateNice(d)}. ` : ''}Bergop mag deze niet lezen.`)),
+      h('p', { class: 'act-f' }, `Deze ${what.toLowerCase()} kwam via Strava binnen, en Strava staat niet toe dat hij wordt doorgegeven. Daarom tellen de uren hier niet mee.`),
+      h('p', { class: 'act-f' }, `Wil je hem wel zien? ${what === 'Rit' ? 'Rijd dan in MyWhoosh, of neem je rit op met je horloge of fietscomputer' : 'Neem hem dan op met je horloge'}, en koppel die aan intervals.icu.`));
+  }
   const run = isRunAct(a); const ride = isRideAct(a);
   const hm = Math.round(a.total_elevation_gain || 0);
   const load = Math.round(a.icu_training_load || 0);

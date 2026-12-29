@@ -182,6 +182,14 @@ const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', au
   return r;
 } });
 
+// Een rit via Strava komt leeg binnen: geen 0 minuten, wel uitleg.
+const extRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', planStart: '2091-01-01', eventDate: '2091-09-05', eventSport: 'Ride' }, notes: [], acts: [
+  { id: 's1', start_date_local: `${localToday()}T08:00:00`, source: 'STRAVA', _note: 'STRAVA activities are not available via the API' },
+  { id: 'g1', start_date_local: `${addDays(localToday(), -1)}T08:00:00`, source: 'GARMIN_CONNECT', type: 'Ride', name: 'Rondje', moving_time: 3600, distance: 30000 }], act: async ({ doc }) => {
+  await new Promise((r) => { setTimeout(r, 300); });
+  const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return [...doc().querySelectorAll('#main .act')].map((x) => x.textContent); };
+  return { today: go('vandaag'), week: go('week'), progress: go('voortgang') };
+} });
 // Horloge en trainerapp koppelen: elke keuze in de lijst.
 const connRes = await inApp({ notes: [], act: async ({ doc, w }) => {
   doc().querySelector('#nav [data-tab=instellingen]').click(); doc().querySelector('[data-set=link]').click();
@@ -1116,12 +1124,16 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
   eq(a.ride.fn, 'recovery');
 });
 
+t('een rit via Strava: geen 0 minuten, maar uitleg', () => {
+  for (const [k, list] of Object.entries(extRes)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
+  ok(extRes.progress.some((x) => /^Rondje/.test(x) && !/extern/.test(x)), extRes.progress.join('|'));
+});
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:1', 'andere app'); eq(seen({ run: true }, '101'), '115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:1115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
