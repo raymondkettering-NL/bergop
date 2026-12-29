@@ -144,9 +144,10 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
     [...f.contentDocument.querySelectorAll('button')].find((b) => b.textContent === label).click(); await p;
   };
   const res = await act({ click, w, doc: () => f.contentDocument, calls, asked, loaded });
-  const junk = (f.contentDocument?.body?.innerText || '').match(/.{0,30}(\[object |\bundefined\b|\bNaN\b).{0,20}/); if (junk) throw new Error(`rommel op het scherm: ${junk[0]}`); // een stuk scherm dat als tekst werd neergezet
+  const junk = (f.contentDocument?.body?.innerText || '').match(/.{0,30}(\[object |\bundefined\b|\bNaN\b).{0,20}/); // een stuk scherm dat als tekst werd neergezet
   f.remove();
   [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
+  if (junk) throw new Error(`rommel op het scherm: ${junk[0]}`); // pas na het opruimen
   return res;
 }
 const note = (st, id = 9) => ({ id, category: 'NOTE', external_id: 'kbm-state', description: `x\n\n${JSON.stringify(st)}` });
@@ -1331,6 +1332,23 @@ t('Eigen volgorde: gaat in op de dag na je update, op elk apparaat gelijk', () =
 t('Kalender: dezelfde titel met een andere training wordt toch bijgewerkt', () => eq([swapRes.same, swapRes.other].join(), '0,1'));
 t('Eigen volgorde: een nieuw plan heeft hem meteen na de wizard', () => { String(setupRes); ok(setupTurn?.n > 0, JSON.stringify(setupTurn)); eq(setupTurn.from, localToday()); });
 t('Nieuw in Bergop: gewone titel alleen als je kalender aanstaat', () => { const heads = (o) => newsLog(o).find(([v]) => v === 119)[1].map(([x]) => x).join(); ok(/Gewone titel/.test(heads({}))); ok(!/Gewone titel/.test(heads({ cal: false }))); });
+// Het trainingsvak heeft eigen kleuren, los van de donkere stand. De kleine grijze regel moet in elke stand leesbaar zijn.
+const lensRatios = await (async () => {
+  const css = await (await fetch('../css/app.css', { cache: 'no-store' })).text(); const out = {}; const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const lum = (...paints) => { for (const p of paints) { pen.fillStyle = p; pen.fillRect(0, 0, 1, 1); } return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0); };
+  for (const dark of [false, true]) {
+    const f = document.createElement('iframe'); f.style.cssText = 'width:402px;height:300px;position:absolute;left:-999px'; document.body.append(f); const d = f.contentDocument;
+    const style = d.createElement('style'); style.textContent = css.replaceAll('(prefers-color-scheme: dark)', dark ? '(min-width: 1px)' : '(max-width: 1px)').replaceAll('(prefers-color-scheme: light)', dark ? '(max-width: 1px)' : '(min-width: 1px)'); d.head.append(style);
+    for (const feest of ['', 'feest-nieuw', 'feest-kerst', 'feest-pasen']) for (const did of ['', 'did']) {
+      d.body.innerHTML = `<header class="hero ${feest}"><div class="hero-mtn"><div class="lens ${did}"><div class="lens-h"><h2>Rit</h2></div><p class="lens-s">Binnen</p></div></div></header>`;
+      const see = (q) => d.defaultView.getComputedStyle(d.querySelector(q)); const bg = see('.lens').backgroundColor; const [a, b] = [lum('#fff', bg), lum('#fff', bg, see('.lens-s').color)];
+      out[`${dark ? 'donker' : 'licht'} ${feest} ${did}`] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+    f.remove();
+  }
+  return out;
+})();
+t('Trainingsvak: de grijze regel is leesbaar in licht, donker, na een training en op feestdagen', () => { eq(Object.keys(lensRatios).length, 16); for (const [k, v] of Object.entries(lensRatios)) ok(v >= 4.5, `${k}: ${v.toFixed(2)}`); });
 t('Mixrit: vier versies, even lang en even zwaar', () => {
   for (const both of [false, true]) for (const min of [40, 50, 60]) { const l = [0, 1, 2, 3].map((v) => make({ fn: 'mix', min, v, both, indoor: true })); eq(new Set(l.map((x) => `${x.minutes} ${x.load}`)).size, 1, l.map((x) => x.load).join()); eq(new Set(l.map((x) => x.text)).size, 4); }
 });
