@@ -2499,7 +2499,7 @@ function meter({ label, key, word, sub, now, prev, lo, hi, low = null, high = nu
 const mainGoal = () => goalInfo(state.settings);
 // Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
 const weekMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.kind !== 'event' ? x.minutes || 0 : 0), 0);
-const mountain = (t, plan, zoom = false, trim = !!zoom, big = false) => drawMountain({ zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
+const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, days = '') => drawMountain({ days, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
 const feest = (t) => (state.settings.feest === false ? null : feestOn(t));
 
 // Hoogtemeters uit je ritten.
@@ -2726,7 +2726,6 @@ function hero(t, ctx) {
     ? ''
     : t < s.planStart ? `Het plan start ${dateFull(s.planStart)}` : '';
   const inPlan = !!ctx.day && !otherPlan(); // dan klapt het vak van deze week open tot je training
-  const m = all.length ? mountain(t, all, inPlan || ctx.lead?.date) : null;
 
   const run = runGoal();
   const g = mainGoal();
@@ -2753,6 +2752,9 @@ function hero(t, ctx) {
   const count = toEvent >= 0 && !gone
     ? toEvent === 0 ? [h('b', {}, 'Vandaag'), h('span', {}, g.toWhat)] : [h('b', {}, String(toEvent)), h('span', {}, toEvent === 1 ? `dag tot ${g.toWhat}` : `dagen tot ${g.toWhat}`)]
     : [h('b', {}, '✓'), h('span', {}, `${g.short} ${!gone && !hasLink() ? 'geweest' : run ? 'gelopen' : 'gereden'}`)];
+  // De dagen staan groot rechtsboven in de berg, bij de naam van je top. Die hoek is ook de knop naar je doelen.
+  const left = toEvent < 0 || gone ? `✓ ${count[1].textContent.split(' ').pop()}` : toEvent === 0 ? 'Vandaag' : `Nog ${toEvent} ${toEvent === 1 ? 'dag' : 'dagen'}`;
+  const zoomTo = inPlan || ctx.lead?.date; const m = all.length ? mountain(t, all, zoomTo, !!zoomTo, false, left) : null;
   const only = goals.length === 1 && maps.find((x) => x.date === s.eventDate);
   const plain = goals.length === 1 && !only && !otherPlan(); // één doel zonder tochtkaart: een venster met één regel voegt niets toe
   const showGoals = only ? () => openCourse(only) : plain ? () => { tab = 'plan'; render(); $main.querySelector(HEAD_TAGS)?.focus(); } : () => goalsSheet(goals.map(goal), maps.length);
@@ -2776,10 +2778,12 @@ function hero(t, ctx) {
   const top = doneFor(t, ctx.day);
   // Staat het advies van de coach al in je berg, dan zegt hij het niet nog eens.
   const say = ctx.swap && inPlan && !top ? null : h('p', { class: 'coach' }, callName() ? `${greeting(clockHour(), callName())}. ` : null, coachLine(t, ctx));
+  const countBtn = h('button', { type: 'button', class: `hero-count${m ? ' on-mtn' : ''}`, title: only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen', onclick: showGoals }, count, chevron('M9 5l7 7-7 7'));
+  if (m) countBtn.style.width = `${(((360 - m.topBox.x) / 360) * 100).toFixed(1)}%`;
   return h('header', { class: `hero${fst ? ` feest-${fst.kind}` : ''}` },
     fst ? corner(fst.kind) : null,
     h('p', { class: 'hero-brand' }, wordmark({ under: true })),
-    h('button', { type: 'button', class: 'hero-count', title: only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen', onclick: showGoals }, count, chevron('M9 5l7 7-7 7')),
+    m ? null : countBtn,
     h('div', { class: 'hero-now' }, h('h1', { class: 'hero-day' }, cap(`${dayLong(t)} ${dateNice(t)}`)),
     api && !state.demo ? h('button', { type: 'button', class: `hero-sync${data.loading ? ' busy' : ''}`, 'aria-label': 'Haal je laatste trainingen op', title: 'Haal je laatste trainingen op', onclick: syncNow }, svgEl('svg', { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svgEl('path', { d: 'M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6' }))) : null),
     where ? h('p', { class: 'hero-where' }, where) : null,
@@ -2787,7 +2791,7 @@ function hero(t, ctx) {
     ctx.facts,
     // Wat je buiten je schema deed, staat boven de berg; in de berg staat je plan.
     did.length ? h('div', { class: 'hero-did' }, did.map(didRow), mineBtn(t, ctx.day)) : null,
-    m ? h('div', { class: `hero-mtn${mood}` }, m.svg, inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
+    m ? h('div', { class: `hero-mtn${mood}` }, countBtn, m.svg, inPlan && ctx.swap ? h('div', { class: 'lens lens-adv' }, ctx.swap) : inPlan ? lens(t, ctx.day, !!ctx.proposal) : ctx.lead ? lens(ctx.lead.date, dayPlan(ctx.lead.date), false, true) : null) : null,
     // Voor de start sta je nog in het dal: dat zijn geen meters die je al geklommen hebt.
     m && !ctx.lead && t < s.planStart && (g.alt || m.hours) ? h('p', { class: 'hero-alt' }, [g.alt ? `Je klim begint op ${m.alt.toLocaleString('nl-NL')} m en eindigt op ${g.alt.toLocaleString('nl-NL')} m.` : '', m.hours ? 'De cijfers zijn je trainingsuren per week.' : ''].filter(Boolean).join(' ')) : null,
     ctx.sleepUp, !top && ctx.sleepUp && ctx.verdict.level === 'groen' && !ctx.choice ? null : say, // eerst hoe je sliep, dan pas wat de coach ervan vindt

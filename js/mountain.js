@@ -64,7 +64,7 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, days = '' }) {
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   const W = 360; const H = 194; const top = 50; const low = 150; const base = 172;
   const first = all[0].start; const last = s.eventDate;
@@ -154,15 +154,17 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const cut = (txt, n) => { if (txt.length <= n) return txt; const s = txt.slice(0, n - 1); const at = txt[n - 1] === ' ' ? n - 1 : s.lastIndexOf(' '); return `${s.slice(0, at > n / 2 ? at : n - 1).trimEnd()}…`; };
   const CH = 6.4; // ruim genomen breedte per teken bij 12,5 px in de smalle letter
   const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
-  const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
-  const sumBox = { x: sx - 14 - sumW, y: fy - 11, w: sumW + 26, h: 32 };
+  // days: hoeveel dagen nog, groot boven de naam. Dan schuiven naam en kilometers iets omlaag.
+  const sumW = Math.max((sumName.length + sumAlt.length) * 6.2, 50); const dayW = days.length * 8.8; const drop = days ? 6 : 0;
+  const sumBox = { x: sx - 14 - sumW, y: fy - 11 + drop, w: sumW + 26, h: 32 };
+  const dayBox = { x: sx - 14 - dayW, y: fy - 25, w: dayW + 26, h: 18 };
 
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const signs = placeSigns(mids.sort((a, b) => (a.date < b.date ? -1 : 1))
     .map((m) => {
       const name = cut(midShort(m.name), names.length > 4 ? 11 : innerWidth >= 1000 ? 26 : 16); const km = m.km ? `${kmText(m.km)} km` : ''; const f = fx(m.date);
       return { name, km, map: maps.find((x) => x.date === m.date && Number(x.km) === Number(m.km)), past: m.date < t, px: X(f), py: Y(f), w: Math.max(name.length, km.length) * CH + 14, h: km ? 31 : 19 };
-    }), { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, { x: 0, y: startY - 9, w: L + 10, h: 18 }], width: W, height: base - 14 });
+    }), { groundY: (x) => Y(Math.min(1, Math.max(0, (x - L) / (W - L - R)))), taken: [sumBox, ...(days ? [dayBox] : []), { x: 0, y: startY - 9, w: L + 10, h: 18 }], width: W, height: base - 14 });
   for (const m of signs) {
     const c = m.past ? ' past' : '';
     if (m.y != null) {
@@ -184,13 +186,14 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     svg.append(svgEl('path', { class: 'mtn-now', d: `M${a} ${base}V${Y(now.a)}L${b} ${Y(now.b)}V${base}Z` }));
   }
   if (trim) { // geen lege ruimte boven de bordjes en de finish
-    const up = Math.max(0, Math.min(fy - 9, ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
+    const up = Math.max(0, Math.min(fy - (days ? 25 : 9), ...signs.filter((m) => m.y != null).map((m) => m.y)) - 4);
     svg.setAttribute('viewBox', `0 ${up} ${W} ${(now ? base + 44 : H) - up}`);
   }
   const at = (f) => `translate(${X(f).toFixed(1)} ${Y(f).toFixed(1)})`;
   svg.append(
-    svgEl('text', { class: 'mtn-label', x: sx - 14, y: fy, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
-    svgEl('text', { class: 'mtn-label km', x: sx - 14, y: fy + 14, 'text-anchor': 'end' }, `${kmText(g.km)} km`),
+    ...(days ? [svgEl('text', { class: 'mtn-days', x: sx - 14, y: fy - 9, 'text-anchor': 'end' }, days)] : []),
+    svgEl('text', { class: 'mtn-label', x: sx - 14, y: fy + drop, 'text-anchor': 'end' }, sumName, sumAlt ? svgEl('tspan', {}, sumAlt) : null),
+    svgEl('text', { class: 'mtn-label km', x: sx - 14, y: fy + drop + 14, 'text-anchor': 'end' }, `${kmText(g.km)} km`),
     tap(svgEl('rect', { class: 'mtn-hit', x: sumBox.x, y: sumBox.y, width: W - sumBox.x, height: 44 }), maps.find((x) => x.date === s.eventDate)),
     // Jij: een rood ruitje op de route.
     svgEl('path', { class: 'mtn-me', d: 'M0 -8L8 0L0 8L-8 0Z', transform: at(fNow) }));
@@ -205,5 +208,5 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Van een plek op het scherm naar een punt op de route.
   const fracAt = (clientX) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, ((clientX - r.left) / r.width * W - L) / (W - L - R))); };
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
-  return { svg, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, hours: !!svg.querySelector('.mtn-hrs'), round: half };
+  return { svg, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, topBox: sumBox, hours: !!svg.querySelector('.mtn-hrs'), round: half };
 }
