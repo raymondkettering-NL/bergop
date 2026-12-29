@@ -1679,3 +1679,12 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .acts + .sched { margin-top: 20px; }
 @media (prefers-color-scheme: dark) { .sched .go { background: #3a4245; } .sched.sched td.num { background: #ffffff12; } .sched .rep { background: #ffffff24; } }
 .big-text .sched .go { flex-wrap: wrap; row-gap: 2px; } .big-text .sched .what { flex-basis: 100%; }
+
+/* Getallen en kopjes vallen op, eenheden en uitleg zijn klein en grijs. */
+.sched .u { font-size: 13px; font-weight: 500; color: #b8c0c2; } .sched td.num .u { color: var(--slate); }
+.sched .cad .u { font-size: inherit; } .day-pace .u { font-size: 13px; font-weight: 500; color: var(--slate); }
+.zlegend b { color: var(--granite); font-weight: 600; }
+.detail .note, .sec > p.sub, .install p, .uw-n, .loglist li, .time-note p, .day-pick .day-sum, .plan-sum p { font-size: 14px; line-height: 1.5; color: var(--slate); }
+.sec > p.sub b, .uw-n b, .loglist b, .plan-sum b, .time-note b, .day-sum b { color: var(--granite); } .uw-n b.good { color: var(--t-good); }
+.day-pace .by-feel b { font: 600 15px/1.35 var(--text); } .day-pace .by-feel b small { display: block; text-align: left; font-weight: 500; }
+.lens > .lens-s { font-size: 14px; color: var(--slate); }

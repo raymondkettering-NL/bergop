@@ -1641,6 +1641,8 @@ const easyFeel = (p) => (p < 63 ? 'Licht, praten kost geen moeite' : p >= 69 ? '
 const RUN_FEEL = { ...FEEL, 1: 'Heel rustig, wandelen of dribbelen', 2: 'Rustig lopen, je kunt blijven praten' };
 // Groot hoe het voelt, en klein eronder waar je dat aan merkt.
 const feelText = (text) => { const i = text.indexOf(', '); return i < 0 ? text : [text.slice(0, i), h('span', { class: 'sr' }, ', '), h('small', {}, text.slice(i + 2))]; };
+// Het getal wit, de eenheid klein en grijs.
+const unit = (text) => { const m = String(text).match(/^(.*\d)(\s\D+)$/); return m ? [m[1], h('span', { class: 'u' }, m[2])] : text; };
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 // acts: de knoppen bij deze training. Ze staan na de uitleg en voor de tabel, zodat je er niet voor hoeft te scrollen.
 // bare: op Vandaag staan naam, duur en profiel al in je berg.
@@ -1657,7 +1659,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
   const rows = []; const feel = hr ? !L : !f; // geen FTP of drempel bekend: dan op gevoel, zonder lege kolom
   // Links in één balk wat je doet en hoe lang, met de kleur van de zone; rechts je cadans. Staat rechts al je hartslag, dan staat rpm onder de tijd.
   const rpm = !isRun && (feel || !hr); const cols = 1 + (hr && !feel ? 1 : 0) + (rpm ? 1 : 0);
-  const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? `${st.c} rpm` : 'Vrij') : null);
+  const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? unit(`${st.c} rpm`) : 'Vrij') : null);
   for (const b of sess.blocks) {
     rows.push(h('tr', { class: 'bt' }, h('th', { colspan: cols, scope: 'rowgroup' }, STEP_PLAIN[b.title] || b.title, b.n > 1 ? h('span', { class: 'rep' }, `${b.n} keer`) : null)));
     for (const st of b.steps) {
@@ -1667,8 +1669,8 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
         h('td', { class: 'bx todo' }, h('div', { class: `go z${z.id}` }, h('span', { class: 'sr' }, `${z.name}: `),
           feel || hr ? h('span', { class: 'what feel' }, feelText(isRun && st.m < 0.7 && mid > 95 ? 'Vlot, maar geen sprint' : isRun && mid > 88 && mid <= 100 ? 'Zwaar, korte zinnen lukken nog' : !isRun && z.id === 2 ? easyFeel(mid) : (isRun ? RUN_FEEL : FEEL)[z.id]))
-            : h('span', { class: 'what' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)}\u00a0W` : `${Math.round((st.p * f) / 100)}\u00a0W`),
-          h('span', { class: 'long' }, minutesLabel(st.m), st.c && !rpm ? h('small', { class: 'cad' }, `${st.c} rpm`) : null))),
+            : h('span', { class: 'what' }, unit(st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)}\u00a0W` : `${Math.round((st.p * f) / 100)}\u00a0W`)),
+          h('span', { class: 'long' }, unit(minutesLabel(st.m)), st.c && !rpm ? h('small', { class: 'cad' }, unit(`${st.c} rpm`)) : null))),
         hr && !feel ? h('td', { class: 'num w bx' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '') : null,
         cad(st)));
     }
@@ -1683,7 +1685,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
       h('div', { class: 'zbar', role: 'img', 'aria-label': 'Tijd per zone' },
         used.map((z) => h('span', { class: `zb z${z.id}`, style: `flex:${split[z.id]}` }))),
       h('figcaption', { class: 'zlegend' }, used.map((z) => h('span', {},
-        h('i', { class: `swatch z${z.id}` }), `${z.name} ${pct[z.id]}%`)))),
+        h('i', { class: `swatch z${z.id}` }), `${z.name} `, h('b', {}, `${pct[z.id]}%`))))),
     noteText(sess.notes, hr ? !!L : true),
     bare || flat ? acts : null,
     steps(h('table', { class: `sched${feel || hr ? ' by-feel' : ''}` },
@@ -4177,9 +4179,9 @@ function viewPlan() {
   // Dezelfde berg als op Vandaag, met daaronder elke week als balk in de kleur van zijn vak.
   const to = daysBetween(t, s.eventDate);
   const m = mountain(t, all, false, true, true, goalBoard(to < 0 ? `✓ ${!didGoal() ? 'geweest' : runGoal() ? 'gelopen' : 'gereden'}` : to === 0 ? 'Vandaag' : `Nog ${to} ${to === 1 ? 'dag' : 'dagen'}`));
-  const ahead = h('p', { hidden: true });
+  const ahead = h('p', { class: 'sub', hidden: true });
   out.push(card(`Naar ${s.eventName}`,
-    h('p', {}, `${weekCount(all)} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
+    h('p', { class: 'sub' }, `${weekCount(all)} weken, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
     h('div', { class: 'plan-mtn' }, m.svg), ahead,
     h('details', { class: 'more' }, h('summary', {}, 'Uitleg bij je berg en je schema'), h('p', { class: 'small muted' }, mtnNote(all)),
       ...[timeLine(), fitLine(), landLine(), readyLine()].filter(Boolean).map((x) => h('p', { class: 'small muted' }, x)), s.grow ? growCard() : null),
@@ -4383,9 +4385,9 @@ function dayDialog(g) {
     const L = lthr();
     const watts = state.settings.outdoorPower || ftp() || icuGuess(); // zonder vermogensmeter zegt een getal in watt je niets
     const pace = (label, share) => {
-      if (!watts) return h('li', { class: 'by-feel' }, h('span', {}, label), h('b', {}, zoneOf(share * 100).id === 2 ? easyFeel(share * 100) : FEEL[zoneOf(share * 100).id]));
+      if (!watts) return h('li', { class: 'by-feel' }, h('span', {}, label), h('b', {}, feelText(zoneOf(share * 100).id === 2 ? easyFeel(share * 100) : FEEL[zoneOf(share * 100).id])));
       const [lo, hi] = hrBand(share * 100);
-      return h('li', {}, h('span', {}, label), h('b', {}, `${Math.round((o.ftp * share * 0.96) / 5) * 5} tot ${Math.round((o.ftp * share * 1.04) / 5) * 5} W`),
+      return h('li', {}, h('span', {}, label), h('b', {}, unit(`${Math.round((o.ftp * share * 0.96) / 5) * 5} tot ${Math.round((o.ftp * share * 1.04) / 5) * 5} W`)),
         L ? h('small', {}, `hartslag ${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}`) : null);
     };
     const starts = [];
