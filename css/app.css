@@ -1684,7 +1684,9 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .sched .u { font-size: 13px; font-weight: 500; color: #b8c0c2; } .sched td.num .u { color: var(--slate); }
 .sched .cad .u { font-size: inherit; } .day-pace .u { font-size: 13px; font-weight: 500; color: var(--slate); }
 .zlegend b { color: var(--granite); font-weight: 600; }
-.detail .note, .sec > p.sub, .install p, .uw-n, .loglist li, .time-note p, .day-pick .day-sum, .plan-sum p { font-size: 14px; line-height: 1.5; color: var(--slate); }
-.sec > p.sub b, .uw-n b, .loglist b, .plan-sum b, .time-note b, .day-sum b { color: var(--granite); } .uw-n b.good { color: var(--t-good); }
+.detail .note, .sheet p.eat, .sec > p.sub, .install p, .uw-n, .loglist li, .time-note p:not(.tight), .day-pick .day-sum, .plan-sum p { font-size: 14px; line-height: 1.5; color: var(--slate); }
+.sec > p.sub b, .sheet p.eat b, .uw-n b, .loglist b, .plan-sum b, .time-note b, .day-sum b { color: var(--granite); } .uw-n b.good { color: var(--t-good); }
 .day-pace .by-feel b { font: 600 15px/1.35 var(--text); } .day-pace .by-feel b small { display: block; text-align: left; font-weight: 500; }
-.lens > .lens-s { font-size: 14px; color: var(--slate); }
+/* Het trainingsvak heeft eigen kleuren (licht in de donkere stand, donkerblauw met Nieuwjaar), dus het grijs komt van het vak zelf. */
+.lens > .lens-s { color: color-mix(in srgb, currentColor 78%, transparent); } .lens.did > .lens-s { color: #3c4a4d; }
+.loglist .when { display: block; font-size: 14px; font-weight: 600; } .done-all .u { font: 500 13px/1 var(--text); color: var(--slate); }

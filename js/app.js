@@ -1634,7 +1634,7 @@ function noteText(notes, known = true) {
     h('details', { class: 'more tips' }, h('summary', {}, 'Tips bij deze training'), h('ul', {}, list.slice(1).map((n) => h('li', {}, n)))), pulse];
 }
 // Hoe elke zone voelt, voor wie zijn getallen nog niet kent.
-const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt blijven praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukt nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Bijna voluit' };
+const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt blijven praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukken nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Bijna voluit' };
 const STEP_PLAIN = { 'Duur Z2': 'Rustig rijden', 'Sweet spot': 'Stevig blok', Drempel: 'Zwaar blok', VO2max: 'Kort zwaar blok', Tempo: 'Vlot blok', Ramp: 'Oplopend' };
 // Binnen de rustige zone zit verschil: anders staat er vier keer dezelfde zin.
 const easyFeel = (p) => (p < 63 ? 'Licht, praten kost geen moeite' : p >= 69 ? 'Rustig, maar je merkt dat je werkt' : FEEL[2]);
@@ -1667,7 +1667,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
       const z = stepZone({ ...st, title: b.title }, isRun);
       const [lo, hi] = st.hr || hrBand(mid);
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
-        h('td', { class: 'bx todo' }, h('div', { class: `go z${z.id}` }, h('span', { class: 'sr' }, `${z.name}: `),
+        h('td', { class: 'bx todo' }, h('div', { class: `go z${z.id}` }, feel || hr ? null : h('span', { class: 'sr' }, `${z.name}: `),
           feel || hr ? h('span', { class: 'what feel' }, feelText(isRun && st.m < 0.7 && mid > 95 ? 'Vlot, maar geen sprint' : isRun && mid > 88 && mid <= 100 ? 'Zwaar, korte zinnen lukken nog' : !isRun && z.id === 2 ? easyFeel(mid) : (isRun ? RUN_FEEL : FEEL)[z.id]))
             : h('span', { class: 'what' }, unit(st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)}\u00a0W` : `${Math.round((st.p * f) / 100)}\u00a0W`)),
           h('span', { class: 'long' }, unit(minutesLabel(st.m)), st.c && !rpm ? h('small', { class: 'cad' }, unit(`${st.c} rpm`)) : null))),
@@ -2576,7 +2576,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
 }
 
 function field3(label, value, sub, warn, key) {
-  return h('div', { class: `f3${warn ? ' warn' : ''}` }, h('span', { class: 'f3-l' }, label, key ? infoBtn(key) : null), h('b', { class: 'f3-v' }, String(value)), h('span', { class: 'f3-s' }, sub));
+  return h('div', { class: `f3${warn ? ' warn' : ''}` }, h('span', { class: 'f3-l' }, label, key ? infoBtn(key) : null), h('b', { class: 'f3-v' }, Array.isArray(value) ? value : String(value)), h('span', { class: 'f3-s' }, sub));
 }
 
 // Hoe het met je gaat in één woord, met een balkje: de dichte stip is vandaag, de open stip gisteren, het streepje je gemiddelde.
@@ -2782,7 +2782,7 @@ function recentCard(t) {
   const hm = climbed(from, t); // alleen op de fiets, net als bij je klimmeters hieronder
   const box = [list.length || own.length ? ['Onderweg', fmtHours(min)] : null, km ? ['Afstand', `${kmText(km)} km`] : null, hm && !runGoal() ? ['Geklommen', `${hm.toLocaleString('nl-NL')} m`] : null].filter(Boolean);
   return h('section', { class: 'sec recent' }, h('h2', {}, 'Dit heb jij al gedaan'), h('p', { class: 'muted small' }, 'In de laatste twaalf weken.'),
-    h('div', { class: 'fields done-all' }, h('div', { class: 'f3 kinds' }, kinds.filter(([n]) => n).map(([n, one, more]) => h('span', {}, h('b', { class: 'f3-v' }, String(n)), h('span', { class: 'f3-l' }, n === 1 ? one : more)))), box.map(([k, v]) => tile(k, v))),
+    h('div', { class: 'fields done-all' }, h('div', { class: 'f3 kinds' }, kinds.filter(([n]) => n).map(([n, one, more]) => h('span', {}, h('b', { class: 'f3-v' }, String(n)), h('span', { class: 'f3-l' }, n === 1 ? one : more)))), box.map(([k, v]) => tile(k, unit(v)))),
     own.length && km ? h('p', { class: 'muted small act-miss' }, 'Wat je zelf afvinkte telt mee, behalve in de afstand en hoogtemeters.') : null);
 }
 
@@ -4411,9 +4411,9 @@ function dayDialog(g) {
       h('ul', { class: 'day-pace' }, pace('Vlak', plan.share.flat), pace('Klimmen', plan.share.climb), plan.share.final ? pace('De Horn', plan.share.final) : null),
       h('p', { class: 'hint' }, `Gemiddelden voor de hele dag: begin rustig op het vlakke, bergop mag je in het begin iets harder. ${horn ? 'Het tempo voor de Horn komt uit je laatste Horn-test.' : ''}`),
       h('h3', {}, 'Eten en drinken'),
-      h('p', {}, `Op de dag zelf: ${eat.goal[0]} tot ${eat.goal[1]} gram koolhydraten per uur, vanaf het eerste halfuur. Dat is samen zo'n ${[...new Set(eat.total.map((x) => (Math.round(x / 50) * 50).toLocaleString('nl-NL')))].join(' tot ')} gram.`),
-      eat.now < eat.goal[1] && daysBetween(t, g.date) > 14 ? h('p', {}, `Begin op je lange ritten met ongeveer ${eat.now} gram per uur en bouw dat rustig op. Zo went je maag eraan.`) : null,
-      h('p', {}, 'Drink ongeveer een halve liter per uur, meer als het warm is. Let ook op je dorst.'),
+      h('p', { class: 'eat' }, 'Op de dag zelf: ', h('b', {}, `${eat.goal[0]} tot ${eat.goal[1]} gram`), ` koolhydraten per uur, vanaf het eerste halfuur. Dat is samen zo'n ${[...new Set(eat.total.map((x) => (Math.round(x / 50) * 50).toLocaleString('nl-NL')))].join(' tot ')} gram.`),
+      eat.now < eat.goal[1] && daysBetween(t, g.date) > 14 ? h('p', { class: 'eat' }, 'Begin op je lange ritten met ongeveer ', h('b', {}, `${eat.now} gram`), ` per uur en bouw dat rustig op. Zo went je maag eraan.`) : null,
+      h('p', { class: 'eat' }, 'Drink ongeveer ', h('b', {}, 'een halve liter'), ' per uur, meer als het warm is. Let ook op je dorst.'),
       h('h3', {}, 'Punten op de route'),
       h('p', { class: 'hint' }, `Bij een klim zie je ${startKnown ? 'hoe laat je onderaan bent' : 'hoe lang je onderweg bent als je onderaan staat'}${plan.points.some((p) => p.top) ? ' (bij "Top" hoe laat je boven bent)' : ''}, de lengte, de gemiddelde helling, de steilste 100 meter en je klimtijd in minuten${plan.points.some((p) => p.about) ? '. Een km met ± is ongeveer' : ''}.`),
       showSeg(),
@@ -4584,7 +4584,7 @@ function viewLog() {
   return [h('details', { class: 'more' }, h('summary', {}, 'Logboek'),
     h('p', { class: 'small muted' }, `Wat er veranderde, en meestal ook waarom.${hasLink() ? ' Aanpassingen staan ook als notitie in je intervals.icu-kalender.' : ''}`),
     entries.length ? fold(entries, 3, (e) => h('li', {},
-      h('div', { class: 'muted small' }, `${cap(dateFull(e.t && e.date > new Date(e.t).toLocaleDateString('sv') && !e.demo ? new Date(e.t).toLocaleDateString('sv') : e.date))}, ${e.type}${e.t && e.date > new Date(e.t).toLocaleDateString('sv') && !e.demo ? ` voor ${dateNice(e.date)}` : ''}`), h('div', {}, say(e.text)))) : h('p', { class: 'muted' }, 'Nog niets gebeurd.')),
+      h('b', { class: 'when' }, `${cap(dateFull(e.t && e.date > new Date(e.t).toLocaleDateString('sv') && !e.demo ? new Date(e.t).toLocaleDateString('sv') : e.date))}, ${e.type}${e.t && e.date > new Date(e.t).toLocaleDateString('sv') && !e.demo ? ` voor ${dateNice(e.date)}` : ''}`), h('div', {}, say(e.text)))) : h('p', { class: 'muted' }, 'Nog niets gebeurd.')),
   ];
 }
 function partBackup() {

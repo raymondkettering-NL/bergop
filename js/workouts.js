@@ -324,7 +324,7 @@ const LIB = {
     const form = min >= 40 || ['snel', 'zon'].includes(spec.form) ? easyForm(spec) : null;
     return ride({
       key: 'z2', kind: 'easy', hard: false, indoor: spec.indoor, spec,
-      name: `${form ? form.name : 'Z2 duur'} ${min}'`, notes: [form ? form.note : 'Rustig en constant.', 'Je kunt praten in hele zinnen.', NOTE_POSITION],
+      name: `${form ? form.name : 'Z2 duur'} ${min}'`, notes: [form ? form.note : 'Rustig en constant.', 'Je kunt blijven praten.', NOTE_POSITION],
       blocks: [WU(10, 50, 65), ...(form ? form.blocks(m) : [{ title: 'Duur Z2', steps: [{ m, p: 65 }] }]), CD(5)],
     });
   },
@@ -654,7 +654,7 @@ const OTHER = {
       { title: 'Rustig lopen', steps: [{ m: min - 10, p: 72 }] },
       { title: 'Uitlopen', steps: [{ m: 5, p: 55 }] },
     ];
-    const notes = [`Praattempo: je kunt in hele zinnen praten.${spec.steady ? '' : ' Loop je nog niet lang, wissel dan 4 minuten lopen af met 1 minuut wandelen.'}`];
+    const notes = [`Praattempo: je kunt blijven praten.${spec.steady ? '' : ' Loop je nog niet lang, wissel dan 4 minuten lopen af met 1 minuut wandelen.'}`];
     return {
       key: 'run', kind: 'run', hard: false, indoor: false, sport: 'Run', onHr: true, spec, blocks, notes,
       minutes: min, load: Math.round(blocksLoad(blocks)), name: `Hardlopen ${min}'`,

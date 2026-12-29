@@ -144,6 +144,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
     [...f.contentDocument.querySelectorAll('button')].find((b) => b.textContent === label).click(); await p;
   };
   const res = await act({ click, w, doc: () => f.contentDocument, calls, asked, loaded });
+  const junk = (f.contentDocument?.body?.innerText || '').match(/.{0,30}(\[object |\bundefined\b|\bNaN\b).{0,20}/); if (junk) throw new Error(`rommel op het scherm: ${junk[0]}`); // een stuk scherm dat als tekst werd neergezet
   f.remove();
   [localStorage, sessionStorage].forEach((s, i) => { s.clear(); for (const [k, v] of Object.entries(keep[i])) s.setItem(k, v); });
   return res;
