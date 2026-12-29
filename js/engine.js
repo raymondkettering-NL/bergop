@@ -1751,7 +1751,25 @@ export const isTrainRide = (a, min) => isRideAct(a) && !isEbike(a) && !isShortRi
 export const isRunAct = (a) => /run/i.test(a.type || '');
 export const isGymAct = (a) => /weight|workout|strength|yoga|pilates/i.test(a.type || '');
 
-export function sessionDone(session, acts) {
+// Een kort en rustig ritje is iets extra's: het vinkt je zware of lange training van die dag niet af. role: 'mine' of 'extra'
+// als jij het zelf zei, of als je je training daarna nog veranderde. De widget rekent hetzelfde.
+const EXTRA_FROM = '2026-12-29';
+export function isExtraAct(a, spec) {
+  if (a.role) return a.role === 'extra';
+  const share = spec.fn === 'long' ? 1 / 3 : hardFn(spec.fn, spec.phase) && !isRunFn(spec.fn) ? 0.6 : 0;
+  if (!share || !isRideAct(a) || !(a.moving_time > 0) || !(spec.min > 0) || (a.start_date_local || '') < EXTRA_FROM) return false;
+  return a.moving_time < spec.min * 60 * share && a.icu_training_load > 0 && (a.icu_training_load * 3600) / a.moving_time < 48;
+}
+// Hoeveel deed je vandaag al, los van wat er nog komt? null als dat te weinig is om de training erna aan te passen.
+export function didEnough(acts) {
+  const min = (a) => (a.moving_time || 0) / 60; const load = (a) => a.icu_training_load || 0; const sum = (f) => acts.reduce((n, a) => n + f(a), 0);
+  return acts.some((a) => load(a) >= 45 || a.heavy || (isGymAct(a) && min(a) >= 40)) || sum(load) >= 45 || sum(min) >= 60 ? Math.round(sum(min)) : null; // kracht heeft vaak een lage belasting: daar telt de duur
+}
+
+export function sessionDone(session, all) {
+  const ride = session.slot !== 'gym' && session.spec.fn !== 'event';
+  if (ride && all.some((a) => a.role === 'mine')) return true;
+  const acts = ride ? all.filter((a) => !isExtraAct(a, session.spec)) : all;
   if (session.spec.fn === 'event') return acts.some((a) => (session.spec.sport === 'Run' ? isRunAct(a) : isRideAct(a) && !isShortRide(a))); // het ritje naar de start is nog niet je tocht
   if (session.slot === 'gym') return acts.some(isGymAct);
   // Een loop telt voor een geplande loop of een rustige rit, niet voor een zware of lange rit.

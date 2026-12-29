@@ -426,6 +426,18 @@ const feltBad = (ride) => inApp({ token: '', settings: { planStart: addDays(week
   doc().querySelector('[data-tab=vandaag]').click();
   return { first: doc().querySelector('main .btn.primary')?.textContent || '', coach: doc().querySelector('.coach')?.textContent || '' };
 } });
+// Al getraind vandaag, en er staat nog een zware rit: dan telt dat mee. Een kort rustig ritje vinkt die rit niet af.
+const already = (acts) => inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'basis', indoor: true }, gym: null, frozen: true } } }, notes: [], acts: acts.map((a, i) => ({ id: `m${i}`, start_date_local: `${localToday()}T07:30:00`, name: 'Ochtend', ...a })), well: [{ id: localToday(), ctl: 50, atl: 50, sleepSecs: 27000, sleepScore: 82, restingHR: 50 }], act: async ({ doc, w }) => {
+  const rest = (n = 80) => new Promise((r) => { setTimeout(r, n); }); const q = (s) => doc().querySelector(s); const btn = (re) => [...doc().querySelectorAll('button')].find((b) => re.test(b.textContent.trim()));
+  q('[data-tab=vandaag]').click(); await rest(); const st = w.kbm.state; const T = localToday();
+  const o = { coach: q('.coach')?.textContent || '', btns: [...doc().querySelectorAll('.hero .advice .btn')].map((b) => b.textContent).join('|'), done: !!q('.hero-mtn .chip.ok'), brief: !!q('.hero > .fields.brief'), once: doc().querySelectorAll('.fields').length, sync: !!q('.hero-sync'), date: q('.hero-now h1')?.textContent || '' };
+  if (btn(/^Dit was mijn training$/)) { btn(/^Dit was mijn training$/).click(); await rest(); o.mine = !!q('.hero-mtn .chip.ok'); }
+  else if (btn(/^Rustiger/)) { btn(/^Rustiger/).click(); await rest(); o.fn = st.overrides[T]?.ride?.fn; o.open = !q('.hero-mtn .chip.ok'); }
+  else if (btn(/^Vandaag anders$/)) { btn(/^Vandaag anders$/).click(); await rest(); btn(/^Kracht erbij$/)?.click(); await rest(); o.gym = st.overrides[T]?.gym?.fn; }
+  return o;
+} });
+const alRun = await already([{ type: 'Run', moving_time: 3600, icu_training_load: 85 }]); const alGym = await already([{ type: 'WeightTraining', moving_time: 2700, icu_training_load: 25 }]);
+const alRide = await already([{ type: 'Ride', moving_time: 1800, icu_training_load: 20, distance: 12000 }]); const alNone = await already([]);
 const badRide = await feltBad({ fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true });
 const badRest = await feltBad(null);
 // Een loper met weinig tijd hoort het als de lange loop voor zijn afstand kort blijft. En in Week kun je per ongeluk niets overslaan.
@@ -768,6 +780,19 @@ const plans = W.map((w) => generateWeek(w, S, 1));
 const allDays = plans.flatMap((p) => p.days);
 const isHardDay = (day) => day.sessions.some((x) => x.slot === 'ride' && hardFn(x.spec.fn, x.spec.phase));
 
+t('Al getraind vandaag: de coach laat je kiezen, een kort ritje vinkt je zware rit niet af', () => {
+  eq(alRun.btns, 'Rustiger, 40 min|Houd het plan', JSON.stringify(alRun)); ok(/Je liep vanochtend al 1u\. Kies wat er nog bij past\./.test(alRun.coach), alRun.coach); eq(alRun.fn, 'z2'); ok(alRun.open, 'de loop van vanochtend vinkt de rustige rit niet af');
+  ok(/Je deed vanochtend al 45 min kracht/.test(alGym.coach), alGym.coach); eq(alRide.btns, ''); ok(!alRide.done, 'half uur rustig'); ok(alRide.mine, 'zelf gezegd: mijn training');
+  eq(alNone.btns, ''); eq(alNone.gym, 'gym'); ok(alNone.brief && alNone.sync && alNone.date, JSON.stringify(alNone)); eq(alNone.once, 1);
+});
+t('Een kort en rustig ritje is iets extra\'s, en de widget rekent hetzelfde', () => {
+  const spec = { fn: 'sweetspot', min: 60, phase: 'basis' }; const ride = (m, l, x = {}) => ({ type: 'Ride', moving_time: m * 60, icu_training_load: l, start_date_local: '2026-12-30T07:00:00', ...x });
+  const wd = new Function(`${widgetText.match(/^const isRideAct[\s\S]*?^const isTrainRide.*$/m)[0]}\n${widgetText.match(/^function extraAct[\s\S]*?^}/m)[0]}\nreturn extraAct;`)();
+  for (const [a, want] of [[ride(30, 20), true], [ride(30, 35), false], [ride(50, 30), false], [ride(30, 0), false], [ride(30, 20, { start_date_local: '2026-12-20T07:00:00' }), false], [ride(30, 20, { role: 'mine' }), false], [ride(60, 60, { role: 'extra' }), true]]) {
+    eq(sessionDone({ slot: 'ride', spec }, [a]), !want, JSON.stringify(a)); eq(wd(a, { min: 60, load: 60, raw: 'Sweetspot' }), want, `widget ${JSON.stringify(a)}`);
+  }
+  ok(sessionDone({ slot: 'ride', spec: { fn: 'z2', min: 60 } }, [ride(30, 20)]), 'een rustige rit blijft gewoon afgevinkt');
+});
 t('35 weken van 4 januari tot de tocht', () => {
   eq(W.length, 35);
   eq(W[0].start, '2027-01-04');
@@ -1242,13 +1267,13 @@ t('Lopen: de lange loop in de afbouw is korter dan je langste, ook met korte dag
 // Slechte nacht op een dag die al rustig is: het advies en de vraag staan in één blok.
 const nightEasy = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [{ name: 'Rondje', date: addDays(localToday(), -1), km: 120 }], gymMode: 'none', avail: { free: Array(7).fill(60), kids: Array(7).fill(60) } }, extra: { days: { [localToday()]: { l: 'oranje', s: ['slaap'], shown: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 27000, sleepScore: 45 }], act: async ({ doc }) => {
   const see = () => ({ adv: doc().querySelectorAll('.advice.keep').length, ask: doc().querySelectorAll('.ask-slaap').length, text: doc().querySelector('.ask-slaap')?.textContent || '', all: doc().querySelector('main').textContent });
-  doc().querySelector('[data-tab=vandaag]').click(); const open = see(); [...doc().querySelectorAll('.ask-slaap button')].find((b) => /^Ja/.test(b.textContent))?.click(); const yes = see();
+  doc().querySelector('[data-tab=vandaag]').click(); const open = see(); [...doc().querySelectorAll('.ask-slaap button')].find((b) => /^Ik sliep goed/.test(b.textContent))?.click(); const yes = see();
   return { open, yes };
 } });
-t('Slecht geslapen en al een rustige training: advies en vraag in één blok', () => {
+t('Slecht geslapen en al een rustige training: één regel boven je training, geen apart advies', () => {
   const { open, yes } = nightEasy; eq([open.adv, open.ask, yes.adv, yes.ask].join(), '0,1,0,1', open.all.slice(0, 600));
-  ok(/^Klopt het dat je slecht geslapen hebt\?.*45\. Je training is al rustig en kan zo blijven\.Ja/.test(open.text), open.text); ok(!/Rustiger aan vandaag|Je sliep slecht/.test(open.all), open.all.slice(0, 600));
-  ok(/^Slecht geslapen, dat klopt\. Je training is al rustig en kan zo blijven\.Wijzig/.test(yes.text), yes.text);
+  eq(open.text, 'Je horloge gaf je slaap een 45. Ik sliep goed'); ok(!/Rustiger aan vandaag|Je sliep slecht/.test(open.all), open.all.slice(0, 600));
+  eq(yes.text, 'Je sliep goed. Deze meting telt vandaag niet mee.Wijzig');
 });
 // Mild advies bij een stevige training: de slaapvraag is één regel in het advies, boven de knoppen.
 const nightMild = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'basis', indoor: true }, frozen: true } }, days: { [localToday()]: { l: 'oranje', s: ['slaap'], shown: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 27000, sleepScore: 45 }], act: async ({ doc }) => {

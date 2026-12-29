@@ -111,6 +111,13 @@ function effortOf(a) {
   }
   return avg <= (run ? 0.72 : 0.685) ? 'herstel' : 'duur';
 }
+// Een kort en rustig ritje vinkt een zware of lange training niet af (isExtraAct in js/engine.js).
+function extraAct(a, main) {
+  if (a.role) return a.role === 'extra';
+  const share = main.run ? 0 : /^Lange rit/.test(main.raw) || main.min >= 100 ? 1 / 3 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
+  if (!share || !isRideAct(a) || !(a.moving_time > 0) || (a.start_date_local || '') < '2026-12-29') return false;
+  return a.moving_time < main.min * 60 * share && a.icu_training_load > 0 && (a.icu_training_load * 3600) / a.moving_time < 48;
+}
 // main: je training van vandaag. done: die is gedaan. extra: de langste rit of loop die je daarnaast deed.
 function didToday(acts, main, ticked = false, tickedRide = false) {
   const all = (acts || []).filter((a) => (isRideAct(a) && !isShortRide(a)) || isRunAct(a)).sort((a, b) => (b.moving_time || 0) - (a.moving_time || 0));
@@ -119,7 +126,7 @@ function didToday(acts, main, ticked = false, tickedRide = false) {
   else if (main) {
     const mustRun = main.run && !/^Hardlopen|^Lopen en wandelen/.test(main.raw); // een lange of pittige loop moet je lopen
     const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.raw); // een loop telt ook voor een rustige rit
-    const fits = (a) => (!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a));
+    const fits = (a) => a.role === 'mine' || (!extraAct(a, main) && ((!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a))));
     own = all.find((a) => fits(a) && (main.run ? isRunAct(a) : isTrainRide(a))) || all.find(fits) || null;
     done = !!own || (acts || []).some(fits) || tickedRide; // of zelf afgevinkt in de app
   }
@@ -300,7 +307,7 @@ async function loadGoal(key) {
       const s = notes[0].settings;
       g = { date: s.eventDate, name: s.summitName ? `de ${s.summitName}` : s.eventShort || 'de tocht', days: goalDays(s), free: s.holidays === true, train: s.holidayTrain || [],
         ticked: Object.keys(notes[0].ticked || {}).filter((d) => notes[0].ticked[d]).slice(-14),
-        tickedRide: Object.keys(notes[0].tickedRide || {}).filter((d) => notes[0].tickedRide[d]).slice(-14) }; // gym die je in de app zelf afvinkte
+        tickedRide: Object.keys(notes[0].tickedRide || {}).filter((d) => notes[0].tickedRide[d]).slice(-14), roles: notes[0].actRole || {} }; // gym die je in de app zelf afvinkte
       Keychain.set(GOAL, JSON.stringify(g));
     } else if (Keychain.contains(GOAL)) Keychain.remove(GOAL); // plan gewist
   } catch (e) { /* dan de vorige keer */ }
@@ -368,7 +375,7 @@ function session(e) {
     date: (e.start_date_local || '').slice(0, 10),
     name: plainName(rawName(e.name || 'Training').trim()), raw: rawName(e.name || 'Training').trim(),
     indoor: /\(binnen\)/i.test(e.name || ''),
-    min: Math.round((e.moving_time || 0) / 60),
+    min: Math.round((e.moving_time || 0) / 60), load: e.icu_training_load || 0,
     desc,
     steps: parseSteps(desc),
     status: STATUS[st] || null,
@@ -411,7 +418,7 @@ async function load() {
     raw.stale = true;
   }
   const work = raw.events.map(session).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : Number(b.ride) - Number(a.ride)));
-  const acts = ymd(new Date(raw.at)) === from ? raw.acts : []; // wat je gisteren deed, is niet van vandaag
+  const acts = (ymd(new Date(raw.at)) === from ? raw.acts : []).map((a) => ((goal.roles || {})[a.id] ? { ...a, role: goal.roles[a.id] } : a)); // wat je gisteren deed, is niet van vandaag
   const todays = work.filter((s) => s.date === from);
   const ride = todays.find((s) => s.ride) || todays[0] || null;
   const next = work.find((s) => s.date > from && s.ride) || work.find((s) => s.date > from) || null;
