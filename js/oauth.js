@@ -2,7 +2,7 @@
 // voor een toegangssleutel, die alleen op dit apparaat blijft. Dat omruilen gaat via de inlogpoort
 // (js/gate.js), of rechtstreeks bij intervals.icu als er geen poort is ingesteld.
 
-import { gateUrl, gatePost, saysBlocked } from './gate.js';
+import { gateUrl, gatePost, saysNo } from './gate.js';
 
 // Client-id van de app bij intervals.icu (intervals.icu/settings/apps).
 export const CLIENT_ID = '2693'; // Bergop, goedgekeurd door intervals.icu op 2026-12-22
@@ -70,10 +70,11 @@ export async function finishLogin({ loc = location, store = sessionStorage, fetc
         redirect_uri: redirectUri(loc), code_verifier: saved.verifier,
       }).toString(),
     });
-    if (gate && await saysBlocked(res)) return { error: 'blocked' };
+    if (gate && await saysNo(res)) return { error: 'blocked' };
     if (!res.ok) return { error: gate && res.status !== 502 ? 'gate' : 'token' };
     const j = await res.json();
     if (!j?.access_token) return { error: 'token' };
+    if (gate && j.wis === true) return { error: 'blocked', wipe: j.access_token }; // alleen nog om leeg te maken
     return { token: j.access_token, athlete: j.athlete || null };
   } catch {
     return { error: gate ? 'gate' : 'network' };

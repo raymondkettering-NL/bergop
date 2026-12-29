@@ -219,7 +219,7 @@ async function finishLogin() {
     let j;
     if (GATE) {
       const g = await askGate('/token', { code: q.code, redirect_uri: REDIRECT, code_verifier: saved.verifier });
-      if (g.blocked) return NO_ACCESS;
+      if (g.blocked || (g.json && g.json.wis)) return NO_ACCESS; // leegmaken doet de app
       j = g.json;
     } else {
       const r = new Request('https://intervals.icu/api/oauth/token');

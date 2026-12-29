@@ -2,7 +2,7 @@
 // inlogpoort (worker/poort-worker.js, /ritten) en komt alleen binnen bij wie is ingelogd.
 // Van een rit kennen we naam, soort, duur en soms de belasting (TSS), niet de blokken.
 
-import { gatePost, saysBlocked } from './gate.js';
+import { gatePost, saysNo } from './gate.js';
 
 // Welke soort rit past bij een training van Bergop. Testen, oefenritten en de lange rit ruil je niet.
 const SORT = { hiit: 'kort', vo2: 'kort', tempo: 'sweetspot', sweetspot: 'sweetspot', threshold: 'drempel', climb: 'klimmen', z2: 'rustig', recovery: 'rustig' };
@@ -34,7 +34,7 @@ export async function rouvyList(token, opts) {
   if (memo?.token === token) return { list: memo.list };
   try {
     const res = await gatePost('/ritten', { token }, opts);
-    if (await saysBlocked(res.clone())) return { error: 'blocked' };
+    if (await saysNo(res.clone())) return { error: 'blocked' };
     if (res.status === 404) return { error: 'leeg' };
     if (!res.ok) return { error: 'down' };
     const list = cleanList((await res.json()).ritten);

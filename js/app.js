@@ -13,7 +13,7 @@ import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeL
 import { exerciseSheet } from './exercises.js';
 import { IntervalsApi, DemoApi, ftpFromAthlete, lthrFromAthlete, runLthrFromAthlete } from './api.js';
 import { startLogin, finishLogin } from './oauth.js';
-import { gateUrl, askGate, leaveGate } from './gate.js';
+import { gateUrl, askGate, leaveGate, tellWiped } from './gate.js';
 import { sortOf, fits, rouvyList } from './rouvy.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, weekChart, hash, profileChart, zoneSplit, zoneOf, stepZone, ZONES } from './ui.js';
@@ -499,13 +499,14 @@ async function loadData() {
     const [athlete, wellness, acts, events] = await Promise.all([
       api.athlete(), api.wellness(oldest, newest), api.activities(oldest, t), api.events(t, newest),
     ]);
+    if (signedOut) return;
     // Bij een storing komt er soms een gewone webpagina terug in plaats van gegevens.
     if ([wellness, acts, events].some((x) => x && !Array.isArray(x)) || typeof athlete === 'string') throw new Error('intervals.icu gaf 502');
     data = { athlete, wellness: wellness || [], acts: acts || [], events: events || [], loadedAt: new Date(), error: null, loading: false };
     if (data.athlete?.name && !state.demo && state.athleteName !== data.athlete.name) { state.athleteName = data.athlete.name; save(); }
     setOrder();
   } catch (e) {
-    if (leaving) return;
+    if (leaving || signedOut) return;
     data = { ...data, error: e.message || String(e), loading: false };
   }
   actsBy = {};
@@ -1311,20 +1312,39 @@ function forgetDevice() { clearDevice(); toLanding(); }
 // dan verandert er niets en probeert de app het na een minuut opnieuw, zodat je toch op de lijst komt.
 let gateAt = 0;
 async function checkGate() {
-  if (!gateUrl() || state.demo || !hasLink() || !data.athlete?.id || Date.now() - gateAt < 3600e3) return;
+  const id = data.athlete?.id || state.athleteIcu;
+  if (!gateUrl() || state.demo || !hasLink() || !id || Date.now() - gateAt < 3600e3) return;
   gateAt = Date.now();
-  const says = await askGate(data.athlete.id, data.athlete.name);
+  const says = await askGate(id, data.athlete?.name || state.athleteName || '');
   if (says === 'down') gateAt = Date.now() - 3540e3; // niet aangemeld: over een minuut mag het weer
-  if (says !== 'blocked' || signedOut) return;
+  if (!['blocked', 'wis'].includes(says) || signedOut) return;
+  if (says === 'wis') { await emptyAccount(state.apiToken); return; }
   if (pushTimer) { clearTimeout(pushTimer); await pushState(); } // je plan blijft in je eigen account
   const real = new IntervalsApi(state.apiToken);
   clearDevice();
   await real.disconnect().catch(() => {});
-  document.body.replaceChildren(h('main', { class: 'no-access' },
-    h('h1', {}, 'Geen toegang'),
-    h('p', { role: 'alert' }, LOGIN_FAIL.blocked),
-    h('p', { class: 'muted' }, 'Je bent uitgelogd. Je plan en je trainingen staan nog in je eigen intervals.icu-account.'),
-    h('button', { class: 'btn', onclick: toLanding }, 'Naar het begin')));
+  noAccess('Je bent uitgelogd. Je plan en je trainingen staan nog in je eigen intervals.icu-account.');
+}
+// Alles van de app gaat van het scherm. Loopt het openingsscherm nog, dan blijft dat er rustig overheen staan.
+function onlyThis(...kids) { document.body.replaceChildren(...[document.getElementById('splash'), h('main', { class: 'no-access' }, ...kids)].filter(Boolean)); }
+function noAccess(text) {
+  onlyThis(h('h1', {}, 'Geen toegang'), h('p', { role: 'alert' }, LOGIN_FAIL.blocked), h('p', { class: 'muted' }, text),
+    h('button', { class: 'btn', onclick: toLanding }, 'Naar het begin'));
+}
+// Geblokkeerd met "wis" in de lijst van de poort: haal het plan en de geplande trainingen uit het intervals.icu-account,
+// maak dit apparaat leeg en trek de toegang in. Lukt dat niet helemaal, dan blijft "wis" staan en gebeurt het de volgende keer.
+async function emptyAccount(token) {
+  signedOut = true; loggingIn = true; clearTimeout(pushTimer); api = null; // niets schrijft meer iets terug, en geen herladen halverwege
+  onlyThis(h('p', { class: 'muted', role: 'status' }, 'Een moment…'));
+  for (let i = 0; syncBusy && i < 100; i++) await new Promise((r) => { setTimeout(r, 100); });
+  try { if (!cloudOff()) await wipeCloud(token); } catch {
+    noAccess('Je plan van Bergop uit je intervals.icu-account halen lukte nu niet helemaal. Dat gebeurt als je Bergop nog een keer opent.');
+    return;
+  }
+  await tellWiped(token);
+  clearDevice();
+  await new IntervalsApi(token).disconnect().catch(() => {});
+  noAccess('Je plan en de geplande trainingen van Bergop zijn uit je intervals.icu-account gehaald. Je ritten en andere gegevens staan er nog.');
 }
 
 // Uitloggen: je plan blijft in je intervals.icu-account en komt terug als je weer inlogt.
@@ -1335,10 +1355,10 @@ async function logout() {
 
 // Haalt weg wat Bergop in je intervals.icu-account heeft gezet: de geplande trainingen vanaf
 // vandaag en je plan. Er blijft één notitie met het moment van wissen, voor je andere apparaten.
-async function wipeCloud() {
+async function wipeCloud(token = state.apiToken) {
   clearTimeout(pushTimer);
   await pushing; // anders zet een bewaaractie die nog loopt het oude plan terug
-  const real = new IntervalsApi(state.apiToken);
+  const real = new IntervalsApi(token);
   const drop = async (e) => { try { await real.deleteEvent(e.id); } catch (err) { if (err.status !== 404) throw err; } };
   const t = localToday();
   for (const e of ((await real.events(t, addDays(t, 400))) || []).filter(isMine)) await drop(e);
@@ -2342,7 +2362,7 @@ function newsOnce(own) {
   let seen = null;
   try { seen = localStorage.getItem(NEWS_KEY); } catch { return; /* privémodus: dan zou het elke keer komen */ }
   if (!own) return newsSeen();
-  if (newsDue(seen, own) && !leaving && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet(seen, true);
+  if (newsDue(seen, own) && !leaving && !signedOut && !state.demo && tab === 'vandaag' && !document.querySelector('dialog[open], .landing')) newsSheet(seen, true);
 }
 
 function rugSection(t, rug, cur, { compact }) {
@@ -5047,6 +5067,7 @@ const LOGIN_FAIL = {
 async function loginReturn() {
   const r = await finishLogin();
   if (!r) return false;
+  if (r.wipe) { await emptyAccount(r.wipe); return true; }
   tab = 'instellingen'; setPage = 'link';
   if (r.error) { linkMsg = { text: LOGIN_FAIL[r.error] || LOGIN_FAIL.failed, bad: true }; if (state.setup) startSetup(state.setup.step); else render(); return false; }
   planFirst = !state.keyGone && !hasLink() && realPlan(state.settings) && !state.setup;
@@ -6633,7 +6654,7 @@ if (returning) {
     else if (reloadDue) setTimeout(reloadIfQuiet, 4000); // de nieuwe versie wachtte op het inloggen
   });
 }
-else loadData();
+else { checkGate(); loadData(); } // meteen vragen of je nog mag, dan valt het antwoord nog tijdens het openingsscherm
 // De landingspagina komt terug tot je echt begonnen bent: gekoppeld, of een eigen doel met de
 // wizard doorlopen. Rondkijken in de demo telt niet. Binnen één sessie zie je hem één keer.
 

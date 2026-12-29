@@ -729,10 +729,16 @@ const gApp = {
   ok: await gateApp(() => new Response('{"ok":true}')), no: await gateApp(() => new Response('{"blocked":true}', { status: 403 })),
   down: await gateApp(() => { throw new TypeError('Failed to fetch'); }), odd: await gateApp(() => new Response('<h1>403</h1>', { status: 403 })),
 };
+// Geblokkeerd met "wis": de app maakt het account leeg, meldt dat en gaat dicht. Bij een storing blijft alles klaar voor de volgende keer.
+const emptyGate = (fail) => { const seen = []; return inApp({ notes: [note(plan)], fail, gate: (u, o) => { seen.push(u.startsWith(G) ? u.slice(G.length) : 'intrekken'); return u.endsWith('/check') ? new Response('{"blocked":true,"wis":true}', { status: 403 }) : new Response('{"ok":true}'); }, act: async ({ doc, calls }) => {
+  for (let i = 0; i < 200 && !/Geen toegang/.test(doc().body.textContent); i++) await new Promise((r) => { setTimeout(r, 25); });
+  return { seen, calls: calls.map(([m, id, b]) => ({ m, id, b })), text: doc().body.innerText, stored: localStorage.getItem('kbm.v1') };
+} }); };
+const emptied = await emptyGate(false); const emptiedNo = await emptyGate(true);
 // De Worker zelf.
 async function runPoort() {
   const kv = new Map(); const out = []; const r = {}; let athlete = { id: 'i7', name: 'Merijn' };
-  const env = { CLIENT_SECRET: 'geheim', LIJST: { get: async (k) => kv.get(k) ?? null, put: async (k, v, o) => { kv.set(k, v); r.ttl = o.expirationTtl; }, delete: async (k) => { kv.delete(k); } } };
+  const env = { CLIENT_SECRET: 'geheim', LIJST: { get: async (k) => kv.get(k) ?? null, put: async (k, v, o) => { kv.set(k, v); if (o) r.ttl = o.expirationTtl; }, delete: async (k) => { kv.delete(k); } } };
   const call = async (path, body, { origin = 'https://bergop.cc', e = env, method = 'POST' } = {}) => {
     const res = await poort.fetch({ method, url: G + path, headers: new Headers(origin ? { 'X-O': origin } : {}), json: async () => JSON.parse(JSON.stringify(body)) }, e);
     return { status: res.status, body: await res.json().catch(() => null), cors: res.headers.get('Access-Control-Allow-Origin') };
@@ -758,6 +764,11 @@ async function runPoort() {
     window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
     kv.set('blok:i8', '');
     r.wis = await call('/wis', { token: 'mijn', id: 'i7' }); r.wisLeft = [...kv.keys()].sort().join(); r.wisAuth = out[0][1].headers.Authorization; r.wisBlocked = await call('/check', { id: 'i8', name: 'X' });
+    // Blokkeren met "wis": nog één keer inloggen, leegmaken, en dan het vinkje.
+    kv.set('blok:i9', ' Wis\n'); kv.set('gebruiker:i9', '{}'); who = { id: 'i9' }; const login9 = () => { window.fetch = async (u, o) => { out.push([String(u), o]); return new Response(JSON.stringify(/oauth\/token/.test(u) ? { access_token: 'tok9', athlete: { id: 'i9', name: 'Y' } } : who)); }; return call('/token', body); };
+    out.length = 0; r.w9 = { check: await call('/check', { id: 'i9' }), login: await login9() }; r.w9.kept = !out.some(([u]) => /disconnect/.test(u)); r.w9.done = await call('/gewist', { token: 'tok9', id: 'i7' }); r.w9.mark = kv.get('blok:i9'); r.w9.name = kv.has('gebruiker:i9');
+    r.w9.after = await call('/check', { id: 'i9' }); r.w9.again = await login9(); r.w9.twice = await call('/gewist', { token: 'tok9' }); who = { id: 'i8' }; r.w9.plain = await call('/gewist', { token: 'x' }); r.w9.i8 = kv.get('blok:i8'); who = { id: 'i7' }; r.w9.free = await call('/gewist', { token: 'x' }); r.w9.i7 = kv.has('blok:i7'); kv.delete('blok:i9');
+    window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
     who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7');
     // De ROUVY-lijst: niet zonder inlog, niet voor een geblokkeerd account, en netjes leeg als hij er nog niet staat.
     r.listNo = [await call('/ritten', {}), await call('/ritten', { token: 'nep' })];
@@ -1927,6 +1938,7 @@ await at('poort: inloggen gaat erlangs, geblokkeerd en storing geven elk een eig
   let url = null;
   eq((await run(async (u, o) => { url = u; eq(JSON.parse(o.body).code_verifier, 'v'); return new Response('{"access_token":"tok","athlete":{"id":"i7"}}'); })).token, 'tok'); eq(url, `${G}/token`);
   eq((await run(async () => new Response('{"blocked":true}', { status: 403 }))).error, 'blocked');
+  const last = await run(async () => new Response('{"wis":true,"access_token":"tok","athlete":{"id":"i7"}}')); eq([last.error, last.wipe, last.token].join(), 'blocked,tok,');
   eq((await run(async () => { throw new TypeError('weg'); })).error, 'gate'); eq((await run(async () => new Response('x', { status: 500 }))).error, 'gate');
   eq((await run(async () => new Response('{}', { status: 502 }))).error, 'token');
   eq(await isBlocked('i7', 'M', { gate: G, fetchFn: async () => new Response('nee', { status: 403 }) }), false, 'alleen een duidelijk nee telt');
@@ -1954,6 +1966,17 @@ t('poort: de Worker houdt bij wie er is, en houdt geblokkeerde accounts tegen', 
   ok(wk.blockedLogin.status === 403 && wk.blockedLogin.body.blocked && !wk.blockedLogin.body.access_token && wk.revoked, 'inloggen'); ok(wk.blockedCheck.body.blocked && !wk.noted, 'openen'); eq(wk.back.status, 200);
 });
 
+t('poort: met "wis" maakt de app het account leeg, zet het vinkje en gaat dicht', () => {
+  const e = emptied; eq(e.seen.join(), '/check,/gewist,intrekken'); ok(/Geen toegang/.test(e.text) && /zijn uit je intervals\.icu-account gehaald/.test(e.text), e.text); eq(e.stored, null, 'apparaat leeg');
+  const gone = e.calls.filter((c) => c.m === 'DELETE').map((c) => c.id); ok(gone.includes('1') && !gone.includes('2'), `alleen van Bergop: ${gone}`); ok(e.calls.some((c) => c.m === 'PUT' && /"wipedAt":\d/.test(c.b.description)), 'plan leeg');
+  ok(!e.calls.some((c) => c.m === 'POST' && c.b?.category === 'WORKOUT'), 'niets teruggezet');
+  const n = emptiedNo; eq(n.seen.join(), '/check', 'geen vinkje bij een storing'); ok(/Geen toegang/.test(n.text) && /nog een keer opent/.test(n.text), n.text); ok(/"apiToken":"nep"/.test(n.stored), 'de volgende keer opnieuw');
+});
+t('poort: de Worker laat "wis" nog één keer binnen, en daarna niet meer', () => {
+  const x = wk.w9; ok(x.check.status === 403 && x.check.body.wis && x.check.body.blocked); ok(x.login.status === 200 && x.login.body.wis && x.login.body.access_token === 'tok9' && x.kept);
+  eq(x.done.status, 200); ok(/^gewist \d{4}-\d\d-\d\d$/.test(x.mark), x.mark); ok(!x.name, 'naam van de lijst');
+  ok(x.after.status === 403 && !x.after.body.wis); ok(x.again.status === 403 && !x.again.body.access_token); eq([x.twice, x.plain, x.free].map((y) => y.status).join(), '409,409,409'); eq(x.i8, '', 'gewone blokkade blijft'); ok(!x.i7, 'niemand blokkeert zichzelf');
+});
 t('poort: Alles wissen haalt je van de lijst, en alleen jezelf', () => {
   eq([wk.wis, wk.wisBad, wk.wisNone].map((x) => x.status).join(), '200,401,400'); eq(wk.wisLeft, 'blok:i8,gebruiker:i7'); eq(wk.wisAuth, 'Bearer mijn'); ok(wk.wisStill, 'een ander blijft staan'); ok(wk.wisBlocked.status === 403 && wk.wisBlocked.body.blocked, 'geblokkeerd blijft geblokkeerd');
   eq(appLeave.seen.filter((x) => x.token).map((x) => x.token).join(), 'nep'); ok(appLeave.landing, 'gewist');

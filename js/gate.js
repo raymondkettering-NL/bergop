@@ -12,15 +12,23 @@ export const gatePost = (path, body, { gate = gateUrl(), fetchFn = fetch } = {})
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
 });
 
-export const saysBlocked = async (res) => res.status === 403 && (await res.json().catch(() => null))?.blocked === true;
+// 'blocked' = geen toegang, 'wis' = ook geen toegang, maar eerst nog leegmaken. Anders null.
+export async function saysNo(res) {
+  const j = res.status === 403 ? await res.json().catch(() => null) : null;
+  return j?.blocked !== true ? null : j.wis === true ? 'wis' : 'blocked';
+}
 
 // Mag dit account nog? Alleen een duidelijk "nee" telt: ligt de poort eruit, dan werkt de app gewoon door.
-export const isBlocked = async (id, name, opts) => (await askGate(id, name, opts)) === 'blocked';
-// 'ok' = aangemeld, 'blocked' = geen toegang, 'down' = geen antwoord: dan straks nog eens proberen.
+export const isBlocked = async (id, name, opts) => ['blocked', 'wis'].includes(await askGate(id, name, opts));
+// 'ok' = aangemeld, 'blocked' of 'wis' = geen toegang, 'down' = geen antwoord: dan straks nog eens proberen.
 export async function askGate(id, name, opts) {
-  try { const res = await gatePost('/check', { id, name }, opts); return await saysBlocked(res) ? 'blocked' : res.ok ? 'ok' : 'down'; } catch { return 'down'; }
+  try { const res = await gatePost('/check', { id, name }, opts); return await saysNo(res) || (res.ok ? 'ok' : 'down'); } catch { return 'down'; }
 }
 // Alles wissen: van de lijst af. De poort vraagt met je inlog aan intervals.icu wie je bent. Geeft true als het lukte.
 export async function leaveGate(token, opts) {
   try { return (await gatePost('/wis', { token }, opts)).ok; } catch { return false; }
+}
+// Een geblokkeerd account is leeggemaakt: dat zet het vinkje in de lijst.
+export async function tellWiped(token, opts) {
+  try { return (await gatePost('/gewist', { token }, opts)).ok; } catch { return false; }
 }

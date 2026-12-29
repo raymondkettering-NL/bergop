@@ -136,7 +136,12 @@ Verandert `worker/poort-worker.js`, plak de code dan opnieuw in de Worker en kie
 
 ROUVY-ritten om voor te ruilen staan niet in deze code. Zet ze in de KV-lijst onder de sleutel `ritten:rouvy`, als `[{"naam":"Voorbeeldrit","soort":"sweetspot","min":60,"tss":55,"id":123}]`. `soort` is kort, sweetspot, drempel, heuvels, klimmen of rustig; `tss` en `id` (het nummer in het adres van de workout) mogen weg. Alleen wie is ingelogd kan de lijst ophalen, en de ruilknop staat er alleen bij wie ROUVY als trainerapp koos of bij Trainer "Af en toe een rit ruilen voor ROUVY" aanvinkte.
 
-Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe, met een willekeurige waarde. Het kan een minuut duren voor het werkt. Haal de sleutel weg om iemand weer toe te laten.
+Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe. De waarde bepaalt wat er gebeurt:
+
+- `wis`: opent diegene Bergop, dan haalt de app het plan en de geplande trainingen van Bergop vanaf vandaag uit het intervals.icu-account en maakt het apparaat leeg. Wie is uitgelogd, kan daarvoor nog één keer inloggen. Daarna is er geen toegang meer. Is het gelukt, dan verandert de waarde vanzelf in `gewist` met de datum, en gaat de naam van de lijst. Lukt het niet, dan blijft `wis` staan en probeert de app het de volgende keer opnieuw. Dit is niet terug te draaien, dus controleer het nummer.
+- iets anders: alleen blokkeren. Het plan blijft in het intervals.icu-account staan.
+
+Het kan een minuut duren voor het werkt, en een app die openstaat vraagt het hooguit eens per uur. De widget wist niets, maar gaat wel dicht. Haal de sleutel weg om iemand weer toe te laten.
 
 ## De bordjes op de voorpagina
 
