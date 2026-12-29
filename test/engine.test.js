@@ -577,7 +577,7 @@ const rugOf = ({ w }) => w.kbm.state.settings.injury.on;
 const oldRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 const keptRug = await inApp({ cloudSeen: false, notes: [note({ ...plan, checkins: { '2026-12-01': { rug: 5 } }, settings: { ...plan.settings, injury: { on: true, kind: 'rug' } } })], act: rugOf });
 // Halverwege de wizard: nog geen plan en niets bewaard in je account. Pas na Klaar.
-let setupAsks = '';
+let setupTurn; let setupAsks = '';
 const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymDays: [], gymOpen: true, powerOpen: true }, extra: { setup: { step: 0 } }, act: async ({ doc, w, calls }) => {
   const tick = (ms = 60) => new Promise((r) => { setTimeout(r, ms); });
   const btn = (re, root) => [...(root || doc()).querySelectorAll('button')].find((b) => re.test(b.textContent));
@@ -605,9 +605,9 @@ const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymDays: 
       btn(/^Thuis$/, wz()).click(); await tick(); asks.push(w.kbm.state.settings.gymMode);
       btn(/^Volgende/, wz()).click(); await tick(); asks.push(/minstens één dag/.test(wz().querySelector('.miss-t')?.textContent)); wz().querySelectorAll('.wiz-body .daychip')[1].click(); await tick();
     }
-    btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick();
+    w.kbm.state.turn = null; btn(/^(Volgende|Naar mijn plan)$/, wz()).click(); await tick();
   }
-  setupAsks = asks.join('|');
+  setupTurn = w.kbm.state.turn; setupAsks = asks.join('|');
   return `${out} sport:${sport}, terug:${back} open:${card()}/${Number(!w.kbm.state.setup)}`;
 } });
 
@@ -1328,6 +1328,8 @@ t('Eigen volgorde: gaat in op de dag na je update, op elk apparaat gelijk', () =
   const tom = addDays(localToday(), 1); eq(orderRes.old.from, tom); eq(JSON.stringify(orderRes.again), JSON.stringify(orderRes.old)); ok(orderRes.loose.n > 0 && orderRes.loose.from === tom); eq(orderRes.ahead.from, localToday()); eq(JSON.stringify(orderRes.other), '{"n":77,"from":"2026-12-30"}');
 });
 t('Kalender: dezelfde titel met een andere training wordt toch bijgewerkt', () => eq([swapRes.same, swapRes.other].join(), '0,1'));
+t('Eigen volgorde: een nieuw plan heeft hem meteen na de wizard', () => { ok(setupTurn?.n > 0, JSON.stringify(setupTurn)); eq(setupTurn.from, localToday()); });
+t('Nieuw in Bergop: gewone titel alleen als je kalender aanstaat', () => { const heads = (o) => newsLog(o).find(([v]) => v === 119)[1].map(([x]) => x).join(); ok(/Gewone titel/.test(heads({}))); ok(!/Gewone titel/.test(heads({ cal: false }))); });
 t('Mixrit: vier versies, even lang en even zwaar', () => {
   for (const both of [false, true]) for (const min of [40, 50, 60]) { const l = [0, 1, 2, 3].map((v) => make({ fn: 'mix', min, v, both, indoor: true })); eq(new Set(l.map((x) => `${x.minutes} ${x.load}`)).size, 1, l.map((x) => x.load).join()); eq(new Set(l.map((x) => x.text)).size, 4); }
 });

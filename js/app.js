@@ -337,10 +337,10 @@ const today = () => (state.demo ? state.demoToday : localToday());
 let cache = { key: '', weeks: [] };
 // Je eigen volgorde, één keer gekozen. Uit je intervals.icu-account, dus op al je apparaten gelijk; zonder koppeling uit
 // het toeval. Had je al een plan, dan gaat hij morgen in: wat je al reed en wat er vandaag staat, verandert niet.
-function setOrder() {
+function setOrder(fresh = false) {
   const s = state.settings; if (state.turn || state.demo || signedOut || wiz || state.setup || !hasGoal() || s.example) return;
   const id = state.athleteIcu || data.athlete?.id; if (hasLink() && !id) return;
-  state.turn = { n: id ? parseInt(hash(String(id)), 36) || 1 : 1 + Math.floor(Math.random() * 1e6), from: s.planStart > today() ? today() : addDays(today(), 1) };
+  state.turn = { n: id ? parseInt(hash(String(id)), 36) || 1 : 1 + Math.floor(Math.random() * 1e6), from: fresh || s.planStart > today() ? today() : addDays(today(), 1) };
   cache.key = ''; if (id) save(); else store(); // zonder koppeling telt dit niet als wijziging van jou, anders wint het straks van je plan in je account
 }
 function weeks() {
@@ -1634,11 +1634,13 @@ function noteText(notes, known = true) {
     h('details', { class: 'more tips' }, h('summary', {}, 'Tips bij deze training'), h('ul', {}, list.slice(1).map((n) => h('li', {}, n)))), pulse];
 }
 // Hoe elke zone voelt, voor wie zijn getallen nog niet kent.
-const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt hele zinnen praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukt nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Bijna voluit' };
+const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt blijven praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukt nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Bijna voluit' };
 const STEP_PLAIN = { 'Duur Z2': 'Rustig rijden', 'Sweet spot': 'Stevig blok', Drempel: 'Zwaar blok', VO2max: 'Kort zwaar blok', Tempo: 'Vlot blok', Ramp: 'Oplopend' };
 // Binnen de rustige zone zit verschil: anders staat er vier keer dezelfde zin.
 const easyFeel = (p) => (p < 63 ? 'Licht, praten kost geen moeite' : p >= 69 ? 'Rustig, maar je merkt dat je werkt' : FEEL[2]);
-const RUN_FEEL = { ...FEEL, 1: 'Wandelen of heel rustig dribbelen', 2: 'Rustig lopen, je kunt hele zinnen praten' };
+const RUN_FEEL = { ...FEEL, 1: 'Heel rustig, wandelen of dribbelen', 2: 'Rustig lopen, je kunt blijven praten' };
+// Groot hoe het voelt, en klein eronder waar je dat aan merkt.
+const feelText = (text) => { const i = text.indexOf(', '); return i < 0 ? text : [text.slice(0, i), h('span', { class: 'sr' }, ', '), h('small', {}, text.slice(i + 2))]; };
 // De uitgewerkte training: profiel, zoneverdeling en het schema per blok.
 // acts: de knoppen bij deze training. Ze staan na de uitleg en voor de tabel, zodat je er niet voor hoeft te scrollen.
 // bare: op Vandaag staan naam, duur en profiel al in je berg.
@@ -1655,7 +1657,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
   const rows = []; const feel = hr ? !L : !f; // geen FTP of drempel bekend: dan op gevoel, zonder lege kolom
   // Links in één balk wat je doet en hoe lang, met de kleur van de zone; rechts je cadans. Staat rechts al je hartslag, dan staat rpm onder de tijd.
   const rpm = !isRun && (feel || !hr); const cols = 1 + (hr && !feel ? 1 : 0) + (rpm ? 1 : 0);
-  const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? `${st.c}\u00a0rpm` : 'Vrij') : null);
+  const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? `${st.c} rpm` : 'Vrij') : null);
   for (const b of sess.blocks) {
     rows.push(h('tr', { class: 'bt' }, h('th', { colspan: cols, scope: 'rowgroup' }, STEP_PLAIN[b.title] || b.title, b.n > 1 ? h('span', { class: 'rep' }, `${b.n} keer`) : null)));
     for (const st of b.steps) {
@@ -1664,7 +1666,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
       const [lo, hi] = st.hr || hrBand(mid);
       rows.push(h('tr', { class: b.n > 1 ? 'in-rep' : '' },
         h('td', { class: 'bx todo' }, h('div', { class: `go z${z.id}` }, h('span', { class: 'sr' }, `${z.name}: `),
-          feel || hr ? h('span', { class: 'what feel' }, isRun && st.m < 0.7 && mid > 95 ? 'Vlot, maar geen sprint' : isRun && mid > 88 && mid <= 100 ? 'Zwaar, korte zinnen lukken nog' : !isRun && z.id === 2 ? easyFeel(mid) : (isRun ? RUN_FEEL : FEEL)[z.id])
+          feel || hr ? h('span', { class: 'what feel' }, feelText(isRun && st.m < 0.7 && mid > 95 ? 'Vlot, maar geen sprint' : isRun && mid > 88 && mid <= 100 ? 'Zwaar, korte zinnen lukken nog' : !isRun && z.id === 2 ? easyFeel(mid) : (isRun ? RUN_FEEL : FEEL)[z.id]))
             : h('span', { class: 'what' }, st.from != null ? `${Math.round((st.from * f) / 100)} tot ${Math.round((st.to * f) / 100)}\u00a0W` : `${Math.round((st.p * f) / 100)}\u00a0W`),
           h('span', { class: 'long' }, minutesLabel(st.m), st.c && !rpm ? h('small', { class: 'cad' }, `${st.c} rpm`) : null))),
         hr && !feel ? h('td', { class: 'num w bx' }, L ? `${Math.round((lo * L) / 100)} tot ${Math.round((hi * L) / 100)}` : '') : null,
@@ -2321,7 +2323,7 @@ const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
 // seen: wat je al zag. Tik je zelf op de versie, dan zie je alles.
 function newsSheet(seen = 0, auto = false) {
-  const log = newsLog({ other: otherPlan(), ext: data.acts.some(isHiddenAct), linked: hasLink() || state.demo, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
+  const log = newsLog({ other: otherPlan(), ext: data.acts.some(isHiddenAct), linked: hasLink() || state.demo, cal: state.settings.autoSync !== false, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
   if (!log.length) return newsSeen(); // niets wat jou aangaat
   const lead = (auto && log.find(([v]) => v === NEWS)) || log[0]; const rest = log.filter((x) => x !== lead); // komt het vanzelf, dan het grote nieuws eerst
   const list = (points) => h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text))));
@@ -6562,7 +6564,8 @@ function renderWizard() {
         delete state.setup;
         if (fresh && !otherPlan()) said('short', timeSig('short', phaseNow(today()))); // over je tijd ging het net al
         if ([updateFit(), updateReady()].some(Boolean)) save();
-        closeWizard(); tab = 'vandaag'; render(); focusHead($main.querySelector('.hero-day') || $main.querySelector(HEAD_TAGS));
+        closeWizard(); if (fresh) setOrder(true); // een nieuw plan heeft meteen je eigen volgorde
+        tab = 'vandaag'; render(); focusHead($main.querySelector('.hero-day') || $main.querySelector(HEAD_TAGS));
         if (fresh && !state.demo) { schedulePush(); lastAutoSync = 0; autoSync(); }
       } }, last ? (otherPlan() ? 'Naar mijn dashboard' : 'Naar mijn plan') : 'Volgende'))), same);
   d.scrollTop = same ? top : 0; // na een wijziging op dezelfde plek blijven
