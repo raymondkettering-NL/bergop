@@ -237,12 +237,16 @@ export function season(settings) {
     for (let k = 1; k <= 6; k++) {
       const w = weeks[mi - k];
       if (!w || w.mid || w.phase === 'race') break;
-      if (weeks[mi].midGoal.cross) break; // andere sport: zie hieronder
+      if (weeks[mi].midGoal.cross) { // andere sport: zie hieronder. Vlak voor een zwaar doel ook hier geen herstelweek.
+        if (k > 2 || w.start < REST_FROM) break;
+        if (w.recovery && !w.after && !w.longer && !weeks[mi].swap) { if (canRest(weeks[mi - 3], w)) setRest(weeks[mi - 3], true); setRest(w, false); }
+        continue;
+      }
       if (w.toMid && w.toMid <= k) continue; // een dichterbij tussendoel gaat voor
       w.toMid = k; w.toMidKm = weeks[mi].midGoal.km; w.toMidHm = weeks[mi].midGoal.hm;
       if (k <= 2 && w.after !== 1 && !w.longer && !weeks[mi].swap) {
         if (w.recovery && w.start >= REST_FROM && canRest(weeks[mi - 3], w)) setRest(weeks[mi - 3], true); // drie weken ervoor past hij wel
-        w.recovery = false;
+        if (w.start >= REST_FROM) setRest(w, false); else w.recovery = false;
       }
     }
   }
@@ -443,16 +447,18 @@ export function midGoals(settings) {
 
 // De langere loop naar een loop als tussendoel van een fietser: groeit naar driekwart van de
 // verwachte tijd, hooguit 2 uur, twee weken ervoor het langst. Nooit veel langer dan je die dag hebt.
-export function crossRunMin(week, avail, busy = false) { // busy: een drukke week, dan nooit langer dan je tijd
+export function crossRunMin(week, avail, busy = false, own = false) { // busy: een drukke week, dan nooit langer dan je tijd
   const peak = clamp(week.toCrossKm * 6.25 * 0.75, 40, 120);
   let m = week.toCross === 1 ? peak * 0.6 : peak * (1 - (week.toCross - 2) * 0.1);
   if (week.recovery) m *= 0.7;
-  return Math.max(30, Math.min(r5(m), busy ? Math.max(30, avail) : week.kids ? Math.max(60, avail) : avail + 30));
+  return Math.max(30, Math.min(r5(m), busy ? Math.max(30, avail) : own && week.start >= REST_FROM ? Math.max(30, avail) : week.kids ? Math.max(60, avail) : avail + 30));
 }
 // De langere rustige rit naar een fietstocht als tussendoel van een loper: hooguit 3,5 uur.
-function crossRideMin(week, day, busy) {
+function crossRideMin(week, day, busy, own = false) {
   const m = eventMinutes(week.toCrossKm) * 0.6 * (week.toCross === 1 ? 0.65 : 1 - (week.toCross - 2) * 0.12) * (week.recovery ? 0.7 : 1);
   if (busy) return Math.min(r5(m), 210, day.avail);
+  // Koos je dat je lange training binnen de tijd van die dag blijft, dan geldt dat ook hier. Een herstelweek is altijd korter.
+  if (own && week.start >= REST_FROM) return Math.max(30, Math.min(r5(m), 210, week.recovery ? r5(day.avail * 0.75) : day.avail));
   return Math.max(60, Math.min(r5(m), 210, day.d >= 5 && !week.kids ? 210 : day.avail + 30));
 }
 
@@ -1362,7 +1368,7 @@ function generateRunWeek(week, settings, level) {
   // langere rustige rit. Dan blijven er minstens twee loopdagen over.
   const bikeDay = week.toCross && week.phase !== 'taper' && usable.length >= 3
     ? usable.filter((x) => (bikes.size ? bikes.has(x.d) : x !== longDay)).sort((a, b) => b.avail - a.avail || b.d - a.d)[0] : null;
-  if (bikeDay) add(bikeDay, 'ride', { fn: 'long', phase: 'basis', min: crossRideMin(week, bikeDay, busy) });
+  if (bikeDay) add(bikeDay, 'ride', { fn: 'long', phase: 'basis', min: crossRideMin(week, bikeDay, busy, settings.longFit) });
   const rest = () => usable.filter((x) => !runDays.has(x.d) && x !== bikeDay && !bikes.has(x.d));
 
   const q = runQuality(week, settings);

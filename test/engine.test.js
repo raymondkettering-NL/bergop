@@ -204,13 +204,14 @@ const longRes = await inApp({ settings: { planStart: weekStart(localToday()), ev
   const box = () => doc().querySelector('.longer'); const r = { start: spec(), offer: box().textContent };
   box().querySelector('button').click(); await wait(); r.longer = spec(); r.undo = box().textContent;
   box().querySelector('button').click(); await wait(); r.back = spec();
+  const toWeek = () => { doc().querySelector('#nav [data-tab=week]').click(); for (let i = all.findIndex((x) => x.start <= at && at <= x.end); i > 0; i--) doc().querySelector('.weeknav .btn:last-child').click(); }; // het menu opent altijd deze week
   // Zonder tussendoel is het één doel.
   const mids = w.kbm.state.settings.mids; w.kbm.state.settings.mids = [];
-  doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=week]').click();
+  doc().querySelector('#nav [data-tab=plan]').click(); toWeek();
   for (let i = 0; i < 7 && !box(); i++) doc().querySelectorAll('.day-h')[i].click();
   r.one = box()?.textContent || 'geen aanbod'; w.kbm.state.settings.mids = mids;
   w.kbm.state.settings.injury = { on: true, kind: 'knie' }; w.kbm.state.checkins[localToday()] = { rug: 8 };
-  doc().querySelector('#nav [data-tab=plan]').click(); doc().querySelector('#nav [data-tab=week]').click();
+  doc().querySelector('#nav [data-tab=plan]').click(); toWeek();
   for (const b of [...doc().querySelectorAll('.day-h')].keys()) doc().querySelectorAll('.day-h')[b].click();
   r.hurt = !!box(); return r;
 } });
@@ -1202,6 +1203,18 @@ t('Rust: ook met een langere rust nooit twee herstelweken op rij', () => {
     const s = { ...restPlan, mids: [{ name: 'M', date, km, sport }], restWeeks: [addDays(date, 1)] }; const ws = season(s);
     ok(!ws.some((w, i) => w.recovery && ws[i + 1]?.recovery), date);
   }
+});
+t('Rust: ook voor een zwaar tussendoel in de andere sport geen herstelweek vlak ervoor', () => {
+  for (const [base, km, sport] of [[restPlan, 21.1, 'Run'], [restRun, 150, 'Ride']]) for (let x = 27; x < 200; x += 7) {
+    const s = { ...base, mids: [{ name: 'M', date: addDays('2027-01-04', x), km, sport }] }; const ws = season(s); const w = ws.find((y) => y.mid); if (!w || w.swap || w.after) continue;
+    ok(!ws[w.idx - 1]?.recovery, `${sport} ${w.start}`); ok(!ws.some((y, i) => y.recovery && ws[i + 1]?.recovery), `op rij ${w.start}`);
+  }
+});
+t('Loper met een fietstocht: de lange rit blijft binnen de tijd van die dag als je dat koos', () => {
+  const grid = [0, 60, 0, 60, 0, 75, 165]; const s = { ...restRun, longFit: true, holidays: false, avail: { free: grid, kids: grid }, mids: [{ name: 'M', date: '2027-04-17', km: 150, sport: 'Ride' }] };
+  const list = season(s).filter((w) => w.toCross).map((w) => [w, generateWeek(w, s, 1).days.find((d) => d.sessions.some((x) => x.spec.fn === 'long'))]).filter(([, d]) => d);
+  ok(list.length >= 4, `ritten ${list.length}`); const min = (d) => d.sessions.find((x) => x.spec.fn === 'long').spec.min;
+  for (const [w, d] of list) ok(min(d) <= grid[d.d] && (!w.recovery || min(d) < grid[d.d]), `${w.start}: ${min(d)}`);
 });
 t('Rust: vraagt je lichaam om meer, dan wordt de week erna herstel en de week daarna niet', () => {
   const s = { ...restPlan, restWeeks: ['2027-04-19', '2027-06-07'] }; const ws = season(s); const at = (d) => ws.find((w) => w.start === d);
