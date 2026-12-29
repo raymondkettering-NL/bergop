@@ -1113,6 +1113,7 @@ document.addEventListener('keydown', (e) => {
   if (i < 0) return;
   e.preventDefault();
   const next = btns[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length];
+  if (g.closest('.slept')) { next.focus(); return; } // hier sluit een keuze de vraag: eerst kijken, dan kiezen met enter of spatie
   next.click();
   // Na het opnieuw tekenen staat de focus op dezelfde plek; zet hem op de gekozen knop.
   const again = [...(document.activeElement?.closest('[role="radiogroup"]') || g).querySelectorAll('[role="radio"], button')];
@@ -2872,15 +2873,15 @@ function viewWeekTab() {
       h('button', { class: 'btn', onclick: () => resetWeek(w, changedDays.map((d) => d.date)) }, 'Hele week terug naar het plan')));
   }
 
-  let pm = 0; let pl = 0; let dm = 0; let dl = 0; let gym = 0; // gym: minuten kracht en matoefeningen, die staan niet in je fietsuren
+  let pm = 0; let pl = 0; let dm = 0; let dl = 0; let gym = 0; let left = 0; // left: wat er deze week nog open staat; gym: minuten kracht en matoefeningen, die staan niet in je fietsuren
   for (const day of plan.days) {
-    for (const x of materialize(day)) if (x.kind !== 'event') { pm += x.minutes; pl += x.load; if (x.slot === 'gym') gym += x.minutes; }
+    for (const x of materialize(day)) if (x.kind !== 'event') { pm += x.minutes; pl += x.load; if (x.slot === 'gym') gym += x.minutes; if (w.start <= t && day.date >= t && statusOf(day.date, x)[0] !== 'gedaan') left += x.minutes; }
     for (const a of actsBy[day.date] || []) { dm += (a.moving_time || 0) / 60; dl += a.icu_training_load || 0; }
     const own = handSess(day); if (own) { dm += own.minutes; dl += own.load; }
   }
   out.push(h('section', { class: 'fields' },
     tile('Gepland', fmtHours(r5(pm)), gym ? `waarvan ${fmtHours(r5(gym))} ${[['gym', 'kracht'], ['mat', 'mat']].filter(([k]) => plan.days.some((d) => materialize(d).some((x) => x.kind === k))).map(([, n]) => n).join(' en ')}` : ''),
-    tile('Gedaan', fmtHours(r5(dm)), ''),
+    tile('Gedaan', fmtHours(r5(dm)), left && dm ? `nog ${fmtHours(r5(left))} te gaan` : ''), // ook wat niet in je schema stond telt bij gedaan, dus gepland min gedaan klopt dan niet
     w.start <= t && t <= w.end && restToday === t && levelFor(w) > 1.02 ? tile('Je plan', 'Rustig aan', 'vandaag gaat herstel voor', '', 'level')
       : (w.recovery || ['race', 'taper'].includes(w.phase)) && levelFor(w) > 1.02 ? tile('Je plan', 'Rustig aan', w.recovery ? 'herstelweek' : 'fris aan de start', '', 'level')
       : tile('Je plan', levelWord(levelFor(w)), levelWord(levelFor(w)) === 'Normaal' ? '' : 'dan normaal', '', 'level')));
@@ -4233,7 +4234,7 @@ function viewProgress() {
 
   // Is er iets te zien, dan hoort je fitheid bovenaan; anders blijft hij achteraan staan.
   out.splice(fit.length > 13 ? fitAt : out.length, 0, card('Fitheid en vermoeidheid',
-    lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#c98a00', values: tsb, width: 1.5, word: formWord([...tsb].reverse().find((v) => v != null) ?? null).toLowerCase() }], { labels: lab, zeroLine: true, now: true, name: 'Fitheid, vermoeidheid en vorm' }),
+    lineChart([{ name: 'fitheid', color: '#3d7fc1', values: ctl, width: 2.5 }, { name: 'vermoeidheid', color: '#d2412f', values: atl, width: 1.5 }, { name: 'vorm', color: '#a87000', values: tsb, width: 1.5, word: formWord([...tsb].reverse().find((v) => v != null) ?? null).toLowerCase() }], { labels: lab, zeroLine: true, now: true, name: 'Fitheid, vermoeidheid en vorm' }),
     fit.length ? h('p', { class: 'small muted' }, 'Vorm is je fitheid min je vermoeidheid. Iets onder nul hoort bij trainen. Rust je uit, dan loopt hij op en word je fris.') : null));
   out.push(...dayGoals(t).map((g) => dayCard(g, t)));
 
@@ -5773,8 +5774,14 @@ function setBusy(w, busy) {
   if (held) { s.weekWas = null; if (state.late) state.late.now = true; } // je kiest nu zelf hoe deze week wordt
   if (w.start <= t) keepPast(was);
   save(); cache.key = '';
-  if (busy) toast(busyLess(weekFor(weeks(), w.start)) || s.kidsMode === 'always' ? `Minder uren deze week${runGoal() || !inside() ? '' : ', en binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms wat feller'}` : `Deze week is al kort. Er verandert ${runGoal() || !inside() ? 'bijna niets' : 'weinig, je ritten zijn wel binnen'}.`); log('week', `Week ${w.number}: ${busy ? 'drukke week' : 'gewone week'}`);
+  if (busy) toast(busyGrows(w) ? 'Deze week volgt je eigen drukke dagen.' : busyLess(weekFor(weeks(), w.start)) || s.kidsMode === 'always' ? `Minder uren deze week${runGoal() || !inside() ? '' : ', en binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms wat feller'}` : `Deze week is al kort. Er verandert ${runGoal() || !inside() ? 'bijna niets' : 'weinig, je ritten zijn wel binnen'}.`); log('week', `Week ${w.number}: ${busy ? 'drukke week' : 'gewone week'}`);
   render(); lastAutoSync = 0; autoSync();
+}
+// Koos je zelf je drukke dagen, dan kan zo'n week ook even lang of langer zijn dan een gewone.
+function busyGrows(w) {
+  if (!state.settings.busyOwn) return false;
+  const sum = (kids) => generateWeek({ ...w, kids }, state.settings, levelFor(w)).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);
+  return sum(true) >= sum(false);
 }
 // Hoeveel korter je drukke week is dan dezelfde week zonder drukte.
 function busyLess(w) {
@@ -5785,7 +5792,7 @@ function busyLess(w) {
 }
 function busyToggle(w) {
   return h('div', { class: 'seg3 seg2 busy', role: 'radiogroup', 'aria-label': 'Soort week' },
-    [[false, 'Gewone week', runGoal() ? 'tijd voor een lange duurloop' : 'tijd voor een lange rit'], [true, 'Drukke week', `korter${runGoal() || !inside() ? '' : ', binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms feller'}`]].map(([v, l, hint]) => h('button', {
+    [[false, 'Gewone week', runGoal() ? 'tijd voor een lange duurloop' : 'tijd voor een lange rit'], [true, 'Drukke week', busyGrows(w) ? 'je eigen drukke dagen' : `korter${runGoal() || !inside() ? '' : ', binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms feller'}`]].map(([v, l, hint]) => h('button', {
       class: `segb${w.kids === v ? ' on' : ''}`, role: 'radio', 'aria-checked': w.kids === v ? 'true' : 'false', onclick: () => setBusy(w, v),
     }, h('span', { class: 'segl' }, l), h('span', { class: 'segh' }, hint))));
 }

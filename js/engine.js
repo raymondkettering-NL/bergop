@@ -938,7 +938,7 @@ function generateRideWeek(week, settings, level) {
   if (week.mid) return midWeek(week, days, settings, add);
 
   const usable = days.filter((x) => x.avail >= 30);
-  if (!usable.length) return { week, days };
+  if (!usable.length) { placeGym(week, days, settings, new Set(), add); return { week, days }; } // geen tijd om te trainen: je krachtdagen blijven staan
 
   // Lange rit: het weekenddag met de meeste tijd (bij gelijk de zondag).
   // Een extra dag in de aanloop wordt nooit de lange rit.
@@ -1235,7 +1235,7 @@ function generateRunWeek(week, settings, level) {
   }
 
   const usable = days.filter((x) => x.avail >= 30);
-  if (!usable.length) return { week, days };
+  if (!usable.length) { placeGym(week, days, settings, new Set(), add); return { week, days }; } // geen tijd om te trainen: je krachtdagen blijven staan
   const weekend = usable.filter((x) => x.d >= 5);
   // De lange duurloop houdt een weekenddag, liefst een die je niet als fietsdag koos.
   const pool = weekend.length ? weekend : usable;

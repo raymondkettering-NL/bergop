@@ -1319,7 +1319,7 @@ dialog.wizard { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
 body.boot > .side-signs { visibility: hidden; }
 /* Voortgang: je totaal in vakken, de weken met de gekozen week in cijfers, de coach als lijst. */
 .fields.done-all { grid-template-columns: 1fr 1fr; } .done-all > :nth-child(odd):last-child { grid-column: 1 / -1; }
-.f3.kinds { flex-direction: row; justify-content: space-evenly; gap: 6px; } .kinds > span { display: grid; justify-items: center; }
+.f3.kinds { flex-direction: row; justify-content: space-evenly; gap: 6px; } .kinds > span { display: grid; justify-items: center; } @media (max-width: 330px) { .f3.kinds { gap: 2px; font-size: 12px; } }
 .sec > .fields:last-child { margin-bottom: 0; } .recent > .muted { margin: -4px 0 10px; } .recent > .fields { margin-bottom: 0; }
 .uw-now { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
 .uw-n, .uw-name { margin: 0; } .uw-n { white-space: nowrap; } .uw-n b { font: 700 34px/1 var(--num); } .uw-name { color: var(--slate); font-size: 14px; text-align: right; }

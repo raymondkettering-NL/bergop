@@ -1090,7 +1090,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '115:1,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '115:1,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '115:1,114:2,113:1');
+  eq(seen({ hurt: true }, null), '115:2,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '115:2,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '115:2,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '115:2,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '', 'andere app'); eq(seen({ run: true }, '101'), '115:2,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '115:2,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3421,6 +3421,17 @@ t('Instellen: terug brengt je naar het menu, ook als je eerder via de onderbalk 
 t('Voortgang: zonder trainingen en met fitheid nul ben je begonnen', () => {
   const T = '2026-12-29'; const well = { [T]: { ctl: 0, atl: 0 }, [addDays(T, -28)]: { ctl: 0, atl: 0 } }; const p = progress({ acts: [], well, t: T });
   eq(p.head, 'Je bent begonnen.'); eq(p.lines.length, 0);
+});
+t('Voortgang: vanaf nul ben je begonnen, en erg vermoeid hoort in de kop', () => {
+  const T = '2026-12-29'; const week = [1, 3, 5].map((n) => ({ type: 'Ride', moving_time: 3600, start_date_local: `${addDays(T, -n)}T10:00:00` }));
+  eq(progress({ acts: week, well: { [T]: { ctl: 6, atl: 9 }, [addDays(T, -28)]: { ctl: 0, atl: 0 } }, t: T }).head, 'Je bent begonnen.');
+  eq(progress({ acts: [], well: { [T]: { ctl: 50, atl: 90 }, [addDays(T, -28)]: { ctl: 40, atl: 40 } }, t: T }).head, 'Er zit vooruitgang in, en nu eerst herstellen.');
+});
+t('Kracht blijft staan in een week zonder tijd om te trainen', () => {
+  for (const eventSport of ['Ride', 'Run']) {
+    const s = { ...DEFAULT_SETTINGS, planStart: '2026-11-30', eventDate: '2027-04-17', eventSport, mids: [], gymMode: 'gym', gymDays: [1], gymFix: '2020-01-06', avail: { free: [0, 0, 0, 0, 0, 0, 0], kids: [0, 0, 0, 0, 0, 0, 0] } };
+    const w = season(s).find((x) => x.phase !== 'race' && !x.recovery && !x.mid && x.idx > 3); eq(generateWeek(w, s, 1).days.flatMap((d) => d.sessions.map((x) => `${d.d} ${x.spec.fn}`)).join(), '1 gym', eventSport);
+  }
 });
 t('Tijden onder de grafiek raken elkaar niet, bij elke duur', () => {
   for (let m = 20; m <= 300; m += 5) { const g = profileChart([{ steps: [{ m, p: 60 }] }], { ftp: 230 }); const x = [...g.querySelectorAll('.axis')].map((n) => Number(n.getAttribute('x'))); ok(x.length >= 2 && x.at(-1) - x.at(-2) >= 46, `${m} min: ${x.join()}`); }
