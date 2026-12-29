@@ -240,7 +240,7 @@ export function charge(days, date, lower = 0) {
   const value = battery(days.find((w) => w.id === date));
   if (value == null) return null;
   const { lo, hi, normal } = chargeBand(days, date);
-  return lo ? { value, normal, low: value < lo - lower, good: value >= hi } : null;
+  return lo ? { value, normal, edge: lo - lower, low: value < lo - lower, good: value >= hi } : null;
 }
 
 // Ben je al een week minder goed hersteld dan je gewend bent? Dagen uit intervals.icu, met HRV, rusthartslag en

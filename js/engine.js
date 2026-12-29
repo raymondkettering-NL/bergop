@@ -250,6 +250,7 @@ export function season(settings) {
       }
     }
   }
+  rhythm(weeks, settings, setRest);
   // Een tussendoel in de andere sport krijgt elke week één groeiende training in die sport:
   // 8 weken vooraf voor een loop (benen wennen langzaam), 6 weken voor een fietstocht.
   for (const mi of midIdx) {
@@ -295,6 +296,42 @@ export function season(settings) {
   }
   evenLongs(weeks, settings);
   return weeks;
+}
+// Drie weken opbouwen, één week lichter. Zit een feestweek, een tussendoel of de afbouw in de weg, dan hooguit vier.
+// Weken die al rustig zijn staan vast; daartussen zoeken we de beste plekken voor de herstelweken: nooit vlak naast een
+// rustige week, liever niet in of vlak na de week van een licht tussendoel, en liefst in een drukke week. Weken van voor REST_FROM blijven zoals ze waren.
+const RUN_COST = [Infinity, 3000, 1500, 0, 1000]; // hele getallen, anders bepaalt een afrondfout de keuze
+function rhythm(weeks, settings, setRest) {
+  const fixed = (w) => !w || w.after || ['taper', 'race'].includes(w.phase) || (w.mid && !w.swap) || w.longer || holidayWeek(w, settings) || (w.start < REST_FROM && w.recovery);
+  for (let a = 0; a < weeks.length; a++) {
+    if (fixed(weeks[a])) continue;
+    let b = a; while (!fixed(weeks[b])) b++; // de week na het blok
+    const cost = (run, end) => (RUN_COST[run] ?? 100000 * (run - 4)) + (run === 3 ? 0 : b - end); // wijkt het af, dan zo laat mogelijk
+    const at = (i) => { // wat kost een herstelweek hier
+      const w = weeks[i]; if (w.start < REST_FROM) return Infinity;
+      return 500 + (w.kids ? 0 : 300) + (w.swap || weeks[i - 1]?.swap ? 6000 : 0);
+    };
+    const best = { [a - 1]: { c: 0, from: null } };
+    for (let i = a; i <= b; i++) {
+      const own = i === b ? 0 : at(i); best[i] = { c: Infinity, from: null };
+      for (let j = a - 1; j < i; j++) { const c = best[j].c + cost(i - j - 1, i) + own; if (c < best[i].c) best[i] = { c, from: j }; }
+    }
+    const rest = new Set(); for (let i = best[b].from; i != null && i >= a; i = best[i].from) rest.add(i);
+    for (let i = a; i < b; i++) if (weeks[i].start >= REST_FROM && !!weeks[i].recovery !== rest.has(i)) setRest(weeks[i], rest.has(i));
+    a = b;
+  }
+  // Naast een week die om een andere reden al rustig is, blijft geen herstelweek staan.
+  for (const w of weeks) if (w.recovery && !w.after && !w.longer && w.start >= REST_FROM && [weeks[w.idx - 1], weeks[w.idx + 1]].some((x) => x && (x.recovery || (x.mid && !x.swap)))) setRest(w, false);
+  // Welke soort zware training aan de beurt is, telt over de weken die echt zwaar zijn.
+  const n = {}; for (const w of weeks) { n[w.phase] ??= 0; if (w.start >= REST_FROM) { w.hardIdx = n[w.phase]; w.lvl = Math.min(3, Math.floor(w.hardIdx / 2)); } if (!w.recovery) n[w.phase]++; }
+  // In de laatste fase groeit je lange rit elke gewone week een stap. Zit er door het ritme een stap minder in, dan begint hij
+  // een stap hoger (zo ver was je in de opbouw al), zodat je langste rit even lang blijft.
+  const sp = weeks.filter((w) => w.phase === 'specifiek'); const can = (w) => !w.mid && !w.kids;
+  const was = sp.filter((w, k) => can(w) && k % 4 !== 3).pop(); const now = sp.filter((w) => can(w) && !w.recovery).pop();
+  if (was && now && weeks.some((w) => w.phase === 'opbouw')) {
+    const k = sp.indexOf(was); const less = k - Math.floor((k + 1) / 4) - now.hardIdx;
+    if (less > 0) for (const w of sp) if (w.start >= REST_FROM) w.longUp = 1;
+  }
 }
 // Weinig uren: dan houdt een volle week de lange rit soms weken kort, terwijl longGrown doorloopt. Zonder grens haalt het
 // schema dat in één keer in. Daarom hooguit een halfuur boven de langste rit die er al stond. Met meer uren speelt dit niet.
@@ -727,7 +764,7 @@ function longTarget(week, settings) {
   // Reed je al minstens twee derde van je afstand of ben je een ervaren fietser, dan beginnen je lange
   // ritten een halfuur langer. De langste rit verandert niet: je bent er alleen eerder.
   const more = rideTier(settings, week) === 'strong' || rodeShare(settings, week, Number(settings.eventKm) || MAIN_KM) >= 0.66 ? 30 : 0;
-  if (week.phase === 'specifiek') return Math.max(mid, Math.min(cap, 180 + more + 30 * week.hardIdx));
+  if (week.phase === 'specifiek') return Math.max(mid, Math.min(cap, 180 + more + 30 * (week.hardIdx + (week.longUp || 0))));
   if (week.phase === 'opbouw') return Math.max(mid, Math.min(cap, 210, 150 + more + 15 * week.hardIdx));
   return mid;
 }
@@ -1128,7 +1165,7 @@ function generateRideWeek(week, settings, level) {
     s.spec = { ...s.spec, fn: week.ftpTest ? 'ramptest' : 'ramptry', indoor: settings.trainer !== false };
   }
   // Horn-test op de kwaliteitsdag met de meeste tijd (die staat vooraan).
-  if (week.hornTest && qDays.length) {
+  if (week.hornTest && qDays.length && !(week.start >= REST_FROM && isBusy(week, settings) && qDays[0].avail < 85)) { // in een drukke week alleen als hij past
     const s = qDays[0].sessions.find((x) => x.slot === 'ride');
     s.spec = { ...s.spec, fn: 'horntest', min: 85, indoor: true }; // zo lang duurt hij: de rest van de week wordt dan korter
   }
@@ -1190,6 +1227,7 @@ export function bikeDaysFor(settings, usable, longD) {
   const wish = usable.filter((x) => x.d !== longD && (settings.bikeDays || []).includes(x.d)).map((x) => x.d);
   return new Set(wish.slice(0, Math.max(0, usable.length - 2)));
 }
+export const ownGymDays = (s) => !!s.gymPicked || String(s.gymDays) !== String(DEFAULT_SETTINGS.gymDays);
 function placeGym(week, days, settings, hard, add) {
   // Gym: nooit op de dag vóór een zware training of lange rit (spierpijn).
   // Liefst op een rustige dag; lukt dat niet, dan na de rit op een zware dag.
@@ -1200,7 +1238,9 @@ function placeGym(week, days, settings, hard, add) {
   // Zondag kijkt naar de maandag erna: is maandag een zware dag, dan is die dat volgende week meestal ook.
   const isHard = (d) => hard.has(d % 7) || d < 7 && !!days[d]?.sessions.some((x) => x.slot === 'ride' && isLongFn(x.spec.fn));
   // Je kiest je krachtdagen zelf, ook de dag voor een zware training. Alleen een vrije dag, en de dag van en voor een tocht, blijven leeg.
-  if (settings.gymFix && week.start >= settings.gymFix) {
+  // Koos je zelf niets, dan zoekt Bergop een dag waarna je fris bent. Overslaan doe jij.
+  const own = week.start < REST_FROM || ownGymDays(settings);
+  if (own && settings.gymFix && week.start >= settings.gymFix) {
     if (mode === 'none') return;
     const event = (d) => days[d]?.sessions.some((x) => x.spec.fn === 'event');
     const picks = [...(settings.gymDays || []).map((d) => [d, mode === 'mat' || easyWeek ? 'mat' : 'gym']), ...(mode === 'mix' ? settings.matDays || [] : []).map((d) => [d, 'mat'])]
@@ -1220,10 +1260,13 @@ function placeGym(week, days, settings, hard, add) {
       if (!best(d) || taken.has(d)) {
         const score = (x) => (best(x) ? 0 : 10) + days[x].sessions.length + Math.abs(x - pref) / 10 + ([x - 1, x + 1].some((y) => taken.has(y) || (prefs.includes(y) && y !== pref && best(y))) ? 3 : 0); // liever geen twee dagen achter elkaar kracht
         const alt = [...Array(7).keys()].filter((x) => allowed(x) && !taken.has(x) && !days[x].free && !(fn === 'gym' && days[x].sessions.some((y) => isLongFn(y.spec.fn)))).sort((a, b) => score(a) - score(b));
-        d = alt.length ? alt[0] : null;
+        d = alt.length ? alt[0] : own || taken.has(pref) ? null : pref;
       }
       if (d == null) continue;
-      if (fn === 'gym' && days.some((x) => x.free) && (taken.has(d - 1) || taken.has(d + 1))) continue; // door vrije dagen te weinig ruimte: dan één keer kracht
+      if (fn === 'gym' && days.some((x) => x.free) && (taken.has(d - 1) || taken.has(d + 1))) { // door vrije dagen te weinig ruimte: dan één keer kracht, en de andere dag matoefeningen
+        if (!own && !taken.has(d)) { taken.add(d); left--; add(days[d], 'gym', { fn: 'mat' }); }
+        continue;
+      }
       taken.add(d); left--;
       add(days[d], 'gym', { fn });
     }

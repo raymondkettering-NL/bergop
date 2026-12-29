@@ -1049,6 +1049,11 @@ dialog.sheet .day-head h2 { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .day-c { transition: none; } }
 /* Vandaag is een geel kilometerblokje, hier en in je plan. */
 .day.today .day-d, .wk.cur .wk-n { background: #f3c31b; color: #1f2a2c; border-radius: 5px; }
+.day.goal-day:not(.today) .day-d { background: #1f2a2c; color: #fff; border-radius: 5px; }
+.day.goal-day:not(.today) .day-d small { color: #fff; }
+.day.goal-day .dn { font-weight: 700; }
+.day.goal-day .day-d { width: 48px; margin: -6px -4px; padding: 6px 4px; }
+@media (prefers-color-scheme: dark) { .day.goal-day:not(.today) .day-d { background: #fff; color: #1f2a2c; } .day.goal-day:not(.today) .day-d small { color: #1f2a2c; } }
 .day.today .day-d { width: 48px; margin: -6px -4px; padding: 6px 4px; }
 .day.today .day-d small { color: #1f2a2c; }
 
@@ -1343,3 +1348,4 @@ body.boot > .side-signs { visibility: hidden; }
 @media (min-width: 500px) and (max-width: 999px) { .profile:not(.mini), .lens .profile { height: auto; max-width: 620px; } }
 .uw .bar-ahead-i { background: #cdd5d2; border: 1px solid #7f8a86; }
 @media (prefers-color-scheme: dark) { .uw .bar-ahead-i { background: #343938; border-color: #737a77; } }
+@media (min-width: 351px) and (max-width: 385px) { .daychips { gap: 2px; } }

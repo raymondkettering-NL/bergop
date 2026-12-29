@@ -1,4 +1,4 @@
-// Klopt een waarschuwing? 's Ochtends vraagt de app naar de waarde zelf (slaap, rusthartslag). Na de rit zeggen je
+// Klopt een waarschuwing? 's Ochtends vraagt de app hoe je sliep. Na de rit zeggen je
 // watts tegenover je hartslag of je echt moe was. Zo leert Bergop welke grens bij jou past.
 import { addDays } from './dates.js';
 
@@ -13,15 +13,12 @@ export function signalOf(reason) {
   return 'zelf';
 }
 
-// Een dag: { l: 'groen' | 'oranje' | 'rood', s: [signalen], q?: { slaap: 'ja' | 'nee', oorzaak: 'alcohol' | 'warmte' | 'ziek' | 'geen' } }.
+// Een dag: { l: 'groen' | 'oranje' | 'rood', s: [signalen], q?: { slaap: 'ja' | 'nee' } }. Oude dagen kunnen ook een oorzaak hebben.
 // Welke vragen horen bij deze dag? Je vorm rekent de app zelf uit: daar valt niets aan te vragen.
-export const questions = (day) => [
-  day?.s.some((x) => x === 'slaap' || x === 'batterij') ? 'slaap' : null,
-  day?.s.some((x) => x === 'rust' || x === 'hrv') ? 'oorzaak' : null].filter(Boolean);
+export const questions = (day) => (day?.s.some((x) => x === 'slaap' || x === 'batterij') ? ['slaap'] : []);
 
 // Wat assess() te zien krijgt nadat je antwoordde: klopt je slaapmeting niet, dan telt hij vandaag niet mee.
 export const corrected = (c, q = {}) => (q.slaap === 'nee' ? { ...c, sleepH: null, sleepScore: null, charge: null, sleepFelt: 'goed' } : c);
-export const SICK = { level: 'stop', title: 'Ziek? Dan vandaag rust', reasons: ['Je voelt je ziek'] };
 
 const KEEP = 180; // dagen
 // Schrijft de dag van vandaag bij. Geeft true als er iets veranderde. Wat je antwoordde, blijft staan.

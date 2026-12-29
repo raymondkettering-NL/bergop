@@ -317,12 +317,13 @@ const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToda
 const tiredGym = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [] }, extra: { overrides: { [localToday()]: { ride: null, gym: { fn: 'gym' } } } }, notes: [], act: async ({ doc }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 80); }); const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent)); const r = {};
   btn(/^Slecht/)?.click(); await wait(); r.before = doc().querySelector('#main').textContent;
+  btn(/^Houd het plan$/)?.click(); await wait();
   btn(/^Gedaan$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; r.undo = !!btn(/^Toch niet gedaan$/);
   btn(/^Toch niet gedaan$/)?.click(); await wait(); r.back = !!btn(/^Gedaan$/); return r;
 } });
 const tiredRide = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none' }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true } } } }, notes: [], act: async ({ doc }) => {
   const wait = () => new Promise((r) => { setTimeout(r, 80); }); const btn = (re) => [...doc().querySelectorAll('#main button')].find((b) => re.test(b.textContent));
-  btn(/^Slecht/)?.click(); await wait(); const r = { row: doc().querySelector('.next-row .nx')?.textContent || '' }; btn(/^Rustiger$/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; return r;
+  btn(/^Slecht/)?.click(); await wait(); const r = { row: doc().querySelector('.next-row .nx')?.textContent || '' }; btn(/^Rustiger, \d/)?.click(); await wait(); r.after = doc().querySelector('#main').textContent; return r;
 } });
 const hurtActs = (rug) => inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', injury: { on: true, kind: 'rug' }, injuryAsked: true }, extra: { checkins: { [localToday()]: { rug } }, overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 70, lvl: 1, phase: 'opbouw', indoor: true } } } }, notes: [], act: async ({ doc }) => [...doc().querySelectorAll('.advice .btn')].map((b) => `${b.textContent}${b.classList.contains('primary') ? '*' : ''}`).join() });
 const hurtMid = await hurtActs(5); const hurtFine = await hurtActs(2);
@@ -1251,12 +1252,51 @@ t('Slecht geslapen en al een rustige training: advies en vraag in één blok', (
 });
 // Mild advies bij een stevige training: de slaapvraag is één regel in het advies, boven de knoppen.
 const nightMild = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, extra: { overrides: { [localToday()]: { ride: { fn: 'sweetspot', min: 60, lvl: 1, phase: 'basis', indoor: true }, frozen: true } }, days: { [localToday()]: { l: 'oranje', s: ['slaap'], shown: true } } }, notes: [], well: [{ id: localToday(), sleepSecs: 27000, sleepScore: 45 }], act: async ({ doc }) => {
-  doc().querySelector('[data-tab=vandaag]').click(); const ask = [...doc().querySelectorAll('.ask-slaap')]; const open = { n: ask.length, tag: ask[0]?.tagName, next: ask[0]?.nextElementSibling?.textContent, all: doc().querySelector('main').textContent };
+  doc().querySelector('[data-tab=vandaag]').click(); const ask = [...doc().querySelectorAll('.ask-slaap')]; const open = { n: ask.length, btns: [...doc().querySelectorAll('.advice button')].map((b) => b.textContent + (b.classList.contains('primary') ? '*' : '')).join('|'), all: doc().querySelector('main').textContent };
   ask[0]?.querySelector('button')?.click(); const no = doc().querySelector('.ask-slaap'); return { open, no: no?.textContent, label: no?.querySelector('button')?.getAttribute('aria-label') };
 } });
-t('Mild advies: de slaapvraag is één regel boven de knoppen', () => {
-  const { open, no, label } = nightMild; eq(open.n, 1, open.all.slice(0, 700)); eq(open.tag, 'P'); ok(/Houd het plan/.test(open.next), open.next); ok(!/Je sliep (slecht|onrustig)/.test(open.all), open.all.slice(0, 700));
+t('Na een slechte nacht alleen de keuzes, en "Ik sliep goed" haalt ze weg', () => {
+  const { open, no, label } = nightMild; eq(open.n, 1, open.all.slice(0, 700)); eq(open.btns, 'Rustiger, 40 min*|Houd het plan|Ik sliep goed'); ok(/Slecht geslapen\? Kies wat vandaag past\./.test(open.all), open.all.slice(0, 700));
+  ok(!/Je sliep (slecht|onrustig)|Kies je voor rustiger|Vandaag anders|Bekijk de stappen|alcohol/i.test(open.all), open.all.slice(0, 700));
   ok(/^Je sliep goed/.test(no), no); eq(label, 'Wijzig hoe je sliep');
+});
+t('Ritme: drie weken opbouwen, één lichter, en nooit meer dan vier gewone weken op rij', () => {
+  const easy = (w, s) => { const a = s.avail.free; const n = a.reduce((x, y) => x + y, 0); return w.recovery || (w.mid && !w.swap) || w.after || ['taper', 'race'].includes(w.phase) || a.reduce((x, v, d) => x + (freeFor(s, addDays(w.start, d)) ? v : 0), 0) >= n / 3; };
+  for (const sport of ['Ride', 'Run']) for (let n = 8; n <= 40; n += 4) for (const holidays of [true, false]) for (const mid of [null, [10, 'Run'], [80, 'Ride'], [150, 'Ride']]) for (let m = 3; m < n - 1; m += 5) {
+    const mids = mid ? [{ name: 'Tussen', date: addDays('2027-01-04', m * 7 + 6), km: mid[0], sport: mid[1] }] : [];
+    const s = { ...restPlan, holidays, planStart: '2027-01-04', eventSport: sport, eventKm: sport === 'Run' ? 42.2 : 216, eventDate: addDays('2027-01-04', n * 7 - 1), mids };
+    let run = 0; let prev = null; const ws = season(s);
+    for (const w of ws) { run = easy(w, s) ? 0 : run + 1; ok(run <= 4, `${sport} ${n} weken, ${JSON.stringify(mids)}: week ${w.number}`); ok(!(prev?.recovery && w.recovery), `twee herstelweken, week ${w.number}`); prev = w; }
+    if (n >= 24 && !mid && !holidays) { // drie op één is de gewone maat: hooguit twee stukken wijken af, als het aantal weken niet uitkomt
+      const runs = ws.filter((w) => !['taper', 'race'].includes(w.phase)).map((w) => (w.recovery ? 'H' : '-')).join('').split('H').map((x) => x.length);
+      ok(runs.filter((x) => x !== 3).length <= 2 && Math.min(...runs) >= 2, runs.join());
+    }
+  }
+});
+t('Kracht: koos je niets, dan staat hij nooit voor een zware dag en valt hij niet weg', () => {
+  for (const free of [[60, 0, 60, 0, 60, 0, 180], [60, 60, 60, 60, 60, 0, 180], [0, 60, 0, 0, 0, 0, 180]]) {
+    const s = { ...restPlan, mids: [], holidays: false, gymMode: 'gym', gymDays: [0, 2], gymPicked: false, gymFix: '2020-01-06', avail: { free, kids: free } };
+    for (const w of season(s).filter((x) => x.start >= '2027-01-04' && !['taper', 'race'].includes(x.phase))) {
+      const { days } = generateWeek(w, s, 1); const on = days.filter((d) => d.sessions.some((x) => x.slot === 'gym'));
+      eq(on.length, 2, `week ${w.number}, ${free}`);
+      for (const d of on) if (d.sessions.some((x) => x.spec.fn === 'gym')) ok(!days[d.d + 1]?.sessions.some((x) => /^(long|threshold|vo2|sweetspot|climb|tempo|ramptest|horntest)$/.test(x.spec.fn)), `week ${w.number}, dag ${d.d}, ${free}`);
+    }
+  }
+});
+const gymAuto = await inApp({ token: '', notes: [], settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), kidsMode: 'never', mids: [], holidays: false, gymMode: 'gym', gymDays: [0, 2], avail: { free: [60, 60, 60, 60, 60, 0, 180], kids: [60, 60, 60, 60, 60, 0, 180] } }, act: async ({ doc, w }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 80); }); const s = () => w.kbm.state.settings; const r = { fix: s().gymFix, picked: !!s().gymPicked };
+  doc().querySelector('[data-tab=instellingen]').click(); await wait(); [...doc().querySelectorAll('main button')].find((b) => /^Kracht/.test(b.textContent.trim())).click(); await wait();
+  const on = () => [...doc().querySelectorAll('.daychips button')].flatMap((b, i) => (b.classList.contains('on') ? [i] : [])); r.on = on(); r.text = doc().querySelector('main').textContent;
+  const free = [0, 1, 2, 3, 4].find((i) => !r.on.includes(i)); doc().querySelectorAll('.daychips button')[free].click(); await wait();
+  r.want = [...r.on, free].sort((a, b) => a - b).join(); r.days = [...s().gymDays].sort((a, b) => a - b).join(); r.after = !!s().gymPicked && !!s().gymFix; r.text2 = doc().querySelector('main').textContent; return r;
+} });
+t('Kracht: Bergop zoekt de dagen tot je er zelf een aantikt, dan staan ze vast', () => {
+  eq([gymAuto.fix || '', gymAuto.picked].join(), ',false'); ok(gymAuto.on.length === 2, gymAuto.on.join()); ok(/Bergop zoekt nu elke week de beste dagen/.test(gymAuto.text), gymAuto.text);
+  eq(gymAuto.days, gymAuto.want); ok(gymAuto.after); ok(/Jij kiest, elke dag mag/.test(gymAuto.text2), gymAuto.text2);
+});
+t('Horn-test: in een drukke week alleen als hij in je tijd past', () => {
+  const s = { ...restPlan, mids: [], kidsMode: 'never' }; const w = season(s).find((x) => x.hornTest); const has = (kids) => { const b = { ...s, avail: { ...s.avail, kids }, busyWeeks: { [w.start]: true } }; return generateWeek({ ...season(b)[w.idx], hornTest: true }, b, 1).days.some((d) => d.sessions.some((x) => x.spec.fn === 'horntest')); };
+  eq(has([45, 0, 45, 0, 45, 0, 60]), false); eq(has([90, 0, 90, 0, 90, 0, 90]), true);
 });
 // In de echte app: gisteren was je tussendoel.
 const afterMid = (extra, acts = []) => inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -70), eventDate: addDays(weekStart(localToday()), 160), kidsMode: 'never', gymMode: 'none', mids: [{ name: 'Rondje', date: addDays(localToday(), -1), km: 120 }], ...(extra.settings || {}) }, extra: { checkins: extra.checkins || {} }, notes: [], acts, act: async ({ doc, w }) => {
@@ -1268,7 +1308,7 @@ const afterMid = (extra, acts = []) => inApp({ token: '', settings: { planStart:
 } });
 const midCalm = await afterMid({}); const midHurt = await afterMid({ settings: { injury: { on: true, kind: 'rug' } }, checkins: { [localToday()]: { rug: 5 } } });
 t('Na een tussendoel: één slechte nacht verandert je week niet, een blessure die opspeelt wel', () => {
-  eq([midCalm.was, midCalm.now].join(), '0,0'); eq(midCalm.text, ''); eq(midHurt.now, 1); ok(midHurt.longer); ok(/Je herstelt nog van Rondje/.test(midHurt.text), midHurt.text);
+  eq([midCalm.was, midCalm.now].join(), '0,0'); eq(midCalm.text, ''); eq(midHurt.now, 1); ok(midHurt.longer); ok(/Je rug speelt op, dus deze week is rustiger/.test(midHurt.text), midHurt.text);
 });
 
 t('tussendoel: lange ritten groeien ernaartoe, meer bij 240 km', () => {
@@ -2519,7 +2559,7 @@ t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
 });
 
 t('slecht geslapen, krappe loop en rustige week', () => {
-  eq(badRide.first, 'Rustiger'); ok(/Slecht geslapen/.test(badRest.coach) && !/knallen|gas erop/.test(badRest.coach), badRest.coach);
+  ok(/^Rustiger, \d+ min$/.test(badRide.first), badRide.first); ok(/Slecht geslapen/.test(badRest.coach) && !/knallen|gas erop/.test(badRest.coach), badRest.coach);
   ok(/Zo kom je nog verder/.test(runLittle.reach), runLittle.reach); eq(runFresh.reach, '', 'de eerste weken geen oordeel'); eq(runEnough.reach, ''); eq(runLittle.x, 0); ok(runLittle.arrows > 0);
   ok(/herstelweek/.test(plainWeek({ compliance: 1.3, reasons: ['Je deed 130% van het plan in een herstelweek'] })));
   ok(/om te lopen/.test(timeTalk({ kind: 'short', goal: 'X', run: true, span: '3 uur', extra: 'een uur', day: 'dinsdag', free: '', phase: 'opbouw' }).head));
@@ -2649,8 +2689,8 @@ t('soort tocht uit hoogtemeters per kilometer', () => {
 });
 t('laatste weken naar je doel: bergen om de week klimmen, heuvels om de drie weken', () => {
   const climbs = (s) => season(s).filter((w) => w.phase === 'specifiek' && !w.recovery && !w.mid).map((w) => hardFns(w, goalLand(s)).some((x) => x.fn === 'climb'));
-  eq(climbs(okS(landS(200, 4000, { mids: [] }))).join(), 'false,true,false,true,false,true');
-  eq(climbs(okS(landS(200, 2200, { mids: [] }))).join(), 'false,false,true,false,false,true');
+  eq(climbs(okS(landS(200, 4000, { mids: [] }))).slice(0, 6).join(), 'false,true,false,true,false,true');
+  eq(climbs(okS(landS(200, 2200, { mids: [] }))).slice(0, 6).join(), 'false,false,true,false,false,true');
   // Zonder hoogtemeters geen soort: alles blijft algemeen.
   for (const w of season(landS(200, null))) for (const x of spec1(landS(200, null), w)) ok(!x.land || w.toMid, JSON.stringify(x));
   // Vlak: nergens een klimblok dat klimmen heet, ook niet zonder het hardere blok.
@@ -2746,14 +2786,14 @@ t('Klopt de meting: elke reden van de coach hoort bij een meting, en bij de juis
   eq(sig({ hrv: 40, hrvBase: 60 }), 'hrv'); eq(sig({ rhr: 60, rhrBase: 50 }), 'rust'); eq(sig({ beat: 0.08 }), 'hart'); eq(sig({ sleepH: 5 }), 'slaap');
   eq(sig({ sleepH: 8, sleepScore: 40 }), 'slaap'); eq(sig({ sleepH: 8, charge: { value: 40, low: true } }), 'batterij'); eq(sig({ tsb: -35 }), 'vorm');
   eq(sig({ rug: 7 }), 'zelf'); eq(sig({ sleepFelt: 'slecht' }), 'zelf');
-  eq(q({ sleepH: 5 }), 'slaap'); eq(q({ sleepH: 8, charge: { value: 40, low: true } }), 'slaap'); eq(q({ rhr: 60, rhrBase: 50 }), 'oorzaak');
-  eq(q({ sleepH: 5, hrv: 40, hrvBase: 60 }), 'slaap,oorzaak'); eq(q({ tsb: -25 }), ''); eq(q({ rug: 7 }), ''); eq(questions(undefined).length, 0);
+  eq(q({ sleepH: 5 }), 'slaap'); eq(q({ sleepH: 8, charge: { value: 40, low: true } }), 'slaap'); eq(q({ rhr: 60, rhrBase: 50 }), '', 'geen vraag naar de oorzaak');
+  eq(q({ sleepH: 5, hrv: 40, hrvBase: 60 }), 'slaap'); eq(q({ tsb: -25 }), ''); eq(q({ rug: 7 }), ''); eq(questions(undefined).length, 0);
 });
 
 t('Klopt de meting: sliep je goed, dan telt de slaapmeting vandaag niet mee en de rest wel', () => {
   const lvl = (c, q) => assess(corrected(c, q)).level;
   for (const c of [{ sleepH: 5 }, { sleepH: 8, sleepScore: 40 }, { sleepH: 8, charge: { value: 40, low: true } }]) { eq(lvl(c, {}), 'oranje'); eq(lvl(c, { slaap: 'ja' }), 'oranje'); eq(lvl(c, { slaap: 'nee' }), 'groen'); }
-  eq(lvl({ sleepH: 5, tsb: -25 }, { slaap: 'nee' }), 'oranje'); eq(lvl({ rhr: 60, rhrBase: 50 }, { oorzaak: 'alcohol' }), 'oranje', 'een oorzaak maakt je niet fris');
+  eq(lvl({ sleepH: 5, tsb: -25 }, { slaap: 'nee' }), 'oranje'); eq(lvl({ rhr: 60, rhrBase: 50 }, { slaap: 'nee' }), 'oranje', 'goed geslapen maakt je hartslag niet lager');
   const d = {}; noteDay(d, T0, assess({ sleepH: 5 })); d[T0].q = { slaap: 'nee' }; eq(noteDay(d, T0, assess({ sleepH: 5 })), false); eq(noteDay(d, T0, assess({ sleepH: 5, tsb: -25 })), true); eq(d[T0].q.slaap, 'nee', 'je antwoord blijft staan');
 });
 
@@ -3132,7 +3172,7 @@ t('Nooit meer trainingsdagen dan je opgaf, ook niet met vaste loopdagen', () => 
 });
 t('Kracht staat precies op de dagen die je koos, ook voor een zware training', () => {
   for (const gymDays of [[1, 5], [0, 2], [6]]) {
-    const s = { ...ownBase, gymMode: 'gym', gymDays, gymFix: '2020-01-06' };
+    const s = { ...ownBase, gymMode: 'gym', gymDays, gymFix: '2020-01-06', gymPicked: true };
     for (const x of daysOn(s).filter((y) => !['taper', 'race'].includes(y.w.phase) && !y.w.mid)) {
       const want = gymDays.filter((d) => !x.d[d].free); eq(x.d.filter((d) => d.sessions.some((q) => q.slot === 'gym')).map((d) => d.d).join(), want.join(), `week ${x.w.number}`);
     }
@@ -3323,7 +3363,7 @@ const gymTipRes = await inApp({ token: '', settings: { planStart: weekStart(loca
   doc.querySelector('[aria-label="Week vooruit"]').click(); await wait(); [...doc.querySelectorAll('.day-h')].find((x) => /^za/.test(x.textContent)).click(); await wait(); const had = !!b(/^Laat staan/); b(/^Laat staan/)?.click(); await wait(300); out.quiet = had && !doc.querySelector('.gym-tip'); return out;
 } });
 t('Kracht voor een zware dag: hij blijft staan, met een tip om te verplaatsen of over te slaan', () => {
-  eq(gymTipRes.before, '5'); ok(/De dag erna staat je lange rit klaar. Tip: verplaats je kracht of sla hem deze week over/.test(gymTipRes.text), gymTipRes.text); ok(/Sla over/.test(gymTipRes.text)); ok(!/[56]/.test(gymTipRes.opts), `nooit naar de lange rit zelf: ${gymTipRes.opts}`); ok(gymTipRes.best && !/[56]/.test(gymTipRes.moved), JSON.stringify(gymTipRes)); ok(gymTipRes.quiet, 'Laat staan haalt de tip weg');
+  eq(gymTipRes.before, '5'); ok(/De dag erna staat je lange rit klaar. Tip: verplaats je kracht, dan begin je met frisse benen/.test(gymTipRes.text), gymTipRes.text); ok(/Sla over/.test(gymTipRes.text)); ok(!/[56]/.test(gymTipRes.opts), `nooit naar de lange rit zelf: ${gymTipRes.opts}`); ok(gymTipRes.best && !/[56]/.test(gymTipRes.moved), JSON.stringify(gymTipRes)); ok(gymTipRes.quiet, 'Laat staan haalt de tip weg');
 });
 
 t('Gym gaat met precies één stap met een tijd naar je kalender, anders kun je hem niet starten', () => {
