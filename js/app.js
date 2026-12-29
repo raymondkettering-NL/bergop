@@ -5998,9 +5998,10 @@ function longLoop(w) {
 function afterText(w, all, i) {
   const sum = (x) => weekPlan(x).days.flatMap((d) => d.sessions).reduce((n, y) => n + (y.slot === 'ride' && y.spec.fn !== 'event' ? y.spec.min || 0 : 0), 0);
   const usual = Math.max(0, ...all.slice(Math.max(0, i - 5), i - 1).filter((x) => !x.mid && !x.recovery).map(sum)); const what = all[i - 1].midGoal.sport === 'Run' ? 'loop' : 'tocht';
-  const own = weekPlan(w).days.slice(0, 2).filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')); // zelf gekozen kracht blijft staan
-  const light = own.length ? ` Houd je kracht op ${own.map((d) => dayLong(d.date)).join(' en ')} licht.` : '';
-  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}. Daarna bouw je weer op.` : `Tot woensdag doe je rustig aan, na je ${what}.${light} Daarna volgt je gewone week.`;
+  // Kracht haalt Bergop niet weg: de tip zegt dat één keer genoeg is, overslaan doe je zelf.
+  const gym = weekPlan(w).days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')); const own = gym.filter((d) => d.date < addDays(w.start, 2));
+  const light = gym.length > 1 ? ` Tip: één keer kracht is deze week genoeg.${own.length ? ` Die van ${dayLong(own[0].date)} kun je het best overslaan.` : ' Een keer overslaan mag gerust.'}` : own.length ? ` Houd je kracht op ${dayLong(own[0].date)} licht.` : '';
+  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}. Daarna bouw je weer op.` : `Tot woensdag doe je rustig aan, na je ${what}. Daarna volgt je gewone week.${light}`;
 }
 function crossName(w) {
   const g = midGoals(state.settings).filter((m) => m.sport === 'Run' && m.date > w.end).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
