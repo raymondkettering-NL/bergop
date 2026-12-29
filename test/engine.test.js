@@ -3433,6 +3433,13 @@ t('Kracht blijft staan in een week zonder tijd om te trainen', () => {
     const w = season(s).find((x) => x.phase !== 'race' && !x.recovery && !x.mid && x.idx > 3); eq(generateWeek(w, s, 1).days.flatMap((d) => d.sessions.map((x) => `${d.d} ${x.spec.fn}`)).join(), '1 gym', eventSport);
   }
 });
+const boundPlan = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -28), eventDate: addDays(weekStart(localToday()), 111), eventSport: 'Ride', eventKm: 240, mids: [], kidsMode: 'never', holidays: false, feest: false, grow: '2020-01-06', longFit: true, avail: { free: [0, 60, 0, 60, 0, 75, 165], kids: [0, 60, 0, 60, 0, 75, 165] } }, notes: [], act: async ({ doc, w }) => {
+  const wait = () => new Promise((r) => { setTimeout(r, 200); }); doc().querySelector('[data-tab=plan]').click(); await wait(); const said = doc().querySelector('.reach')?.textContent || '';
+  [...doc().querySelectorAll('.reach button')].find((b) => b.textContent === 'Lange rit mag langer')?.click(); await wait(); return { said, fit: w.kbm.state.settings.longFit };
+} });
+t('Plan: houdt je tijd de lange rit klein, dan zegt Bergop dat, met de knop die helpt', () => {
+  ok(boundPlan.said.includes('Met de tijd die je nu hebt'), boundPlan.said); ok(!/koppeling|sneller/.test(boundPlan.said), boundPlan.said); eq(boundPlan.fit, false);
+});
 t('Tijden onder de grafiek raken elkaar niet, bij elke duur', () => {
   for (let m = 20; m <= 300; m += 5) { const g = profileChart([{ steps: [{ m, p: 60 }] }], { ftp: 230 }); const x = [...g.querySelectorAll('.axis')].map((n) => Number(n.getAttribute('x'))); ok(x.length >= 2 && x.at(-1) - x.at(-2) >= 46, `${m} min: ${x.join()}`); }
 });

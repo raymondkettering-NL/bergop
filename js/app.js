@@ -2514,7 +2514,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain }) {
   } else if (ride.sport === 'Run' && ride.kind === 'test') {
     line = goodTxt + 'Vandaag de drempeltest: een halfuur zo hard als je gelijkmatig volhoudt. Daarna weet je waar je staat.';
   } else if (ride.sport === 'Run' && ride.kind === 'quality') {
-    line = goodTxt + pick(['Vandaag mag het harder. Laat zien wat je in je hebt.', 'Tempo vandaag. Begin beheerst, dan heb je aan het eind nog over.']);
+    line = goodTxt + pick(['Vandaag mag het harder. Laat zien wat je in je hebt.', 'Stevig vandaag. Begin beheerst, dan heb je aan het eind nog over.']);
   } else if (ride.sport === 'Run' && ride.kind === 'long') {
     line = goodTxt + pick([`Lange duurloop, ${roughly(ride.minutes)}. Loop hem langzaam, zo werk je naar ${trainsFor('Run', t)}.`, `${cap(roughly(ride.minutes))} lopen vandaag. Rustig beginnen en genieten.`]);
   } else if (runGoal() && ride.kind !== 'run' && ride.kind !== 'long') {
@@ -2873,15 +2873,17 @@ function viewWeekTab() {
       h('button', { class: 'btn', onclick: () => resetWeek(w, changedDays.map((d) => d.date)) }, 'Hele week terug naar het plan')));
   }
 
-  let pm = 0; let pl = 0; let dm = 0; let dl = 0; let gym = 0; let left = 0; // left: wat er deze week nog open staat; gym: minuten kracht en matoefeningen, die staan niet in je fietsuren
+  let pm = 0; let pl = 0; let dm = 0; let dl = 0; let gym = 0; let left = 0; let plus = 0; // plus: gedaan op een dag waarop niets uit je schema gedaan is; left: wat er deze week nog open staat; gym: minuten kracht en matoefeningen, die staan niet in je fietsuren
   for (const day of plan.days) {
     for (const x of materialize(day)) if (x.kind !== 'event') { pm += x.minutes; pl += x.load; if (x.slot === 'gym') gym += x.minutes; if (w.start <= t && day.date >= t && statusOf(day.date, x)[0] !== 'gedaan') left += x.minutes; }
     for (const a of actsBy[day.date] || []) { dm += (a.moving_time || 0) / 60; dl += a.icu_training_load || 0; }
     const own = handSess(day); if (own) { dm += own.minutes; dl += own.load; }
+    if (!own && !materialize(day).some((x) => statusOf(day.date, x)[0] === 'gedaan')) plus += (actsBy[day.date] || []).reduce((n, a) => n + (a.moving_time || 0) / 60, 0);
   }
+  const more = r5(plus) >= 5 ? (r5(plus) >= r5(dm) ? 'buiten je schema' : `waarvan ${fmtHours(r5(plus))} buiten je schema`) : '';
   out.push(h('section', { class: 'fields' },
     tile('Gepland', fmtHours(r5(pm)), gym ? `waarvan ${fmtHours(r5(gym))} ${[['gym', 'kracht'], ['mat', 'mat']].filter(([k]) => plan.days.some((d) => materialize(d).some((x) => x.kind === k))).map(([, n]) => n).join(' en ')}` : ''),
-    tile('Gedaan', fmtHours(r5(dm)), left && dm ? `nog ${fmtHours(r5(left))} te gaan` : ''), // ook wat niet in je schema stond telt bij gedaan, dus gepland min gedaan klopt dan niet
+    tile('Gedaan', fmtHours(r5(dm)), [more, left && dm ? `nog ${fmtHours(r5(left))} te gaan` : ''].filter(Boolean).join(', ')),
     w.start <= t && t <= w.end && restToday === t && levelFor(w) > 1.02 ? tile('Je plan', 'Rustig aan', 'vandaag gaat herstel voor', '', 'level')
       : (w.recovery || ['race', 'taper'].includes(w.phase)) && levelFor(w) > 1.02 ? tile('Je plan', 'Rustig aan', w.recovery ? 'herstelweek' : 'fris aan de start', '', 'level')
       : tile('Je plan', levelWord(levelFor(w)), levelWord(levelFor(w)) === 'Normaal' ? '' : 'dan normaal', '', 'level')));
@@ -3835,12 +3837,15 @@ function reachNote() {
   const x = reach(state.setup ? { ...s, holidays: s.holidays ?? true } : s, today()); const less = state.timeTalk?.less; const eased = less && daysBetween(less, today()) < 28; // net korter gemaakt: dan niet meteen om meer tijd vragen
   if (!x || x.ok || (eased && !tooFar(x))) return null;
   const km = shorterRide(x.km);
+  // Houdt de tijd van die dag je lange rit klein, zeg dat dan, met de knop die helpt. Een koppeling verandert daar niets aan.
+  const bound = s.longFit && (reach({ ...s, longFit: false, holidays: s.holidays ?? true }, today())?.best || 0) >= x.best + 25;
   return h('section', { class: `reach${tooFar(x) ? ' stop' : ''}`, role: 'note' },
     h('h3', {}, tooFar(x) ? 'Dit is nog een flinke stap' : 'Zo kom je nog verder'),
-    h('p', {}, `In jouw tempo kom je tot een lange rit van ${fmtHours(x.best)}. Voor ${kmText(s.eventKm)} km is ${enough(x)} fijner.`),
+    h('p', {}, `${bound ? 'Met de tijd die je nu hebt,' : 'In jouw tempo'} kom je tot een lange rit van ${fmtHours(x.best)}. Voor ${kmText(s.eventKm)} km is ${enough(x)} fijner.`),
     h('p', {}, [km ? `De ${km} km past goed bij waar je dan staat.` : x.km >= 40 ? `Een tocht van rond de ${x.km} km past goed bij waar je dan staat.` : '', whatHelps()].filter(Boolean).join(' ')),
     km ? rideBtn(km) : otherGoalBtn(),
-    x.data || hasLink() ? h('p', { class: 'hint' }, 'Gaat het sneller dan verwacht, dan past je schema zich aan en verdwijnt deze melding.')
+    bound ? h('p', { class: 'hint' }, 'Mag je lange rit soms langer duren dan de tijd van die dag? ', h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.longFit = false; settingsChanged(); toast('Je lange rit mag nu langer duren'); } }, 'Lange rit mag langer'))
+      : x.data || hasLink() ? h('p', { class: 'hint' }, 'Gaat het sneller dan verwacht, dan past je schema zich aan en verdwijnt deze melding.')
       : h('p', { class: 'hint' }, 'Met een koppeling ziet Bergop hoe je lange ritten gaan. Gaan ze goed, dan worden ze sneller langer.'));
 }
 // Een schema van voor versie 108 bouwt pas stap voor stap op als je dat zelf aanzet, vanaf de eerstvolgende maandag.
@@ -5383,7 +5388,7 @@ function dayField() {
 const RUN_LEVELS = [
   ['new', 'Nog niet, of nauwelijks', 'Je begint met lopen en wandelen om en om.', 'Je begint net met lopen'],
   ['some', 'Af en toe', 'Een halfuur lukt. Je begint rustig, af en toe met een korte versnelling, en zonder test.', 'Je loopt af en toe'],
-  ['weekly', 'Elke week', 'Past het in je dagen, dan begin je met een test van 45 minuten. Zo kloppen je hartslagen.', 'Je loopt elke week'],
+  ['weekly', 'Elke week', 'Past het in je dagen, dan begin je met een test van 45 minuten. Zo weet je bij welke hartslag je traint.', 'Je loopt elke week'],
 ];
 // Wat je activiteiten al zeggen: dan hoef je het niet zelf te weten.
 function ranLine() {
@@ -5641,7 +5646,7 @@ function headField() {
 
 // Kracht en core naast het fietsen: in de sportschool, thuis alleen de matoefeningen, of niet.
 const GYM_MODES = [
-  ['gym', 'Gym', 'Een krachtrondje langs de apparaten in de sportschool. Daarna 10 minuten matoefeningen voor buik, rug en billen. Goed voor je rug en romp als het lang wordt.'],
+  ['gym', 'Gym', 'Een krachtrondje langs de apparaten in de sportschool. Daarna 10 minuten matoefeningen voor buik, rug en billen. Dat helpt als het lang wordt.'],
   ['mat', 'Thuis', 'Alleen matoefeningen voor buik, rug en billen, een kwartier. In elke training staat hoe je ze doet.'],
   ['mix', 'Beide', 'De ene dag naar de gym, de andere thuis op de mat.'],
   ['none', 'Geen', 'Geen krachttraining of matoefeningen in je schema.'],

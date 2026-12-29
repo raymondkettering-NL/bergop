@@ -128,7 +128,7 @@ export function weekChart(items, now, say) {
   pick(now);
   const has = (k) => items.some((it) => it[k] > 0);
   return h('div', { class: 'uw' }, h('div', { class: 'uw-now' }, h('p', { class: 'uw-n' }, big, rest), name), box,
-    has('plan') ? h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan')) : null);
+    has('plan') ? h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan'), items.some((x) => x.ahead) ? h('span', {}, h('i', { class: 'bar-ahead-i' }), 'komt nog') : null) : null);
 }
 export function barChart(items, { height = 160, unit = '', planned = true, name = '' } = {}) {
   const W = 340; const H = height; const pl = unit.length > 1 ? 46 : 34; const pr = 6; const pt = 8; const pb = 22;
