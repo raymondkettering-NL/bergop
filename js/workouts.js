@@ -660,7 +660,7 @@ const OTHER = {
     const text = spec.after
       ? `${km} km op de fiets, kort na ${spec.main}. Je bent nog aan het herstellen: rij hem rustig uit, eet en drink elk uur, en kies een kortere afstand of sla hem over als je benen nog zwaar zijn.`
       : spec.cross
-      ? `Je tussendoel, ${km} km op de fiets. Lopen is je hoofdsport: rij hem rustig, eet en drink elk uur, en geniet. De week erna is herstel.`
+      ? `Je tussendoel, ${km} km op de fiets. Lopen is je hoofdsport: rij hem rustig, eet en drink elk uur, en geniet. De dag erna is rustig.`
       : spec.mid
       ? `Je tussendoel, ${km} km. Generale repetitie voor ${spec.main || 'de grote tocht'}: rustig starten, elk uur eten en drinken, de hellingen op je eigen tempo.${ctx.back ? ' Kijk na afloop hoe je rug het vond.' : ''}`
       : `De dag waar je voor traint: ${km} km${spec.hm ? `, ${spec.hm.toLocaleString('nl-NL')} hoogtemeters` : ''}. Rustig starten, eten vanaf het eerste halfuur, en ${spec.top ? `de ${spec.top}` : 'de laatste klim'} op je eigen tempo.`;

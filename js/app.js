@@ -374,7 +374,7 @@ window.addEventListener('pageshow', (e) => {
 
 async function loadData() {
   api = makeApi();
-  if (!api) { data = { ...data, error: null, loadedAt: null }; render(); return; }
+  if (!api) { data = { ...data, error: null, loadedAt: null }; restNow(); render(); return; }
   data.loading = true;
   render();
   // Eerst de bewaarde stand: misschien heb je op een ander apparaat iets veranderd.
@@ -409,7 +409,7 @@ async function loadData() {
   for (const a of data.acts) (actsBy[(a.start_date_local || '').slice(0, 10)] ||= []).push(a);
   wellBy = {};
   for (const w of data.wellness) wellBy[w.id] = w;
-  if (!data.error) { runAnalysis(); runReviews(); const was = JSON.stringify(state.settings); if ([updateFit(), updateReady()].some(Boolean)) { keepPast(was, false); save(); } autoSync(); }
+  if (!data.error) { runAnalysis(); runReviews(); const was = JSON.stringify(state.settings); if ([updateRest(), updateFit(), updateReady()].some(Boolean)) { keepPast(was, false); save(); } autoSync(); }
   render();
   if (!data.error) { checkGate(); lookNow(); lookFurther(); if (fewActs()) checkConns(); checkLate(); checkBlocks(); }
 }
@@ -747,6 +747,33 @@ function runReviews() {
   }
   save();
 }
+
+// Na een tussendoel is één rustige dag genoeg. Vraagt je lichaam om meer, dan wordt de week erna een herstelweek: je blessure
+// speelt op, de dag zelf voelde zwaar, of je slaapt slecht. Tot en met donderdag kijkt Bergop opnieuw, daarna blijft de week zo.
+function needsRest(g, t) {
+  if ((rugOn(t)?.value ?? 0) >= 4) return 'injury';
+  if ((actsBy[g.date] || []).some((a) => (isRunAct(a) || isTrainRide(a)) && heavyFeel(a))) return 'heavy';
+  const felt = feltNights(); let bad = 0;
+  for (let d = addDays(g.date, 1); d <= t; d = addDays(d, 1)) if (felt[d] ? felt[d] === 'slecht' : wellBy[d]?.sleepScore > 0 && wellBy[d].sleepScore < 60) bad++;
+  return bad >= 2 || worn(data.wellness, t, felt) ? 'sleep' : '';
+}
+function updateRest() {
+  const s = state.settings; if (state.demo || otherPlan() || !hasGoal() || !s.planStart || s.example) return false;
+  const t = today(); const mids = midGoals(s); const after = (g) => addDays(weekStart(g.date), 7);
+  const had = s.restWeeks || []; let list = had.filter((w) => mids.some((g) => after(g) === w));
+  const g = mids.filter((x) => x.date < t && t <= addDays(after(x), 3)).pop();
+  if (g) {
+    const w = after(g); const why = needsRest(g, t); const on = list.includes(w);
+    if (!!why !== on) {
+      list = why ? [...list, w] : list.filter((x) => x !== w);
+      log('week', why ? `Week na ${midShort(g.name)} wordt rustiger: ${{ injury: `je ${inj()} speelt op`, heavy: 'de dag zelf voelde zwaar', sleep: 'je slaapt slecht' }[why]}.` : `Week na ${midShort(g.name)} is weer een gewone week.`);
+    }
+  }
+  if (list.join() === had.join()) return false;
+  s.restWeeks = list; cache.key = ''; return true;
+}
+// Zei je net iets over je slaap, dan past de week zich meteen aan. Wat al voorbij is, blijft staan.
+function restNow() { const was = JSON.stringify(state.settings); if (updateRest()) { keepPast(was, false); save(); } }
 
 // Je langste rit van de laatste zes weken, en of er een stap bij mag (zie longFrom). De lange rit die deze week nog
 // komt, telt vast mee: anders zakken de weken erna tot je hem reed.
@@ -1765,6 +1792,12 @@ function viewToday() {
     if (no && row) row.before(h('p', { class: 'hint ask-slaap' }, `${sleepAsk.querySelector('h2').textContent} `, h('button', { type: 'button', class: 'linkbtn', onclick: () => no.click() }, no.textContent)));
     else adv.append(sleepAsk);
   }
+  // Verandert er niets aan je training en gaat het alleen om je nacht, dan staan het advies en de vraag in één blok.
+  const nightAsk = verdict.level === 'oranje' && adv?.classList.contains('keep') ? ask?.el.find((e) => e.classList.contains('ask-slaap')) || null : null;
+  if (nightAsk) {
+    const say = adv.querySelector('.effect') ? ' Je training is al rustig en kan zo blijven.' : ''; const p = nightAsk.querySelector('p');
+    if (p) p.textContent += say; else if (say) nightAsk.querySelector('h2').after(h('p', { class: 'hint' }, say.trim()));
+  }
   const sleepUp = sleepQ && !pend && first?.slot === 'ride' && first.kind !== 'event' && !sleepQ.classList.contains('done') ? sleepQ : null; // het advies hangt ervan af, dus eerst de vraag
   const tip = pend || light || real.level !== 'groen' || !day ? null : gymTip(day); // staat er een tip, dan is dat de enige vraag
   out.push(hero(t, { sleepUp, day, lead, verdict, hrv, base, slept, proposal: pend, swap: pend ? [adv] : null, pain: inj() && rug?.value >= 4 ? inj() : null, choice: light ? adv : tip,
@@ -1784,7 +1817,7 @@ function viewToday() {
   // Eén verzoek tegelijk: eerst koppelen, dan je tijd, dan het beginscherm.
   const inst = !state.demo && state.wizardDone && !linkFirst && !talk && !holi ? installBar() : null; // pas als er een plan is
   const top = linkFirst && otherPlan() ? fields : null; // met een andere app doet Bergop zonder koppeling bijna niets
-  out.push(top, holi, calm ? null : rugSec, light || pend ? null : adv, open || pend || real.level !== 'groen' ? null : climbTip(t, first), roadbook, sleepUp ? null : sleepQ, ...(ask?.el || []).filter((e) => e !== sleepAsk), late ? null : fields, calm ? rugSec || rugOff : null, tomorrow, linkFirst && !top ? fields : null, (day && !otherPlan()) || rugOff ? null : hurtBtn);
+  out.push(top, holi, calm ? null : rugSec, light || pend || nightAsk ? null : adv, open || pend || real.level !== 'groen' ? null : climbTip(t, first), roadbook, sleepUp ? null : sleepQ, ...(ask?.el || []).filter((e) => e !== sleepAsk), late ? null : fields, calm ? rugSec || rugOff : null, tomorrow, linkFirst && !top ? fields : null, (day && !otherPlan()) || rugOff ? null : hurtBtn);
   out.push(mapCard, talk);
   out.push(limitAsk(t, limits));
   out.push(inst);
@@ -2159,7 +2192,7 @@ function sleepSection(t, cur, charged = null) {
       // Alleen de laatste twee maanden bewaren; je blessure blijft staan.
       for (const [d, c] of Object.entries(state.checkins)) if (c?.sleep && daysBetween(d, t) > 60) { delete c.sleep; if (!Object.keys(c).length) delete state.checkins[d]; }
       delete state.dismissed[t]; // nieuw nieuws: dan mag de coach opnieuw iets voorstellen
-      save(); log('slaap', `${SLEPT[k][0]} geslapen`, t);
+      save(); log('slaap', `${SLEPT[k][0]} geslapen`, t); restNow();
     }
     render();
     document.querySelector('.slept button')?.focus({ preventScroll: true });
@@ -2269,7 +2302,7 @@ function askSection(t, { sleepH, sleepScore, charged, hrv, base, rhr, rhrBase })
       if (Object.keys(c).length) state.checkins[t] = c; else delete state.checkins[t];
     }
     delete state.dismissed[t]; // nieuw nieuws: dan mag de coach opnieuw iets voorstellen
-    save(); if (k) log('advies', Q[key].done[k], t); render();
+    save(); if (k) log('advies', Q[key].done[k], t); if (key === 'slaap') restNow(); render();
     document.querySelector(`.ask-${key} button`)?.focus({ preventScroll: true });
   };
   // Eén vraag per keer: de tweede komt pas als de eerste beantwoord is.
@@ -2372,7 +2405,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
 
   // Zonder training valt er niets te kiezen; dat je rust nodig hebt, zegt de coach al. Moet je stoppen, dan staat het er wel.
   if (verdict.level !== 'groen' && (day || verdict.level === 'stop')) {
-    return h('section', { class: `advice lv-${verdict.level}` }, h('h2', { class: day && !materialize(day).length && verdict.level !== 'stop' ? 'sr' : '' }, verdict.title), reasons,
+    return h('section', { class: `advice keep lv-${verdict.level}` }, h('h2', { class: day && !materialize(day).length && verdict.level !== 'stop' ? 'sr' : '' }, verdict.title), reasons,
       day && materialize(day).some((x) => x.slot === 'ride' && x.kind !== 'event') ? h('p', { class: 'effect' }, 'Je training is al rustig en kan zo blijven. Voelt het onderweg niet goed, stop dan.') : null);
   }
   return null;
@@ -2894,6 +2927,7 @@ function viewWeekTab() {
   }
 
   const sore = w.start <= t && t <= w.end ? painLine(t) : ''; if (sore) out.push(h('p', { class: 'small muted week-sore' }, sore));
+  if (w.longer && w.end >= t) out.push(h('p', { class: 'small muted week-rest' }, `Je herstelt nog van ${midShort(all[i - 1].midGoal.name)}, dus deze week is rustiger. Daarna ga je weer verder.`));
   const list = h('div', { class: 'days' });
   for (const day of plan.days) {
     const sess = materialize(day);
@@ -4351,8 +4385,8 @@ const INFO = {
   mids: ['Tussendoelen', [
     'Toertochten onderweg naar je doel, zoals de Amstel Gold Race. Ze houden het leuk en zijn een goede generale repetitie.',
     'In de 6 weken ervoor groeit de lange rit naar ongeveer 75% van de tochtduur. Zijn de hoogtemeters bekend, dan lijkt ook je zware training op die tocht: korte klimmetjes voor heuvels, lange klimblokken voor bergen, stevig doorrijden als het vlak is. In de laatste 8 weken voor je einddoel gaat je einddoel voor.',
-    'De week zelf is rustig, met een paar korte prikkels, de week erna is een herstelweek.',
-    'Een loop kan ook. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop. Er blijft in die weken één zware fietstraining over.',
+    'De week zelf is rustig, met een paar korte prikkels. De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
+    'Een loop kan ook. Tot en met 15 km komt die in de plaats van je lange rit. In de 8 weken ervoor komt er dan elke week een langere loop bij, die groeit tot hooguit 2 uur, en een rustige loop. Er blijft in die weken één zware fietstraining over.',
     'Valt je tussendoel tot 8 weken na je einddoel, dan loopt het plan door. De week na je einddoel is altijd herstel.',
   ]],
   trainer: ['Trainen op de trainer', [
@@ -4460,8 +4494,8 @@ const INFO_RUN = {
   ]],
   mids: ['Tussendoelen', [
     'Een wedstrijd onderweg, zoals een halve marathon. Een mooie test van je tempo en je voeding.',
-    'De week zelf is rustig, de week erna is een herstelweek.',
-    'Een fietstocht kan ook. In de 6 weken ervoor wordt één rustige rit per week langer, tot hooguit 3,5 uur. Lopen blijft voorgaan.',
+    'De week zelf is rustig. De dag erna is actief herstel, daarna ga je weer verder. Slaap je slecht, speelt je blessure op of voelde de dag zwaar, dan maakt Bergop de hele week erna rustiger.',
+    'Een fietstocht kan ook. Tot en met 100 km komt die in de plaats van je lange duurloop. In de 6 weken ervoor wordt één rustige rit per week langer, tot hooguit 3,5 uur. Lopen blijft voorgaan.',
     'Valt je tussendoel tot 8 weken na je einddoel, zoals de Amstel na de marathon van Enschede, dan loopt het plan door. De week na je einddoel is altijd herstel: niet lopen, alleen kort en rustig fietsen.',
   ]],
   hours: ['Hoe wordt je week opgebouwd?', [
@@ -4707,7 +4741,7 @@ function keepPast(was, ask = true) {
 }
 function settingsChanged() {
   keepPast(asDrawn); asDrawn = null;
-  updateFit(); updateReady(); save(); cache.key = ''; const what = tab === 'instellingen' && SET_PAGES[setPage] ? `${pageName(SET_PAGES[setPage])} aangepast` : 'Instellingen aangepast';
+  updateRest(); updateFit(); updateReady(); save(); cache.key = ''; const what = tab === 'instellingen' && SET_PAGES[setPage] ? `${pageName(SET_PAGES[setPage])} aangepast` : 'Instellingen aangepast';
   if (!state.setup && !(state.log[0]?.type === 'instellingen' && state.log[0].date === today() && state.log[0].text === what)) log('instellingen', what); render(); syncLater();
 }
 

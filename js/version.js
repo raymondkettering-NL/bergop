@@ -72,7 +72,7 @@ const points112 = ({ other = false }) => (other ? [] : [['Je ziet wanneer je wij
 // Kleine verbeteringen: wel in de lijst, geen eigen venster (NEWS blijft 112).
 const points113 = ({ other = false }) => (other ? [] : [['Ook een half uur telt', 'Kies je een trainingsdag van een half uur, dan houdt je schema die ook in rustige weken vast.']]);
 const points114 = ({ other = false }) => (other ? [] : [['Je doelen onder elkaar', 'Tik op het aantal dagen bovenaan Vandaag: je ziet per doel de datum en de afstand.'], ['Elke week je uren', 'Op een groot scherm staan bij Plan nu de uren van elke week in de berg.']]);
-const points115 = ({ other = false }) => (other ? [] : [['Een hele week afvinken', 'Vink je een week in één keer af, dan gaan nu altijd al je trainingen mee.'], ['Wat je nog te gaan hebt', 'Bij Week staat onder Gedaan hoeveel tijd er deze week nog open staat.']]);
+const points115 = ({ other = false }) => (other ? [] : [['Een hele week afvinken', 'Vink je een week in één keer af, dan gaan nu altijd al je trainingen mee.'], ['Wat je nog te gaan hebt', 'Bij Week staat onder Gedaan hoeveel tijd er deze week nog open staat.'], ['Sneller verder na een tussendoel', 'De dag erna is rustig, daarna train je weer door. Slaap je slecht, speelt een blessure op of was het zwaar, dan krijg je langer rust.']]);
 const LOG = [[115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
