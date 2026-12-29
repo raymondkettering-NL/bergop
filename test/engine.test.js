@@ -1208,6 +1208,10 @@ const keptRes = await inApp({ settings: { planStart: addDays(localToday(), -dow(
   S.adj = { ...S.adj, [S.asPlanned[d].fn]: min > 0 ? -3 : 3 }; await w.kbm.loadData(); return { d, was, min, now: lvl() };
 } });
 t('wat je zware training de coach leert, verandert de training van vandaag niet meer', () => { if (keptRes) ok(keptRes.was === keptRes.min && keptRes.now === keptRes.was, JSON.stringify(keptRes)); });
+t('een kortere tussentocht kunnen laat je lange rit niet stilstaan als je einddoel verder is', () => {
+  const s = { eventKm: 240, fit: [{ from: '2027-01-04', ride: 210 }] };
+  eq(goalReady(s, { start: '2027-02-08', toMid: 4, toMidKm: 120 }), false); eq(goalReady({ ...s, eventKm: 120 }, { start: '2027-02-08', toMid: 4, toMidKm: 120 }), true);
+});
 t('Regelmaat telt een rit via Strava mee, één per dag', () => {
   const day = (n, x) => ({ start_date_local: `${addDays('2027-03-01', -n)}T08:00:00`, ...x }); const hid = { source: 'STRAVA' }; const ride = { type: 'Ride', moving_time: 3600 };
   const p = progress({ t: '2027-03-01', acts: [day(1, hid), day(1, ride), day(3, hid), day(3, hid), day(5, ride)] });

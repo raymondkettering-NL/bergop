@@ -325,9 +325,9 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   }
   // Ritten via Strava zijn leeg, maar je ging wel: voor de regelmaat tellen ze mee, één per dag en niet naast een rit die wel binnenkwam.
   const seen = new Set(moves.map(day)); const blind = [...new Set(acts.filter((a) => isHiddenAct(a) && day(a) && day(a) <= t && !seen.has(day(a))).map(day))];
-  const count = now.length + blind.filter((d) => d > back(28)).length;
+  const ext = blind.filter((d) => d > back(28)).length; const count = now.length + ext;
   const before = old.filter((x) => day(x) > back(56)).length + blind.filter((d) => d <= back(28) && d > back(56)).length;
-  if (count) add(before && count > before ? 'up' : count <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${count} ${count === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${before ? `, in de vier weken ervoor ${before}` : ''}.`);
+  if (count) add(before && count > before ? 'up' : count <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${count} ${count === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${ext ? (ext === count ? ', via extern' : `, waarvan ${ext} via extern`) : ''}${before ? `, in de vier weken ervoor ${before}` : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
   const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name) && !(x.name === 'Fitheid' && !a)) || before > 0; // vanaf nul is er nog niets om mee te vergelijken
   const lower = lines.some((x) => x.name === 'Fitheid' && x.way === 'down'); // daalt je fitheid, dan houd je hem niet vast

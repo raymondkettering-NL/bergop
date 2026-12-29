@@ -686,7 +686,9 @@ export function goalReady(settings, week) {
   const f = fitAt(settings, week);
   if (!f) return false;
   if (isRunGoal(settings)) return f.run >= RUN_DIST(Number(settings.eventKm) || 42.2).cap * 0.8;
-  return f.ride >= (week.toMid ? eventMinutes(week.toMidKm || 150) * 0.75 : longCap(settings.eventKm || MAIN_KM)) * 0.8;
+  // Een kortere tussentocht kunnen is niet genoeg: dan zou je lange rit stilstaan terwijl je einddoel verder is.
+  const mid = week.toMid && (week.toMidKm || 150) >= (Number(settings.eventKm) || MAIN_KM);
+  return f.ride >= (mid ? eventMinutes(week.toMidKm || 150) * 0.75 : longCap(settings.eventKm || MAIN_KM)) * 0.8;
 }
 // Groeit het schema met je mee, dan begint een beginner een stap lager met de intervallen en een ervaren fietser een stap hoger.
 const lvlFor = (week, settings) => {

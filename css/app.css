@@ -1653,3 +1653,7 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (min-width: 500px) and (max-width: 999px) and (max-height: 499px) { .day-p .profile:not(.mini) { max-width: 440px; } .day-p .profile .axis { font-size: 10px; } .day-p .profile .ftp-l { font-size: 9.5px; } }
 @media (max-width: 499px) and (min-height: 701px) and (max-height: 740px) { .hero:has(> .brief) .lens .profile.profile { height: 60px; margin-top: 5px; } .hero:has(> .brief) .lens { padding-bottom: 6px; } .hero:has(> .brief) .hero-acts { margin-top: 8px; } }
 .big-text .days .day .day-d { width: auto; min-width: 64px; }
+.hero.tight .lens .profile { display: none; }
+.day-h.multi[aria-expanded=true] .dmin { display: none; } /* de tijden staan bij elke training eronder */
+.day-ext { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+.daychip .dc-d { font: 600 14px/1.35 var(--text); }
