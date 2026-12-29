@@ -535,7 +535,7 @@ function nextPanel(w, n, { when = null, done = false, width, ph, small = false, 
   }
   const row = s.addStack(); row.centerAlignContent();
   if (when) { plate(row, cap(when), C.sign, 12, 5); row.addSpacer(7); }
-  text(row, n.name, 14, C.ink, 'semibold');
+  text(row, n.steps.length ? brief(n.name) : n.name, 14, C.ink, 'semibold'); // de blokken zie je in het profiel: zo staat er maar één tijd
   if (done) doneChip(row);
   row.addSpacer(); row.addSpacer(8);
   text(row, mins(n.min), 14, C.ink, 'semibold');
@@ -690,7 +690,7 @@ function home(d, fam) {
 
   // Rustdag of gymdag: eerst je dag, dan het vak met je eerstvolgende training.
   if (!r || (!r.ride && d.next)) {
-    const s = panel(w, null, 1, 6);
+    const s = panel(w, null, 1, 6); // de regel houdt lucht boven het lichte vak
     if (r) {
       const row = s.addStack(); row.centerAlignContent();
       text(row, r.name, small ? 14 : 16, C.text, 'semibold'); row.addSpacer();
@@ -699,34 +699,34 @@ function home(d, fam) {
     } else {
       text(s, d.holiday ? 'Vrij' : 'Rustdag', 16, C.text, 'semibold');
       if (!small) text(s, d.holiday ? `${cap(d.holiday)}. Er hoeft niets.` : 'Wandelen, wat matoefeningen, en vroeg naar bed.', 13, C.soft);
+      if (!small) s.addSpacer(4);
       else if (d.holiday || !d.next) text(s, d.holiday ? cap(d.holiday) : 'Vroeg naar bed.', 13, C.soft);
     }
-    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + 16 * SYS + 13 * SYS + line), small, large, room, lines: r || d.holiday ? 1 : 2, above: r || d.holiday ? 7 + 16 * SYS + 13 * SYS : 7 + 16 * SYS });
+    if (d.next) nextPanel(frame(w), d.next, { when: whenNice(d.next.date), width, ph: large ? 96 : forProfile(7 + (r ? 0 : 4) + 16 * SYS + 13 * SYS + line), small, large, room, lines: r || d.holiday ? 1 : 2, above: r || d.holiday ? 7 + 16 * SYS + 13 * SYS : 7 + 16 * SYS });
     else w.addSpacer();
     return w;
   }
 
   // Je training van vandaag: naam en duur, waar, en het profiel.
   const s = panel(frame(w), C.lens, small ? 7 : 8, small ? 8 : 10);
-  if (small) { titleRow(s, r.name, '', 15, 2); s.addSpacer(4); }
-  else {
+  const gym = d.others.some((o) => o.gym);
+  if (small) { // eerst de dag, dan de naam: net als in de grote
+    const top = s.addStack(); top.centerAlignContent(); plate(top, todayWord(), C.sign, 11, 5); top.addSpacer(); text(top, mins(r.min), 12, C.inkSoft, 'semibold');
+    s.addSpacer(4); titleRow(s, r.name, '', 14, 2);
+  } else {
     const top = s.addStack(); top.centerAlignContent();
     plate(top, todayWord(), C.sign, 12, 5); top.addSpacer(8); text(top, r.name, 14, C.ink, 'semibold');
     top.addSpacer(); top.addSpacer(8); text(top, mins(r.min), 14, C.ink, 'semibold');
     rule(s, width);
   }
   const meta = s.addStack(); meta.centerAlignContent();
-  const gym = d.others.some((o) => o.gym);
-  const where = small ? mins(r.min) : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
-  // Op klein past de dag alleen als er verder niets bij staat.
-  const day = !small || gym || r.status ? '' : todayWord();
+  const where = small ? '' : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
   const about = !gym ? where : where ? `${where}, en gym` : 'Ook gym';
-  if (day) { plate(meta, day, C.sign, 12, 5); if (about || r.status) meta.addSpacer(7); }
   if (about) text(meta, about, 13, C.inkSoft, 'semibold');
   if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
   if (large) s.addSpacer(12); else s.addSpacer();
-  profile(s, r, width, large ? 96 : forProfile(small ? 19 + 2 * 15 * SYS + 12 * SYS + 2 : 18 + NAME + RULE + (about || r.status ? 13 * SYS : 0)));
+  profile(s, r, width, large ? 96 : forProfile(small ? 19 + 2 * 14 * SYS + 11 * SYS + 2 + (about || r.status ? 13 * SYS : 0) : 18 + NAME + RULE + (about || r.status ? 13 * SYS : 0)));
 
   if (large) {
     s.addSpacer(12);

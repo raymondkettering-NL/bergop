@@ -1,0 +1,43 @@
+// Twee apparaten, één plan. Wijzigde je op allebei iets, dan voegt dit de wijzigingen samen.
+// base: wat dit apparaat het laatst in je account zag. Alleen wat daarvan afwijkt, is een wijziging.
+
+const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const sorted = (x) => (Array.isArray(x) ? x.map(sorted) : plain(x) ? Object.fromEntries(Object.keys(x).sort().filter((k) => x[k] !== undefined).map((k) => [k, sorted(x[k])])) : x);
+export const same = (a, b) => a === b || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+
+// Deze velden horen bij elkaar: de naam van het ene doel met de datum van het andere zou onzin zijn.
+const GROUPS = [/^(event|summit)/, /^(gymDays|gymPicked|gymMode|matDays)$/, /^planStart$|^grow$/];
+const groupOf = (k) => GROUPS.findIndex((g) => g.test(k));
+// Hier telt elk onderdeel apart: per instelling, per vinkje, per dag. Dieper niet: een dag blijft één geheel.
+const DEEP = 1;
+
+function pick(base, mine, theirs, mineLast, depth, name) {
+  if (same(mine, theirs) || same(theirs, base)) return mine;
+  if (same(mine, base)) return theirs;
+  if (name === 'log') return logs(base, mine, theirs);
+  if ((depth <= DEEP || name === 'avail') && plain(mine) && plain(theirs)) return each(plain(base) ? base : {}, mine, theirs, mineLast, depth + 1, name);
+  return mineLast ? mine : theirs;
+}
+
+function each(base, mine, theirs, mineLast, depth, name) {
+  const keys = [...new Set([...Object.keys(mine), ...Object.keys(theirs)])]; const out = {}; const from = {};
+  if (name === 'settings') GROUPS.forEach((g, i) => {
+    const mv = keys.filter((k) => g.test(k)); const moved = (x) => mv.some((k) => !same(x[k], base[k]));
+    from[i] = !moved(theirs) ? mine : !moved(mine) ? theirs : mineLast ? mine : theirs;
+  });
+  for (const k of keys) {
+    const g = name === 'settings' ? groupOf(k) : -1;
+    const v = g >= 0 ? from[g][k] : pick(base[k], mine[k], theirs[k], mineLast, depth, k);
+    if (v !== undefined) out[k] = v; // weggehaald blijft weg
+  }
+  return out;
+}
+
+// Het logboek: alles van allebei, nieuwste eerst, en niets dubbel.
+function logs(base, mine, theirs) {
+  const seen = new Set(); const key = (x) => JSON.stringify([x.t, x.type, x.text]);
+  return [...(mine || []), ...(theirs || [])].filter((x) => !seen.has(key(x)) && seen.add(key(x))).sort((a, b) => String(b.t).localeCompare(String(a.t)));
+}
+
+// mineLast: bij een echte botsing (allebei hetzelfde veranderd) telt wat het laatst veranderde.
+export const merge = (base, mine, theirs, mineLast) => each(plain(base) ? base : {}, mine, theirs, mineLast, 0, '');

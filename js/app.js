@@ -7,6 +7,7 @@ import {
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName } from './workouts.js';
 import { courseFor } from './courses.js';
+import { merge } from './samen.js';
 import { dayPlan as eventPlan, profile as courseProfile, altAt, gains, calibrate, hornShare, food, mins, clock, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from './dayplan.js';
 import { roughly, plainReason, lookBack, missedLine, flowLine, onSchedule, easeLine, freshLine, scoreWord, sleptWell, afterHeavy, restLine, greeting, proudLine, plainAna, plainWeek, versus, timeTalk, goalAdvice } from './coach.js';
 import { exerciseSheet } from './exercises.js';
@@ -141,7 +142,7 @@ const store = () => { if (!signedOut) localStorage.setItem(STORE, JSON.stringify
 let ownSums = false; // wat Bergop zelf uitrekent, is geen wijziging van jou: dan niet naar je andere apparaten
 const save = () => {
   if (ownSums) return store();
-  if (!state.demo) state.updatedAt = Date.now();
+  if (!state.demo) state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1); // loopt een klok achter, dan is jouw wijziging toch de nieuwste
   store();
   schedulePush();
 };
@@ -150,10 +151,11 @@ if (state.keyGone) store(); // de oude sleutel ook echt uit de opslag
 // ---------------------------------------------------------------- tussen apparaten
 // Je instellingen en voortgang staan ook in je eigen intervals.icu-account, als notitie op
 // 1 januari 2000. Zo heb je ze op je telefoon en je laptop, per account, zonder eigen server.
-// Alleen inloggen doe je per apparaat. Wie het laatst iets veranderde, wint.
+// Alleen inloggen doe je per apparaat. Elk apparaat onthoudt wat het het laatst in je account zag (cloudBase). Zo ziet
+// het zonder klok of er iets nieuws staat. Veranderde je op twee apparaten iets, dan blijven beide wijzigingen staan.
 const CLOUD_DATE = '2000-01-01';
 const CLOUD_EXT = 'kbm-state';
-const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'lastSync'];
+const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'cloudBase', 'lastSync'];
 let pushTimer = null;
 let pushing = null; // het bewaren dat nu bezig is: wissen wacht daarop
 // Ook aan de inhoud te herkennen, voor het geval intervals.icu het external_id weglaat.
@@ -185,24 +187,36 @@ function pushState() {
 }
 async function doPush() {
   pushTimer = null;
-  if (state.setup || cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings)) return;
+  const may = () => !(signedOut || state.setup || cloudOff() || state.demo || !api || !state.cloudSeen || !realPlan(state.settings));
+  if (!may()) return;
+  // Eerst kijken of een ander apparaat intussen iets bewaarde. Vul je net iets in, dan wacht het samenvoegen even.
+  const sig = planSig();
+  const got = await pullState(may, true);
+  if (got === 'wacht') { schedulePush(); return; }
+  if (got === null || !may()) return; // niet te lezen: dan ook niets overschrijven
+  if (got) { if (planSig() !== sig || got === 'gewist') showPulled(got); if (got === 'gewist' || !dirty()) return; }
+  const sent = cloudPayload();
   const body = {
     category: 'NOTE', start_date_local: `${CLOUD_DATE}T00:00:00`, external_id: CLOUD_EXT,
     name: 'Bergop: instellingen (niet weghalen)',
-    description: `Hier bewaart de app je instellingen, zodat je ze op al je apparaten hebt.\n\n${JSON.stringify(cloudPayload())}`,
+    description: `Hier bewaart de app je instellingen, zodat je ze op al je apparaten hebt.\n\n${JSON.stringify(sent)}`,
   };
+  const kept = () => { state.cloudBase = JSON.parse(JSON.stringify(sent)); store(); };
   try {
     if (state.cloudId) {
-      try { await api.updateEvent(state.cloudId, body); return; } catch (e) { if (e.status !== 404) throw e; }
+      try { await api.updateEvent(state.cloudId, body); kept(); return; } catch (e) { if (e.status !== 404) throw e; }
     }
     const made = await api.createEvent(body);
-    state.cloudId = made?.id || null; store();
-  } catch { /* volgende wijziging probeert het opnieuw */ }
+    state.cloudId = made?.id || null; kept();
+  } catch { /* de volgende keer dat de app kijkt, probeert hij het opnieuw */ }
 }
 
-// Haalt de bewaarde stand op. Geeft true als die nieuwer was en is overgenomen.
+// Staat hier iets wat nog niet in je account staat?
+const dirty = () => !state.cloudBase || (state.updatedAt || 0) !== (state.cloudBase.updatedAt || 0);
+// Haalt de bewaarde stand op. Geeft true als daar iets nieuws in stond en dat is overgenomen of samengevoegd.
 // fits: mag het nog? Begon je tijdens het ophalen iets te wijzigen, dan niet.
-async function pullState(fits = () => true) {
+// forPush: de aanroeper schrijft zelf; null betekent dan dat de notitie niet te lezen was.
+async function pullState(fits = () => true, forPush = false) {
   if (cloudOff() || state.demo || !api) return false;
   // Staan er meer, dan telt de nieuwste met een echt plan.
   let found = [];
@@ -213,7 +227,7 @@ async function pullState(fits = () => true) {
         const desc = e.description || '';
         try { return { id: e.id, st: JSON.parse(desc.slice(desc.indexOf('{'))) }; } catch { return { id: e.id, st: null }; }
       });
-  } catch { return false; }
+  } catch { return forPush ? null : false; }
   if (!fits()) return false;
   // Elk plan onthoudt wanneer er voor het laatst gewist is (wipedAt). Een plan van vóór de laatste
   // keer wissen telt nooit meer mee, ook niet als een ander apparaat daarna nog iets bewaarde.
@@ -222,6 +236,10 @@ async function pullState(fits = () => true) {
   state.cloudId = (best || found[0])?.id || null;
   const remote = best?.st || null;
   const first = !state.cloudSeen;
+  // Elke wijziging krijgt een hoger getal dan wat het apparaat het laatst zag. Gelijk of lager is dus niets nieuws (of een
+  // antwoord dat nog even achterloopt).
+  const news = !!remote && !!state.cloudBase && (remote.updatedAt || 0) > (state.cloudBase.updatedAt || 0);
+  if (forPush && !first && (news || wipedAt > (state.wipedAt || 0)) && editing() && document.visibilityState === 'visible') return 'wacht';
   // Net ingelogd en er staat al een plan: jij kiest. Tot je kiest wordt er niets bewaard of overgenomen.
   if (first && remote && !(await askFoundPlan(remote))) return 'nieuw';
   if (signedOut) return false;
@@ -236,29 +254,46 @@ async function pullState(fits = () => true) {
     store();
     return 'gewist';
   }
+  const base = state.cloudBase; const later = () => { if (!forPush) schedulePush(); };
+  if (remote && base && !first && !wipedLater && (state.wipedAt || 0) <= wipedAt) {
+    if (!news) { if (dirty()) later(); return false; } // niets nieuws
+    if (dirty()) { // hier én daar iets veranderd
+      const mine = cloudPayload(); const both = merge(base, mine, remote, (state.updatedAt || 0) >= (remote.updatedAt || 0));
+      takeOver(both, remote, wipedAt);
+      state.updatedAt = Math.max(Date.now(), (remote.updatedAt || 0) + 1, (mine.updatedAt || 0) + 1);
+      store(); later();
+      return true;
+    }
+    takeOver(remote, remote, wipedAt); store();
+    return true;
+  }
   const mineNewer = (state.wipedAt || 0) > wipedAt || (remote?.updatedAt || 0) <= (state.updatedAt || 0);
   if (!remote || (!first && !wipedLater && mineNewer)) {
     state.wipedAt = Math.max(state.wipedAt || 0, wipedAt);
+    state.cloudBase = remote;
     store();
-    if (!remote || (state.updatedAt || 0) > (remote.updatedAt || 0) || (state.wipedAt || 0) > (remote.wipedAt || 0)) schedulePush();
+    if (!remote || (state.updatedAt || 0) > (remote.updatedAt || 0) || (state.wipedAt || 0) > (remote.wipedAt || 0)) later();
     return false;
   }
+  takeOver(remote, remote, wipedAt); store();
+  return true;
+}
+function takeOver(from, remote, wipedAt) {
   const keep = Object.fromEntries(LOCAL_ONLY.map((k) => [k, state[k]]));
-  const next = { ...freshState(), ...remote, ...keep };
-  next.settings = { ...DEFAULT_SETTINGS, ...(remote.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(remote.settings?.avail || {}) } };
+  const next = { ...freshState(), ...JSON.parse(JSON.stringify(from)), ...keep, cloudBase: remote };
+  next.settings = { ...DEFAULT_SETTINGS, ...(next.settings || {}), avail: { ...DEFAULT_SETTINGS.avail, ...(next.settings?.avail || {}) } };
   fixKitz(next.settings);
   next.wipedAt = wipedAt;
   state = fixInjury(next);
-  store();
   cache.key = '';
-  return true;
 }
 
 // Wijzigde je iets op een ander apparaat? Dan neemt een app die openstaat dat over: meteen als je terugkomt, en anders
 // elke halve minuut. Raak je de app een kwartier niet aan, dan eens per vijf minuten. Nooit terwijl je iets invult of
 // een venster open hebt: dan komt het erna.
 let planAt = 0; let touchedAt = Date.now();
-const midEdit = () => !!wiz || !!pushTimer || !!pushing || !!document.querySelector('dialog[open]') || !!document.activeElement?.matches?.('input:not([type=checkbox], [type=radio]), textarea, select');
+const editing = () => !!wiz || !!document.querySelector('dialog[open]') || !!document.activeElement?.matches?.('input:not([type=checkbox], [type=radio]), textarea, select');
+const midEdit = () => editing() || !!pushTimer || !!pushing;
 const planSig = () => { const p = cloudPayload(); delete p.updatedAt; return JSON.stringify(p); };
 async function lookForPlan(force = false) {
   const idle = Date.now() - touchedAt > 15 * 60e3;
@@ -266,14 +301,18 @@ async function lookForPlan(force = false) {
   const from = api; const fits = () => from && from === api && !cloudOff() && !state.demo && !state.setup && state.cloudSeen && data.loadedAt && !data.loading && !syncBusy && !leaving && !signedOut && !midEdit();
   if (!fits()) return false;
   planAt = Date.now();
-  const before = planSig(); const mine = JSON.stringify([state.settings, state.overrides]);
+  const before = planSig(); const mine = planOf();
   const got = await pullState(fits);
-  if (got === 'gewist') { toast('Je plan is op een ander apparaat gewist. Kies een nieuw doel.'); loadData(); return true; }
-  if (got !== true || planSig() === before) return false;
+  if (got !== 'gewist' && (got !== true || planSig() === before)) return false;
+  showPulled(got, mine);
+  return true;
+}
+const planOf = () => JSON.stringify([state.settings, state.overrides]);
+function showPulled(got, mine = '') {
+  if (got === 'gewist') { toast('Je plan is op een ander apparaat gewist. Kies een nieuw doel.'); loadData(); return; }
   for (const a of data.acts) a.role = state.actRole?.[a.id];
   ownSums = true; try { render(); } finally { ownSums = false; } // anders blijven twee open apparaten elkaar bijwerken
-  if (JSON.stringify([state.settings, state.overrides]) !== mine) toast('Bijgewerkt met je andere apparaat');
-  return true;
+  if (planOf() !== mine) toast('Bijgewerkt met je andere apparaat');
 }
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { const away = Date.now() - touchedAt > 15 * 60e3; touchedAt = Date.now(); if (away) lookForPlan(true); }, { passive: true });
 addEventListener('focus', () => { touchedAt = Date.now(); lookForPlan(true); });
@@ -302,6 +341,7 @@ function weeks() {
 // Niveau per week. Voorbije weken houden het niveau dat ze hadden; alleen de
 // huidige en komende weken volgen het laatste niveau.
 function levelFor(week) {
+  if (state.demo) return 1; // de demo laat een gewone week zien
   if (state.weekLevel[week.start] != null) return state.weekLevel[week.start];
   if (week.start >= weekStart(today())) return state.level;
   const before = Object.keys(state.weekLevel).filter((k) => k < week.start).sort();
@@ -1686,7 +1726,8 @@ function sessionRow(date, sess, { detail = false, acts = null, bare = false, lon
           dur !== sess.minutes ? h('small', {}, `gepland ${fmtHours(sess.minutes)}`) : h('small', {}, `belasting ${sess.load}`, detail ? infoBtn('load') : null))),
     date < today() ? tick : null, // terugkijken: afvinken staat bovenaan, voor alle stappen
     !detail && sess.blocks ? h('div', { class: 'mini' }, profileChart(sess.blocks, { mini: true, run: sess.sport === 'Run' })) : null,
-    !detail ? null : sess.kind === 'event' && st === 'gedaan' ? acts : date < today() && sess.kind !== 'event' ? h('details', { class: 'more' }, h('summary', {}, 'Wat er gepland stond'), workoutDetail(sess, acts, bare, true)) : workoutDetail(sess, acts, bare), // je tocht is gereden: dan geen tips meer voor onderweg
+    !detail ? null : sess.kind === 'event' && st === 'gedaan' ? acts
+      : sess.kind === 'event' && date < today() ? [h('p', { class: 'text' }, `Dit was je ${sess.spec.mid || sess.spec.cross || sess.spec.after ? 'tussendoel' : 'doel'}.${st === 'onbekend' ? ` Bergop kon niet zien of je hem ${sess.sport === 'Run' ? 'liep' : 'reed'}.` : ''}`), acts] : date < today() && sess.kind !== 'event' ? h('details', { class: 'more' }, h('summary', {}, 'Wat er gepland stond'), workoutDetail(sess, acts, bare, true)) : workoutDetail(sess, acts, bare), // je tocht is gereden: dan geen tips meer voor onderweg
     date < today() ? null : tick,
     detail ? climbTip(date, sess) : null,
     detail && sess.spec?.fn === 'horntest' && date >= today() && timeOn(date) > 0 && timeOn(date) < sess.minutes ? h('p', { class: 'hint' }, `Deze test duurt ${fmtHours(sess.minutes)}, iets langer dan je tijd op deze dag. De rest van de week is korter.`) : null,
@@ -2524,7 +2565,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
     return h('section', { class: `advice lv-${verdict.level}${night ? ' night' : ''}` },
       h('h2', { class: strict ? '' : 'sr' }, strict ? verdict.title : 'Liever rustiger vandaag?'),
       strict ? [reasons, h('ul', { class: 'swap' }, lines)]
-        : night ? null : h('p', { class: 'effect' }, `${soft.length ? `${soft.join('. ')}. ` : ''}${'gym' in proposal && !('ride' in proposal) && before.some((x) => x.slot === 'ride') ? `Kies je voor rustiger, dan blijft je ${before.find((x) => x.slot === 'ride').sport === 'Run' ? 'loop' : 'rit'} staan. In plaats van kracht doe je dan` : 'Kies je voor rustiger, dan wordt het'}: ${softer.map((x) => x[0].toLowerCase() + x.slice(1)).join(' en ')}.`),
+        : night ? null : h('p', { class: 'effect' }, inj() && rugOn(t)?.value >= 4 ? h('span', { class: 'why-s' }, `Je ${inj()} ${rugOn(t).value >= 6 ? 'doet pijn' : 'is gevoelig'}. `) : null, `${soft.length ? `${soft.join('. ')}. ` : ''}${'gym' in proposal && !('ride' in proposal) && before.some((x) => x.slot === 'ride') ? `Kies je voor rustiger, dan blijft je ${before.find((x) => x.slot === 'ride').sport === 'Run' ? 'loop' : 'rit'} staan. In plaats van kracht doe je dan` : 'Kies je voor rustiger, dan wordt het'}: ${softer.map((x) => x[0].toLowerCase() + x.slice(1)).join(' en ')}.`),
       test && !night ? h('p', { class: 'effect' }, h('b', {}, 'Of doe eerst de proef. '), testText(test)) : null,
       strict ? h('div', { class: 'row wrap' },
         h('button', { class: 'btn primary', onclick: () => applyProposal(t, proposal, before) }, other || proposal.ride === null ? way(proposal) : 'Rustiger'),
@@ -3380,7 +3421,7 @@ function dayPanel(day, sess) {
   const long = day.sessions.find((x) => x.slot === 'ride' && isLongFn(x.spec.fn)); const swap = long && day.date >= t && dow(day.date) > 4 ? moveMenu(day, long, true) : null;
   if (swap) panel.prepend(h('div', { class: 'row wrap end-swap' }, swap));
   const stray = day.date <= t ? strayOn(day.date) : null; const mine = day.date <= t ? mineBtn(day.date, day) : null;
-  if (stray) panel.prepend(h('div', { class: 'day-ext' }, actRow(stray), mine)); // eerst wat er binnenkwam, dan pas de training
+  if (stray) panel.prepend(h('div', { class: 'day-ext' }, actRow(stray), mine?.matches?.('.linkbtn') ? (mine.className = 'btn', mine) : mine)); // eerst wat er binnenkwam, dan pas de training
   for (const a of analysisOf(day.date)) panel.append(analysisBlock(a));
   if (mine && !stray) panel.append(mine);
   if (canLate(day.date, day)) panel.append(h('p', {}, 'Er stond niets. Ging je toch op pad?'), h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(day.date) }, 'Toch getraind'));
@@ -3397,10 +3438,10 @@ function onceHint(root) { [...root.querySelectorAll('.tick > .hint')].filter((x)
 // Passen de knoppen op je telefoon niet boven het menu, dan komt het woord van de coach eronder te staan.
 function fitHero() {
   if (tab !== 'vandaag' || innerWidth >= 500 || !$main.querySelector) return;
-  const say = $main.querySelector('.hero .lens > .coach'); const acts = $main.querySelector('.hero > .hero-acts'); if (!acts) return;
+  const say = $main.querySelector('.hero .lens > .coach'); const own = $main.querySelector('.hero > .hero-acts'); const acts = own || $main.querySelector('.hero .advice .row'); if (!acts) return;
   const low = () => acts.getBoundingClientRect().bottom + window.scrollY > $nav.getBoundingClientRect().top - 6;
-  if (say && low()) acts.after(say);
-  if (low() && $main.querySelector('.hero-did')) $main.querySelector('.hero')?.classList.add('tight'); // er kwam al iets binnen: dan mag de tekening weg
+  if (own && say && low()) own.after(say);
+  if (low()) $main.querySelector('.hero')?.classList.add('tight'); // past het dan nog niet, dan mag de tekening weg: de blokken staan ook in Week
 }
 // De knoppen per training: ride en gym horen bij hun eigen training, rest is voor een dag waar de rit is overgeslagen.
 function dayActs(day) {
@@ -3941,6 +3982,7 @@ function busyDay(t, day) {
 }
 function busySheet(t, day, ov, w, { title: head = '', more = [] } = {}) {
   const names = (list) => list.map((x) => `${showName(make(x).name)} (${fmtHours(make(x).minutes)})`).join(' en ');
+  const short = (list) => list.map((x) => `${showName(make(x).name)}, ${fmtHours(make(x).minutes)}.`).join(' '); // wat je had, staat al op Vandaag
   const old = ov ? names(Object.keys(ov).map((slot) => day.sessions.find((x) => x.slot === slot).spec)) : '';
   const neu = ov ? names(Object.values(ov)) : '';
   const soft = calmShort(ov?.ride); const calm = soft ? { ...ov, ride: soft } : null;
@@ -3951,8 +3993,8 @@ function busySheet(t, day, ov, w, { title: head = '', more = [] } = {}) {
     h('h2', { id: 'busy-t', tabindex: '-1' }, head || (ov ? 'Hoe druk heb je het?' : w?.kids ? 'Deze week is druk' : 'Drukke week?')),
     head || !ov ? null : h('p', { class: 'muted' }, t !== today() ? `Je training van ${dayLong(t)} wordt korter.` : shortText({ kids: w?.kids, today: !!ov, week: !!w, sess: materialize(day), done: materialize(day).every((x) => statusOf(t, x)[0] === 'gedaan') })),
     h('div', { class: 'stack' },
-      ov ? opt(calm ? 'Kort en fel' : t === today() && !head ? 'Alleen vandaag' : 'Kort en rustig', `${neu} in plaats van ${old}.`, () => change(t, ov, `Drukke dag: ${old} wordt ${neu}`)) : null,
-      calm ? opt('Kort en rustig', `${names(Object.values(calm))} in plaats van ${old}.`, () => change(t, calm, `Drukke dag: ${old} wordt ${names(Object.values(calm))}`)) : null,
+      ov ? opt(calm ? 'Kort en fel' : t === today() && !head ? 'Alleen vandaag' : 'Kort en rustig', short(Object.values(ov)), () => change(t, ov, `Drukke dag: ${old} wordt ${neu}`)) : null,
+      calm ? opt('Kort en rustig', short(Object.values(calm)), () => change(t, calm, `Drukke dag: ${old} wordt ${names(Object.values(calm))}`)) : null,
       more.map(([a, b, fn]) => opt(a, b, fn)),
       w ? opt(w.kids ? 'Toch een gewone week' : 'De hele week', w.kids ? 'Vanaf vandaag weer je gewone minuten per dag.' : `Vanaf vandaag tot en met zondag krijg je de minuten van een drukke week${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms met een kortere maar fellere training'}. Wat al voorbij is, blijft staan.`,
         () => { setBusy(w, !w.kids); toast(w.kids ? 'Deze week is weer een gewone week' : 'Deze week is nu een drukke week'); }) : null,
@@ -6320,9 +6362,11 @@ function partRules() {
 
 function partWipe() {
   return [
-      h('p', { class: 'small muted' }, hasLink()
-        ? 'Wist je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen van Bergop gaan vanaf vandaag uit je kalender. Je gaat ook van de lijst met gebruikers af. Je activiteiten blijven staan. Daarna ben je uitgelogd en begin je opnieuw. Alleen uitloggen? Dat kan bij Koppeling met intervals.icu; dan blijft je plan bewaard.'
-        : 'Wist je plan, instellingen, check-ins en logboek op dit apparaat. Daarna begin je opnieuw.'),
+      hasLink() ? h('ul', { class: 'wipe-l' },
+        h('li', {}, h('b', {}, 'Weg: '), 'je plan, instellingen, check-ins en logboek, hier en in je intervals.icu-account. Ook de geplande trainingen vanaf vandaag en je plek op de gebruikerslijst.'),
+        h('li', {}, h('b', {}, 'Blijft: '), 'al je activiteiten.'),
+        h('li', {}, h('b', {}, 'Alleen uitloggen? '), 'Dat kan bij Koppeling met intervals.icu. Dan blijft je plan bewaard.'))
+        : h('p', { class: 'small muted' }, 'Wist je plan, instellingen, check-ins en logboek op dit apparaat. Daarna begin je opnieuw.'),
       h('button', { class: 'btn danger', onclick: async (e) => {
         const b = e.currentTarget;
         if (!confirm(hasLink() ? 'Je hele plan wissen, ook uit je intervals.icu-account? Dit kan niet ongedaan worden gemaakt.' : 'Alles in deze app wissen? Dit kan niet ongedaan worden gemaakt.')) return;
@@ -6409,7 +6453,8 @@ function moreNote(now) {
     const short = km ? rideBtn(km) : null; if (short) { short.className = 'linkbtn'; short.textContent = `Kies ${kmText(km)} km`; }
     return box(h('h3', {}, 'Mooi dat je hiervoor gaat!'),
       h('p', {}, `${kmText(s.eventKm)} km is een flinke uitdaging. Je bouwt nu op naar een lange ${what} van ${fmtHours(now)}. ${more ? `Met ${extraWords(more.min)} extra op ${dayName(day)} wordt dat ${fmtHours(more.top)}, en dan sta je sterker aan de start.` : 'Elke lange training brengt je dichterbij.'}`),
-      more ? btn(`${cap(extraWords(more.min))} extra op ${dayName(day)}`) : null, free, short ? h('p', { class: 'hint' }, 'Liever een kortere afstand? ', short) : null);
+      more ? btn(`${cap(extraWords(more.min))} extra op ${dayName(day)}`) : null,
+      ...((rest) => (more && rest.length ? [h('details', { class: 'reach-more' }, h('summary', {}, 'Andere mogelijkheden'), rest)] : rest))([free, short ? h('p', { class: 'hint' }, 'Liever een kortere afstand? ', short) : null].filter(Boolean)));
   }
   return more || free ? box(h('h3', {}, 'Wil je verder komen?'), more ? [h('p', {}, `Met ${extraWords(more.min)} extra op ${dayName(day)} wordt je langste ${what} ${fmtHours(more.top)}.`), btn('Ja, voeg toe')] : null, free) : null;
 }

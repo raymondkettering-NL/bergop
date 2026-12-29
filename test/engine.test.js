@@ -1,5 +1,6 @@
 import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
 import { kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns } from '../js/engine.js';
+import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart, profileChart } from '../js/ui.js';
@@ -119,6 +120,7 @@ async function inAppNow({ settings = {}, updatedAt = 1000, cloudSeen = true, not
     if (!url.includes('intervals.icu')) return new Response('kbm-0');
     if (m !== 'GET') calls.push([m, url.split('/').pop(), o.body ? JSON.parse(o.body) : null]);
     if (fail && m !== 'GET') return new Response('stuk', { status: 500 });
+    if (m === 'PUT') { const i = notes.findIndex((x) => String(x.id) === url.split('/').pop()); if (i >= 0) notes[i] = { ...notes[i], ...JSON.parse(o.body) }; } // net als het echte account
     const json = m !== 'GET' ? {} : /oldest=2000-01-01/.test(url) ? notes : /\/events/.test(url) ? events : /activities/.test(url) ? acts : /wellness/.test(url) ? well : { id: 'i1', name: 'T' };
     return new Response(JSON.stringify(json), { headers: { 'content-type': 'application/json' } });
   };
@@ -171,6 +173,17 @@ const liveRes = await inApp({ notes: liveNotes, act: async ({ w, doc, calls }) =
   ahead += 60e3; r.after = await w.kbm.lookForPlan(); r.then = S().settings.eventShort;
   other('Ouder', base - 5); r.old = await w.kbm.lookForPlan(); r.kept = S().settings.eventShort;
   await wait(2800); other('Zelfde', base + 2); r.soon = [await w.kbm.lookForPlan(), await w.kbm.lookForPlan()].join(); return r;
+} });
+// Allebei iets gewijzigd: hier getikt voordat de app keek wat er op het andere apparaat veranderde.
+const bothNotes = [note({ ...plan, settings: { ...plan.settings, callName: 'Oud' } })];
+const bothRes = await inApp({ notes: bothNotes, act: async ({ w, calls }) => {
+  const S = () => w.kbm.state; const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }); const read = () => { const d = bothNotes[0].description; return JSON.parse(d.slice(d.indexOf('{'))); };
+  await wait(3000); const seen = read(); const r = { base: !!S().cloudBase, clean: !JSON.stringify(seen).includes('cloudBase') };
+  const other = (change) => { const x = read(); bothNotes[0] = note({ ...x, updatedAt: x.updatedAt + 1, settings: { ...x.settings, ...change } }); }; // de klok van het andere apparaat loopt achter
+  const tap = async () => { const b = [...w.document.querySelectorAll('#nav [data-tab]')].find((x) => x.dataset.tab === 'instellingen'); b.click(); w.document.querySelector('[data-set=name]').click(); const i = w.document.querySelector('main input[type=text]'); return i; };
+  other({ planNote: 'daar' }); const i = await tap(); i.value = 'Nieuw'; i.dispatchEvent(new w.Event('change')); calls.length = 0; await wait(3600);
+  const after = read().settings; r.cloud = [after.callName, after.planNote].join(); r.here = [S().settings.callName, S().settings.planNote].join(); r.pushes = calls.filter((c) => c[0] === 'PUT').length;
+  calls.length = 0; await wait(3000); r.quiet = calls.length; return r;
 } });
 const appFresh = await inApp({ cloudSeen: false, notes: [note(planB)], pick: 'Nieuw plan maken', act: (x) => ({ ...after(x), asked: x.asked, goal: goalNow(x), wizard: !!x.doc().querySelector('#wizard') }) });
 const appKeep = await inApp({ cloudSeen: false, notes: [note(planB)], act: (x) => ({ asked: x.asked, goal: goalNow(x), calls: x.calls.length }) });
@@ -1225,6 +1238,25 @@ const keptRes = await inApp({ settings: { planStart: addDays(localToday(), -dow(
 t('wat je zware training de coach leert, verandert de training van vandaag niet meer', () => { if (keptRes) ok(keptRes.was === keptRes.min && keptRes.now === keptRes.was, JSON.stringify(keptRes)); });
 t('wijzig je iets op een ander apparaat, dan neemt een open app dat over', () => {
   const r = liveRes; eq(r.took, true); eq(r.name, 'Eerste'); ok(r.seen, 'niet in beeld'); ok(r.toast, 'geen melding'); eq(r.token, 'nep', 'je blijft ingelogd');
+});
+t('wijzig je op twee apparaten tegelijk iets, dan blijven beide wijzigingen staan, ook als een klok achterloopt', () => {
+  const r = bothRes; ok(r.base && r.clean, 'onthoudt niet wat er stond, of stuurt dat mee'); eq(r.cloud, 'Nieuw,daar'); eq(r.here, 'Nieuw,daar'); eq(r.pushes, 1); eq(r.quiet, 0, 'blijft schrijven');
+});
+t('samenvoegen: per instelling en per dag, een doel blijft één geheel, weggehaald blijft weg', () => {
+  const b = { updatedAt: 1, settings: { eventName: 'A', eventDate: '1', ftp: 200, avail: { free: [1], kids: [1] }, mids: [1] }, overrides: { x: { ride: 1 }, y: { ride: 1 } }, log: [{ t: '1', text: 'oud' }] };
+  const c = (f) => { const x = structuredClone(b); f(x); return x; };
+  const m = c((x) => { x.settings.ftp = 210; x.settings.eventDate = '2'; x.settings.avail.kids = [2]; delete x.overrides.x; x.log.unshift({ t: '3', text: 'hier' }); });
+  const o = c((x) => { x.settings.eventName = 'B'; x.settings.avail.free = [3]; x.overrides.y = { ride: 2 }; x.overrides.z = { gym: 1 }; x.log.unshift({ t: '2', text: 'daar' }); });
+  const r = merge(b, m, o, false); eq(r.settings.ftp, 210); eq([r.settings.eventName, r.settings.eventDate].join(), 'B,1', 'twee halve doelen'); eq(merge(b, m, o, true).settings.eventDate, '2');
+  eq(JSON.stringify(r.settings.avail), '{"free":[3],"kids":[2]}'); eq(JSON.stringify(r.overrides), '{"y":{"ride":2},"z":{"gym":1}}'); eq(r.log.map((x) => x.text).join(), 'hier,daar,oud'); eq(merge(b, m, b, false).settings.ftp, 210);
+});
+t('drie ritten per week: om de week een rustige rit, en een beginner nooit twee zware', () => {
+  for (const rideBase of ['starter', 'regular', 'strong']) {
+    const s = { ...DEFAULT_SETTINGS, eventSport: 'Ride', eventDate: '2027-05-29', planStart: '2027-01-04', grow: '2027-01-04', eventKm: 150, eventHm: 1000, rideBase, gymMode: 'none', gymDays: [], matDays: [], kidsMode: 'never', holidays: false, mids: [], longFit: true, avail: { free: [0, 45, 0, 45, 0, 0, 150], kids: [0, 45, 0, 45, 0, 0, 150] } };
+    let row = 0; let most = 0;
+    for (const w of season(s)) { const n = generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride' && !['z2', 'recovery', 'long', 'openers', 'mix', 'prik', 'event'].includes(x.spec.fn)).length; if (n >= 2) { row++; most = Math.max(most, row); if (rideBase === 'starter') ok(false, `beginner, ${w.start}`); } else if (!w.recovery) row = 0; }
+    ok(most <= 1, `${rideBase}: ${most} weken achter elkaar zonder rustige rit`);
+  }
 });
 t('overnemen van een ander apparaat stuurt niets terug, zodat ze elkaar niet blijven bijwerken', () => { ok(liveRes.stamp, 'het tijdstip schoof op'); eq(liveRes.pushed, 0); });
 t('niet overnemen terwijl je typt of een venster open hebt, wel daarna, en nooit een oudere stand', () => {

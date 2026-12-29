@@ -861,7 +861,13 @@ function midFns(week, land) {
 }
 
 // Kwaliteitstrainingen per week. In kidsweken (weinig tijd, binnen) kort en fel: HIIT.
-function qualityFns(week, settings) {
+// Fiets je hooguit drie keer per week, dan is er na twee zware trainingen en je lange rit geen rustige rit meer over. Dan
+// is er om de week één zware, en in de week ertussen twee. In een drukke week zijn ze al kort.
+function qualityFns(week, settings, rides = 7) {
+  const list = allQuality(week, settings);
+  return rides <= 3 && !week.kids && week.start >= REST_FROM && list.length > 1 && (week.hardIdx % 2 === 0 || rideTier(settings, week) === 'starter') ? list.slice(0, 1) : list;
+}
+function allQuality(week, settings) {
   if (week.recovery) return [];
   const land = goalLand(settings);
   if (hardBlock(settings, week)) return hardFns(week, land);
@@ -1177,7 +1183,7 @@ function generateRideWeek(week, settings, level) {
   const longCross = cross && !week.crossEasy; // anders alleen rustige loopjes, hooguit een uur
   // Een beginner start zonder zware training: eerst een week rustig rijden.
   const calmStart = fresh && growsAt(settings, week) && week.idx === 0 && !week.ftpTest && !week.ftpTry && !week.hornTest;
-  const fns = calmStart || week.calm ? [] : bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings);
+  const fns = calmStart || week.calm ? [] : bigLong || longCross || fresh || isLead(week) ? qualityFns(week, settings).slice(0, 1) : qualityFns(week, settings, usable.length);
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;
