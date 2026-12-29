@@ -2086,8 +2086,7 @@ function actRow(a, { day = false } = {}) {
     const what = isRunAct(a) ? 'Loop' : !a.type && runGoal() ? 'Training' : 'Rit'; const d = (a.start_date_local || '').slice(0, 10);
     return h('details', { class: 'act act-ext' },
       h('summary', {}, h('span', { class: 'act-n' }, `${what} via extern`), h('span', { class: 'act-f' }, `${day && d ? `${cap(dayShort(d))} ${dateNice(d)}. ` : ''}Bergop mag deze niet lezen.`)),
-      h('p', { class: 'act-f' }, `Deze ${what.toLowerCase()} kwam via Strava binnen, en Strava staat niet toe dat hij wordt doorgegeven. Daarom tellen de uren hier niet mee.`),
-      h('p', { class: 'act-f' }, `Wil je hem wel zien? ${what === 'Rit' ? 'Rijd dan in MyWhoosh, of neem je rit op met je horloge of fietscomputer' : 'Neem hem dan op met je horloge'}, en koppel die aan intervals.icu.`));
+      h('p', { class: 'act-f' }, `Strava geeft hem niet door, dus de uren tellen niet mee. ${what === 'Rit' ? 'Met MyWhoosh, je horloge of je fietscomputer' : 'Met je horloge'}, gekoppeld aan intervals.icu, lukt het wel.`));
   }
   const run = isRunAct(a); const ride = isRideAct(a);
   const hm = Math.round(a.total_elevation_gain || 0);
@@ -2158,6 +2157,7 @@ function viewWeekOther() {
   const s = state.settings;
   const goals = [...midGoals(s), { name: s.eventName, date: s.eventDate, km: s.eventKm }];
   const days = [...Array(7)].map((_, i) => addDays(start, i));
+  const hid = days.flatMap((d) => actsBy[d] || []).filter(isHiddenAct).length; // die ontbreken in het weektotaal
   return [
     h('div', { class: 'weeknav' },
       h('button', { class: 'btn', 'aria-label': 'Week terug', disabled: start <= first, onclick: () => go(-1) }, chevron('M15 5l-7 7 7 7')),
@@ -2169,6 +2169,7 @@ function viewWeekOther() {
       tile('Getraind', fmtHours(Math.round(sum.min)), start > first ? `week ervoor ${fmtHours(Math.round(before.min))}` : ''),
       tile('Afstand', `${Math.round(sum.km)} km`, start > first ? `week ervoor ${Math.round(before.km)} km` : ''),
       tile(['Belasting', infoBtn('load')], String(Math.round(sum.load)), start > first ? `week ervoor ${Math.round(before.load)}` : '')),
+    hid ? h('p', { class: 'small muted act-miss' }, `Zonder ${hid === 1 ? 'je training' : `${hid} trainingen`} via extern.`) : null,
     h('div', { class: 'days' }, days.map((d) => {
       const acts = actsBy[d] || []; const goal = goals.filter((g) => g.name && g.date === d);
       return h('div', { class: `day${d === t ? ' today' : ''}` }, h('div', { class: 'day-h still' },

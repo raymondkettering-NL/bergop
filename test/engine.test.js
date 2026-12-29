@@ -188,7 +188,7 @@ const extRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', plan
   { id: 'g1', start_date_local: `${addDays(localToday(), -1)}T08:00:00`, source: 'GARMIN_CONNECT', type: 'Ride', name: 'Rondje', moving_time: 3600, distance: 30000 }], act: async ({ doc }) => {
   await new Promise((r) => { setTimeout(r, 300); });
   const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return [...doc().querySelectorAll('#main .act')].map((x) => x.textContent); };
-  return { today: go('vandaag'), week: go('week'), progress: go('voortgang') };
+  return { today: go('vandaag'), week: go('week'), progress: go('voortgang'), miss: (go('week'), doc().querySelector('.act-miss')?.textContent) };
 } });
 // Horloge en trainerapp koppelen: elke keuze in de lijst.
 const connRes = await inApp({ notes: [], act: async ({ doc, w }) => {
@@ -1125,7 +1125,7 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
 });
 
 t('een rit via Strava: geen 0 minuten, maar uitleg', () => {
-  for (const [k, list] of Object.entries(extRes)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
+  const { miss, ...tabs } = extRes; eq(miss, 'Zonder je training via extern.'); for (const [k, list] of Object.entries(tabs)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
   ok(extRes.progress.some((x) => /^Rondje/.test(x) && !/extern/.test(x)), extRes.progress.join('|'));
 });
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
