@@ -81,7 +81,7 @@ const points118 = ({ other = false, linked = true }) => (other || !linked ? [] :
 const points119 = ({ other = false, linked = true, cal = true }) => (other ? [] : [['Ieder een eigen volgorde', 'Jij en je vrienden krijgen minder vaak dezelfde training.'],
   linked && cal && ['Gewone titel in je kalender', 'Daar komt "Fietsen 50 min" te staan, zodat de naam van je training niet op Strava hoeft. Welke training het is, zie je in Bergop.'],
   ['Je stappen in één oogopslag', 'Bij elke stap zie je in één balk wat je doet en hoe lang, met je cadans of hartslag ernaast.']].filter(Boolean));
-const points120 = () => []; // alleen voor de maker: een geblokkeerd account leegmaken
+const points120 = ({ other = false, run = false, gym = true }) => (other || !gym ? [] : [['Fietsen of lopen op een krachtdag', `Zin in meer op je krachtdag? Kies Training doen voor een rustige rit of loop, of haal je volgende ${run ? 'training' : 'rit'} van deze week naar vandaag.`]]);
 const LOG = [[120, points120], [119, points119], [118, points118], [117, points117], [116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);

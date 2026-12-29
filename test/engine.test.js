@@ -1374,7 +1374,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3493,6 +3493,27 @@ const anyway = await (async () => {
     const x = now(); r.ride = x.sessions.find((y) => y.slot === 'ride')?.spec || null; r.after = doc().querySelector('.hero-acts')?.textContent || ''; await wait(150); r.sent = calls.filter(([, , b]) => b?.category === 'WORKOUT').length; return r;
   } });
 })();
+// Krachtdag: ook fietsen, als rustige rit erbij of door de volgende rit van de week naar vandaag te halen.
+const besideGym = await (async () => {
+  const t = localToday(); const start = addDays(weekStart(t), -7); const i = dow(t); const free = [0, 0, 0, 0, 0, 0, 0]; if (i < 6) free[i + 1] = 60; free[(i + 3) % 7] = 60; free[i] = 0;
+  return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, holidays: false, gymMode: 'gym', gymDays: [i], gymFix: start, kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w }) => {
+    const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const until = async (f) => { for (let k = 0; k < 60 && !f(); k++) await wait(50); };
+    const plan = (d = t) => w.kbm.dayPlan(d).sessions.map((x) => `${x.slot} ${x.spec.fn} ${x.spec.min || ''}`.trim()).sort().join(); const r = { last: i === 6, before: plan(), first: doc().querySelector('.hero')?.textContent };
+    const open = async () => { byText(doc, /^Vandaag anders$/)?.click(); await until(() => doc().querySelector('dialog[open]')); return doc().querySelector('dialog[open]')?.textContent || ''; };
+    const keep = byText(doc, /^Laat staan$/); if (keep) { keep.click(); await until(() => byText(doc, /^Vandaag anders$/)); } // is morgen zwaar, dan komt eerst de tip over je kracht
+    r.menu = await open(); byText(doc, /^Training doen$/, 'dialog')?.click(); await until(() => /Wat wil je doen/.test(doc().querySelector('dialog[open]')?.textContent || '')); r.sheet = doc().querySelector('dialog[open]')?.textContent || '';
+    byText(doc, /^Zet in mijn schema$/, 'dialog')?.click(); await until(() => /ride/.test(plan())); await wait(80); r.after = plan(); r.hero = doc().querySelector('.hero')?.textContent || '';
+    delete w.kbm.state.overrides[t]; w.kbm.render(); await wait(50);
+    if (!r.last) { const from = addDays(t, 1); r.was = plan(from); r.menu2 = await open(); byText(doc, /^Rit van .* naar vandaag/, 'dialog')?.click(); await wait(150); byText(doc, /^Verplaats$/, 'dialog')?.click(); await until(() => /ride/.test(plan())); r.pulled = plan(); r.left = plan(from); }
+    return r;
+  } });
+})();
+t('Krachtdag: een rustige rit erbij, en je kracht blijft staan', () => {
+  const x = besideGym; eq(x.before, 'gym gym'); ok(/Training doen/.test(x.menu), `${x.menu} | ${x.first}`); ok(!/Gym/.test(x.sheet) && /Lopen/.test(x.sheet), x.sheet); ok(/^gym gym,ride (z2|recovery) \d+$/.test(x.after), x.after); ok(/Ook vandaag: Kracht/.test(x.hero), x.hero);
+});
+t('Krachtdag: de volgende rit van de week naar vandaag halen', () => {
+  const x = besideGym; if (x.last) return; ok(/^ride /.test(x.was) && /Rit van \w+ naar vandaag/.test(x.menu2), `${x.was} ${x.menu2}`); eq(x.pulled, `gym gym,${x.was}`); eq(x.left, '', 'daar staat hij niet meer');
+});
 const weekBack = await (async () => {
   const start = addDays(weekStart(localToday()), -28); const mon = addDays(start, 35); const free = [60, 60, 60, 60, 60, 60, 120];
   return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, holidays: false, gymMode: 'none', kidsMode: 'never', mids: [], busyWeeks: { [mon]: true }, avail: { free, kids: [30, 0, 30, 0, 30, 0, 45] } }, extra: { overrides: { [mon]: { ride: { fn: 'recovery', min: 30, lvl: 0, phase: 'opbouw' } } } }, notes: [], act: async ({ doc, w }) => {
