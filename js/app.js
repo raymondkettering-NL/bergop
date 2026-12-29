@@ -3190,7 +3190,7 @@ const WAY = { rest: ['M8 4v14M14 4v14', 'rust'], up: ['M5 17L17 5M8 5h9v9', 'omh
 function progressCard(t) {
   const p = progress({ acts: data.acts, well: wellBy, t, lthr: lthrFromAthlete(data.athlete), runLthr: runLthrFromAthlete(data.athlete), run: runGoal(), hours: fmtHours });
   if (!p.lines.length) return null;
-  return h('section', { class: 'sec pg' }, h('h2', {}, 'Wat de coach ziet'), h('p', { class: 'pg-head' }, p.head),
+  return h('section', { class: 'sec pg' }, h('h2', {}, 'Wat de coach ziet'), h('p', { class: `pg-head${/vooruit|pakt het weer op/.test(p.head) ? ' good' : ''}` }, p.head),
     h('ul', { class: 'pg-list' }, p.lines.map((x) => h('li', { class: `pg-${x.way}` },
       svgEl('svg', { viewBox: '0 0 22 22', role: 'img', 'aria-label': WAY[x.way][1] }, svgEl('path', { d: WAY[x.way][0] })), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))),
     p.known ? null : h('p', { class: 'muted small' }, 'Na een week of vier trainen ziet de coach of je vooruitgaat.'));

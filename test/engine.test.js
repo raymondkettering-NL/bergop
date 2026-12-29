@@ -182,13 +182,22 @@ const otherRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', au
   return r;
 } });
 
+// Met Oud en Nieuw is de kop donkerblauw: elke tekst daarin moet leesbaar blijven, ook het advies en de vakjes.
+const oudNieuw = (d) => {
+  const box = d.createElement('div'); box.innerHTML = '<header class="hero feest-nieuw"><div class="fields brief"><span class="f3 f3-b"><b class="f3-v">Goed</b></span></div><div class="hero-mtn"><div class="lens lens-adv"><section class="advice lv-rood"><h2>Herstel gaat voor</h2><p class="hint">Je sliep kort.</p><ul class="swap"><li><b>Herstelrit</b></li></ul><div class="row"><button class="btn">Houd het plan</button></div></section></div></div></header>';
+  d.querySelector('#main').append(box); const css = (e) => d.defaultView.getComputedStyle(e); const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+  const lum = (c) => c.slice(0, 3).map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const back = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(css(x).backgroundColor); if (c.length < 4 || c[3] > 0.9) return c; } return [255, 255, 255]; };
+  const out = [...box.querySelectorAll('b, h2, p, button')].map((e) => { const [a, b] = [lum(rgb(css(e).color)), lum(back(e))]; return [e.textContent, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
+  box.remove(); return out;
+};
 // Een rit via Strava komt leeg binnen: geen 0 minuten, wel uitleg.
 const extRes = await inApp({ settings: { planBy: 'other', otherApp: 'JOIN', planStart: '2091-01-01', eventDate: '2091-09-05', eventSport: 'Ride' }, notes: [], acts: [
   { id: 's1', start_date_local: `${localToday()}T08:00:00`, source: 'STRAVA', _note: 'STRAVA activities are not available via the API' },
   { id: 'g1', start_date_local: `${addDays(localToday(), -1)}T08:00:00`, source: 'GARMIN_CONNECT', type: 'Ride', name: 'Rondje', moving_time: 3600, distance: 30000 }], act: async ({ doc }) => {
   await new Promise((r) => { setTimeout(r, 300); });
   const go = (t) => { doc().querySelector(`#nav [data-tab=${t}]`).click(); return [...doc().querySelectorAll('#main .act')].map((x) => x.textContent); };
-  return { today: go('vandaag'), week: go('week'), progress: go('voortgang'), miss: (go('week'), doc().querySelector('.act-miss')?.textContent) };
+  return { today: go('vandaag'), week: go('week'), progress: go('voortgang'), miss: (go('week'), doc().querySelector('.act-miss')?.textContent), oudNieuw: oudNieuw(doc()) };
 } });
 // Horloge en trainerapp koppelen: elke keuze in de lijst.
 const connRes = await inApp({ notes: [], act: async ({ doc, w }) => {
@@ -1125,8 +1134,11 @@ t('aanpassen: vermoeid (rood zonder rug) wordt een herstelrit', () => {
 });
 
 t('een rit via Strava: geen 0 minuten, maar uitleg', () => {
-  const { miss, ...tabs } = extRes; eq(miss, 'Zonder je training via extern.'); for (const [k, list] of Object.entries(tabs)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
+  const { miss, oudNieuw: _, ...tabs } = extRes; eq(miss, 'Zonder je training via extern.'); for (const [k, list] of Object.entries(tabs)) { const x = list.filter((y) => /via extern/.test(y)); eq(x.length, 1, k); ok(/^Rit via extern.*Bergop mag deze niet lezen\..*MyWhoosh/.test(x[0]) && !/0 min/.test(x[0]), x[0]); }
   ok(extRes.progress.some((x) => /^Rondje/.test(x) && !/extern/.test(x)), extRes.progress.join('|'));
+});
+t('met Oud en Nieuw blijft elke tekst boven de berg leesbaar', () => {
+  eq(extRes.oudNieuw.length, 5); for (const [text, c] of extRes.oudNieuw) ok(c >= 4.5, `${text}: ${c.toFixed(1)}`);
 });
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');

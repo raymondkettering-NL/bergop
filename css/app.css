@@ -1539,3 +1539,16 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .act-ext[open] > summary::after { top: 16px; transform: rotate(-135deg); }
 .act-ext > summary > span { display: block; }
 .act-ext > p { margin-top: 6px; }
+/* Woorden in kleur, met een vaste betekenis: groen is gedaan of vooruit, oranje is rustig aan, geel (alleen op donker) is waar het nu om gaat. */
+:root { --t-good: #1f6b41; --t-care: #7a5200; }
+@media (prefers-color-scheme: dark) { :root { --t-good: #7cc98a; --t-care: #f0b840; } }
+.pg-head.good, .uw-n b.good, .pg-list .pg-up b { color: var(--t-good); }
+.advice:is(.lv-oranje, .lv-rood) > h2 { color: var(--t-care); }
+.lens-adv { --t-good: #1f6b41; --t-care: #7a5200; }
+/* Met Oud en Nieuw is het vak donkerblauw: dan ook lichte letters. In het losse vak (telefoon dwars) is de achtergrond licht. */
+.hero.feest-nieuw .lens-adv:not(.hero-aside *) { --t-care: var(--p-accent); --granite: #f5efdf; --slate: #c3cad8; --rule: #4a5a80; --larch: #f0c75e; }
+.hero.feest-nieuw .lens-adv:not(.hero-aside *) :is(.btn:not(.primary), .seg3) { --granite: #1f2a2c; --slate: #4c585b; --larch: #1f2a2c; color: #1f2a2c; }
+.hero.feest-nieuw .lens-adv:not(.hero-aside *) .segb { color: #1f2a2c; }
+.hero.feest-nieuw :is(.hero-acts, .ask-line, .slept) .linkbtn { color: var(--p-mute); }
+@media (prefers-color-scheme: dark) { .next-row .nx b, .plan-ahead b { color: var(--signal); } }
+.hero.feest-nieuw .fields .f3:not(.warn) .f3-v { color: var(--granite); } /* de vakjes blijven wit in de lichte stand */
