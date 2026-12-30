@@ -259,6 +259,7 @@ function blockFit(minutes, most, rest) {
 
 // Het laatste stuk van de lange rit in de laatste weken, naar wat voor tocht je doel is. n keer een halfuur.
 const LATE = 'met vermoeide benen. Houd er in het begin dus genoeg over.';
+const LONGER = { title: 'Langere klimmen', n: 3, steps: [{ m: 6, p: 88, c: 80 }, { m: 4, p: 62 }] }; // niet elke heuvel is in twee minuten boven
 const LONG_END = {
   gewoon: { name: 'met tempo', note: `De klimblokken komen aan het eind, ${LATE}`, pose: NOTE_CLIMB,
     block: (n) => ({ title: 'Tempo, als een col', n, steps: [{ m: 20, p: 80, c: 80 }, { m: 10, p: 65 }] }) },
@@ -413,7 +414,7 @@ const LIB = {
       blocks: [
         WU(15, 50, 65),
         { title: 'Duur Z2', steps: [{ m: a, p: 65 }] },
-        end.block(n, 0, spec.climbs),
+        ...(spec.steady && n > 1 ? [end.block(n - 1, 0), LONGER] : [end.block(n, 0, spec.climbs)]),
         CD(10, 50),
       ],
     });
@@ -736,7 +737,7 @@ const GOLD_LIB = {
     const calm = room >= 30 * half ? gLoop(spec, room, way.title, steps) : [{ title: 'Duur Z2', steps: room >= 10 ? [{ m: room - 4, p: 64 }, { m: 4, p: 66, c: 95 }] : [{ m: room, p: 64 }] }];
     const notes = [spec.dress ? NOTE_DRESS : null, way.note(), spec.dress ? null : NOTE_FUEL, spec.film && spec.indoor && min >= 60 ? NOTE_FILM : null, end?.pose, NOTE_POSITION].filter(Boolean);
     return ride({ key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec, name: `Grote ronde ${inName(min)}${end ? ` ${end.name}` : way.name}${spec.dress ? ', generale repetitie' : ''}`,
-      notes: end ? [end.note, ...notes] : notes, blocks: [gWarm(spec, 15), ...calm, ...(end ? [end.block(n, g, spec.climbs)] : []), gCool(spec, 10)] });
+      notes: end ? [end.note, ...notes] : notes, blocks: [gWarm(spec, 15), ...calm, ...(end && spec.steady && n > 1 ? [end.block(n - 1, g), LONGER] : end ? [end.block(n, g, spec.climbs)] : []), gCool(spec, 10)] });
   },
   openers(spec) {
     const min = clamp(spec.min, 30, 60); const short = min < 40; const [n, a, p, b] = [[4, 2 / 3, 108, 7 / 3], [3, 1.25, 104, 2.75], [6, 0.5, 112, 1.5]][at3(spec)];

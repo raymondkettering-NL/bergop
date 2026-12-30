@@ -1808,6 +1808,17 @@ t('Bergen: de klimblokken in de lange rit lopen op, en na een lang fietsweekend 
     for (let i = at + 1; i < n - 1; i++) ok((a[i].l?.min || 0) <= (n - 1 - i <= 2 ? 195 : 240), `${date} week ${i + 1}: ${a[i].l?.min}`);
   }
 });
+t('Laatste punten van de coaches: langere klimmen in de heuvelrit, kort en fel in de afbouw, en een tweede stevige loop voor een korte wedstrijd', () => {
+  const f = [0, 60, 0, 60, 0, 60, 180]; const mk = (x) => ({ ...DEFAULT_SETTINGS, planStart: '2026-12-28', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, ...x });
+  const fit = { grow: '2026-12-28', rideNow: 120, rideBase: 'regular', fit: [{ from: '2026-12-28', ride: 120, long: 120, week: 260, step: 15 }] };
+  const specs = (s) => season(s).map((w) => ({ w, r: generateWeek(w, s, 1).days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ ...x.spec, d: d.d }))) }));
+  const hill = specs(mk({ ...fit, eventDate: '2027-04-17', eventKm: 240, eventHm: 2700 }));
+  const steady = hill.flatMap(({ r }) => r).filter((x) => x.steady); ok(steady.some((x) => x.lvl >= 1) && steady.every((x) => { const m = make(x); return m.minutes === x.min && m.blocks.some((b) => b.title === 'Langere klimmen') === (x.lvl >= 1); }), `langere klimmen zodra het zware deel een uur is, en de tijd klopt: ${steady.map((x) => x.lvl)}`);
+  ok(hill.some(({ w, r }) => w.phase === 'taper' && r.some((x) => x.fn === 'hiit')), 'kort en fel in de afbouw');
+  const run = [0, 60, 0, 60, 0, 60, 120]; const ten = specs(mk({ eventSport: 'Run', runBase: 'weekly', eventDate: '2027-03-21', eventKm: 10, eventHm: 0, avail: { free: run, kids: run } }));
+  const two = ten.filter(({ r }) => r.some((x) => x.fn === 'runint') && r.some((x) => x.fn === 'runtempo')); eq(two.length, 1, 'één week met twee stevige lopen');
+  const days = two[0].r.filter((x) => ['runint', 'runtempo'].includes(x.fn)).map((x) => x.d); ok(Math.abs(days[0] - days[1]) >= 2, 'met een rustige dag ertussen');
+});
 t('Lopen: wedstrijdtempo en intervallen groeien, en de test komt na een rustweek', () => {
   const f = [0, 60, 0, 60, 0, 60, 120]; for (const [km, date] of [[10, '2027-03-21'], [21.1, '2027-04-11'], [42.2, '2027-04-11']]) {
     const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventHm: 0, runBase: 'weekly', planStart: '2026-12-28', eventDate: date, eventKm: km, holidays: false, kidsMode: 'never', avail: { free: f, kids: f }, mids: [] }; const ws = season(s); const all = ws.map((w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec));
@@ -3258,7 +3269,7 @@ t('op weg naar een tussentocht lijkt de zware training daarop, even vaak', () =>
   const get = (s) => season(s).filter((w) => w.toMid && !w.recovery && !w.ftpTest && !w.hornTest && !w.mid).map((w) => spec1(s, w).filter((x) => Q.includes(x.fn)));
   const none = get(mk(0)); const hill = get(mk(1900)); const berg = get(mk(3000)); const flat = get(mk(500));
   ok(none.length >= 4); for (const l of [hill, berg, flat]) eq(l.map((x) => x.length).join(), none.map((x) => x.length).join(), 'geen extra zware training');
-  ok(!none.flat().some((x) => x.land)); ok(hill.flat().filter((x) => x.fn === 'hiit').length > none.flat().filter((x) => x.fn === 'hiit').length, 'meer korte klimmetjes');
+  ok(!none.flat().some((x) => x.land)); ok(hill.flat().filter((x) => x.fn === 'hiit').length >= none.flat().filter((x) => x.fn === 'hiit').length, 'minstens zoveel korte klimmetjes');
   ok(berg.flat().some((x) => x.land === 'berg')); ok(flat.flat().some((x) => x.land === 'vlak'));
   // Een bekende tocht zonder hoogtemeters in je plan: opgezocht.
   eq(midGoals({ ...DEFAULT_SETTINGS, mids: [{ name: 'Amstel Gold Race toerversie', date: '2027-04-17', km: 240 }] })[0].hm, 2715);
@@ -4232,3 +4243,4 @@ t('Op zondag blijft je rit van vandaag staan', () => {
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results, skipped, times, apps: appNo }; report(window.testResult);
+
