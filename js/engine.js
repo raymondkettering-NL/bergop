@@ -838,7 +838,7 @@ const goldHiit = (week) => ((week.hardIdx >> 1) % 2 === (week.phase === 'basis' 
 function goldForm(spec, week) {
   const h = week.hardIdx || 0;
   if (spec.fn === 'threshold') return h % 4 === 2 ? 'overonder' : 'piramide';
-  return h % 2 ? { tempo: 'duw', sweetspot: 'stap' }[spec.fn] || '' : '';
+  return h % 2 ? { tempo: 'duw', sweetspot: h % 4 === 1 ? 'stap' : 'boost' }[spec.fn] || '' : '';
 }
 // Met drie ritten per week zijn stevige blokken vaak je enige zware training. Dan zijn ze om de week over en onder of een
 // piramide, anders zie je die nooit. Staat er die week al een drempeltraining,
@@ -934,7 +934,7 @@ function shapeRides(week, days, settings) {
   for (const day of days) for (const x of day.sessions) {
     const { spec } = x; if (x.slot !== 'ride' || spec.form) continue;
     let form = '';
-    if (spec.fn === 'z2') { const list = shuffled(easyTurn(spec, settings), week.turn, 'z2'); form = list[(week.number * 5 + i) % list.length]; if (form === last) form = list[(week.number * 5 + i + 1) % list.length]; last = form; i++; }
+    if (spec.fn === 'z2') { const easy = easyTurn(spec, settings); const list = shuffled(isGold(week) && spec.min >= 40 ? ['ladder', ...easy] : easy, week.turn, 'z2'); form = list[(week.number * 5 + i) % list.length]; if (form === last) form = list[(week.number * 5 + i + 1) % list.length]; last = form; i++; }
     else if (spec.fn === 'long') form = (week.number + own('long')) % 2 ? 'snel' : '';
     else {
       const turn = BLOCK_TURN[mountains && (spec.fn === 'climb' || (spec.fn === 'sweetspot' && week.phase === 'opbouw')) ? 'berg' : spec.fn];

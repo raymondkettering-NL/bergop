@@ -76,7 +76,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const rawName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
 // Dezelfde gewone woorden als in de app (PLAIN in js/workouts.js).
 const PLAIN = [
-  [/^(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
+  [/^(Z2 duur|Golfslag|Vliegwiel|Cadansladder|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
   [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],

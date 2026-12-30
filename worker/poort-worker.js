@@ -13,13 +13,16 @@
 // Er staat bewust geen geheim in deze code: de repo is openbaar.
 //
 // In de KV-lijst staat per persoon   gebruiker:i123  {"naam":"...","eerst":"...","laatst":"...","bron":"inlog"}
-// Iemand blokkeren: voeg de sleutel  blok:i123       toe. Weghalen = weer welkom. De waarde bepaalt wat er gebeurt:
-//   wis                 de app haalt bij de eerstvolgende keer openen het plan en de geplande trainingen van Bergop uit
+// Blokkeren en goud zijn elk één sleutel met een lijst, één nummer per regel. Zet er liever geen naam bij: na Alles
+// wissen mag alleen het nummer blijven staan, en de naam vind je bij gebruiker:i123.
+//   blok   i123         geen toegang meer
+//          i456 wis     de app haalt bij de eerstvolgende keer openen eerst het plan en de geplande trainingen van Bergop uit
 //                       het intervals.icu-account en van het apparaat. Wie is uitgelogd, mag daarvoor nog één keer inloggen.
-//   gewist 2027-01-31   zet de Worker er zelf neer als dat is gelukt. Vanaf dan komt diegene er niet meer in.
-//   iets anders         alleen blokkeren, zonder te wissen.
-// Iemand goud geven: voeg de sleutel  goud:i123  toe met de waarde  ja . Diegene krijgt dan ook de gouden trainingen. De
-// Worker maakt er zelf  sinds 2027-01-31  van, zodat goud op elk apparaat op dezelfde dag ingaat. Weghalen = weer gewoon.
+//   goud   i123         krijgt ook de gouden trainingen
+// Haal de regel weg en alles is weer gewoon. De Worker schrijft nooit in deze twee lijsten: hij kan een versie van een minuut
+// oud lezen en zou dan jouw laatste wijziging terugdraaien. Wat hij zelf moet onthouden, staat bij de persoon:
+//   goud in gebruiker:i123   de dag waarop goud inging, zodat dat op elk apparaat dezelfde dag is
+//   gewist:i123              het leegmaken is gelukt, op die dag. Is iemand weer welkom, dan ruimt de Worker dit op.
 // De ROUVY-ritten staan in één sleutel   ritten:rouvy   [{"naam":"...","soort":"sweetspot","min":60,"tss":55,"id":123}]
 // soort is kort, sweetspot, drempel, heuvels, klimmen of rustig; tss en id mogen weg.
 // bron "inlog" komt van intervals.icu zelf; bron "app" is wat de app van iemand doorgaf.
@@ -47,25 +50,26 @@ function reply(status, body, origin) {
   });
 }
 
+// De regel van deze persoon in de lijst: de tekst achter het nummer, of null als het nummer er niet staat.
+// Een heel nummer telt, dus i12 is niet i123. Wie de sleutel uit de lijst plakt (gebruiker:i123), zit ook goed.
+async function lineOf(env, key, id) {
+  for (const line of String(await env.LIJST.get(key) ?? '').split(/[\r\n,;]+/)) {
+    const low = line.toLowerCase(); const find = (re) => low.match(new RegExp(`(?:^|[^\\da-z])(${re}\\d{1,15})(?![\\da-z])(.*)`));
+    const m = find('i') || find(''); // eerst een nummer met een i: in "Tom 2 i123" is de 2 geen account
+    if (m && m[1] === id) return m[2];
+  }
+  return null;
+}
+
 // null = welkom, 'wis' = eerst nog leegmaken, 'blok' = geen toegang.
 async function blockOf(env, id) {
-  const v = await env.LIJST.get(`blok:${id}`);
-  return v === null ? null : String(v).trim().toLowerCase() === 'wis' ? 'wis' : 'blok';
+  const rest = await lineOf(env, 'blok', id);
+  if (rest === null) return null;
+  return /\bwis\b/.test(rest) && await env.LIJST.get(`gewist:${id}`) === null ? 'wis' : 'blok';
 }
 const isBlocked = async (env, id) => (await blockOf(env, id)) !== null;
 
-// De dag waarop iemand goud kreeg, of null.
-async function goldOf(env, id) {
-  const v = await env.LIJST.get(`goud:${id}`);
-  if (v === null || /^\s*nee\s*$/i.test(v)) return null;
-  const since = String(v).match(/\d{4}-\d\d-\d\d/)?.[0];
-  if (since) return since;
-  const today = new Date().toISOString().slice(0, 10);
-  // Lukt het vastleggen niet, dan de volgende keer opnieuw: anders zou de datum per apparaat kunnen verschillen.
-  return env.LIJST.put(`goud:${id}`, `sinds ${today}`).then(() => today, () => null);
-}
-
-// Hoogstens één keer per dag per persoon schrijven.
+// Hoogstens één keer per dag per persoon schrijven. Geeft de dag waarop goud inging, of null.
 async function remember(env, id, name, bron) {
   const key = `gebruiker:${id}`;
   let old = null;
@@ -74,7 +78,10 @@ async function remember(env, id, name, bron) {
   // Een naam van intervals.icu zelf wint van wat een app doorgeeft.
   const sure = bron === 'inlog' || old?.bron !== 'inlog';
   const next = { naam: (sure && clean(name)) || old?.naam || '', eerst: old?.eerst || today, laatst: today, bron: sure ? bron : 'inlog' };
+  if (await lineOf(env, 'goud', id) !== null) next.goud = old?.goud || today;
+  if (!old) await env.LIJST.delete(`gewist:${id}`); // eerder geblokkeerd en nu weer welkom
   if (JSON.stringify(next) !== JSON.stringify(old)) await env.LIJST.put(key, JSON.stringify(next), { expirationTtl: KEEP });
+  return next.goud || null;
 }
 
 async function token(env, data, origin) {
@@ -108,8 +115,8 @@ async function check(env, data, origin) {
   if (!OK_ID.test(id)) return reply(400, { error: 'onvolledig' }, origin);
   const block = await blockOf(env, id);
   if (block) return reply(403, { blocked: true, ...(block === 'wis' ? { wis: true } : {}) }, origin);
-  await remember(env, id, data.name, 'app').catch(() => {});
-  const goud = await goldOf(env, id);
+  // Lukt het vastleggen niet, dan nog geen goud: anders zou de dag per apparaat kunnen verschillen.
+  const goud = await remember(env, id, data.name, 'app').catch(() => null);
   return reply(200, { ok: true, ...(goud ? { goud } : {}) }, origin);
 }
 
@@ -131,11 +138,11 @@ async function rides(env, data, origin) {
   return reply(200, { ritten: JSON.parse(raw) }, origin);
 }
 
-// Alles wissen in de app: haal deze persoon van de lijst. Je kunt alleen jezelf weghalen. Een blokkade blijft staan.
+// Alles wissen in de app: haal deze persoon van de lijst. Je kunt alleen jezelf weghalen. De lijsten blok en goud blijven staan.
 async function forget(env, data, origin) {
   const { id, status, error } = await whoIs(data);
   if (!id) return reply(status, { error }, origin);
-  await Promise.all(['gebruiker', 'goud'].map((k) => env.LIJST.delete(`${k}:${id}`)));
+  await env.LIJST.delete(`gebruiker:${id}`);
   return reply(200, { ok: true }, origin);
 }
 
@@ -145,8 +152,8 @@ async function wiped(env, data, origin) {
   const { id, status, error } = await whoIs(data);
   if (!id) return reply(status, { error }, origin);
   if (await blockOf(env, id) !== 'wis') return reply(409, { error: 'niet gevraagd' }, origin);
-  await env.LIJST.put(`blok:${id}`, `gewist ${new Date().toISOString().slice(0, 10)}`);
-  await Promise.all(['gebruiker', 'goud'].map((k) => env.LIJST.delete(`${k}:${id}`)));
+  await env.LIJST.put(`gewist:${id}`, new Date().toISOString().slice(0, 10));
+  await env.LIJST.delete(`gebruiker:${id}`);
   return reply(200, { ok: true }, origin);
 }
 

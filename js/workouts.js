@@ -167,6 +167,8 @@ const BLOCK_FORMS = {
   // De gouden vormen (zie goldForm in engine.js).
   duw: { name: 'met versnelling', note: 'Ongeveer elke vijf minuten versnel je een halve minuut. Daarna meteen terug naar je tempo, zonder uit te rusten.',
     steps: (m, p, c) => { const k = Math.max(1, Math.floor(m / 5)); const u = r15(m / k); return Array.from({ length: k }, (_, i) => (i < k - 1 ? u : m - u * (k - 1))).flatMap((x) => [{ m: x - 0.5, p: p - 4, c }, { m: 0.5, p: p + 35, c: 95 }]); } },
+  boost: { name: 'met drempelminuut', note: 'Steeds vier minuten stevig en dan één minuut net boven je grens. Daarna zak je terug naar stevig, zonder uit te rusten.',
+    steps: (m, p, c) => { const k = Math.max(1, Math.floor(m / 5)); const u = r15(m / k); return Array.from({ length: k }, (_, i) => (i < k - 1 ? u : m - u * (k - 1))).flatMap((x) => [{ m: x - 1, p: p - 4, c }, { m: 1, p: 107, c: 90 }]); } },
   stap: { name: 'met opstap', note: 'Elk blok begint met vijf minuten vlot en gaat dan door naar stevig. Ertussen rijd je rustig door, dus je staat nooit stil.',
     steps: (m, p, c) => [{ m: 5, p: p - 10, c }, { m: m - 5, p, c }] },
   overonder: { name: 'over en onder', note: 'Steeds twee minuten net onder je grens en één minuut er net boven. Zo leer je herstellen terwijl je zwaar doorrijdt.',
@@ -308,6 +310,9 @@ export const EASY_FORMS = {
     blocks: (m) => loop(m, 'Golven', [{ m: 4, p: 61 }, { m: 4, p: 69 }]) },
   snel: { name: 'Vliegwiel', note: 'Af en toe een minuut sneller rondtrappen, op een lichter verzet. Het vermogen blijft hetzelfde. Zo went je lichaam aan een hogere cadans.',
     blocks: (m) => loop(m, 'Snelle benen', [{ m: 5, p: 65 }, { m: 1, p: 65, c: 100 }]) },
+  // Alleen in goud. Het vermogen blijft gelijk, dus deze rit is even rustig als een gewone.
+  ladder: { name: 'Cadansladder', note: 'Je trapt in stapjes steeds sneller rond en dan weer langzamer, op een licht verzet. Het vermogen blijft rustig. Ga je stuiteren op je zadel, trap dan iets langzamer.',
+    blocks: (m) => loop(m, 'Cadansladder', [{ m: 3, p: 65, c: 95 }, { m: 2, p: 65, c: 105 }, { m: 1, p: 65, c: 115 }, { m: 2, p: 65, c: 85 }, { m: 1, p: 65, c: 115 }, { m: 2, p: 65, c: 105 }, { m: 3, p: 65, c: 95 }, { m: 1, p: 65, c: 85 }]) },
   trap: { name: 'Trappenhuis', note: 'Drie treden omhoog en weer opnieuw. Ook de bovenste trede is nog rustig.',
     blocks: (m) => loop(m, 'Drie treden', [{ m: 3, p: 60 }, { m: 3, p: 65 }, { m: 3, p: 70 }]) },
   zon: { name: 'Zonsopgang', note: 'Heel rustig beginnen en langzaam wakker worden: in drie stappen steeds een tikje zwaarder.',
@@ -316,7 +321,7 @@ export const EASY_FORMS = {
     blocks: (m) => loop(m, 'Rustig met een snufje', [{ m: 8, p: 63 }, { m: 2, p: 76 }]) },
 };
 // Buiten zonder vermogensmeter rijd je op hartslag, en die merkt niets van kleine golven: dan alleen de snelle benen.
-const easyForm = (spec) => EASY_FORMS[!spec.indoor && !ctx.outdoorPower && spec.form !== 'snel' ? '' : spec.form];
+const easyForm = (spec) => EASY_FORMS[!spec.indoor && !ctx.outdoorPower && !['snel', 'ladder'].includes(spec.form) ? '' : spec.form];
 
 // Heuvelronde: eerst prikkels, dan lang rond je drempel, en dan weer prikkels op vermoeide benen. Zo gaat het in een
 // heuveltocht ook. Komt terug als deel 1, 2 en 3, elke keer iets langer.
@@ -758,7 +763,7 @@ export function fmtHours(min) {
 
 // Gewone woorden voor de namen van trainingen. In de app staat de vakterm er klein bij; in de kalender staat een gewone titel (calName).
 const PLAIN = [
-  [/^(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
+  [/^(Z2 duur|Golfslag|Vliegwiel|Cadansladder|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
   [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],

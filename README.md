@@ -136,14 +136,14 @@ Verandert `worker/poort-worker.js`, plak de code dan opnieuw in de Worker en kie
 
 ROUVY-ritten om voor te ruilen staan niet in deze code. Zet ze in de KV-lijst onder de sleutel `ritten:rouvy`, als `[{"naam":"Voorbeeldrit","soort":"sweetspot","min":60,"tss":55,"id":123}]`. `soort` is kort, sweetspot, drempel, heuvels, klimmen of rustig; `tss` en `id` (het nummer in het adres van de workout) mogen weg. Alleen wie is ingelogd kan de lijst ophalen, en de ruilknop staat er alleen bij wie ROUVY als trainerapp koos of bij Trainer "Af en toe een rit ruilen voor ROUVY" aanvinkte.
 
-Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg de sleutel `blok:i123` toe. De waarde bepaalt wat er gebeurt:
+Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en zet het nummer in de sleutel `blok`. Dat is één lijst met één nummer per regel. Zet er liever geen naam bij, want na Alles wissen mag alleen het nummer blijven staan. Bestaat de sleutel nog niet, voeg hem dan toe. Wat er achter het nummer staat, bepaalt wat er gebeurt:
 
-- `wis`: opent diegene Bergop, dan haalt de app het plan en de geplande trainingen van Bergop vanaf vandaag uit het intervals.icu-account en maakt het apparaat leeg. Wie is uitgelogd, kan daarvoor nog één keer inloggen. Daarna is er geen toegang meer. Is het gelukt, dan verandert de waarde vanzelf in `gewist` met de datum, en gaat de naam van de lijst. Lukt het niet, dan blijft `wis` staan en probeert de app het de volgende keer opnieuw. Dit is niet terug te draaien, dus controleer het nummer.
-- iets anders: alleen blokkeren. Het plan blijft in het intervals.icu-account staan.
+- `i123 wis`: opent diegene Bergop, dan haalt de app het plan en de geplande trainingen van Bergop vanaf vandaag uit het intervals.icu-account en maakt het apparaat leeg. Wie is uitgelogd, kan daarvoor nog één keer inloggen. Daarna is er geen toegang meer. Is het gelukt, dan komt er een sleutel `gewist:i123` met de datum bij, en gaat de naam van de lijst. Lukt het niet, dan probeert de app het de volgende keer opnieuw. Dit is niet terug te draaien, dus controleer het nummer.
+- alleen `i123`: alleen blokkeren. Het plan blijft in het intervals.icu-account staan.
 
-Iemand goud geven: voeg de sleutel `goud:i123` toe met de waarde `ja`. Vanaf de maandag erna krijgt diegene op een fietsdoel ook 30/15 (naar onderzoek van Rønnestad), blokken van 4 om 1, een aflopende reeks, over en onder, een piramide, tempo met versnellingen en blokken met een opstap. Ze komen in plaats van een gewone zware training. De Worker verandert `ja` zelf in `sinds` met de datum. Haal de sleutel weg en het gewone schema komt terug. Het is geen slot: deze code is openbaar.
+Iemand goud geven: zet het nummer in de sleutel `goud`, ook één nummer per regel. Vanaf de maandag na de eerste keer openen krijgt diegene op een fietsdoel ook 30/15 (naar onderzoek van Rønnestad), blokken van 4 om 1, een aflopende reeks, over en onder, een piramide, tempo met versnellingen, stevige blokken met een opstap of een drempelminuut, en een rustige rit met een cadansladder. Ze komen in plaats van een gewone training. De dag waarop het inging, zet de Worker zelf bij `gebruiker:i123`. Haal de regel weg en het gewone schema komt terug. De Worker schrijft nooit in de lijsten `blok` en `goud`: wat jij daar neerzet, blijft staan. Het is geen slot: deze code is openbaar.
 
-Het kan een minuut duren voor het werkt, en een app die openstaat vraagt het hooguit eens per uur. De widget wist niets, maar gaat wel dicht. Haal de sleutel weg om iemand weer toe te laten.
+Het kan een minuut duren voor het werkt, en een app die openstaat vraagt het hooguit eens per uur. De widget wist niets, maar gaat wel dicht. Haal de regel weg om iemand weer toe te laten.
 
 ## De bordjes op de voorpagina
 

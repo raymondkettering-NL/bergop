@@ -755,23 +755,23 @@ async function runPoort() {
     r.badId = await call('/check', { id: 'blok:i7' }); r.foreign = await call('/check', { id: 'i7' }, { origin: 'https://elders.nl' });
     r.widget = await call('/check', { id: 'i7' }, { origin: '' }); r.noKv = await call('/check', { id: 'i7' }, { e: {} });
     r.options = await call('/check', null, { method: 'OPTIONS' });
-    kv.set('blok:i8', ''); athlete = { id: 'i8', name: 'X' }; out.length = 0;
+    kv.set('blok', 'i80\ni8 Tom\n'); athlete = { id: 'i8', name: 'X' }; out.length = 0;
     r.blockedLogin = await call('/token', body); r.revoked = out.some(([u, o]) => /disconnect-app/.test(u) && o.method === 'DELETE');
     r.blockedCheck = await call('/check', { id: 'i8', name: 'X' }); r.noted = kv.has('gebruiker:i8');
-    kv.delete('blok:i8'); r.back = await call('/check', { id: 'i8', name: 'X' });
+    kv.delete('blok'); r.back = await call('/check', { id: 'i8', name: 'X' });
     // Alles wissen: de Worker vraagt intervals.icu wie het is; een meegestuurd nummer telt niet.
     const real2 = window.fetch; let who = { id: 'i8' }; out.length = 0;
     window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
-    kv.set('blok:i8', '');
+    kv.set('blok', 'i8');
     r.wis = await call('/wis', { token: 'mijn', id: 'i7' }); r.wisLeft = [...kv.keys()].sort().join(); r.wisAuth = out[0][1].headers.Authorization; r.wisBlocked = await call('/check', { id: 'i8', name: 'X' });
     // Blokkeren met "wis": nog één keer inloggen, leegmaken, en dan het vinkje.
-    kv.set('blok:i9', ' Wis\n'); kv.set('gebruiker:i9', '{}'); who = { id: 'i9' }; const login9 = () => { window.fetch = async (u, o) => { out.push([String(u), o]); return new Response(JSON.stringify(/oauth\/token/.test(u) ? { access_token: 'tok9', athlete: { id: 'i9', name: 'Y' } } : who)); }; return call('/token', body); };
-    out.length = 0; r.w9 = { check: await call('/check', { id: 'i9' }), login: await login9() }; r.w9.kept = !out.some(([u]) => /disconnect/.test(u)); r.w9.done = await call('/gewist', { token: 'tok9', id: 'i7' }); r.w9.mark = kv.get('blok:i9'); r.w9.name = kv.has('gebruiker:i9');
-    r.w9.after = await call('/check', { id: 'i9' }); r.w9.again = await login9(); r.w9.twice = await call('/gewist', { token: 'tok9' }); who = { id: 'i8' }; r.w9.plain = await call('/gewist', { token: 'x' }); r.w9.i8 = kv.get('blok:i8'); who = { id: 'i7' }; r.w9.free = await call('/gewist', { token: 'x' }); r.w9.i7 = kv.has('blok:i7'); kv.delete('blok:i9');
+    const lijst = 'i8 Wissink\r\nTom 2 i9  Wis\r\n'; kv.set('blok', lijst); kv.set('gebruiker:i9', '{}'); who = { id: 'i9' }; const login9 = () => { window.fetch = async (u, o) => { out.push([String(u), o]); return new Response(JSON.stringify(/oauth\/token/.test(u) ? { access_token: 'tok9', athlete: { id: 'i9', name: 'Y' } } : who)); }; return call('/token', body); };
+    out.length = 0; r.w9 = { check: await call('/check', { id: 'i9' }), login: await login9() }; r.w9.kept = !out.some(([u]) => /disconnect/.test(u)); r.w9.done = await call('/gewist', { token: 'tok9', id: 'i7' }); r.w9.mark = kv.get('gewist:i9'); r.w9.name = kv.has('gebruiker:i9');
+    r.w9.after = await call('/check', { id: 'i9' }); r.w9.again = await login9(); r.w9.twice = await call('/gewist', { token: 'tok9' }); who = { id: 'i8' }; r.w9.plain = await call('/gewist', { token: 'x' }); r.w9.same = kv.get('blok') === lijst; who = { id: 'i7' }; r.w9.free = await call('/gewist', { token: 'x' }); r.w9.i7 = kv.has('gewist:i7') || kv.has('gewist:i8'); kv.set('blok', 'i8'); r.w9.back = (await call('/check', { id: 'i9' })).status; r.w9.tidy = !kv.has('gewist:i9'); kv.delete('gebruiker:i9');
     window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
     who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7');
-    { const chk = async (id) => (await call('/check', { id })).body.goud; const g = r.gold = { today: new Date().toISOString().slice(0, 10) }; g.none = await chk('i5'); kv.set('goud:i5', ' Ja '); g.first = await chk('i5'); g.kv = kv.get('goud:i5');
-      kv.set('goud:i5', 'sinds 2026-11-02'); g.old = await chk('i5'); kv.set('goud:i6', 'nee'); g.no = await chk('i6'); kv.set('goud:i8', 'ja'); g.blocked = await chk('i8'); who = { id: 'i5' }; await call('/wis', { token: 'x' }); g.gone = kv.has('goud:i5'); for (const k of ['goud:i6', 'goud:i8']) kv.delete(k); who = null; }
+    { const chk = async (id) => (await call('/check', { id })).body.goud; const g = r.gold = { today: new Date().toISOString().slice(0, 10) }; g.none = await chk('i5'); kv.set('goud', 'gebruiker:i5\ni8, i55 Tom'); g.first = await chk('i5'); g.kv = JSON.parse(kv.get('gebruiker:i5')).goud; g.part = await chk('i55'); g.no = await chk('i6');
+      kv.set('gebruiker:i5', JSON.stringify({ naam: 'A', eerst: '2026-11-01', laatst: '2026-11-02', bron: 'app', goud: '2026-11-02' })); g.old = await chk('i5'); g.blocked = await chk('i8'); kv.set('goud', 'i55'); g.off = await chk('i5'); g.offKv = JSON.parse(kv.get('gebruiker:i5')).goud; g.same = kv.get('goud'); for (const k of ['goud', 'gebruiker:i5', 'gebruiker:i55', 'gebruiker:i6']) kv.delete(k); }
     // De ROUVY-lijst: niet zonder inlog, niet voor een geblokkeerd account, en netjes leeg als hij er nog niet staat.
     r.listNo = [await call('/ritten', {}), await call('/ritten', { token: 'nep' })];
     who = { id: 'i8' }; r.listBlocked = await call('/ritten', { token: 'x' }); who = { id: 'i7' }; r.listEmpty = await call('/ritten', { token: 'x' });
@@ -1707,7 +1707,7 @@ const varied = { ...S, eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, pla
 const variedWeeks = season(varied).map((w) => ({ w, rides: generateWeek(w, varied, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') }));
 t('Vormen: even lang en even zwaar als het vlakke blok, zonder kapotte stappen', () => {
   setRideContext({ outdoorPower: true });
-  const sets = { z2: ['golf', 'snel', 'trap', 'zon', 'peper'], tempo: ['op', 'prik'], sweetspot: ['op', 'prik', 'kracht'], threshold: ['op'], climb: ['op', 'kracht'], long: ['snel'] };
+  const sets = { z2: ['golf', 'snel', 'ladder', 'trap', 'zon', 'peper'], tempo: ['op', 'prik'], sweetspot: ['op', 'prik', 'kracht'], threshold: ['op'], climb: ['op', 'kracht'], long: ['snel'] };
   for (const [fn, forms] of Object.entries(sets)) for (const form of forms) for (const min of [30, 45, 60, 75, 95, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
     const a = make({ fn, min, lvl, indoor: true, phase: 'opbouw', land: 'berg' }); const b = make({ fn, form, min, lvl, indoor: true, phase: 'opbouw', land: 'berg' });
     eq(b.minutes, a.minutes, `${fn} ${form} ${min}`); ok(Math.abs(b.load - a.load) <= Math.max(2, a.load * 0.05), `${fn} ${form} ${min}: ${b.load} tegen ${a.load}`);
@@ -1756,19 +1756,20 @@ t('HIIT 30/15: groeit van 2x8 naar 3x13, en alleen binnen', () => {
   eq(m(1, 35, false).name.slice(0, 10), 'HIIT 30/30', 'buiten niet elke 15 seconden wisselen');
 });
 const goldWeeks = (since, s = varied) => { setGold(since); const out = season(s).map((w) => ({ w, rides: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') })); setGold(''); return out; };
-const GOLD = ['3015', '4om1', 'afbouw', 'duw', 'stap', 'overonder', 'piramide']; const goldOnes = (list) => list.flatMap(({ rides }) => rides).filter((x) => !/test|try/.test(x.spec.fn)).filter((x) => GOLD.includes(x.spec.v) || GOLD.includes(x.spec.form));
+const GOLD = ['3015', '4om1', 'afbouw', 'duw', 'stap', 'boost', 'ladder', 'overonder', 'piramide']; const goldOnes = (list) => list.flatMap(({ rides }) => rides).filter((x) => !/test|try/.test(x.spec.fn)).filter((x) => GOLD.includes(x.spec.v) || GOLD.includes(x.spec.form));
 t('Goud: alleen wie het heeft krijgt andere zware trainingen, vanaf de maandag erna en even vaak', () => {
   eq(goldOnes(variedWeeks).length, 0, 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
   const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
   const all = goldWeeks('2026-12-30'); const found = new Set(goldOnes(all).map((x) => x.spec.v && GOLD.includes(x.spec.v) ? x.spec.v : x.spec.form)); ok(found.size >= 4 && found.has('3015'), [...found].join());
   ok(goldOnes(all.filter(({ w }) => w.recovery || w.phase === 'taper')).length === 0, 'rustige weken blijven rustig');
   all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => x.spec.fn.replace('sweetspot', 'threshold')).join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); ok(rides.filter((x) => x.spec.fn === 'threshold').length <= 1 || variedWeeks[i].rides.filter((x) => x.spec.fn === 'threshold').length > 1, `niet twee keer drempel in week ${w.number}`); });
+  ok(found.has('ladder') && all.flatMap((x) => x.rides).filter((x) => x.spec.form === 'ladder').every((x) => x.spec.fn === 'z2' && x.spec.min >= 40 && !make(x.spec).hard && /105rpm/.test(make({ ...x.spec, indoor: true }).text)), 'cadansladder is een rustige rit'); eq(plainName('Cadansladder 60\''), 'Rustige rit');
   ok(found.has('overonder') && found.has('piramide') && goldOnes(all).length >= 8, `${goldOnes(all).length}: ${[...found]}`);
   for (const x of goldOnes(all)) { const y = make(x.spec); ok(y.minutes <= Math.max(x.spec.min, 45) + 7, `${y.name}: ${y.minutes} bij ${x.spec.min}`); }
 });
 t('Goud: elke vorm past in je tijd en klopt in de stappen', () => {
   setRideContext({ outdoorPower: true });
-  for (const [fn, form] of [['tempo', 'duw'], ['sweetspot', 'stap'], ['threshold', 'overonder'], ['threshold', 'piramide']]) for (const min of [45, 55, 60, 75, 90, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
+  for (const [fn, form] of [['tempo', 'duw'], ['sweetspot', 'stap'], ['sweetspot', 'boost'], ['threshold', 'overonder'], ['threshold', 'piramide']]) for (const min of [45, 55, 60, 75, 90, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
     const x = make({ fn, form, min, lvl, indoor: true, phase: 'opbouw' }); const plainOne = make({ fn, min, lvl, indoor: true, phase: 'opbouw' });
     ok(x.minutes <= min && x.minutes >= min - 6, `${x.name} ${min}: ${x.minutes}`); ok(Math.abs(x.load - plainOne.load) <= plainOne.load * 0.2, `${x.name} ${min}: ${x.load} tegen ${plainOne.load}`);
     ok(x.blocks.every((b) => b.steps.every((s) => s.m > 0 && (s.p > 0 || s.from > 0))) && !/undefined|NaN/.test(x.text + x.name), x.text);
@@ -1778,7 +1779,7 @@ t('Goud: elke vorm past in je tijd en klopt in de stappen', () => {
   ok(make({ fn: 'hiit', v: '4om1', lvl: 1, min: 35, indoor: true }).name.startsWith('HIIT 4 om 1 4')); ok(make({ fn: 'hiit', v: 'afbouw', lvl: 2, min: 35, indoor: true }).name.startsWith('HIIT Aflopend 5-4-3'));
 });
 t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
-  const g = wk.gold; eq(g.none, undefined); eq(g.first, g.today); eq(g.kv, `sinds ${g.today}`); eq(g.old, '2026-11-02'); eq(g.no, undefined); eq(g.blocked, undefined, 'geblokkeerd'); eq(g.gone, false);
+  const g = wk.gold; eq(g.none, undefined); eq(g.first, g.today); eq(g.kv, g.today); eq(g.part, g.today); eq(g.old, '2026-11-02'); eq(g.no, undefined); eq(g.blocked, undefined, 'geblokkeerd'); eq(g.off, undefined, 'van de lijst'); eq(g.offKv, undefined); eq(g.same, 'i55', 'de Worker schrijft niet in de lijst');
 });
 t('Goud: de app onthoudt het op dit apparaat, toont het bij je account en gaat terug als het weg is', () => {
   eq(goldApp.on.gold, '2026-01-07'); ok(/Goud staat aan\. Er staan gouden trainingen/.test(goldApp.on.text), goldApp.on.text.slice(0, 200)); ok(!/2026-01-07/.test(goldApp.on.sent), 'niet mee in de opslag in je account');
@@ -2018,11 +2019,11 @@ t('poort: met "wis" maakt de app het account leeg, zet het vinkje en gaat dicht'
 });
 t('poort: de Worker laat "wis" nog één keer binnen, en daarna niet meer', () => {
   const x = wk.w9; ok(x.check.status === 403 && x.check.body.wis && x.check.body.blocked); ok(x.login.status === 200 && x.login.body.wis && x.login.body.access_token === 'tok9' && x.kept);
-  eq(x.done.status, 200); ok(/^gewist \d{4}-\d\d-\d\d$/.test(x.mark), x.mark); ok(!x.name, 'naam van de lijst');
-  ok(x.after.status === 403 && !x.after.body.wis); ok(x.again.status === 403 && !x.again.body.access_token); eq([x.twice, x.plain, x.free].map((y) => y.status).join(), '409,409,409'); eq(x.i8, '', 'gewone blokkade blijft'); ok(!x.i7, 'niemand blokkeert zichzelf');
+  eq(x.done.status, 200); ok(/^\d{4}-\d\d-\d\d$/.test(x.mark), x.mark); ok(!x.name, 'naam van de lijst');
+  ok(x.after.status === 403 && !x.after.body.wis); ok(x.again.status === 403 && !x.again.body.access_token); eq([x.twice, x.plain, x.free].map((y) => y.status).join(), '409,409,409'); ok(x.same, 'de Worker schrijft niet in de lijst'); ok(!x.i7, 'niemand zonder wis krijgt een vinkje'); ok(x.back === 200 && x.tidy, 'weer welkom');
 });
 t('poort: Alles wissen haalt je van de lijst, en alleen jezelf', () => {
-  eq([wk.wis, wk.wisBad, wk.wisNone].map((x) => x.status).join(), '200,401,400'); eq(wk.wisLeft, 'blok:i8,gebruiker:i7'); eq(wk.wisAuth, 'Bearer mijn'); ok(wk.wisStill, 'een ander blijft staan'); ok(wk.wisBlocked.status === 403 && wk.wisBlocked.body.blocked, 'geblokkeerd blijft geblokkeerd');
+  eq([wk.wis, wk.wisBad, wk.wisNone].map((x) => x.status).join(), '200,401,400'); eq(wk.wisLeft, 'blok,gebruiker:i7'); eq(wk.wisAuth, 'Bearer mijn'); ok(wk.wisStill, 'een ander blijft staan'); ok(wk.wisBlocked.status === 403 && wk.wisBlocked.body.blocked, 'geblokkeerd blijft geblokkeerd');
   eq(appLeave.seen.filter((x) => x.token).map((x) => x.token).join(), 'nep'); ok(appLeave.landing, 'gewist');
   ok(!appLeaveNo.landing && /"apiToken":"nep"/.test(appLeaveNo.left) && !appLeaveNo.calls.length && appLeaveNo.asks === 2 && appLeaveNo.button, 'bij een storing kun je nog terug');
 });
@@ -3874,7 +3875,7 @@ t('Een drukke week maakt voor een fietser geen enkele rustige rit langer', () =>
   }
 });
 const dayText = async (settings) => inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 160), mids: [], kidsMode: 'never', gymMode: 'none', holidays: false, ...settings }, act: async ({ doc: page }) => {
-  const doc = page(); const wait = () => new Promise((r) => setTimeout(r, 200)); doc.querySelector('[data-tab=instellingen]').click(); await wait(); doc.querySelector('[data-set=week]').click(); await wait(); return doc.querySelector('.day-pick').textContent;
+  const doc = page(); const wait = () => new Promise((r) => setTimeout(r, 200)); doc.querySelector('[data-tab=instellingen]').click(); for (let i = 0; i < 25 && !doc.querySelector('[data-set=week]'); i++) await wait(); doc.querySelector('[data-set=week]').click(); for (let i = 0; i < 25 && !doc.querySelector('.day-pick'); i++) await wait(); return doc.querySelector('.day-pick').textContent;
 } });
 const allRun = await dayText({ eventSport: 'Run', eventKm: 42.2, eventHm: '', bikeMode: 'none', runBase: 'weekly', avail: { free: [60, 60, 0, 60, 60, 90, 90], kids: [45, 45, 0, 45, 45, 45, 45] } });
 const nextDays = await dayText({ eventKm: 160, eventHm: 2000, spare: [0, 0, 0, 60, 0, 0, 0], perWeek: 4, avail: { free: [60, 60, 0, 0, 60, 0, 120], kids: [45, 45, 0, 0, 45, 0, 60] } });
