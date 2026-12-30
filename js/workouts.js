@@ -318,6 +318,9 @@ const MIX = [
   ['Losse stukjes', [[1, 65], [2, 75], [1, 55], [1, 65], [2, 85], [1, 55], [1, 65], [1, 95], [1, 55]]],
 ];
 
+// Past een blok van twintig minuten maar één keer in je tijd, dan twee van zeventien: samen veel meer werk.
+const twice = (spec, work) => (work === 20 && spec.min >= 59 && spec.min < 65 ? 17 : work);
+
 const LIB = {
   hiit: hiitSession,
 
@@ -341,13 +344,13 @@ const LIB = {
   },
 
   tempo(spec) {
-    const work = [12, 15, 15, 20][spec.lvl || 0];
+    const work = twice(spec, [12, 15, 15, 20][spec.lvl || 0]);
     return intervalSession(spec, { title: 'Tempo', name: 'Tempo', work, rest: 5, pWork: 80 + (spec.lvl || 0), nMax: 4, pRest: 60, note: 'Vlot, maar niet hard: korte zinnen lukken nog. Zo rijd je straks langer door in een lekker tempo.' });
   },
 
   sweetspot(spec) {
     const lvl = spec.lvl || 0;
-    const work = [10, 12, 15, 20][lvl];
+    const work = twice(spec, [10, 12, 15, 20][lvl]);
     return intervalSession(spec, { title: 'Sweet spot', name: 'Sweet spot', work, rest: 5, pWork: lvl >= 2 ? 90 : 88, nMax: 4, note: 'Stevig, maar je houdt het vol: een paar woorden lukken nog. Hier word je sterker van zonder dat je er dagen moe van bent.' });
   },
 
@@ -719,8 +722,8 @@ const GOLD_LIB = {
   climb(spec) {
     if (brief(spec)) return goldShort(spec, 'muur');
     const lvl = spec.lvl || 0; const flat = spec.land === 'vlak'; const rest = flat ? 5 : 6; const form = flat ? 'waaier' : ctx.soft ? 'aanval' : oneOf(spec.form, ['haarspeld', 'aanval']); // knie of rug: niet zwaar trappen
-    // Later in het seizoen en geen tijd voor twee lange blokken? Dan twee van ruim een kwartier: samen meer klimmen dan één blok van een half uur.
-    const two = spec.land === 'berg' && lvl >= 2 && spec.min >= 59 && spec.min < 75;
+    // Geen tijd voor twee lange blokken? Dan eerst twee van ruim een kwartier, en in de laatste weken één van een half uur, zoals op een lange klim.
+    const two = spec.land === 'berg' && lvl === 2 && spec.min >= 59 && spec.min < 75;
     const work = two ? 17 : flat || spec.land === 'berg' ? blockFit(spec.min, [20, 25, 30, 30][lvl], rest) : [15, 15, 20, 20][lvl];
     return goldSet(spec, { form, title: flat ? 'Stevig doorrijden' : 'Klimblok', work, rest: two ? 5 : rest, solo: true,
       pWork: flat ? 83 : spec.land === 'berg' ? 87 : 87 + Math.min(lvl, 3), nMax: 3, c: flat ? undefined : 80, note: flat ? 'Zoek een houding die je lang volhoudt, en zak na elke beurt meteen terug naar je tempo.' : form === 'aanval' ? NOTE_CLIMB : null });
@@ -858,7 +861,7 @@ const RUN = {
     if (slot) notes.push('De laatste 10 minuten voor het uitlopen mag het iets vlotter. Zo eindig je sterk in plaats van moe.');
     if (min >= 75) notes.push('Oefen meteen je eten en drinken: 30 tot 60 g koolhydraten per uur, wat je straks ook neemt.');
     return runSession({
-      key: 'runlong', kind: 'long', spec, notes, name: `Lange duurloop ${inName(min)}${slot ? ', sterk slot' : ''}`,
+      key: 'runlong', kind: 'long', spec, notes, name: `Lange duurloop ${inName(min)}${slot ? ', sterk slot' : mp ? ', met wedstrijdtempo' : ''}`,
       blocks: [IN(10), { title: 'Duurloop', steps: [{ m: min - 15 - mp - slot, p: 70 }] },
         ...(slot ? [{ title: 'Sterk slot', steps: [{ m: slot, p: 78, hr: [82, 88] }] }] : []),
         ...(mp ? [{ title: 'Wedstrijdtempo', steps: [{ m: mp, p: spec.rp || 84 }] }] : []), OUT(5)],
@@ -873,7 +876,9 @@ const RUN = {
       note: `Hard, maar elk blok even snel. ${NOTE_RUN_FEEL}` });
   },
   runmp(spec) {
-    return runIntervals(spec, { name: 'Wedstrijdtempo', title: 'Wedstrijdtempo', work: [10, 12, 15, 20][spec.lvl ?? 1] || 12, rest: 3, p: spec.rp || 84, nMax: 3,
+    // De blokken worden langer en het werk samen niet minder: 3x12, 2x19, 1x35.
+    const { w } = goldRoom(spec, [10, 12, 20, 35][spec.lvl ?? 1] || 12, 3, 3, 1, true);
+    return runIntervals(spec, { name: 'Wedstrijdtempo', title: 'Wedstrijdtempo', work: w, rest: 3, p: spec.rp || 84, nMax: 3,
       note: 'Het tempo waarmee je de wedstrijd wilt lopen. Zoek het ritme en houd het vast.' });
   },
   runstrides(spec) {
