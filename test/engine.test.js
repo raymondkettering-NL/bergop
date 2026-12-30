@@ -3344,6 +3344,8 @@ t('Herstelweek eerder: alleen als je minder goed herstelt dan je zelf gewend ben
   const is = (now, was, acts = []) => lessRested(nights(now, was), acts, T0).join();
   eq(is({ hrv: 50, sleepSecs: 6 * 3600 }, { hrv: 60, sleepSecs: 7 * 3600 }), 'hart,slaap'); eq(is({ hrv: 50 }, { hrv: 60 }), 'hart', 'één meting is niet genoeg voor twee');
   eq(is({ hrv: 60, sleepSecs: 5.4 * 3600, sleepScore: 48 }, { hrv: 60, sleepSecs: 5.5 * 3600, sleepScore: 50 }), '', 'altijd al slecht slapen telt niet'); eq(is({ restingHR: 55, sleepScore: 60 }, { restingHR: 50, sleepScore: 75 }), 'hart,slaap');
+  const calm = weekStart(addDays(T0, -15)); const list = [...Array(35).keys()].map((i) => { const id = addDays(T0, -i); const easy = id >= calm && id < addDays(calm, 7); return { id, hrv: easy ? 75 : 55, sleepSecs: (easy ? 9 : 7) * 3600 }; }).map((w, i) => (i < 7 ? { ...w, hrv: 53, sleepSecs: 6.8 * 3600 } : w));
+  eq(lessRested(list, [], T0, false, [calm]).join(), '', 'je herstelweek telt niet mee in wat gewoon is'); ok(lessRested(list, [], T0).includes('hart'), 'zonder die regel leek een gewone week slecht');
   eq(is({}, {}), ''); eq(lessRested([], [], T0).join(), ''); eq(is({ hrv: 50 }, { hrv: 60 }, block(12, (d) => (d < 14 ? { feel: 4 } : {}))), 'hart,training');
 });
 t('Herstelweek eerder: één week naar voren, nooit twee op rij, nooit meer dan vier zware weken, en wat geweest is blijft staan', () => {

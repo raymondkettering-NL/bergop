@@ -920,7 +920,7 @@ function updateEarly() {
   const s = state.settings; const t = today();
   if (state.demo || otherPlan() || !hasGoal() || !s.planStart || s.example || !data.loadedAt || data.error || (weekStart(t) === t && trained(t))) return false;
   const to = earlyRestAt(s, t); if (!to) return false;
-  const why = lessRested(data.wellness, data.acts, t, runGoal()); if (why.length < 2) return false;
+  const why = lessRested(data.wellness, data.acts, t, runGoal(), weeks().filter((w) => w.recovery && w.end < t).map((w) => w.start)); if (why.length < 2) return false;
   s.earlyRest = [...(s.earlyRest || []).slice(-20), { ...to, why }]; cache.key = ''; log('week', `Je herstelweek komt een week eerder: ${listNl(why.map((k) => EARLY[k]))} laten zien dat je minder goed herstelt dan je gewend bent.`);
   return true;
 }

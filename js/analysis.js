@@ -260,9 +260,11 @@ export function worn(days, today, felt = {}) {
 // Herstel je minder goed dan je zelf gewend bent? Steeds je laatste zeven dagen tegenover je vier weken daarvoor, dus wie altijd
 // kort slaapt krijgt hier niets. Drie dingen tellen: je hart (HRV, of anders je rusthartslag), je slaap, en hoe je trainingen
 // gaan. Bij twee van de drie komt je herstelweek een week eerder. De grenzen zijn een inschatting.
-export function lessRested(days, acts, today, run = false) {
+// rest: maandagen van je herstelweken. Die tellen niet mee in je gewone waarde, anders lijkt een normale zware week al slecht.
+export function lessRested(days, acts, today, run = false, rest = []) {
   const at = (w) => ago({ start_date_local: w.id }, today);
-  const mean = (val, lo, hi, n) => { const v = days.filter((w) => at(w) >= lo && at(w) < hi).map(val).filter((x) => x > 0); return v.length >= n ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const calm = (w) => rest.some((r) => w.id >= r && w.id < addDays(r, 7));
+  const mean = (val, lo, hi, n) => { const v = days.filter((w) => at(w) >= lo && at(w) < hi && !(lo && calm(w))).map(val).filter((x) => x > 0); return v.length >= n ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const drop = (val) => { const now = mean(val, 0, 7, 4); const was = mean(val, 7, 35, 10); return now && was ? was - now : null; };
   const hrv = (w) => w.hrv; const less = drop(hrv);
   const heart = less != null ? less > mean(hrv, 7, 35, 10) * 0.08 : drop((w) => w.restingHR) <= -4;
