@@ -1285,13 +1285,13 @@ t('een afgevinkte lange rit via extern telt mee voor je langste rit en je totale
 const goneRes = await inApp({ settings: { planStart: addDays(localToday(), -90), eventDate: addDays(localToday(), -1), eventSport: 'Ride' }, notes: [], acts: [
   { id: 'r1', start_date_local: `${addDays(localToday(), -9)}T08:00:00`, type: 'Ride', moving_time: 3600, distance: 25000, icu_training_load: 45 }], act: async ({ doc, w }) => {
   const see = async (k) => { doc().querySelector(`#nav [data-tab=${k}]`).click(); await new Promise((r) => { setTimeout(r, 150); }); return doc().querySelector('#main').textContent; };
-  const today = await see('vandaag'); const plan = await see('plan'); const week = await see('week'); await see('vandaag');
+  const today = await see('vandaag'); const plan = await see('plan'); await see('week'); const week = doc().querySelector('#main .goal-day')?.textContent || ''; await see('vandaag'); // alleen de tocht zelf: een gemiste training eerder in die week mag wel zo heten
   [...doc().querySelectorAll('button')].find((b) => b.textContent === 'Ja, gelukt')?.click(); await new Promise((r) => { setTimeout(r, 200); });
   return { today, plan, week, after: await see('vandaag'), ticked: !!w.kbm.state.tickedRide[addDays(localToday(), -1)] };
 } });
 t('de dag na je hoofddoel zonder rit: geweest, een vraag, en pas na "Ja, gelukt" gereden', () => {
   const r = goneRes; ok(/geweest/.test(r.today) && /geweest/.test(r.plan), 'zegt niet geweest'); ok(!/✓[^a-z]*gereden/.test(r.today + r.plan), 'zegt al gereden');
-  ok(/Is je tocht gisteren gelukt\?/.test(r.today), 'geen vraag'); ok(!/niet gedaan/.test(r.week), 'Week noemt hem niet gedaan'); ok(r.ticked && /gereden/.test(r.after), 'na het antwoord klopt het niet');
+  ok(/Is je tocht gisteren gelukt\?/.test(r.today), 'geen vraag'); ok(r.week && !/niet gedaan/.test(r.week), `Week noemt hem niet gedaan: ${r.week}`); ok(r.ticked && /gereden/.test(r.after), 'na het antwoord klopt het niet');
 });
 const keptRes = await inApp({ settings: { planStart: addDays(localToday(), -dow(localToday())), eventDate: addDays(localToday(), 200), eventSport: 'Ride', kidsMode: 'never', avail: { free: [60, 60, 0, 60, 0, 0, 120], kids: [60, 60, 0, 60, 0, 0, 120] } }, notes: [], acts: [
   { id: 'r1', start_date_local: `${addDays(localToday(), -9)}T08:00:00`, type: 'Ride', moving_time: 3600, distance: 25000, icu_training_load: 45 }], act: async ({ w }) => {
@@ -1831,7 +1831,7 @@ t('Goud: steile bultjes groeien naar de generale repetitie, en wedstrijdtempo bi
 });
 t('Voor een 10 km of halve marathon groeit de langste loop hooguit een tiende per keer, en na je langste loop staan er geen gewichten', () => {
   const free = [0, 60, 0, 60, 0, 60, 120]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], eventSport: 'Run', eventHm: 0, runBase: 'weekly', eventName: 'Loop', eventShort: 'L', avail: { free, kids: free } };
-  for (const gold of ['', '2026-12-29']) for (const [km, date, top] of [[10, '2027-03-28', 80], [21.1, '2027-04-18', 110], [42.2, '2027-04-18', gold ? 155 : 160]]) {
+  for (const gold of ['', '2026-12-29']) for (const [km, date, top] of [[10, '2027-03-28', 80], [21.1, '2027-04-18', 110], [42.2, '2027-04-18', gold ? 150 : 160]]) {
     const s = { ...base, eventKm: km, eventDate: date }; setGold(gold, 1); let weeks; try { weeks = season(s).map((w) => ({ w, days: generateWeek(w, s, 1).days })); } finally { setGold(''); }
     const m = weeks.map(({ days }) => days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'runlong')?.spec.min || 0); const best = Math.max(...m); ok(best >= top, `${km}: ${m}`);
     if (km < 30) { let far = 50; for (const x of m) { ok(x <= far * 1.1 + 5, `${km}: ${far} naar ${x}`); far = Math.max(far, x); } }
@@ -2516,6 +2516,24 @@ t('Eenvoudige horlogeversie: één tik, en weer terug', () => {
   const x = watchRun; ok(x.btn, x.text); ok(/^8x$/m.test(x.full) && /20s/.test(x.full), x.full); eq(x.on, true); ok(x.back);
   ok(!/^8x$/m.test(x.simple) && (x.simple.match(/^- /gm) || []).length === 3 && /8 keer/.test(x.simple), x.simple); eq(x.off, false);
 });
+t('Goud: marathon in kleinere stappen, een late test voor de bergen en een lichter slot in de allerlangste heuvelrit', () => {
+  const day = (list) => ({ free: list, kids: list }); const base = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', mids: [], holidays: false, kidsMode: 'never' };
+  const bike = { ...base, avail: day([0, 60, 0, 60, 0, 60, 180]), grow: '2026-12-28', rideNow: 120, rideBase: 'regular', fit: [{ from: '2026-12-28', ride: 120, long: 120, week: 260, step: 15, ease: [] }] };
+  const of = (s) => season(s).map((w) => ({ w, x: generateWeek(w, s, 1).days.flatMap((d) => d.sessions.map((y) => y.spec)) }));
+  try {
+    setGold('2026-12-28', 1);
+    const run = of({ ...base, eventSport: 'Run', runBase: 'weekly', eventHm: 0, eventKm: 42.2, eventDate: '2027-04-11', avail: day([0, 60, 0, 60, 0, 60, 120]) });
+    let top = 0; for (const { w, x } of run) { const m = x.find((y) => y.fn === 'runlong')?.min || 0; if (w.idx > 3 && m > top) ok(m <= top * 1.145, `week ${w.number}: ${top} naar ${m}`); top = Math.max(top, m); }
+    eq(top, 150);
+    const berg = of({ ...bike, eventName: 'Bergtocht', eventShort: 'B', eventKm: 216, eventHm: 4400, eventDate: '2027-09-05' }); const horn = of({ ...bike, eventKm: 216, eventHm: 4400, eventDate: '2027-09-05' }); ok(horn.some(({ w }) => w.hornTest) && !horn.some(({ w }) => w.climbNext), 'met een Horn-test geen extra FTP-test'); const last = berg.filter(({ w }) => w.ftpTest).pop().w;
+    ok(berg.length - 1 - last.idx >= 5 && berg.length - 1 - last.idx <= 8 && berg[last.idx - 1].w.recovery, `test in week ${last.number}`);
+    ok(berg[last.idx + 1].x.some((y) => y.duo && y.fn === 'climb' && make(y).minutes === 60), 'de stevige klimtraining schuift dan naar het weekend erna');
+    const heuvel = of({ ...bike, eventKm: 240, eventHm: 2700, eventDate: '2027-04-17' }); const dress = make(heuvel.find(({ w }) => w.dress).x.find((y) => y.fn === 'long'));
+    ok(dress.blocks.some((b) => b.steps[0].m === 12 && b.steps[0].p === 78), 'slot rustiger');
+    ok(heuvel.find(({ w }) => w.ftpTest && w.phase === 'specifiek').x.some((y) => y.fn === 'vo2'), 'naast de test korte blokken boven je grens');
+  } finally { setGold(''); }
+});
+
 t('Extra: iets meer dan je uren bij een heel lange tocht of een marathon, en altijd over te slaan', () => {
   const f = [0, 60, 0, 60, 0, 60, 180]; const r = [0, 60, 0, 60, 0, 60, 120]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [] };
   const bike = { ...base, avail: { free: f, kids: f }, grow: '2027-01-04', rideNow: 120, rideBase: 'regular', fit: [{ from: '2027-01-04', ride: 120, long: 120, week: 260, step: 15, ease: [] }] };
@@ -2569,7 +2587,7 @@ t('Marathon: lange duurloop groeit rustig en piekt drie weken ervoor', () => {
     let best = L[0];
     for (let i = 1; i <= peak; i++) { ok(L[i] - best <= 25, `sprong ${L}`); best = Math.max(best, L[i]); }
   }
-  eq(Math.max(...runPlans(runGoal(42.2)).flatMap((p) => slotRides(p)).filter((x) => x.fn === 'runlong').map((x) => x.min)), 165);
+  eq(Math.max(...runPlans(runGoal(42.2)).flatMap((p) => slotRides(p)).filter((x) => x.fn === 'runlong').map((x) => x.min)), 160);
 });
 
 t('Conditie: wat je al kunt, uit je activiteiten', () => {
@@ -2672,7 +2690,7 @@ t('Conditie: dezelfde acht uur is per persoon anders', () => {
     ok(sum(high[0]) <= 260 * 1.3, `${bikeMode}: ${sum(high[0])}`);
     for (const ps of [low, mid, high]) {
       const L = ps.map((p) => slotRides(p).find((x) => x.fn === 'runlong')?.min || 0);
-      eq(Math.max(...L), 165, 'de lange duurloop haalt zijn piek');
+      ok([160, 165].includes(Math.max(...L)), `de lange duurloop haalt zijn piek: ${L}`); // in een kort plan soms vijf minuten minder, om gelijkmatiger te groeien
       for (const p of ps) {
         const room = p.days.reduce((n, d) => n + d.avail, 0); ok(sum(p) <= room, `${sum(p)} van ${room}`);
         for (const x of slotRides(p)) if (x.fn !== 'event') ok(x.min >= 20 && make(x).minutes > 0, `${x.fn} ${x.min}`);
@@ -2688,7 +2706,7 @@ t('Conditie: al een halve marathon gelopen', () => {
   const long = (extra) => runPlans(runGoal(42.2, extra)).map((p) => slotRides(p).find((x) => x.fn === 'runlong')?.min || 0);
   const fit = (runWeek) => [{ from: '2026-12-28', run: 40, ride: 0, runWeek, week: runWeek }];
   eq(long({ runBase: 'weekly' })[0], 60); eq([5, 10, 15, 21, 30].map((runKm) => long({ runBase: 'weekly', runKm })[0]).join(), '40,60,75,90,105', 'zelf gekozen');
-  for (const runKm of [15, 21, 30]) eq(Math.max(...long({ runBase: 'weekly', runKm })), 165, 'de piek blijft gelijk');
+  for (const runKm of [15, 21, 30]) ok([160, 165].includes(Math.max(...long({ runBase: 'weekly', runKm }))), 'de piek blijft gelijk');
   eq(long({ runBase: 'some', runKm: 21 })[0], 60, 'af en toe: hooguit een uur'); eq(long({ runBase: 'new', runKm: 21 })[0], long({ runBase: 'new' })[0], 'loopt nu niet');
   const met = (min, x) => long({ fit: fit(min), ran: { km: 21.3 }, ...x })[0];
   eq(met(100, { runBase: 'some' }), 60, 'ooit een halve, maar nu hooguit 47 min: niet meteen anderhalf uur'); eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: [{ ...fit(100)[0], run: 80, runBest: 95 }] })[0], 90, 'gegevens gaan voor een oud antwoord'); eq(met(100, { runBase: 'some', runOwn: true }) < 60, true, 'zelf lager gezet');
@@ -2697,7 +2715,7 @@ t('Conditie: al een halve marathon gelopen', () => {
   eq(long({ runBase: 'weekly', runKm: 10, ran: { km: 21.3 }, fit: fit(100) })[0], 60, 'je eigen keuze gaat voor');
   eq(long({ runBase: 'some', ran: { km: 21.3 }, fit: fit(100) })[0], 60, 'je langste loop van nu gaat voor');
   const grow = long({ runBase: 'weekly', ran: { km: 21.3 }, fit: [{ ...fit(100)[0], runBest: 45 }] }).filter((m) => m > 0);
-  ok(grow[0] <= 57 && grow.every((m, i) => m <= 45 + 12 * (i + 1) + 5), `nooit een sprong: ${grow}`); ok(Math.max(...grow) >= 160, `en de piek blijft haalbaar: ${grow}`);
+  ok(grow[0] <= 57 && grow.every((m, i) => m <= 45 + 12 * (i + 1) + 5), `nooit een sprong: ${grow}`); ok(Math.max(...grow) >= 155, `en de piek blijft haalbaar: ${grow}`);
   eq(long({ runBase: 'weekly', ran: { km: 21.3 } })[0], 90, 'ingevuld uit je activiteiten'); eq(long({ ran: { km: 21.3 } })[0], 60, 'nu niet bekend'); eq(long({ runBase: 'weekly', runKm: 21, fit: fit(40) })[0], 60, 'uit vorm');
   eq(long({ runBase: 'weekly', ran: { km: 12 }, fit: fit(100) })[0], 60);
   eq(ranRes.km, 21.3, 'verder terug gevonden'); ok(/21,3 km/.test(ranRes.text), ranRes.text); ok(!/langste loop komt[^:]*: [3-9]u/.test(ranRes.text), 'een lange rit is geen lange loop'); eq(ranRes.asked, 1, 'één keer per maand');

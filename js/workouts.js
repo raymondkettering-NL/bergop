@@ -694,7 +694,7 @@ const GOLD_END = {
 // Een lange rit voor een heuveltocht: het aantal bultjes groeit per week. Vanaf een stuk of tien zit een derde al halverwege, zoals
 // in de tocht zelf, en de rest aan het eind. long: er komen ook drie langere klimmen bij, van zoveel minuten.
 function goldBumps(spec, min, g, { n, long, mid = 0 }) {
-  const climb = long ? 3 * (long + 4) : 0; const longer = { ...LONGER, steps: [{ m: long, p: long >= 10 ? 85 : long >= 8 ? 86 : 88, c: 80 }, { m: 4, p: 62 }] };
+  const climb = long ? 3 * (long + 4) : 0; const longer = { ...LONGER, steps: [{ m: long, p: min >= 330 ? 78 : long >= 10 ? 85 : long >= 8 ? 86 : 88, c: 80 } /* de allerlangste rit is al zwaar genoeg */, { m: 4, p: 62 }] };
   const bumps = (k) => ({ ...GOLD_END.heuvel.block(1, g), n: k }); const way = GOLD_LONG[spec.form] || GOLD_LONG.wissel; const steps = way.steps(g).map(([m, p, c]) => ({ m, p, ...(c ? { c } : {}) }));
   const early = mid ? Math.max(2, Math.floor(n / 3) - 1) : n >= 8 ? Math.max(3, Math.floor(n / 3)) : 0; const room = min - 25 - n * 6 - climb - mid * 11; const half = { title: 'Klimmen halverwege', n: mid, steps: [{ m: 7, p: 90, c: 80 }, { m: 4, p: 62 }] }; const first = early ? Math.round(room * 0.45) : room;
   return ride({ key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec, name: `Grote ronde ${inName(min)} ${GOLD_END.heuvel.name}${spec.dress ? ', generale repetitie' : ''}`,
@@ -1004,7 +1004,7 @@ function paceCut(spec) {
   if (spec.fresh && spec.min >= 50) return (spec.rp || 84) > 86 ? { nMax: 2, room: spec.min - 15, w: spec.soft10 ? 10 : 15, n: 2 } : { nMax: 1, room: spec.min - 15, w: 25, n: 1 }; // de week na je langste loop: nog één keer op tempo, maar korter
   const lvl = spec.lvl ?? 1; const short = (spec.rp || 84) >= 95; const nMax = short && lvl < 2 ? 4 : 3;
   if (spec.pair && spec.min >= 55) return { nMax: 2, room: spec.min - 15, w: 16, n: 2 }; // zondag loop je al lang op tempo: doordeweeks iets minder
-  if (short && spec.soft10 && spec.phase === 'taper' && spec.min >= 39) return { nMax: 3, room: spec.min - 15, w: 5, n: 3 }; // in de afbouw korter en een tikje vlotter
+  if (short && spec.soft10 && spec.phase === 'taper' && spec.min >= 39) return { nMax: spec.min >= 47 ? 4 : 3, room: spec.min - 15, w: 5, n: spec.min >= 47 ? 4 : 3 }; // in de afbouw korter en een tikje vlotter
   if (short && spec.soft10 && lvl < 2 && spec.min >= 55) return { nMax: 4, room: spec.min - 15, w: 7, n: 4 };
   return { nMax, ...goldRoom(spec, (short ? [8, 8, 10, 10] : [10, 12, 20, 35])[lvl] || 12, 3, nMax, 1, true) };
 }
