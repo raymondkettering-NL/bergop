@@ -769,5 +769,6 @@ const PLAIN = [
   [/^Hardlopen/, 'Rustige loop'],
 ];
 // De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.
-export const calName = (sport, min) => `${sport === 'Run' ? 'Hardlopen' : 'Fietsen'} ${fmtHours(min)}`;
+// Met goud wel: dan krijgt hij de naam van de training mee.
+export const calName = (sport, min, name = '') => name.replace(/ \(binnen\)$/, '') || `${sport === 'Run' ? 'Hardlopen' : 'Fietsen'} ${fmtHours(min)}`;
 export const plainName = (name) => PLAIN.find(([re]) => re.test(name))?.[1] || name;

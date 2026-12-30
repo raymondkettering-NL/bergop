@@ -1053,7 +1053,7 @@ function eventBody(date, sess) {
     category: 'WORKOUT',
     start_date_local: `${date}T00:00:00`,
     type: sess.sport,
-    name: plainTitle(sess) ? calName(sess.sport, sess.minutes) : sess.name,
+    name: plainTitle(sess) ? calName(sess.sport, sess.minutes, hasGold() ? sess.name : '') : sess.name,
     description: `${(['mywhoosh', 'rouvy'].includes(state.settings.trainerApp) && sess.indoor) || headUnit() === 'wahoo' ? stepRamps(plain) : plain}${why ? `\n\nCoach: ${why}` : ''}\n\n${MARK}${st}${sess.ext ? ` ${EXT_MARK}` : ''}${plainTitle(sess) ? `\n#kbm-naam:${sess.name}` : ''}`,
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
@@ -1326,6 +1326,7 @@ async function checkGate() {
   await real.disconnect().catch(() => {});
   noAccess('Je bent uitgelogd. Je plan en je trainingen staan nog in je eigen intervals.icu-account.');
 }
+const hasGold = () => !!state.gold && !state.demo;
 // Goud gekregen of kwijt: je schema en je kalender gaan mee. De datum komt van de poort, dus op al je apparaten gelijk.
 function takeGold(since) {
   if (since) state.gold = since; else delete state.gold;
@@ -2365,7 +2366,7 @@ const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
 // seen: wat je al zag. Tik je zelf op de versie, dan zie je alles.
 function newsSheet(seen = 0, auto = false) {
-  const log = newsLog({ other: otherPlan(), ext: data.acts.some(isHiddenAct), linked: hasLink() || state.demo, cal: state.settings.autoSync !== false, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', gold: !!state.gold && !state.demo, hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
+  const log = newsLog({ other: otherPlan(), ext: data.acts.some(isHiddenAct), linked: hasLink() || state.demo, cal: state.settings.autoSync !== false, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', gold: hasGold(), hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
   if (!log.length) return newsSeen(); // niets wat jou aangaat
   const lead = (auto && log.find(([v]) => v === NEWS)) || log[0]; const rest = log.filter((x) => x !== lead); // komt het vanzelf, dan het grote nieuws eerst
   const list = (points) => h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text))));
@@ -2977,7 +2978,7 @@ function hero(t, ctx) {
     fst && !(fst.kind === 'nieuw' && m) ? corner(fst.kind) : null, // vuurwerk hoort in de lucht boven de berg
     h('p', { class: 'hero-brand' }, wordmark({ under: true })),
     m ? null : countBtn,
-    h('div', { class: 'hero-now' }, h('div', { class: 'hero-who' }, h('p', { class: 'hero-hi' }, greeting(clockHour()), callName() ? [', ', h('b', {}, callName())] : null), h('h1', { class: 'hero-day' }, cap(`${dayLong(t)} ${dateNice(t)}`))),
+    h('div', { class: 'hero-now' }, h('div', { class: 'hero-who' }, h('p', { class: 'hero-hi' }, greeting(clockHour()), callName() ? [', ', h('b', hasGold() ? { class: 'gold-name' } : {}, callName())] : null), h('h1', { class: 'hero-day' }, cap(`${dayLong(t)} ${dateNice(t)}`))),
     api && !state.demo ? h('button', { type: 'button', class: `hero-sync${data.loading ? ' busy' : ''}`, 'aria-busy': String(!!data.loading), 'aria-label': 'Haal je laatste trainingen op', title: 'Haal je laatste trainingen op', onclick: syncNow }, svgEl('svg', { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svgEl('path', { d: 'M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6' }))) : null),
     where ? h('p', { class: 'hero-where' }, where) : null,
     fst ? h('p', { class: 'feest-groet' }, fst.groet) : null,
@@ -5198,7 +5199,7 @@ function partLink() {
           svgEl('path', { d: 'M7 12.5l3.2 3.2L17 9', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
           h('p', { class: 'muted small' }, `${data.acts.length ? 'Je activiteiten (ritten en lopen) komen binnen. ' : ''}${otherPlan() || state.settings.autoSync === false ? '' : 'Je trainingen staan in je kalender. '}Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar log je ook in met intervals.icu.`),
-          state.gold && !otherPlan() && !runGoal() ? h('p', { class: 'small gold-line' }, h('strong', {}, 'Goud staat aan. '), goldStart(state.gold) > today() ? `Vanaf ${dateNice(goldStart(state.gold))} staan er gouden trainingen in je schema.` : 'Er staan gouden trainingen in je schema.') : null)),
+          state.gold && !otherPlan() && !runGoal() ? h('p', { class: 'small gold-line' }, h('strong', {}, 'Goud staat aan. '), goldStart(state.gold) > today() ? `Vanaf ${dateNice(goldStart(state.gold))} staan er gouden trainingen in je schema.` : 'Er staan gouden trainingen in je schema.', ' De naam van je training gaat mee naar je kalender en MyWhoosh, en kan zo ook op Strava komen.') : null)),
       msg,
       connectHelp(), oldRides(),
       h('p', { class: 'muted small' }, 'Een ander account gebruiken? Log hier uit en ook op intervals.icu, en log daarna opnieuw in.'),

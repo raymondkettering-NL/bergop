@@ -176,7 +176,8 @@ const swapRes = await inApp({ notes: [], settings: { ...orderBase, planStart: we
   w.kbm.state.sync[`kbm-${t}-ride`].id = 5; const cal = (description) => { w.fetch = (u, o = {}) => (/\/events\?/.test(String(u)) && (o.method || 'GET') === 'GET' ? Promise.resolve(new Response(JSON.stringify([{ ...b, id: 5, description }]), { headers: { 'content-type': 'application/json' } })) : orig(u, o)); };
   calls.length = 0; cal(b.description); await w.kbm.syncRange(t, 1); r.same = mine().length; cal(b.description.replace(/#kbm-naam:.*/, "#kbm-naam:Sweet spot 3x10'")); await w.kbm.syncRange(t, 1); r.other = mine().length; return r;
 } });
-const titleRes = await inApp({ settings: { gymMode: 'gym', gymDays: [0, 2] }, act: async ({ w, calls }) => { calls.length = 0; await w.kbm.syncRange(w.kbm.weeks()[0].start, 21); return { sent: calls.map((c) => c[2]).filter((b) => b?.category === 'WORKOUT') }; } });
+const titleRun = (extra) => inApp({ settings: { gymMode: 'gym', gymDays: [0, 2], name: 'Tom' }, extra, act: async ({ w, calls, doc }) => { const hi = doc().querySelector('.hero-hi b')?.className; calls.length = 0; await w.kbm.syncRange(w.kbm.weeks()[0].start, 21); return { sent: calls.map((c) => c[2]).filter((b) => b?.category === 'WORKOUT'), hi }; } });
+const titleRes = await titleRun({}); const titleGold = await titleRun({ gold: '2026-01-07' });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
 const appWipe = await inApp({ notes: [note(plan), note(plan, 10)], act: async (x) => { await x.click('Alles wissen', true); return after(x); } });
 const appWipeFail = await inApp({ notes: [note(plan)], fail: true, act: async (x) => { await x.click('Alles wissen'); return { ...after(x), toast: x.doc().querySelector('.toast.bad')?.textContent }; } });
@@ -1376,6 +1377,12 @@ t('Gewone titel in de kalender, de echte naam in de omschrijving', () => {
   const rides = titleRes.sent.filter((b) => ['Ride', 'Run'].includes(b.type)); ok(rides.length > 3, 'niets verstuurd');
   for (const b of rides) { ok(/^(Fietsen|Hardlopen) \d/.test(b.name), b.name); ok(/\n#kbm-naam:\S/.test(b.description), b.description); ok(!/bergop/i.test(b.name + b.description), 'geen Bergop'); }
   ok(titleRes.sent.filter((b) => b.type === 'WeightTraining').every((b) => /^Gym/.test(b.name)), 'gym houdt zijn naam');
+  eq(titleRes.hi, '', 'gewone naam');
+});
+t('Goud: naam in goud en de naam van de training in de kalender', () => {
+  eq(titleGold.hi, 'gold-name'); eq(calName('Ride', 60, "Cadansladder 60' (binnen)"), "Cadansladder 60'");
+  const rides = titleGold.sent.filter((b) => ['Ride', 'Run'].includes(b.type)); ok(rides.length > 3, 'niets verstuurd');
+  for (const b of rides) { eq(b.name, b.description.match(/^#kbm-naam:(.+)$/m)[1].replace(' (binnen)', '')); ok(!/^Fietsen|binnen\)|bergop/i.test(b.name), b.name); }
 });
 t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () => {
   ok(newsDue(null, true) && newsDue(String(NEWS - 1), true)); ok(!newsDue(String(NEWS), true) && !newsDue(null, false)); ok(NEWS <= Number(VERSION), 'nieuws loopt voor');
