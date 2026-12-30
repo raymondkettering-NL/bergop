@@ -1703,3 +1703,10 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .longer.plus { box-shadow: inset 4px 0 0 #b01e78; }
 .plus-hint .chip, .week-rest .chip { margin-right: 2px; }
 @media (prefers-color-scheme: dark) { .chip.plus:not(.lens *) { background: #c42787; } .longer.plus { box-shadow: inset 4px 0 0 #d8409c; } }
+/* Op een laptop staat de slaapvraag naast je training, in het lichte vak. Het blokje met de drie keuzes blijft dan ook licht, anders vallen de woorden weg. */
+@media (prefers-color-scheme: dark) {
+  .hero-side .slept .seg3 { background: #cdd7d2; }
+  .hero-side .slept .segb { color: #1f2a2c; }
+  .hero-side .slept .segb:is(.on, :active) { background: #fff; box-shadow: inset 0 0 0 1px #4c585b, inset 0 -4px 0 var(--c); }
+}
+.hero.feest-nieuw .hero-side .slept > h2 { color: #f5efdf; }

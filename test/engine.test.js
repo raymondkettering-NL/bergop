@@ -4447,6 +4447,72 @@ t('Op zondag blijft je rit van vandaag staan', () => {
   eq(lateSun.after[6], lateSun.before[6], 'je rit van vandaag blijft'); ok(lateSun.before[6], 'er stond een rit');
 });
 
+// Een pauze stopt nooit netjes op zondag: van elke lengte, met terugkomen op elke dag van de week.
+t('Rustige terugkeer: het tellen begint pas als je echt terug bent, op welke dag dat ook is', () => {
+  for (const gap of [12, 20, 24, 45, 70, 110]) for (let d = 0; d < 7; d++) {
+    const back = addDays('2027-05-10', d); const before = [1, 3, 5, 8, 10].map((k) => addDays(back, -gap - k + 1)); const full = gap >= 21 ? '0.6,0.65,0.8' : '0.75,0.9'; const name = `${gap} dagen, terug op dag ${d}`;
+    for (let k = 1; gap - k >= 10; k += 3) eq(runEaseFrom(before, addDays(back, -k)).length > 1, true, `${name}: nog weg`);
+    eq(runEaseFrom([...before, back], back).join(), full, `${name}: na de eerste loop`);
+    const week = [0, 2, 4, 6].map((k) => addDays(back, k)); const two = week.filter((x) => weekStart(x) === '2027-05-10').length > 1; // twee keer gelopen: dan was dat je eerste rustige week
+    const sun = '2027-05-16'; const seen = [...before, ...week.filter((x) => x <= sun)]; eq(runEaseFrom(seen, sun).join(), two ? full.split(',').slice(1).join() : full, `${name}: de maandag erna`);
+    eq(runEaseFrom([...before, ...[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28].map((k) => addDays(back, k))], addDays(back, 28)).join(), '', `${name}: vier weken later weer gewoon`);
+  }
+  const rides = (list) => list.map((date) => ({ date, sport: 'Ride', min: 120 })); const T = '2027-05-13';
+  eq(longFrom(rides([addDays(T, -14), addDays(T, -17)]), T).ease.join(), '0.75,0.9'); eq(longFrom(rides([addDays(T, -14), addDays(T, -17)]), T, { also: [addDays(T, -8), addDays(T, -4)] }).ease.join(), '', 'reed je via extern, dan is het geen pauze');
+  ok(longFrom(rides([addDays(T, -70), addDays(T, -73)]), T).long === 120, 'na tien weken weet hij nog wat je reed');
+});
+t('Rustige terugkeer: een test komt niet naast een andere test, niet vlak voor je doel en niet terug als hij niet nodig is', () => {
+  const f = [0, 60, 0, 60, 0, 60, 240]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f } }; const one = { from: '2027-01-04', ride: 150, long: 180, week: 400, step: 15, ease: [] };
+  const plain = { ...base, fit: [one] }; const list = season(plain); const isTest = (w) => !!(w.ftpTest || w.ftpTry || w.hornTest); let moved = 0;
+  for (const w of list.filter((x) => x.idx > 2 && isTest(x))) {
+    const s = { ...plain, fit: [one, { ...one, from: w.start, step: 0, ease: [0.6, 0.75, 0.9] }] }; const now = season(s); ok(!isTest(now[w.idx]), `week ${w.idx} is rustig`);
+    for (const x of now) { ok([x.ftpTest, x.ftpTry, x.hornTest].filter(Boolean).length < 2, `twee tests in week ${x.idx}`); if (isTest(x) && !isTest(list[x.idx])) { moved++; ok(!x.dress && !x.recovery && x.total - 1 - x.idx >= 4, `test in week ${x.idx} van ${x.total}`); if (x.ftpTest) ok(!season({ ...s, noTest: { [x.start]: true } })[x.idx].ftpTest, 'niet nodig is niet nodig'); } }
+  }
+  ok(moved > 0, 'er schoof iets op');
+});
+t('Een latere week druk maken verandert de week waar je in zit niet', () => {
+  const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [] }; let kept = 0;
+  for (const w of season(s).filter((x) => x.recovery && x.start > '2027-01-10')) {
+    const busy = { ...s, busyWeeks: { [addDays(w.start, 7)]: true } }; const other = season(busy)[w.idx]; if (other.recovery) continue; kept++;
+    const now = season({ ...busy, restFix: { [w.start]: true } }); ok(now[w.idx].recovery, `week ${w.idx} blijft herstel`); ok(!now[w.idx + 1].recovery && !now[w.idx - 1].recovery, 'niet twee op rij');
+  }
+  ok(kept > 0, 'zonder dit slot schoof hij wel');
+});
+// De echte app, dag voor dag, met een verzette klok: twee weken niets, en dan terug op een woensdag.
+const pauseRun = await (async () => {
+  const acts = []; const put = (d) => acts.push({ id: `p${d}`, type: 'Run', start_date_local: `${d}T08:00:00`, moving_time: 3000, elapsed_time: 3000, distance: 8000 });
+  for (let d = '2027-02-01'; d < '2027-03-29'; d = addDays(d, 2)) put(d); const free = [0, 60, 0, 60, 0, 60, 120];
+  return inApp({ acts, notes: [], extra: { overrides: {} }, settings: { eventSport: 'Run', eventDate: '2027-07-11', eventKm: 21.1, eventHm: 0, planStart: '2027-01-04', grow: '2027-01-04', gymMode: 'none', kidsMode: 'never', mids: [], runBase: 'weekly', avail: { free, kids: free }, fit: [{ from: '2027-01-04', run: 50, runBest: 60, runWeek: 180, runTyp: 50, ride: 0, week: 180, long: 0, step: 15, ease: [], runEase: [] }] }, act: async ({ w }) => {
+    const Real = w.Date; let now = 0; const Fake = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }; w.Date = Fake; const r = {};
+    const at = async (d) => { now = Real.parse(`${d}T18:00:00Z`); await w.kbm.loadData(); const m = weekStart(d); const wk = (x) => w.kbm.weeks().find((y) => y.start === x); r[d] = { now: !!wk(m).back, next: !!wk(addDays(m, 7)).back, walk: !!wk(addDays(m, 7)).walk, fits: w.kbm.state.settings.fit.length }; };
+    for (const d of ['2027-03-28', '2027-04-05', '2027-04-08', '2027-04-12', '2027-04-19', '2027-04-26']) await at(d);
+    put('2027-04-28'); await at('2027-04-28'); put('2027-04-30'); await at('2027-04-30'); await at('2027-05-02'); for (const d of ['2027-05-04', '2027-05-06', '2027-05-08', '2027-05-09']) put(d); await at('2027-05-09'); for (const d of ['2027-05-11', '2027-05-13', '2027-05-15']) put(d); await at('2027-05-16');
+    w.Date = Real; return r;
+  } });
+})();
+t('Rustige terugkeer in de app: zolang je weg bent blijft de week rustig, en daarna loopt het af', () => {
+  const x = pauseRun; const say = JSON.stringify(x); ok(!x['2027-03-28'].now && !x['2027-03-28'].next, say);
+  ok(x['2027-04-12'].now, `na twee weken: ${say}`); ok(x['2027-04-26'].now && x['2027-04-26'].next, `nog steeds weg: ${say}`); ok(x['2027-04-28'].now, `net terug: ${say}`);
+  ok(x['2027-05-02'].next && !x['2027-05-02'].walk, `de tweede week rustig, zonder wandelen: ${say}`); ok(!x['2027-05-16'].next, `en dan weer gewoon: ${say}`);
+});
+// Verplaatsen en terugzetten: je training staat er daarna één keer, vanaf welke dag je hem ook terugzet.
+const moveBack = await (async () => {
+  const start = addDays(weekStart(localToday()), -28); const mon = addDays(start, 35); const free = [60, 0, 60, 0, 60, 0, 120];
+  return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, holidays: false, gymMode: 'none', kidsMode: 'never', mids: [], avail: { free, kids: free } }, notes: [], act: async ({ doc, w }) => {
+    const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const plan = () => w.kbm.weekPlan(w.kbm.weeks().find((x) => x.start === mon)).days.map((d) => d.sessions.filter((y) => y.slot === 'ride').map((y) => `${y.spec.fn}${y.spec.min || ''}`).join('+')).join('|');
+    doc().querySelector('#nav [data-tab=week]').click(); await wait(80); doc().querySelector('[aria-label="Week vooruit"]')?.click(); await wait(80); const r = { was: plan() };
+    for (const from of ['bron', 'doel']) {
+      const src = w.kbm.dayPlan(mon).sessions.find((y) => y.slot === 'ride').spec; const to = addDays(mon, 1);
+      w.kbm.state.overrides[mon] = { ride: null, moved: to }; w.kbm.state.overrides[to] = { ride: { ...src } }; w.kbm.render(); await wait(60); r[`${from}Weg`] = plan();
+      const row = doc().querySelectorAll('.day')[from === 'bron' ? 0 : 1]; const h = row.querySelector('button.day-h') || row; if (h.getAttribute('aria-expanded') !== 'true') h.click(); await wait(80);
+      if (!byText(doc, /^Terug naar het plan$/)) { byText(doc, /^Deze dag anders$/)?.click(); await wait(80); }
+      byText(doc, /^Terug naar het plan$/)?.click(); await wait(150); doc().querySelector('dialog[open]')?.close(); r[from] = plan(); w.kbm.state.overrides = {}; w.kbm.render(); await wait(40);
+    }
+    return r;
+  } });
+})();
+t('Verplaatst en weer terug: je training staat er één keer', () => { const x = moveBack; ok(x.bronWeg !== x.was, JSON.stringify(x)); eq(x.bron, x.was, 'vanaf de oude dag'); eq(x.doel, x.was, 'vanaf de nieuwe dag'); });
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results, skipped, times, apps: appNo }; report(window.testResult);

@@ -2,7 +2,7 @@ import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, daySho
 import {
   pickDays,
   DEFAULT_SETTINGS, PHASES, earlyRestAt, setTurn, setGold, goldRides, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, runEaseFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
+  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, runEaseFrom, backEase, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart, noPlus, plusOf,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName, calName } from './workouts.js';
@@ -454,10 +454,10 @@ const extraWeeks = (n) => ['', 'één week', 'twee weken', 'drie weken', 'vier w
 function plusHint() {
   const s = state.settings; const flip = (v, text) => h('button', { type: 'button', class: 'linkbtn', onclick: () => { s.noExtra = v; settingsChanged(); } }, text);
   if (s.noExtra) return season({ ...s, noExtra: false }).some((w) => w.plus || w.quiet) ? h('p', { class: 'hint plus-hint' }, `Je schema blijft binnen je uren. Voor ${runGoal() ? 'een marathon' : 'zo\'n lange tocht'} is iets meer tijd in de laatste maanden beter. `, flip(false, 'Zet extra\'s aan')) : null;
-  const list = plusWeeks(); if (!list.length) return null;
+  const list = plusWeeks().filter((w) => w.end >= today()); if (!list.length) return null;
   const top = r5(Math.max(...list.map((w) => (w.plus || 0) + (w.quiet || 0))));
   return h('p', { class: 'hint plus-hint' }, chip('Extra', 'plus'), ` In ${extraWeeks(list.length)} staat er iets meer dan je uren, hooguit ${top < 60 ? `${top} minuten` : fmtHours(top)} per week. `,
-    runGoal() ? 'Dat zijn rustige minuten, soms op een dag die je niet koos. Dat is het beste voor je marathon.' : `Je lange rit wordt langer en je andere dagen blijven even lang. Dat is het beste voor een tocht van ${kmText(s.eventKm)} km.`, ' Overslaan kan altijd, met één tik. ', flip(true, 'Liever geen extra\'s'));
+    runGoal() ? 'Dat zijn rustige minuten, soms op een dag die je niet koos. Dat is het beste voor je marathon.' : `Je lange rit wordt langer, en soms komt er rustige tijd bij op een andere dag. Dat is het beste voor een tocht van ${kmText(s.eventKm)} km.`, ' Overslaan kan altijd, met één tik. ', flip(true, 'Liever geen extra\'s'));
 }
 
 function dayPlan(date) {
@@ -925,6 +925,18 @@ function updateEarly() {
   return true;
 }
 const earlyWhy = (w) => (w?.early === true ? (state.settings.earlyRest || []).find((x) => x.w === w.start)?.why || [] : null);
+// Verander je een latere week of je instellingen, dan blijft een herstelweek waar je al in zit een herstelweek, en een gewone week gewoon.
+function pinRest(was) {
+  if (!was) return; const old = JSON.parse(was); const s = state.settings; const t = today();
+  if (!old.planStart || old.planStart !== s.planStart || old.eventDate !== s.eventDate || old.eventSport !== s.eventSport || !hasGoal() || otherPlan()) return;
+  const now = season(s); const fix = {};
+  for (const w of season(old)) {
+    if (w.start > t) break;
+    const x = now.find((y) => y.start === w.start);
+    if (x && w.start >= '2027-01-04' && w.early !== true && !w.longer && !w.mid && !x.mid && x.phase === w.phase && !!x.recovery !== !!w.recovery) fix[w.start] = !!w.recovery;
+  }
+  if (Object.keys(fix).length) { s.restFix = { ...s.restFix, ...fix }; cache.key = ''; }
+}
 function keepRhythm(w) { // toch het gewone plan
   const s = state.settings; s.earlyRest = s.earlyRest.filter((x) => x.w !== w.start); s.earlySkip = w.start;
   settingsChanged(); toast('Je houdt je plan. Je herstelweek komt volgende week'); jumpTo('.weeknav');
@@ -934,7 +946,8 @@ function restNow() { const was = JSON.stringify(state.settings); if (updateRest(
 
 // Je langste rit van de laatste zes weken, en of er een stap bij mag (zie longFrom). De lange rit die deze week nog
 // komt, telt vast mee: anders zakken de weken erna tot je hem reed.
-function longNow(acts, hurt, first = false) {
+const FIT_TOO = /ski|swim|row|kayak|skate|elliptical/i; // houdt je conditie op peil, ook als je niet fietst of loopt
+function longNow(acts, hurt, first = false, monday = undefined) {
   const t = today(); const w = weekFor(weeks(), t); const s = state.settings;
   const day = w && w.start >= s.grow ? weekPlan(w).days.find((d) => d.date >= t && d.sessions.some((x) => x.spec.fn === 'long')) : null;
   const planned = !first && day && !sessionDone(day.sessions.find((x) => x.spec.fn === 'long'), actsBy[day.date] || []) ? day.sessions.find((x) => x.spec.fn === 'long').spec.min : 0;
@@ -942,9 +955,14 @@ function longNow(acts, hurt, first = false) {
   const ctl = latestWell('ctl'); const atl = latestWell('atl');
   const tired = worn(data.wellness, t, feltNights()) || !!(ctl && atl && ctl.value - atl.value < -30);
   // Alleen lopen telt: wie door een blessure een tijd fietste, begint met lopen weer rustig. Een training via extern kan een loop zijn.
-  const ran = [...acts.filter((a) => a.sport === 'Run' && a.min >= 10).map((a) => a.date), ...Object.keys(actsBy).filter((d) => d <= t && strayOn(d))];
-  const runEase = runGoal() ? runEaseFrom(ran, t) : [];
-  return { runEase, ...longFrom(acts, t, { planned, good: !hurt && !tired && !(last && last.verdict === 'zwaar' && last.date >= addDays(t, -13)) }) };
+  const stray = Object.keys(actsBy).filter((d) => d <= t && strayOn(d));
+  // Zo lang geleden dat je activiteiten niet zo ver teruggaan? Dan weet je schema nog dat je het deed.
+  const since = (days, key) => { const f = [...(s.fit || [])].reverse().find((x) => x[key] > 0 && !days.some((d) => d <= x.from)); return f ? [...days, addDays(f.from, -7)] : days; };
+  const ran = since([...acts.filter((a) => a.sport === 'Run' && a.min >= 10).map((a) => a.date), ...stray], 'runBest');
+  const runEase = runGoal() ? runEaseFrom(ran, t, monday) : [];
+  const other = data.acts.filter((a) => FIT_TOO.test(a.type || '') && (a.moving_time || a.elapsed_time || 0) >= 1200).map((a) => (a.start_date_local || '').slice(0, 10));
+  const did = acts.filter((a) => a.min >= 20).map((a) => a.date);
+  return { runEase, ...longFrom(acts, t, { also: since([...did, ...stray, ...other], runGoal() ? 'runBest' : 'rideBest'), monday, planned, good: !hurt && !tired && !(last && last.verdict === 'zwaar' && last.date >= addDays(t, -13)) }) };
 }
 // Wat je al kunt telt mee: kun je de afstand al, dan blijft de lange training binnen je uren en
 // worden de intervallen zwaarder. Lopende weken blijven staan; een nieuwe stand geldt vanaf maandag.
@@ -962,27 +980,39 @@ function updateFit() {
   const now = { ...fitFrom(acts, t), ...volumeFrom(acts, t), ...(hurt ? { run: 0, ride: 0, steady: 0, rideSteady: 0 } : {}) };
   // Komen je activiteiten voor het eerst binnen, dan past de lopende week zich ook meteen aan.
   const first1 = start < cur && !(s.fit || []).some((x) => x.from >= start);
-  const from = start >= cur ? start : first1 ? cur : addDays(cur, 7);
+  // Net terug na een pauze, of er nog middenin, en staat deze week nog zwaar? Dan wordt de rest van deze week ook rustig.
+  // Trainde je deze week al en staat er een test in, dan blijft de week zoals hij is.
+  let soon = false;
+  if (s.grow && s.grow <= cur && start < cur && !first1 && cur >= '2027-01-04') {
+    const w = weekFor(weeks(), cur); const e = longNow(acts, hurt, false, cur); const want = Math.min(e.ease[0] ?? 1, e.runEase[0] ?? 1);
+    soon = !!w && !w.mid && ['basis', 'opbouw', 'specifiek', 'taper'].includes(w.phase) && want <= 0.75 && want < backEase(s, w, runGoal())
+      && !((w.ftpTest || w.ftpTry || w.hornTest) && acts.some((a) => a.date >= cur && a.date <= t));
+  }
+  const from = start >= cur ? start : first1 || soon ? cur : addDays(cur, 7);
   const top6 = (sport) => r5(Math.max(0, ...acts.filter((a) => a.sport === sport && a.date <= t && daysBetween(a.date, t) < 42).map((a) => a.min)));
   Object.assign(now, { runBest: top6('Run'), rideBest: top6('Ride') });
   if (s.grow) {
     // Alles wat je aan sport doet, ook gym en zwemmen. Wandelen en de e-bike niet.
     const all = data.acts.filter((a) => isRunAct(a) || (isRideAct(a) ? !isEbike(a) : !/walk|hike|ebike|emountain/i.test(a.type || '')))
       .map((a) => ({ date: (a.start_date_local || '').slice(0, 10), min: (a.moving_time || a.elapsed_time || 0) / 60 })).concat(tickedActs(t));
-    Object.assign(now, longNow(acts, hurt, first1), { sport: volumeFrom(all, t).week });
+    Object.assign(now, longNow(acts, hurt, first1, from), { sport: volumeFrom(all, t).week });
   }
   const old = (s.fit || []).filter((x) => x.from < from && x.from >= start);
   const last = (s.fit || []).filter((x) => x.from >= start).slice(-1)[0] || { run: 0, ride: 0 };
+  // Wat de vorige stand voor die week zou zeggen. Duurt je pauze voort, dan begint het tellen elke week opnieuw.
+  const left = (list) => (list || []).slice(last.from && last.from < from ? daysBetween(last.from, from) / 7 : 0);
   let changed = false;
-  if (Math.abs(now.run - last.run) >= 10 || Math.abs(now.ride - last.ride) >= 10
+  if (soon || Math.abs(now.run - last.run) >= 10 || Math.abs(now.ride - last.ride) >= 10
     || Math.abs(now.runWeek - (last.runWeek || 0)) >= 20 || Math.abs(now.week - (last.week || 0)) >= 40
     || Math.abs(now.steady - (last.steady || 0)) >= 2 && now.runWeek >= 180
     || Math.abs(now.rideWeek - (last.rideWeek || 0)) >= 40 || Math.abs(now.rideSteady - (last.rideSteady || 0)) >= 2 && now.rideWeek >= 360
-    || (s.grow && (Math.abs(now.sport - (last.sport || 0)) >= 40 || Math.abs(now.long - (last.long || 0)) >= 5 || now.step !== last.step || String(now.ease) !== String(last.ease || '') || String(now.runEase || '') !== String(last.runEase || '')))
+    || (s.grow && (Math.abs(now.sport - (last.sport || 0)) >= 40 || Math.abs(now.long - (last.long || 0)) >= 5 || now.step !== last.step || String(now.ease) !== String(left(last.ease)) || String(now.runEase || '') !== String(left(last.runEase))))
     || Math.abs(now.runBest - (last.runBest || 0)) >= 10 || Math.abs(now.runTyp - (last.runTyp || 0)) >= 10 || Math.abs(now.rideTyp - (last.rideTyp || 0)) >= 10) {
+    const was = soon ? JSON.stringify(s) : null;
     s.fit = [...old, { from, ...now }].slice(-30);
     changed = true;
     cache.key = '';
+    if (soon) { keepPast(was, false); updateFit(); return true; } // wat voorbij is blijft staan, en daarna de stand voor volgende week
     const seen = Object.keys(actsBy).some((d) => d <= t && daysBetween(d, t) < 42 && strayOn(d)) ? ' die Bergop kon lezen' : ''; // er kwam ook iets via extern binnen
     // Eén regel per dag: vink je iets af en weer uit, dan telt alleen de laatste. Na je doel is er geen schema meer om te noemen.
     const best = /ngste (rit|loop).* duurde/; state.log = state.log.filter((x) => !(x.type === 'week' && x.date === t && best.test(x.text)));
@@ -1073,7 +1103,8 @@ function fitLine() {
   const s = state.settings; const run = runGoal(); const sport = !run && s.grow && f.sport;
   const per = r5(run ? f.runWeek : sport || f.week); const best = r5(run ? f.runBest || f.run / 0.85 : f.rideBest || f.long || f.ride / 0.85);
   const x = run || !s.grow ? null : reach(s, today()); const room = !x || x.best > best + 10;
-  const can = `${ranLine() ? `${ranLine()} ` : ''}Je langste ${run ? 'loop' : 'rit'} van de laatste weken duurde ${fmtHours(best)}${per ? `, en je ${run ? 'loopt' : sport ? 'sport' : 'traint'} nu zo'n ${fmtHours(per)} per week` : ''}. ${!run && s.grow && ownStart(s) ? `Je koos zelf ${(NOW_MINS.find(([m]) => m === s.rideNow)?.[1] || fmtHours(s.rideNow)).toLowerCase()} uur als langste rit, dus daar begint je schema.` : f.from > today() ? `Vanaf ${dateNice(f.from)} bouwt je schema daarop verder.` : 'Daar begint je schema.'}`;
+  const rest = weeks().filter((w) => w.back && w.end >= today() && daysBetween(today(), w.start) <= 21).pop(); // net terug na een pauze
+  const can = `${ranLine() ? `${ranLine()} ` : ''}Je langste ${run ? 'loop' : 'rit'} van de laatste weken duurde ${fmtHours(best)}${per ? `, en je ${run ? 'loopt' : sport ? 'sport' : 'traint'} nu zo'n ${fmtHours(per)} per week` : ''}. ${!run && s.grow && ownStart(s) ? `Je koos zelf ${NOW_MINS.some(([m]) => m === s.rideNow) ? `${NOW_MINS.find(([m]) => m === s.rideNow)[1].toLowerCase()} uur` : fmtHours(s.rideNow)} als langste rit, dus daar begint je schema.` : rest ? `Je komt terug na een pauze: tot en met ${dateNice(rest.end)} is alles rustig, en daarna bouw je verder.` : f.from > today() ? `Vanaf ${dateNice(f.from)} bouwt je schema daarop verder.` : 'Daar begint je schema.'}`;
   return goalReady(s, {}) ? `${can} Dat is genoeg voor je doel. Je lange training blijft daarom binnen je tijd, en je intervallen zijn een stap zwaarder.`
     : room ? `${can} Voor je doel is meer nodig, dus je lange ${run ? 'loop' : 'rit'} wordt stap voor stap langer.` : `${can} Binnen je uren past een lange rit van ${fmtHours(x.best)}. Heb je in het weekend meer tijd, dan kan hij verder groeien.`;
 }
@@ -2776,7 +2807,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
     const from = f ? (daysBetween(t, f) === 1 ? 'Morgen' : daysBetween(t, f) < 7 ? cap(dayLong(f)) : cap(dateFull(f))) : '';
     line = f ? `Lekker gedaan. Die neem je mee: ${from.toLowerCase()} begint je klim.` : pick([otherPlan() || tm || (next && materialize(next).length) ? 'Lekker gedaan. Dat is weer een stap omhoog.' : 'Lekker gedaan. Morgen rust, en die heb je verdiend.', 'Goed gewerkt. Eet wat en drink genoeg.', `Mooi, die is binnen. Zo kom je ${mainGoal().top ? `op de ${mainGoal().top}` : `naar ${mainGoal().short}`}.`]);
   } else if (verdict.level !== 'groen') {
-    line = !pain && verdict.level === 'oranje' && easedDay(t, day) ? pick([tm ? 'Goed gekozen. Vandaag rustig aan, dan kun je er morgen weer tegenaan.' : 'Goed gekozen. Vandaag rustig aan, en morgen ook lekker rust.', 'Rustig aan vandaag. Zo herstel je, en ook dat hoort bij trainen.']) : otherPlan() && !pain ? 'Luister vandaag goed naar je lichaam.' : !pain && verdict.level === 'oranje' && checkins()[t]?.sleep === 'slecht' ? (!rideOf(day) && day?.sessions.length && !day.sessions.some((x) => x.spec.fn === 'gym') ? 'Slecht geslapen? Dan is één ronde oefeningen genoeg, en overslaan mag ook.' : 'Doe het vandaag gerust wat rustiger. Ook herstellen hoort bij trainen.') : easeLine(verdict.level, pain, pick); // wat er niet goed is, staat met de cijfers in het advies eronder
+    line = !pain && verdict.level === 'oranje' && easedDay(t, day) ? pick([tm || (next && materialize(next).length) ? 'Goed gekozen. Vandaag rustig aan, dan kun je er morgen weer tegenaan.' : 'Goed gekozen. Vandaag rustig aan, en morgen ook lekker rust.', 'Rustig aan vandaag. Zo herstel je, en ook dat hoort bij trainen.']) : otherPlan() && !pain ? 'Luister vandaag goed naar je lichaam.' : !pain && verdict.level === 'oranje' && checkins()[t]?.sleep === 'slecht' ? (!rideOf(day) && day?.sessions.length && !day.sessions.some((x) => x.spec.fn === 'gym') ? 'Slecht geslapen? Dan is één ronde oefeningen genoeg, en overslaan mag ook.' : 'Doe het vandaag gerust wat rustiger. Ook herstellen hoort bij trainen.') : easeLine(verdict.level, pain, pick); // wat er niet goed is, staat met de cijfers in het advies eronder
   } else if (!ride && tm?.kind === 'event') {
     line = `Morgen ${tm.spec.mid ? showName(tm.name) : 'is je grote dag'}. Leg je spullen klaar, eet goed en ga op tijd naar bed.`;
   } else if (!ride && s.eventDate && t > s.eventDate && daysBetween(s.eventDate, t) <= 14) {
@@ -3078,16 +3109,30 @@ async function applyProposal(date, proposal, before) {
   await change(date, ov, `${parts.join('; ')}. Reden: ${proposal.reason}.`);
 }
 
+// Een ingehaalde training terug: de gemiste dag wordt weer gemist, zodat je hem opnieuw kunt inhalen.
+function unFix(ov) {
+  const f = ov?.fix; if (!f) return; delete state.handled[f.id];
+  const from = { ...state.overrides[f.from] }; delete from.ride; if (f.ride !== undefined) from.ride = f.ride;
+  if ('ride' in from || 'gym' in from) state.overrides[f.from] = from; else delete state.overrides[f.from];
+}
+// Welke dagen horen bij elkaar: geruild, verplaatst, of opgevangen na overslaan. Wat je al deed, blijft staan.
+function pairsOf(date) {
+  const all = state.overrides; const out = new Set(); const ov = all[date] || {}; const ok = (d) => d && d !== date && all[d] && !all[d].frozen && !didIt(d);
+  if (ok(ov.swap) && all[ov.swap].swap === date) out.add(ov.swap);
+  if (ok(ov.moved)) out.add(ov.moved);
+  for (const [d, x] of Object.entries(all)) if (ok(d) && (x.moved === date || (x.skipFrom === date && ov.skipFrom === date))) out.add(d);
+  return [...out];
+}
 async function undoDay(date) {
-  const pair = state.overrides[date]?.swap; const both = pair && state.overrides[pair]?.swap === date; if (both) delete state.overrides[pair]; // geruild: allebei terug
-  delete state.overrides[date];
+  const pairs = pairsOf(date);
+  for (const d of [date, ...pairs]) { const ov = state.overrides[d]; delete state.overrides[d]; unFix(ov); delete state.dismissed[d]; }
   delete state.dismissed[date];
   dropTick(date, ['ride', 'gym']);
   save();
   log('aanpassing', 'Terug naar het oorspronkelijke plan', date);
   render();
   if (calOn() && date >= today()) {
-    try { await syncRange(date, 1); if (both && pair >= today()) await syncRange(pair, 1); toast('Terug naar het plan, ook in je kalender'); } catch (e) { toast(`Kalender lukte niet: ${e.message}`, true); }
+    try { for (const d of [date, ...pairs]) if (d >= today()) await syncRange(d, 1); toast('Terug naar het plan, ook in je kalender'); } catch (e) { toast(`Kalender lukte niet: ${e.message}`, true); }
   }
 }
 
@@ -3117,7 +3162,7 @@ function skipAhead(date) {
   const w = weekFor(weeks(), date);
   const all = weeks();
   const next = w && all[all.indexOf(w) + 1];
-  const plan = w && planSkip([...weekPlan(w).days, ...(next ? weekPlan(next).days : [])], date, today(), shut, !!state.settings.gymFix && weekStart(date) >= state.settings.gymFix);
+  const plan = w && planSkip([...weekPlan(w).days, ...(next ? weekPlan(next).days : [])], date, today(), shut, !!state.settings.gymFix && weekStart(date) >= state.settings.gymFix, w.recovery || !!w.calm);
   if (!plan) return;
   const lines = skipSteps([...plan.steps].sort((a, b) => (a.date || '9').localeCompare(b.date || '9')));
   const name = showName(make(plan.steps[0].spec).name);
@@ -3172,7 +3217,7 @@ async function doResetWeek(w, dates) {
     for (let i = 0; i < 7; i++) if (addDays(w.start, i) >= today()) set.add(addDays(w.start, i));
   }
   dates = [...set].sort();
-  for (const d of dates) if (!state.overrides[d]?.frozen && !keepDay(d)) { delete state.overrides[d]; delete state.dismissed[d]; }
+  for (const d of dates) if (!state.overrides[d]?.frozen && !keepDay(d)) { const ov = state.overrides[d]; delete state.overrides[d]; delete state.dismissed[d]; unFix(ov); }
   save();
   log('aanpassing', `Week ${w.number} terug naar het plan`);
   render();
@@ -3257,11 +3302,12 @@ function viewWeekTab() {
 
   const sore = w.start <= t && t <= w.end ? painLine(t) : ''; if (sore) out.push(h('p', { class: 'small muted week-sore' }, sore));
   if (w.longer && w.end >= t) out.push(h('p', { class: 'small muted week-rest' }, `${{ injury: `Je ${inj() || 'blessure'} speelt op`, heavy: `${all[i - 1].midGoal.name} was zwaar`, sleep: `Je slaapt slecht sinds ${all[i - 1].midGoal.name}` }[state.settings.restWhy?.[w.start]] || `Je herstelt nog van ${all[i - 1].midGoal.name}`}, dus deze week is rustiger. Daarna ga je weer verder.`));
-  if (earlyWhy(w) && w.end >= t) out.push(h('div', { class: 'reset-week early-rest' }, h('p', { class: 'small muted' }, `Je herstelweek komt een week eerder. Je herstelt nu minder goed dan je gewend bent: dat zie je aan ${listNl(earlyWhy(w).map((k) => EARLY[k])) || 'je metingen'}.`), h('button', { type: 'button', class: 'btn', onclick: () => keepRhythm(w) }, 'Houd het plan')));
+  const nx = all[i + 1];
+  if (earlyWhy(w) && w.end >= t) out.push(h('div', { class: 'reset-week early-rest' }, h('p', { class: 'small muted' }, `Je herstelweek komt een week eerder. Je herstelt nu minder goed dan je gewend bent: dat zie je aan ${listNl(earlyWhy(w).map((k) => EARLY[k])) || 'je metingen'}.`), t <= addDays(w.start, 1) ? h('button', { type: 'button', class: 'btn', onclick: () => keepRhythm(w) }, 'Houd het plan') : null)); // later in de week krijg je anders twee rustige weken achter elkaar
   if (w.mid && !w.after && w.end >= t && w.start >= '2027-01-04') out.push(h('p', { class: 'small muted week-rest' }, midLine(w)));
   // Op een laptop is er ruimte: daar staat vandaag open, of in een andere week je eerste training. Klap je hem dicht, dan blijft hij dicht.
   const wideOpen = innerWidth < 1180 ? null : (plan.days.find((d) => d.date === t && materialize(d).length) || plan.days.find((d) => d.date > t && materialize(d).length) || plan.days.find((d) => materialize(d).length))?.date;
-  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : w.back ? `Je ${runGoal() ? 'liep' : 'sportte'} een tijd niet, dus deze week is alles rustig${w.walk ? ' en wissel je lopen en wandelen af' : ''}. Daarna komen je zware trainingen stap voor stap terug.` : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : oneGymText(w)) : '';
+  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : w.back ? `Je komt terug na een pauze, dus deze week is alles rustig${w.walk ? ' en wissel je lopen en wandelen af' : ''}.${nx?.back || nx?.recovery ? ' Volgende week blijft het nog rustig.' : w.phase === 'taper' ? '' : ' Volgende week pak je je gewone trainingen weer op.'}` : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : oneGymText(w)) : '';
   const add = w.end >= t ? plan.days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.plus || 0), 0) : 0; // iets meer dan je uren
   if (add) out.push(h('p', { class: 'small muted week-rest' }, chip(`Extra ${add < 60 ? `${add} min` : fmtHours(add)}`, 'plus'), ' Deze week staat er iets meer dan in je uren past. Overslaan mag.'));
   if (why) out.push(h('p', { class: 'small muted week-rest' }, why));
@@ -3323,9 +3369,10 @@ function fixCard(f) {
   const s = make(f.session.spec);
   const known = hasLink() || state.demo;
   const title = known ? `Niet gelukt: ${showName(s.name)}` : `Heb je deze gedaan? ${showName(s.name)}, ${dayLong(f.from)}`;
+  const gone = f.type === 'move' ? rideOf(dayPlan(f.to)) : null; // wat er die dag nu staat
   const drop = () => { state.handled[f.id] = 'genegeerd'; save(); log('gemist', `${s.name} (${dateFull(f.from)}) blijft staan`, f.from); render(); };
   const body = f.type === 'move'
-    ? `${known ? 'Je kunt hem inhalen' : 'Niet gedaan? Je kunt hem inhalen'} op ${dateFull(f.to)}. ${f.reason}`
+    ? `${known ? 'Je kunt hem inhalen' : 'Niet gedaan? Je kunt hem inhalen'} op ${dateFull(f.to)}. ${f.reason}${gone ? ` ${showName(make(gone.spec).name)} vervalt dan.` : ''}`
     : `${known ? '' : 'Niet gedaan? Geeft niks. '}${f.reason}`;
   return h('section', { class: 'card fix' }, h('h2', {}, title), h('p', {}, body),
     h('div', { class: 'row' },
@@ -3339,8 +3386,9 @@ async function applyFix(f) {
   const s = make(f.session.spec);
   state.handled[f.id] = f.type === 'move' ? 'verplaatst' : 'vervallen';
   if (f.type === 'move') {
+    const fix = { id: f.id, from: f.from, ...(state.overrides[f.from] && 'ride' in state.overrides[f.from] ? { ride: state.overrides[f.from].ride } : {}) };
     state.overrides[f.from] = { ...(state.overrides[f.from] || {}), ride: null };
-    await change(f.to, { ride: f.spec }, `Gemist op ${dateFull(f.from)}: ${s.name} verplaatst naar ${dateFull(f.to)}. ${f.reason}`, { noteTitle: 'Coach: training verplaatst' });
+    await change(f.to, { ride: f.spec, fix }, `Gemist op ${dateFull(f.from)}: ${s.name} verplaatst naar ${dateFull(f.to)}. ${f.reason}`, { noteTitle: 'Coach: training verplaatst' });
   } else {
     if (!hasLink() && !state.demo) state.notDone = { ...state.notDone, [`${f.from} ride`]: true }; // je zei het zelf: dan vraagt Week het niet nog eens
     save();
@@ -5123,7 +5171,7 @@ function keepPast(was, ask = true) {
   guardToday(ask, old);
 }
 function settingsChanged() {
-  keepPast(asDrawn); asDrawn = null;
+  pinRest(asDrawn); keepPast(asDrawn); asDrawn = null;
   updateRest(); updateFit(); updateReady(); save(); cache.key = ''; const what = tab === 'instellingen' && SET_PAGES[setPage] ? `${pageName(SET_PAGES[setPage])} aangepast` : 'Instellingen aangepast';
   if (!state.setup && !(state.log[0]?.type === 'instellingen' && state.log[0].date === today() && state.log[0].text === what)) log('instellingen', what); render(); syncLater();
 }
@@ -6210,7 +6258,7 @@ function setBusy(w, busy) {
   const base = season({ ...s, busyWeeks: {} }).find((x) => x.start === w.start)?.kids ?? false;
   if (busy === base) delete s.busyWeeks[w.start]; else s.busyWeeks[w.start] = busy;
   if (held) { s.weekWas = null; if (state.late) state.late.now = true; } // je kiest nu zelf hoe deze week wordt
-  if (w.start <= t) keepPast(was);
+  pinRest(was); if (w.start <= t) keepPast(was);
   save(); cache.key = '';
   if (busy) toast(busyGrows(w) ? 'Deze week volgt je eigen drukke dagen.' : busyLess(weekFor(weeks(), w.start)) || s.kidsMode === 'always' ? `Minder uren deze week${runGoal() || !inside() ? '' : ', en binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms wat feller'}` : `Deze week is al kort. Er verandert ${runGoal() || !inside() ? 'bijna niets' : 'weinig, je ritten zijn wel binnen'}.`); log('week', `Week ${w.number}: ${busy ? 'drukke week' : 'gewone week'}`);
   render(); lastAutoSync = 0; autoSync();
@@ -6225,7 +6273,8 @@ function busyGrows(w) {
 function busyLess(w) {
   if (!w.kids || state.settings.kidsMode === 'always') return null;
   const sum = (x) => weekPlan(x).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);
-  const plain = generateWeek({ ...w, kids: false }, state.settings, levelFor(w)).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);
+  const gone = season({ ...state.settings, busyWeeks: { ...state.settings.busyWeeks, [w.start]: false } }).find((x) => x.start === w.start) || w; // herstel en extra's zoals ze dan zouden zijn
+  const plain = generateWeek(gone, state.settings, levelFor(gone)).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);
   const less = r5(plain - sum(w)); return less >= 15 ? h('p', { class: 'small muted busy-less' }, `${fmtHours(less)} minder dan in een gewone week.`) : null;
 }
 // Wat je tussendoel met deze week doet, in één zin.
@@ -6256,7 +6305,7 @@ function afterText(w, all, i) {
   // Kracht haalt Bergop niet weg: de tip zegt dat één keer genoeg is, overslaan doe je zelf.
   const gym = weekPlan(w).days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')); const own = gym.filter((d) => d.date < addDays(w.start, 2));
   const light = gym.length > 1 ? ` Tip: één keer kracht is deze week genoeg.${own.length ? ` Die van ${dayLong(own[0].date)} kun je het best overslaan.` : ' Een keer overslaan mag gerust.'}` : own.length ? ` Houd je kracht op ${dayLong(own[0].date)} licht.` : '';
-  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}. Daarna bouw je weer op.` : `Tot woensdag doe je rustig aan, na je ${what}. Daarna volgt je gewone week.${light}`;
+  return sum(w) <= usual * 0.9 ? `Deze week is rustiger, na je ${what}.${['taper', 'race'].includes(all[i + 1]?.phase) ? '' : ' Daarna bouw je weer op.'}` : `Tot woensdag doe je rustig aan, na je ${what}. Daarna volgt je gewone week.${light}`;
 }
 function crossName(w) {
   const g = midGoals(state.settings).filter((m) => m.sport === 'Run' && m.date > w.end).sort((a, b) => (a.date < b.date ? -1 : 1))[0];

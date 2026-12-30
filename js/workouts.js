@@ -884,7 +884,7 @@ export const RUN_FORMS = {
 const RUN = {
   runlong(spec) {
     const min = clamp(Math.round(spec.min || 60), spec.walk ? 20 : 40, 180);
-    if (spec.walk) return runSession({ key: 'runlong', kind: 'long', spec, formed: true, notes: [WALK_NOTE], name: `Lange duurloop ${inName(min)}`, blocks: WALKS(min) });
+    if (spec.walk) return runSession({ key: 'runlong', kind: 'long', spec, formed: true, notes: [WALK_NOTE], name: `Lopen en wandelen ${inName(min)}`, blocks: WALKS(min) });
     const cuts = spec.cuts && spec.mp && min >= 100 ? spec.cuts : null; const mp = cuts ? cuts.reduce((n, x) => n + x + 4, 0) : spec.mp && min >= 60 ? Math.min(spec.mp, min - 30) : 0;
     const notes = ['Rustig, op praattempo. Te langzaam bestaat hier niet.'];
     if (cuts) notes.push(`Aan het eind twee keer ${cuts[0]} minuten op wedstrijdtempo, met 4 minuten rustig ertussen. Zo loop je meer op tempo en blijf je netjes lopen.`);
