@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow, freeDay } from './dates.js';
 import {
   pickDays,
-  DEFAULT_SETTINGS, PHASES, setTurn, setGold, goldRides, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
+  DEFAULT_SETTINGS, PHASES, earlyRestAt, setTurn, setGold, goldRides, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
   sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart, noPlus, plusOf,
 } from './engine.js';
@@ -17,7 +17,7 @@ import { gateUrl, askGate, leaveGate, tellWiped } from './gate.js';
 import { sortOf, fits, rouvyList } from './rouvy.js';
 import { EVENTS } from './events.js';
 import { h, s as svgEl, num, lineChart, barChart, weekChart, hash, profileChart, zoneSplit, zoneOf, stepZone, ZONES } from './ui.js';
-import { analyzeRide, effortOf, EFFORTS, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel, progress } from './analysis.js';
+import { analyzeRide, effortOf, EFFORTS, nextAdj, VERDICT_TEXT, readiness, beatDrop, worn, lessRested, charge, chargeBand, lateBlocks, power, ftpKnown, swapAdj, beatOn, warmTest, heavyFeel, progress } from './analysis.js';
 import { questions, corrected, noteDay, speaks, ownLimits, LIMITS, widen, longBlocks, judgeBlocks } from './check.js';
 import { showLanding, splash, splashSeen } from './landing.js';
 import { VERSION, VERSION_NOTE, versionLabel, checkVersion, NEWS, newsLog, newsDue } from './version.js';
@@ -541,7 +541,7 @@ async function loadData() {
   for (const w of data.wellness) wellBy[w.id] = w;
   if (!data.error) {
     const before = planSig(); ownSums = true;
-    try { keepPlanned(); runAnalysis(); runReviews(); const was = JSON.stringify(state.settings); if ([updateRest(), updateFit(), updateReady()].some(Boolean)) keepPast(was, false); keepPlanned(); } finally { ownSums = false; }
+    try { keepPlanned(); runAnalysis(); runReviews(); const was = JSON.stringify(state.settings); if ([updateRest(), updateEarly(), updateFit(), updateReady()].some(Boolean)) keepPast(was, false); keepPlanned(); } finally { ownSums = false; }
     if (planSig() !== before) save(); else store();
     autoSync();
   }
@@ -911,6 +911,23 @@ function updateRest() {
   }
   if (list.join() === had.join()) return false;
   s.restWeeks = list; cache.key = ''; return true;
+}
+// Komt je herstelweek een week eerder? Alleen op zondag of maandag, voor de week die dan begint, en alleen als de week erna al
+// je herstelweek was. Zo nooit later en nooit twee op rij. Koos je zelf je plan, dan blijft dat zo.
+const EARLY = { hart: 'je hart', slaap: 'je slaap', training: 'je trainingen' };
+const listNl = (x) => x.join(', ').replace(/, ([^,]*)$/, ' en $1');
+function updateEarly() {
+  const s = state.settings; const t = today();
+  if (state.demo || otherPlan() || !hasGoal() || !s.planStart || s.example || !data.loadedAt || data.error || (weekStart(t) === t && trained(t))) return false;
+  const to = earlyRestAt(s, t); if (!to) return false;
+  const why = lessRested(data.wellness, data.acts, t, runGoal()); if (why.length < 2) return false;
+  s.earlyRest = [...(s.earlyRest || []).slice(-20), { ...to, why }]; cache.key = ''; log('week', `Je herstelweek komt een week eerder: ${listNl(why.map((k) => EARLY[k]))} laten zien dat je minder goed herstelt dan je gewend bent.`);
+  return true;
+}
+const earlyWhy = (w) => (w?.early === true ? (state.settings.earlyRest || []).find((x) => x.w === w.start)?.why || [] : null);
+function keepRhythm(w) { // toch het gewone plan
+  const s = state.settings; s.earlyRest = s.earlyRest.filter((x) => x.w !== w.start); s.earlySkip = w.start;
+  settingsChanged(); toast('Je houdt je plan. Je herstelweek komt volgende week'); jumpTo('.weeknav');
 }
 // Zei je net iets over je slaap, dan past de week zich meteen aan. Wat al voorbij is, blijft staan.
 function restNow() { const was = JSON.stringify(state.settings); if (updateRest()) { keepPast(was, false); save(); } }
@@ -2737,6 +2754,7 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
   const next = dayPlan(addDays(t, 1)); const tm = next ? materialize(next).find((x) => x.slot === 'ride') : null;
   const tmHard = tm?.hard && (tm.kind === 'quality' || tm.kind === 'test');
   const recovery = !!weekFor(weeks(), t)?.recovery;
+  const early2 = daysBetween(weekStart(t), t) < 2 && !!earlyWhy(weekFor(weeks(), t)); // de eerste twee dagen van een herstelweek die eerder kwam
   const yesterdayHard = data.acts.some((a) => (isRideAct(a) || isRunAct(a)) && (a.start_date_local || '').slice(0, 10) === addDays(t, -1) && (a.icu_training_load || 0) >= 70);
   let line;
   if (ride?.kind === 'event' && doneToday) {
@@ -2769,6 +2787,8 @@ function coachLine(t, { day, verdict, hrv, base, slept, proposal, pain, night, r
     line = `${daysBetween(t, from) < 7 ? cap(dayLong(from)) : cap(dateFull(from))} ${otherPlan() ? 'begint je klim' : 'is je eerste training'}. Tot die tijd: lekker bewegen en goed slapen.`;
   } else if (ride && clockHour() >= 21) {
     line = pick(['Als het er vandaag niet meer van komt, geeft dat niks. Slaap lekker, morgen is er weer een dag.', 'Vandaag overslaan kan best, één training maakt je seizoen niet.']);
+  } else if (early2) {
+    line = 'Je herstelt iets minder goed dan anders, dus deze week is rustig. Liever je gewone plan? Dat kan bij Week.';
   } else if (!ride && !otherPlan() && checkins()[t]?.sleep === 'slecht' && !(sess.length && sess.every((x) => statusOf(t, x)[0] === 'gedaan'))) {
     line = `Slecht geslapen? Dan komt het goed uit dat je vandaag niet hoeft te ${runGoal() ? 'lopen' : 'fietsen'}. Morgen kijken we opnieuw.`;
   } else if (!ride && day?.free) {
@@ -3234,6 +3254,7 @@ function viewWeekTab() {
 
   const sore = w.start <= t && t <= w.end ? painLine(t) : ''; if (sore) out.push(h('p', { class: 'small muted week-sore' }, sore));
   if (w.longer && w.end >= t) out.push(h('p', { class: 'small muted week-rest' }, `${{ injury: `Je ${inj() || 'blessure'} speelt op`, heavy: `${all[i - 1].midGoal.name} was zwaar`, sleep: `Je slaapt slecht sinds ${all[i - 1].midGoal.name}` }[state.settings.restWhy?.[w.start]] || `Je herstelt nog van ${all[i - 1].midGoal.name}`}, dus deze week is rustiger. Daarna ga je weer verder.`));
+  if (earlyWhy(w) && w.end >= t) out.push(h('div', { class: 'reset-week early-rest' }, h('p', { class: 'small muted' }, `Je herstelweek komt een week eerder. Je herstelt nu minder goed dan je gewend bent: dat zie je aan ${listNl(earlyWhy(w).map((k) => EARLY[k])) || 'je metingen'}.`), h('button', { type: 'button', class: 'btn', onclick: () => keepRhythm(w) }, 'Houd het plan')));
   if (w.mid && !w.after && w.end >= t && w.start >= '2027-01-04') out.push(h('p', { class: 'small muted week-rest' }, midLine(w)));
   // Op een laptop is er ruimte: daar staat vandaag open, of in een andere week je eerste training. Klap je hem dicht, dan blijft hij dicht.
   const wideOpen = innerWidth < 1180 ? null : (plan.days.find((d) => d.date === t && materialize(d).length) || plan.days.find((d) => d.date > t && materialize(d).length) || plan.days.find((d) => materialize(d).length))?.date;

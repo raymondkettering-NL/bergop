@@ -257,6 +257,21 @@ export function worn(days, today, felt = {}) {
   return hrv && hrvWas ? hrv < hrvWas * 0.92 : !!(rhr && rhrWas && rhr - rhrWas >= 4);
 }
 
+// Herstel je minder goed dan je zelf gewend bent? Steeds je laatste zeven dagen tegenover je vier weken daarvoor, dus wie altijd
+// kort slaapt krijgt hier niets. Drie dingen tellen: je hart (HRV, of anders je rusthartslag), je slaap, en hoe je trainingen
+// gaan. Bij twee van de drie komt je herstelweek een week eerder. De grenzen zijn een inschatting.
+export function lessRested(days, acts, today, run = false) {
+  const at = (w) => ago({ start_date_local: w.id }, today);
+  const mean = (val, lo, hi, n) => { const v = days.filter((w) => at(w) >= lo && at(w) < hi).map(val).filter((x) => x > 0); return v.length >= n ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const drop = (val) => { const now = mean(val, 0, 7, 4); const was = mean(val, 7, 35, 10); return now && was ? was - now : null; };
+  const hrv = (w) => w.hrv; const less = drop(hrv);
+  const heart = less != null ? less > mean(hrv, 7, 35, 10) * 0.08 : drop((w) => w.restingHR) <= -4;
+  const sleep = drop((w) => w.sleepSecs) >= 2400 || drop((w) => w.sleepScore) >= 7 || drop((w) => battery(w)) >= 10;
+  const felt = acts.filter((a) => isSport(a, run) && ago(a, today) >= 0 && ago(a, today) < 14 && (a.feel || (a.icu_rpe && wasEasy(a))));
+  const work = !!beatDrop(acts, today, run) || (felt.length >= 3 && felt.filter(heavyFeel).length > felt.length / 2);
+  return [heart && 'hart', sleep && 'slaap', work && 'training'].filter(Boolean);
+}
+
 // Bevestigt een rit van de laatste vier weken je FTP al? Dan was je minstens acht minuten voluit en komt de
 // schatting uit op wat er staat. Kortere inspanningen schatten te hoog als je goed bent in korte stukken.
 // Wijkt de schatting af, dan is de test juist nuttig. ftp: waar je nu mee traint.

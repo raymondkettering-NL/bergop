@@ -1,4 +1,4 @@
-import { pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
+import { earlyRestAt, pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
 import { setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
@@ -15,7 +15,7 @@ import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign, nameLines } from '../js/signs.js';
 import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
-import { analyzeRide, nextAdj, readiness, beatDrop, worn, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf, EFFORTS, progress } from '../js/analysis.js';
+import { analyzeRide, nextAdj, readiness, beatDrop, worn, lessRested, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf, EFFORTS, progress } from '../js/analysis.js';
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
 
@@ -1393,7 +1393,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '122:1,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '122:1,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3339,6 +3339,40 @@ t('hardere blok: hart werkt drie trainingen op rij harder, dan rustiger', () => 
   eq(drop(0), null); eq(drop(2), null); ok(drop(3) > 0.05, drop(3)); eq(drop(7), null, 'daarna is het je nieuwe gewoon');
   eq(assess({ beat: 0.08 }).level, 'oranje'); ok(/^Je hart/.test(plainReason(assess({ beat: 0.08 }).reasons[0])));
   eq(assess({ beat: null }).level, 'groen');
+});
+t('Herstelweek eerder: alleen als je minder goed herstelt dan je zelf gewend bent, op twee van de drie metingen', () => {
+  const is = (now, was, acts = []) => lessRested(nights(now, was), acts, T0).join();
+  eq(is({ hrv: 50, sleepSecs: 6 * 3600 }, { hrv: 60, sleepSecs: 7 * 3600 }), 'hart,slaap'); eq(is({ hrv: 50 }, { hrv: 60 }), 'hart', 'één meting is niet genoeg voor twee');
+  eq(is({ hrv: 60, sleepSecs: 5.4 * 3600, sleepScore: 48 }, { hrv: 60, sleepSecs: 5.5 * 3600, sleepScore: 50 }), '', 'altijd al slecht slapen telt niet'); eq(is({ restingHR: 55, sleepScore: 60 }, { restingHR: 50, sleepScore: 75 }), 'hart,slaap');
+  eq(is({}, {}), ''); eq(lessRested([], [], T0).join(), ''); eq(is({ hrv: 50 }, { hrv: 60 }, block(12, (d) => (d < 14 ? { feel: 4 } : {}))), 'hart,training');
+});
+t('Herstelweek eerder: één week naar voren, nooit twee op rij, nooit meer dan vier zware weken, en wat geweest is blijft staan', () => {
+  const run = { ...restPlan, eventSport: 'Run', eventKm: 42.2, eventHm: '', eventDate: '2027-09-05', runBase: 'weekly', mids: [] }; let moved = 0;
+  for (const s of [restPlan, { ...restPlan, mids: [] }, { ...restPlan, holidays: false, mids: [] }, run]) {
+    const was = season(s);
+    for (const w of was) for (const t0 of [addDays(w.start, -1), w.start]) {
+      const to = earlyRestAt(s, t0); if (!to) continue; moved++; eq(to.w, w.start);
+      const now = season({ ...s, earlyRest: [to] }); const at = (k) => now[w.idx + k];
+      ok(was[w.idx + 1].recovery && at(0).recovery && at(0).early === true && !at(1).recovery && !at(-1).recovery, `${w.start} schuift één week`);
+      eq(now.slice(0, w.idx).map((x) => Number(x.recovery)).join(''), was.slice(0, w.idx).map((x) => Number(x.recovery)).join(''), `${w.start}: de weken ervoor blijven`);
+      let n = 0; now.forEach((x, i) => { ok(!(x.recovery && now[i + 1]?.recovery), `twee op rij ${x.start}`); n = x.recovery || x.mid || x.past || !['basis', 'opbouw', 'specifiek'].includes(x.phase) || x.start < '2027-01-11' ? 0 : n + 1; ok(n <= 4 || s.holidays, `${n} zware weken bij ${x.start}, geschoven ${w.start}`); });
+      ok(now.filter((x) => x.dress).length <= 1 && !now.some((x) => x.dress && x.recovery), 'generale repetitie'); eq(earlyRestAt({ ...s, earlyRest: [to] }, t0), null, 'niet nog eens'); eq(earlyRestAt({ ...s, earlySkip: w.start }, t0), null, 'je hield je plan');
+      for (const x of now) { const d = generateWeek(x, { ...s, earlyRest: [to] }, 1).days.flatMap((y) => y.sessions); ok(d.length, x.start); if (x.early === true) ok(!d.some((y) => y.slot === 'ride' && !/long/.test(y.spec.fn) && make(y.spec).hard), `rustig in ${x.start}`); }
+      eq(earlyRestAt(s, addDays(w.start, 2)), null, 'woensdag niet meer');
+    }
+  }
+  ok(moved >= 20, `genoeg gevallen: ${moved}`);
+});
+t('Goud: voor de bergen in de lange basis elke paar weken een tweede stevige training, binnen je uren en nooit twee dagen achter elkaar', () => {
+  const f = [0, 60, 0, 60, 0, 60, 180]; const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, grow: '2026-12-28', rideNow: 120, rideBase: 'regular', fit: [{ from: '2026-12-28', ride: 120, long: 120, week: 260, step: 15, ease: [] }], eventKm: 216, eventHm: 4400, eventDate: '2027-09-05' };
+  const look = (x, level = 1) => season(x).filter((w) => w.phase === 'basis').map((w) => ({ w, r: generateWeek(w, x, level).days.flatMap((d) => d.sessions.filter((y) => y.slot === 'ride').map((y) => ({ d: d.d, ...make(y.spec) }))) }));
+  const two = (list) => list.filter(({ r }) => r.filter((y) => y.hard).length === 2);
+  for (const place of [1, 2, 3]) { setGold('2026-12-28', place); try {
+    const list = two(look(s)); eq(list.map(({ w }) => w.number).join(), '6,10,14', `plek ${place}`);
+    for (const { w, r } of list) { const d = r.filter((y) => y.hard).map((y) => y.d); ok(d[1] - d[0] >= 2 && d[1] < 5, d.join()); ok(r.reduce((n, y) => n + y.minutes, 0) <= 360, `week ${w.number} past`); }
+    eq(two(look(s, 0.95)).length, 0, 'gaat het even minder, dan niet'); eq(two(look({ ...s, eventHm: 1000 })).length, 0, 'alleen voor de bergen'); eq(two(look({ ...s, injury: { on: true, kind: 'rug' } })).length, 0, 'niet met een blessure');
+  } finally { setGold(''); } }
+  eq(two(look(s)).length, 0, 'zonder goud blijft het zoals het was');
 });
 t('herstel over een week: HRV, anders rusthartslag, en slaap', () => {
   eq(worn(nights({ hrv: 50 }, { hrv: 60 }), T0), true); eq(worn(nights({ hrv: 58 }, { hrv: 60 }), T0), false);

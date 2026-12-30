@@ -74,6 +74,7 @@ export const DEFAULT_SETTINGS = {
   indoorMax: null, // langste rit binnen, in minuten. 0 = geen grens. null = nooit gekozen: dan geldt INDOOR_MAX
   insideWeeks: [], // weken waarin de lange rit binnen werd gedaan; de app houdt dit bij
   restWeeks: [], // weken na een tussendoel die herstel worden omdat je lichaam daarom vraagt; de app houdt dit bij
+  earlyRest: [], // herstelweken die een week eerder komen: { w, after } (after: de vorige herstelweek); de app houdt dit bij
   outdoorPower: false, // vermogensmeter op de buitenfiets? Zo niet, dan intervallen binnen
   ready: [], // [{ from, ok, why }]: kan je lichaam het hardere blok aan, per maandag (zie readiness)
   extraDays: {}, // 'YYYY-MM-DD' -> minuten: extra tijd in de aanloop naar de eerste test (zie leadExtra)
@@ -157,6 +158,16 @@ function holidayWeek(week, settings) {
   const time = settings.avail?.[week.kids ? 'kids' : 'free'] || []; const all = time.reduce((n, m) => n + (Number(m) || 0), 0);
   const off = time.reduce((n, m, d) => n + (freeFor(settings, addDays(week.start, d)) ? Number(m) || 0 : 0), 0);
   return all > 0 && off >= all / 3;
+}
+
+// Kan de herstelweek van volgende week een week eerder? Op zondag of maandag, voor de week die dan begint: { w, after } of null.
+export function earlyRestAt(settings, t) {
+  const at = weekStart(addDays(t, 1)); if (addDays(at, -1) !== t && at !== t) return null;
+  if (settings.earlySkip === at || settings.earlyRest?.some((x) => x.w === at)) return null;
+  const all = season(settings); const i = all.findIndex((x) => x.start === at);
+  if (i < 2 || all[i].recovery || !all[i + 1]?.recovery || all[i + 1].longer || all[i + 1].after || [all[i - 1], all[i - 2]].some((x) => x.recovery || (x.mid && !x.swap))) return null;
+  const to = { w: at, after: all.slice(0, i).filter((x) => x.recovery).pop()?.start || '' };
+  return season({ ...settings, earlyRest: [...(settings.earlyRest || []), to] })[i].early === true ? to : null; // anders past hij hier niet
 }
 
 export function season(settings) {
@@ -250,6 +261,14 @@ export function season(settings) {
         if (w.start >= REST_FROM) setRest(w, false); else w.recovery = false;
       }
     }
+  }
+  // Herstel je minder goed dan je gewend bent, dan komt je herstelweek een week eerder. De vorige blijft staan waar hij was.
+  for (const e of settings.earlyRest || []) {
+    const w = weeks.find((x) => x.start === e.w); const was = weeks.find((x) => x.start === e.after);
+    const ok = (x) => !!x && x.start >= REST_FROM && ['basis', 'opbouw', 'specifiek'].includes(x.phase) && !x.mid && !x.longer && !holidayWeek(x, settings);
+    if (!ok(w) || w.past?.big || w.toMid <= 2 || [weeks[w.idx - 1], weeks[w.idx + 1]].some((x) => x && (x.longer || x.early || (x.mid && !x.swap) || holidayWeek(x, settings)))) continue;
+    setRest(w, true); w.early = true;
+    if (ok(was) && was.idx < w.idx - 1) { setRest(was, true); was.early ||= 'was'; }
   }
   rhythm(weeks, settings, setRest);
   // Een tussendoel in de andere sport krijgt elke week één groeiende training in die sport:
@@ -416,7 +435,7 @@ export const plusOf = (spec) => (spec?.plus && spec.len == null && spec.was == n
 // rustige week, liever niet in of vlak na de week van een licht tussendoel, en liefst in een drukke week. Weken van voor REST_FROM blijven zoals ze waren.
 const RUN_COST = [Infinity, 3000, 1500, 0, 1000]; // hele getallen, anders bepaalt een afrondfout de keuze
 function rhythm(weeks, settings, setRest) {
-  const fixed = (w) => !w || w.after || ['taper', 'race'].includes(w.phase) || (w.mid && !w.swap) || w.longer || holidayWeek(w, settings) || (w.start < REST_FROM && w.recovery);
+  const fixed = (w) => !w || w.after || ['taper', 'race'].includes(w.phase) || (w.mid && !w.swap) || w.longer || w.early || holidayWeek(w, settings) || (w.start < REST_FROM && w.recovery);
   for (let a = 0; a < weeks.length; a++) {
     if (fixed(weeks[a])) continue;
     let b = a; while (!fixed(weeks[b])) b++; // de week na het blok
@@ -437,7 +456,7 @@ function rhythm(weeks, settings, setRest) {
   // Een week met veel feestdagen is zelf al de lichte week: niet nog eens korter.
   for (const w of weeks) if (w.recovery && !w.after && !w.longer && w.start >= REST_FROM && holidayWeek(w, settings)) setRest(w, false);
   // Naast een week die om een andere reden al rustig is, blijft geen herstelweek staan.
-  for (const w of weeks) if (w.recovery && !w.after && !w.longer && w.start >= REST_FROM && [weeks[w.idx - 1], weeks[w.idx + 1]].some((x) => x && (x.recovery || (x.mid && !x.swap)))) setRest(w, false);
+  for (const w of weeks) if (w.recovery && !w.after && !w.longer && !w.early && w.start >= REST_FROM && [weeks[w.idx - 1], weeks[w.idx + 1]].some((x) => x && (x.recovery || (x.mid && !x.swap)))) setRest(w, false);
   // Welke soort zware training aan de beurt is, telt over de weken die echt zwaar zijn.
   const n = {}; for (const w of weeks) { n[w.phase] ??= 0; if (w.start >= REST_FROM) { w.hardIdx = n[w.phase]; w.lvl = Math.min(3, Math.floor(w.hardIdx / 2)); } if (!w.recovery) n[w.phase]++; }
   // In de laatste fase groeit je lange rit elke gewone week een stap. Zit er door het ritme een stap minder in, dan begint hij
@@ -1611,6 +1630,13 @@ function generateRideWeek(week, settings, level) {
   };
   const testOnly = isGold(week) && week.ftpTest && !week.firstTest && week.phase === 'specifiek' && week.start >= SMOOTH_FROM && goalLand(settings) === 'heuvel'; // naast de test alleen nog een paar korte stevige blokken
   const fns = calmStart || week.calm || week.solo ? [] : testOnly ? [...qualityFns(week, settings).slice(0, 1), { fn: 'threshold', form: 'overonder', lvl: 1, sets: 2 }] : duo || bigLong || longCross || fresh || isLead(week) || week.eased || (week.start >= SMOOTH_FROM && week.idx === 2) ? pick(qualityFns(week, settings)).slice(0, week.ftpTest && !week.firstTest && week.phase === 'specifiek' && week.hungry && !longCross && !fresh && !week.single && usable.length >= 4 && longMin + 114 <= usable.reduce((n, x) => n + x.avail, 0) ? 2 : 1) : qualityFns(week, settings, usable.length); // een test is kort: dan past er nog een klimtraining naast
+  // Voor de bergen, met goud: in de lange basis elke paar weken een tweede stevige training, in de tweede gewone week na een
+  // herstelweek. Dan ben je weer op gang en is de volgende rust nog ver genoeg. Het past binnen je uren.
+  const calmAt = (k) => (week.still || []).includes(addDays(week.start, 7 * k));
+  if (isGold(week) && week.start >= SMOOTH_FROM && week.phase === 'basis' && goalLand(settings) === 'berg' && fns.length === 1 && level >= 1 && !settings.injury?.on && !fresh && rideTier(settings, week) !== 'starter' && usable.length >= 4
+    && !week.kids && !week.recovery && !week.mid && !week.past && !week.ftpTest && !week.ftpTry && !week.hornTest && !longCross && !(week.toMid <= 2) && calmAt(-2) && !calmAt(-1)) {
+    fns.push((fns[0]?.fn || fns[0]) === 'hiit' ? { fn: 'threshold', form: 'overonder', lvl: 1 } : { fn: 'vo2', form: 'acht', lvl: 0 });
+  }
   // Een loop van meer dan een uur telt als zwaar en gaat voor de kwaliteit uit. In een testweek
   // blijft hij korter, zodat de test een frisse dag houdt.
   let crossDay = null;
