@@ -517,17 +517,25 @@ const gCalm = (spec, m) => ({ title: 'Duur Z2', steps: [{ m, p: [63, 66, 64][at3
 const beat = (m, g, part) => { const k = Math.max(1, Math.floor(m / 5) + [0, 1, -1][g]); const u = r15(m / k); return Array.from({ length: k }, (_, i) => (i < k - 1 ? u : m - u * (k - 1))).flatMap(part); };
 
 const GOLD_FORMS = {
-  duw: { name: 'Versneller', note: 'Om de paar minuten versnel je een halve minuut. Daarna meteen terug naar je tempo, zonder uit te rusten.',
+  duw: { name: 'Snokken', note: 'Om de paar minuten versnel je een halve minuut. Daarna meteen terug naar je tempo, zonder uit te rusten.',
     steps: (m, p, c, g) => beat(m, g, (x) => [{ m: x - 0.5, p: p - 4, c }, { m: 0.5, p: p + 35, c: 95 }]) },
-  schakel: { name: 'Opschakelen', note: 'Elk blok begint kalm en gaat twee keer een tandje omhoog. Je trapt daarbij ook steeds iets sneller rond.',
+  schakel: { name: 'Tandje bijsteken', note: 'Elk blok begint kalm en gaat twee keer een tandje omhoog. Je trapt daarbij ook steeds iets sneller rond.',
     steps: (m, p, c, g) => { const [a, b] = [[0.25, 0.5], [0.4, 0.2], [0.3, 0.35]][g].map((x) => r15(m * x)); return [{ m: a, p: p - 8, c: 80 }, { m: b, p, c: 88 }, { m: m - a - b, p: p + 7, c: 95 }]; } },
-  stoot: { name: 'Krachtstoot', note: 'Stevig doorrijden, met af en toe een halve minuut fel. Daarna meteen terug, zonder uit te rusten.',
+  katoen: { name: 'Katoen geven', note: 'Om de paar minuten zet je in twee stappen aan: eerst een minuut steviger, dan kort fel. Daarna meteen terug naar je tempo.',
+    steps: (m, p, c, g) => beat(m, g, (x) => [{ m: x - 1.5, p: p - 7, c }, { m: 1, p: p + 12, c: 90 }, { m: 0.5, p: p + 32, c: 97 }]) },
+  stoot: { name: 'Stoempen', note: 'Stevig doorrijden, met af en toe een halve minuut fel. Daarna meteen terug, zonder uit te rusten.',
     steps: (m, p, c, g) => beat(m, g, (x) => [{ m: x - 0.5, p: p - 3, c }, { m: 0.5, p: p + 32, c: 95 }]) },
+  dokker: { name: 'Dokkeren', note: 'Zoals over de kasseien: eerst licht en snel rond, dan zwaar en langzaam, op bijna hetzelfde vermogen.',
+    steps: (m, p, c, g) => beat(m, g, (x) => { const a = r15(x * [0.6, 0.5, 0.7][g]); return [{ m: a, p, c: 98 }, { m: x - a, p: p + 2, c: 70 }]; }) },
+  vlucht: { name: 'Vroege vlucht', note: 'Elk blok begint fel, alsof je in de vlucht wilt zitten. Daarna zak je in twee stappen naar een tempo dat je volhoudt.',
+    steps: (m, p, c, g) => { const [a, b] = [[0.2, 0.2], [0.15, 0.3], [0.25, 0.1]][g].map((x) => r15(m * x)); return [{ m: a, p: p + 17, c: 95 }, { m: b, p: p + 7, c: 90 }, { m: m - a - b, p: p - 4, c }]; } },
+  spurt: { name: 'Eindspurt', note: 'Lang rond je grens, en aan het eind van elk blok nog een spurt. Blijf daarbij zitten en trap vooral snel rond.',
+    steps: (m, p, c, g) => { const [s, q] = [[0.5, 135], [2 / 3, 126], [1 / 3, 145]][g]; return [{ m: m - s, p: p - 1, c }, { m: s, p: q, c: 100 }]; } },
   boost: { name: 'Drempelkus', note: 'Steeds een paar minuten stevig en dan één minuut net boven je grens. Daarna zak je terug naar stevig, zonder uit te rusten.',
     steps: (m, p, c, g) => beat(m, g, (x) => [{ m: x - 1, p: p - 4, c }, { m: 1, p: 107, c: 90 }]) },
   stap: { name: 'Opstap', note: 'Elk blok begint een paar minuten vlot en gaat dan door naar stevig. Ertussen rijd je rustig door, dus je staat nooit stil.',
     steps: (m, p, c, g) => { const a = [5, 4, 6][g]; return [{ m: a, p: p - 10, c }, { m: m - a, p, c }]; } },
-  overonder: { name: 'Over en onder', note: 'Je wisselt steeds tussen net onder en net boven je grens. Zo leer je herstellen terwijl je zwaar doorrijdt.',
+  overonder: { name: 'Harmonica', note: 'Je wisselt steeds tussen net onder en net boven je grens. Zo leer je herstellen terwijl je zwaar doorrijdt.',
     steps: (m, p, c, g) => { const [a, b, lo, hi] = [[2, 1, 3, 6], [1.5, 1.5, 5, 4], [1, 0.5, 3, 7]][g]; return Array.from({ length: m / (a + b) }).flatMap(() => [{ m: a, p: p - lo, c }, { m: b, p: p + hi, c }]); } },
   acht: { name: 'Achtbaan', note: 'Lange blokken net boven je grens. Rijd het eerste blok beheerst: je wilt het laatste net zo goed rijden.',
     steps: (m, p, c, g) => [{ m, p: p + [0, -1, 1][g], c }] },
@@ -561,6 +569,8 @@ export const GOLD_HIIT = {
     sets: [2, 2, 2, 3], reps: [8, 10, 13, 9], long: 13, steps: [[[0.5, 118], [0.25, 55]], [[0.5, 117], [1 / 3, 50]], [[5 / 12, 120], [0.25, 57]]] },
   '4om1': { name: 'Vier om één', plain: 'Ongeveer vier minuten hard en maar één minuut rust. De blokken tellen zo bijna als één lang stuk. Begin beheerst.', goal: 'Ongeveer vier minuten net boven je FTP en maar één minuut rust. De blokken tellen zo bijna als één lang stuk. Begin beheerst.',
     sets: [1, 1, 1, 1], reps: [3, 4, 5, 6], steps: [[[4, 105], [1, 50]], [[3.75, 106], [1, 48]], [[4.25, 104], [1, 52]]] },
+  '9030': { name: 'Chasse patate', plain: 'Ongeveer anderhalve minuut hard en maar een halve minuut rust. Alsof je alleen achter de kopgroep aan rijdt.', goal: 'Ongeveer anderhalve minuut ruim boven je FTP en maar een halve minuut rust. Alsof je alleen achter de kopgroep aan rijdt.',
+    sets: [1, 2, 2, 2], reps: [6, 4, 5, 6], steps: [[[1.5, 112], [0.5, 50]], [[1.25, 114], [0.5, 48]], [[1.75, 110], [0.5, 52]]] },
   afbouw: { name: 'Aftellen', goal: 'Elk blok is korter dan het vorige, met even lang rust. Het langste heb je dus meteen gehad.',
     list: [[4, 3, 2], [4, 3.5, 2.5], [5, 4, 3], [5, 4, 3, 2]] },
   drie: { name: 'Grote longen', plain: 'Blokken van ongeveer drie minuten hard. Rijd elk blok even hard.', goal: 'Blokken van ongeveer drie minuten ruim boven je FTP. Daar groeit je zuurstofopname van. Rijd elk blok even hard.',
@@ -592,13 +602,22 @@ function goldPeak(spec) {
     blocks: [gWarm(spec, 10), { title: 'Pieken', steps: list.flatMap(([m, p]) => [{ m, p }, { m: 3, p: 55 }]) }, ...(extra ? [gCalm(spec, extra)] : []), gCool(spec, 5)] });
 }
 
+// Van lang en stevig naar kort en fel, zoals het laatste uur van een koers.
+function goldFinale(spec) {
+  const list = (spec.min >= 75 ? [[12, 8, 5, 3], [10, 8, 6, 4], [13, 7, 4, 2]] : [[9, 6, 4, 2], [8, 6, 5, 3], [10, 5, 3, 2]])[at3(spec)];
+  const extra = Math.max(0, Math.floor((spec.min - 15 - list.reduce((n, m) => n + m + 3, 0)) / 5) * 5);
+  return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Finale ${list.join('-')}`,
+    notes: ['Elk blok is korter en harder dan het vorige, zoals het laatste uur van een koers. Begin rustig genoeg, dan heb je aan het eind nog over.', NOTE_POSITION],
+    blocks: [gWarm(spec, 10), { title: 'Finale', steps: list.flatMap((m, i) => [{ m, p: [93, 99, 106, 114][i] }, { m: 3, p: 55 }]) }, ...(extra ? [gCalm(spec, extra)] : []), gCool(spec, 5)] });
+}
+
 // Op weg naar een heuveltocht, in drie delen die steeds iets langer worden. Net als de Heuvelronde (hillRide), met andere blokken.
 function goldHills(spec) {
   const g = at3(spec); const part = clamp(spec.part || 1, 1, 3); const min = clamp(spec.min || 0, 45, 90);
   const end = [5, 6, 8][part - 1]; const room = min - 10 - 6 - end * 1.5 - 5; const n = room >= 18 ? 2 : 1;
   const w = clamp(Math.floor(room / n) - 4, 4, [7, 9, 11][part - 1]); const rest = room - n * (w + 4); const a = r15(w * [0.5, 0.6, 0.4][g]);
   const [q, qp] = [[0.75, 114], [1, 110], [2 / 3, 116]][g]; const [z, zp] = [[2 / 3, 112], [0.75, 110], [5 / 12, 117]][g];
-  return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Klimmersronde deel ${part}`,
+  return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Bergskes deel ${part}`,
     notes: ['Eerst een paar steile stukjes, dan lang doorrijden rond je grens, en aan het eind weer steil als je benen al moe zijn. Dat laatste is waar het om gaat.', NOTE_POSITION],
     blocks: [gWarm(spec, 10), { title: 'Steile stukjes', n: 3, steps: [{ m: q, p: qp, c: 95 }, { m: 2 - q, p: 55 }] },
       { title: 'De lange klim', n, steps: [{ m: a, p: 93, c: heavy() }, { m: w - a, p: 99, c: 88 }, { m: 4, p: 55 }] },
@@ -635,6 +654,7 @@ const GOLD_MIX = [['Een hapje van alles', [[2, 62], [3, 77], [1, 97], [2, 70], [
 const keep = (fn, name) => (spec) => { const w = LIB[fn](spec); return { ...w, name: `${name}${w.indoor && / \(binnen\)$/.test(w.name) ? ' (binnen)' : ''}` }; };
 const oneOf = (form, list) => (list.includes(form) ? form : list[0]);
 
+const NOTE_FILM = 'Tip: zet er een fietsvideo bij op, van een rit door de bergen of langs de kust. Dan gaat de tijd sneller.';
 const GOLD_LIB = {
   hiit: goldHiitRide,
   z2(spec) {
@@ -644,18 +664,18 @@ const GOLD_LIB = {
   },
   recovery(spec) {
     const min = clamp(spec.min, 30, 60); const a = [4, 5, 3][at3(spec)]; const m = min - 10; const n = Math.floor(m / (a + 1)); const rest = m - n * (a + 1);
-    return ride({ key: 'recovery', kind: 'easy', hard: false, indoor: spec.indoor, spec, name: `Losdraaien ${min}'`, notes: ['Heel licht trappen, met af en toe een minuut sneller rond zonder kracht.', NOTE_POSITION],
+    return ride({ key: 'recovery', kind: 'easy', hard: false, indoor: spec.indoor, spec, name: `Uitbollen ${min}'`, notes: ['Heel licht trappen, met af en toe een minuut sneller rond zonder kracht.', NOTE_POSITION],
       blocks: [{ title: 'Warming-up', steps: [{ m: 5, from: 42, to: 54 }] }, { title: 'Los', n, steps: [{ m: a, p: 54 }, { m: 1, p: 56, c: 95 }] }, { title: 'Cooling-down', steps: [{ m: 5 + rest, p: 46 }] }] });
   },
-  tempo: (spec) => goldSet(spec, { form: oneOf(spec.form, ['schakel', 'duw']), title: 'Tempo', work: [12, 15, 15, 20][spec.lvl || 0], rest: 5, pWork: 80 + (spec.lvl || 0), pRest: 60 }),
+  tempo: (spec) => goldSet(spec, { form: oneOf(spec.form, ['schakel', 'duw', 'katoen']), title: 'Tempo', work: [12, 15, 15, 20][spec.lvl || 0], rest: 5, pWork: 80 + (spec.lvl || 0), pRest: 60 }),
   sweetspot(spec) {
-    const lvl = spec.lvl || 0; const form = oneOf(spec.form, ['stap', 'boost', 'stoot']); const pWork = lvl >= 2 ? 90 : 88;
+    const lvl = spec.lvl || 0; const form = oneOf(spec.form === 'dokker' && ctx.soft ? 'stoot' : spec.form, ['stap', 'boost', 'stoot', 'dokker', 'vlucht']); const pWork = lvl >= 2 ? 90 : 88;
     return goldSet(spec, { form, title: 'Sweet spot', rest: 5, pWork, ...(form === 'stap' ? { work: lvl >= 2 && spec.min >= 75 ? 20 : 15, pRest: 65 } : { work: [10, 12, 15, 20][lvl] }) });
   },
   threshold(spec) {
     if (spec.form === 'heuvel') return goldHills(spec);
-    if (spec.form !== 'overonder' && spec.min >= 55) return goldPeak(spec);
-    return goldSet(spec, { form: 'overonder', title: 'Drempel', work: (spec.lvl || 0) >= 2 ? 12 : 9, rest: 4, pWork: 97 });
+    if (!['overonder', 'spurt'].includes(spec.form) && spec.min >= 55) return spec.form === 'finale' ? goldFinale(spec) : goldPeak(spec);
+    return goldSet(spec, { form: spec.form === 'spurt' ? 'spurt' : 'overonder', title: 'Drempel', work: (spec.lvl || 0) >= 2 ? 12 : 9, rest: 4, pWork: 97 });
   },
   vo2(spec) {
     const lvl = spec.lvl || 0; const g = at3(spec);
@@ -673,7 +693,7 @@ const GOLD_LIB = {
     const room = min - 25 - (end ? n * 30 : 0); const half = room < 60 ? 0.5 : 1;
     const steps = [[18, 6, 6], [21, 5, 4], [14, 8, 8]][g].map((m, i) => ({ m: m * half, p: [65, 65, 67][i], ...(i ? { c: i === 1 ? 95 : heavy() } : {}) }));
     const calm = room >= 30 * half ? gLoop(spec, room, 'Rustig met wissels', steps) : [{ title: 'Duur Z2', steps: room >= 10 ? [{ m: room - 4, p: 64 }, { m: 4, p: 66, c: 95 }] : [{ m: room, p: 64 }] }];
-    const notes = [spec.dress ? NOTE_DRESS : null, `Lang en rustig. Af en toe trap je even sneller rond${ctx.soft ? '' : ', en daarna even zwaarder en langzamer'}. Je kunt blijven praten.`, spec.dress ? null : NOTE_FUEL, end?.pose, NOTE_POSITION].filter(Boolean);
+    const notes = [spec.dress ? NOTE_DRESS : null, `Lang en rustig. Af en toe trap je even sneller rond${ctx.soft ? '' : ', en daarna even zwaarder en langzamer'}. Je kunt blijven praten.`, spec.dress ? null : NOTE_FUEL, spec.film && spec.indoor && min >= 60 ? NOTE_FILM : null, end?.pose, NOTE_POSITION].filter(Boolean);
     return ride({ key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec, name: `Grote ronde ${inName(min)}${end ? ` ${end.name}` : ''}${spec.dress ? ', generale repetitie' : ''}`,
       notes: end ? [end.note, ...notes] : notes, blocks: [gWarm(spec, 15), ...calm, ...(end ? [end.block(n, g)] : []), gCool(spec, 10)] });
   },
@@ -929,8 +949,8 @@ const PLAIN = [
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],
   // De namen in goud.
-  [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Losdraaien/, 'Herstelrit'], [/^(Opstap|Drempelkus|Krachtstoot)/, 'Stevige blokken'], [/^(Versneller|Opschakelen)/, 'Vlotte blokken'],
-  [/^(Over en onder|Pieken|Achtbaan)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
+  [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
+  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen|Chasse patate)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 // De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.

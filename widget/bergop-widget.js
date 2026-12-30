@@ -81,8 +81,8 @@ const PLAIN = [
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],
   // De namen in goud.
-  [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Losdraaien/, 'Herstelrit'], [/^(Opstap|Drempelkus|Krachtstoot)/, 'Stevige blokken'], [/^(Versneller|Opschakelen)/, 'Vlotte blokken'],
-  [/^(Over en onder|Pieken|Achtbaan)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
+  [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
+  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen|Chasse patate)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 const plainName = (name) => { const hit = PLAIN.find(([re]) => re.test(name)); return hit ? hit[1] : name; };
@@ -133,7 +133,7 @@ function didToday(acts, main, ticked = false, tickedRide = false) {
   if (main && !main.ride) { done = ticked || (acts || []).some(isGymAct); gymMin = Math.max(0, ...(acts || []).filter(isGymAct).map((a) => Math.round((a.moving_time || 0) / 60))); }
   else if (main) {
     const mustRun = main.run && !/^Hardlopen|^Lopen en wandelen/.test(main.raw); // een lange of pittige loop moet je lopen
-    const runOk = main.run || /^(Z2 duur|Herstelrit|Losdraaien|Cadansladder|Wisselslag|Eb en vloed|Vonken)/.test(main.raw); // een loop telt ook voor een rustige rit
+    const runOk = main.run || /^(Z2 duur|Herstelrit|Uitbollen|Cadansladder|Wisselslag|Eb en vloed|Vonken)/.test(main.raw); // een loop telt ook voor een rustige rit
     const fits = (a) => a.role === 'mine' || (!extraAct(a, main) && ((!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a))));
     own = all.find((a) => fits(a) && (main.run ? isRunAct(a) : isTrainRide(a))) || all.find(fits) || null;
     done = !!own || (acts || []).some(fits) || tickedRide; // of zelf afgevinkt in de app

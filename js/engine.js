@@ -841,20 +841,22 @@ const goldTurn = (list, week, i, salt) => list[(i + (goldPlace > 1 ? 1 + (week.t
 export function goldRides(week, days, settings) {
   const on = isGold(week) && !isRunGoal(settings);
   for (const day of days) day.sessions = day.sessions.map((x) => {
-    const { gold, ...spec } = x.spec; const want = on && x.slot === 'ride' && !isRunFn(spec.fn) && spec.fn !== 'event' ? goldPlace : undefined;
-    return gold === want ? x : { ...x, spec: want ? { ...spec, gold: want } : spec };
+    const { gold, film, ...spec } = x.spec; const want = on && x.slot === 'ride' && !isRunFn(spec.fn) && spec.fn !== 'event' ? goldPlace : undefined;
+    return gold === want ? x : { ...x, spec: want ? { ...spec, gold: want, ...(spec.fn === 'long' && week.number % 2 ? { film: true } : {}) } : spec };
   });
   return days;
 }
 // De korte felle trainingen gaan om de beurt, te beginnen met 30/15. In de laatste weken staan de lange blokken eerder.
-const goldHiit = (week, k = 0) => goldTurn(week.phase === 'specifiek' ? ['3015', 'drie', '4om1', 'afbouw'] : ['3015', '4om1', 'drie', 'afbouw'], week, (week.phase === 'basis' ? Math.floor(week.hardIdx / 3) : week.hardIdx >> 1) + k * 2, 'goud');
-const GOLD_TURN = { tempo: ['duw', 'schakel'], sweetspot: ['stap', 'boost', 'stoot'], climb: ['haarspeld', 'aanval'], vo2: ['acht', 'drie'] };
+const goldHiit = (week, k = 0) => goldTurn(week.phase === 'specifiek' ? ['3015', 'drie', '9030', '4om1', 'afbouw'] : ['3015', '4om1', '9030', 'drie', 'afbouw'], week, (week.phase === 'basis' ? Math.floor(week.hardIdx / 3) : week.hardIdx >> 1) + k * 2, 'goud');
+const GOLD_TURN = { tempo: ['duw', 'schakel', 'katoen'], sweetspot: ['boost', 'dokker', 'stap', 'vlucht', 'stoot'], climb: ['haarspeld', 'aanval'], vo2: ['acht', 'drie'] };
+// Drempel: over en onder, een piramide, een spurt aan het eind van elk blok, of steeds korter en harder.
+const goldEdge = (week) => goldTurn(['overonder', 'piramide', 'spurt', 'finale'], week, (week.hardIdx || 0) >> 1, 'drempel');
 const GOLD_CALM = { tempo: 'schakel', sweetspot: 'stap', climb: 'haarspeld', vo2: 'drie' }; // wie net fietst: zonder felle stukjes
 const GOLD_EASY_TURN = ['ladder', 'eb', 'wissel', 'vonken'];
 function goldForm(spec, week, starter, i, feel) {
   const h = week.hardIdx || 0;
   if (spec.fn === 'z2') return goldTurn(feel ? GOLD_EASY_TURN.filter((x) => x !== 'eb') : GOLD_EASY_TURN, week, week.number * 5 + i, 'z2'); // op hartslag merk je niets van eb en vloed
-  if (spec.fn === 'threshold') return starter || h % 4 === 2 ? 'overonder' : 'piramide';
+  if (spec.fn === 'threshold') return starter ? 'overonder' : goldEdge(week);
   if (!GOLD_TURN[spec.fn]) return '';
   return starter ? GOLD_CALM[spec.fn] : goldTurn(GOLD_TURN[spec.fn], week, week.phase === 'basis' || spec.fn === 'vo2' ? h : h >> 1, spec.fn);
 }
@@ -865,7 +867,7 @@ function goldFns(list, week, settings) {
   const h = week.hardIdx || 0;
   if (!isGold(week) || week.kids || h % 2 || !['opbouw', 'specifiek'].includes(week.phase) || rideTier(settings, week) === 'starter') return list;
   if (list.some((q) => q.fn === 'threshold')) return list; // de Heuvelronde blijft
-  return list.map((q) => (q === 'sweetspot' ? { fn: 'threshold', form: h % 4 ? 'piramide' : 'overonder' } : q === 'threshold' ? 'sweetspot' : q));
+  return list.map((q) => (q === 'sweetspot' ? { fn: 'threshold', form: goldEdge(week) } : q === 'threshold' ? 'sweetspot' : q));
 }
 export const hiitFor = (week, k = 0) => {
   if (isGold(week)) return { fn: 'hiit', v: goldHiit(week, k) };
