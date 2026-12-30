@@ -325,12 +325,13 @@ export function season(settings) {
     // Geen trainer: de klimtest vervalt. De FTP-test kan buiten, maar alleen met een vermogensmeter.
     if (settings.trainer === false) { w.hornTest = false; if (!settings.outdoorPower) { w.ftpTest = false; w.ftpTry = false; } }
   }
+  backWeeks(weeks, settings);
   smoothLongs(weeks, settings);
   evenLongs(weeks, settings);
   evenCross(weeks, settings);
   evenWeeks(weeks, settings);
   // Voor de beurten van goud: welke zware weken er in deze fase al waren. Een testweek telt niet mee, want de test neemt daar de plaats in.
-  const done = {}; for (const w of weeks) { w.clean = done[w.phase] ??= []; if (!w.recovery && !w.ftpTest && !w.ftpTry && !w.hornTest && !w.past?.big) done[w.phase] = [...w.clean, w.hardIdx]; }
+  const done = {}; for (const w of weeks) { w.clean = done[w.phase] ??= []; if (!w.recovery && !w.ftpTest && !w.ftpTry && !w.hornTest && !w.past?.big && !w.back) done[w.phase] = [...w.clean, w.hardIdx]; }
   weeks.forEach((w, i) => { if (weeks[i - 1]?.hornTest) w.afterHorn = true; });
   pickPlus(weeks.slice(0, n), settings);
   return weeks;
@@ -708,6 +709,17 @@ function extraTests(weeks) {
 
 // Voor de bergen, met goud: nog een test na de laatste herstelweek die minstens 5 weken voor je doel ligt, zodat je
 // laatste zware weken en het tempo op de klimmen op een verse meting rusten.
+// Net terug na een pauze, door ziekte, een blessure of drukte: de eerste week of weken alleen rustig, zonder intervallen en zonder
+// test. Een test schuift naar de eerstvolgende gewone week die niet meer rustig hoeft.
+function backWeeks(weeks, settings) {
+  const run = isRunGoal(settings);
+  for (const w of weeks) if (['basis', 'opbouw', 'specifiek'].includes(w.phase) && !w.mid && backEase(settings, w, run) <= 0.75) { w.back = true; w.calm = true; }
+  for (const w of weeks) for (const k of ['ftpTest', 'ftpTry', 'hornTest']) {
+    if (!w.back || !w[k]) continue;
+    w[k] = false; const to = weeks.slice(w.idx + 1, w.idx + 5).find((x) => !x.back && !x.recovery && !x.mid && !x.past?.big && !(x.toMid <= 2) && ['basis', 'opbouw', 'specifiek'].includes(x.phase));
+    if (to && !to.ftpTest && !to.ftpTry && !to.hornTest) { to[k] = true; if (k === 'ftpTest' && w.firstTest) to.firstTest = true; }
+  }
+}
 function lateTest(weeks) {
   const last = weeks.filter((w) => w.ftpTest).pop(); const end = weeks.length - 1;
   if (!last || end - last.idx <= 8) return;
@@ -957,6 +969,23 @@ export const STEP = 15; export const STRETCH = 30;
 export const growsAt = (settings, week) => !!settings?.grow && (!week.start || week.start >= settings.grow);
 // Lang eruit geweest: welk deel van je langste rit je de eerste weken doet.
 export const easeAfter = (days) => (days >= 21 ? [0.6, 0.75, 0.9] : days >= 10 ? [0.75, 0.9] : []);
+// De laatste pauze van tien dagen of meer, en hoeveel weken je alweer bezig bent. ago: hoeveel dagen geleden je iets deed.
+function easeFrom(ago) {
+  let prev = 0; // vandaag
+  for (const d of [...new Set(ago)].filter((x) => x >= 0 && x <= 63).sort((a, b) => a - b)) {
+    if (d - prev >= 10) return easeAfter(d - prev).slice(prev ? Math.ceil(prev / 7) : 0);
+    prev = d;
+  }
+  return [];
+}
+// Een tijd niet gelopen, maar wel gefietst? Je conditie blijft dan, maar je pezen en botten moeten weer wennen. days: de dagen waarop je liep.
+export const runEaseFrom = (days, today) => easeFrom(days.map((d) => daysBetween(d, today)));
+// Welk deel van je lange training je deze week doet als je net terug bent. Alleen voor een pauze tijdens je schema.
+export function backEase(settings, week, run = false) {
+  if (!growsAt(settings, week) || !week.start) return 1;
+  const f = fitAt(settings, week); if (!f || f.from <= (settings.planStart ? weekStart(settings.planStart) : week.start)) return 1;
+  const k = buildWeeks(f.from, week); return Math.min(f.ease?.[k] ?? 1, run ? f.runEase?.[k] ?? 1 : 1);
+}
 
 // Wat je activiteiten zeggen. acts: [{ date, sport, min }]. planned: de lange rit die deze week nog komt, in minuten.
 // good: de laatste lange rit ging goed en je bent hersteld. Geeft { long, step, ease }.
@@ -967,17 +996,7 @@ export function longFrom(acts, today, { planned = 0, good = true } = {}) {
   const real = top(0, 42);
   // Een geplande rit telt mee, maar hooguit een halfuur boven wat je echt reed: anders bouwt het schema op een rit die er nooit was.
   const long = r5(Math.max(real, real ? Math.min(planned, real + STRETCH) : 0));
-  // De laatste pauze van tien dagen of meer, en hoeveel weken je alweer bezig bent.
-  const days = [...new Set(acts.filter((a) => a.min >= 20 && ago(a) >= 0 && ago(a) <= 63).map(ago))].sort((a, b) => a - b);
-  let ease = [];
-  if (days.length) {
-    let prev = 0; // vandaag
-    for (const d of days) {
-      const gap = d - prev;
-      if (gap >= 10) { ease = easeAfter(gap).slice(prev ? Math.ceil(prev / 7) : 0); break; }
-      prev = d;
-    }
-  }
+  const ease = easeFrom(acts.filter((a) => a.min >= 20).map(ago));
   const was = top(7, 49);
   // Ging de vorige stap al een halfuur omhoog, dan is de volgende een gewone stap.
   const step = ease.length ? 0 : !good ? 0 : planned > real ? (planned - real >= 25 ? STEP : STRETCH) : was && real - was >= 25 ? STEP : STRETCH;
@@ -1502,7 +1521,7 @@ function sundayLong(week, settings) {
 // Voor de bergen: hoeveel klimblokken er in je lange rit zitten. Het loopt op van twee keer 20 minuten in de opbouw naar drie keer
 // 35 in de generale repetitie, zonder dat de rit er langer van wordt.
 function longClimbs(week, settings, min) {
-  if (week.start < SMOOTH_FROM || week.recovery || week.mid || week.past?.big || !['opbouw', 'specifiek'].includes(week.phase) || goalLand(settings) !== 'berg' || min < 150) return {};
+  if (week.start < SMOOTH_FROM || week.recovery || week.back || week.mid || week.past?.big || !['opbouw', 'specifiek'].includes(week.phase) || goalLand(settings) !== 'berg' || min < 150) return {};
   const to = week.total - 1 - week.idx; const starter = rideTier(settings, week) === 'starter';
   // Met goud zijn het in de laatste weken drie lange klimmen, in de generale repetitie van 45 tot 50 minuten, zoals een echte pas.
   const gold = isGold(week) && !week.eased && !week.dress && !week.afterHorn ? { 18: [2, 20], 17: [2, 25], 16: [2, 25], 15: [2, 25], 14: [3, 25], 13: [2, 40], 12: [2, 40], 11: [2, 40], 10: [3, 30], 9: [2, 45], 8: [2, 45], 7: [3, 40], 6: [2, 45], 5: [3, 45] }[to] : null; /* met goud groeit eerst het aantal blokken en dan de lengte */
@@ -1518,7 +1537,7 @@ function hillBumps(week, settings, min) {
   if (!isGold(week) || week.start < SMOOTH_FROM || week.phase !== 'specifiek' || week.recovery || min < 150 || rideTier(settings, week) === 'starter') return {};
   const to = week.total - 1 - week.idx; const big = Number(settings.eventHm) >= 2200;
   // long: hoe lang de drie langere klimmen aan het eind duren. Ook die groeien: 6, 8, 10 en 12 minuten. In de zwaarste week iets minder bultjes.
-  const [small, more, long] = week.dress ? [10, 13, 12] : week.eased ? [6, 7, 0] : week.ftpTest ? [6, 9, to <= 7 ? 6 : 0] : to >= 9 ? [5, 8, 0] : to >= 7 ? [8, 10, 6] : to === 6 ? [10, 13, 8] : [8, 10, 10];
+  const [small, more, long] = week.dress ? [10, 13, 12] : week.eased ? [6, 7, 0] : week.ftpTest ? [6, 9, to <= 7 ? 6 : 0] : to >= 9 ? [6, 8, 6] : to >= 7 ? [8, 10, 6] : to === 6 ? [10, 13, 8] : [8, 10, 10];
   let n = big ? more : small; while (n > 5 && n * 6 + (long ? 3 * (long + 4) : 0) > (min - 25) * 0.5) n--;
   const mid = long && min >= 240 && n >= 8 ? 2 : 0; // halverwege ook twee klimmen van zeven minuten, in de plaats van een paar bultjes
   return { bumps: { n: mid ? n - 2 : n, long: min >= 210 ? long : 0, ...(mid ? { mid } : {}) } };
@@ -1589,7 +1608,7 @@ function generateRideWeek(week, settings, level) {
   if (week.longMax) longMin = Math.min(longMin, week.longMax); // geen grote sprong na een paar korte weken
   longMin = Math.max(grown < 60 ? 45 : 60, longMin);
   if (settings.longFit || (week.kids && week.start >= REST_FROM)) longMin = Math.min(longMin, Math.max(30, longDay.avail)); // je koos het zelf, of het is een drukke week: nooit langer dan de tijd van die dag
-  const land = week.phase === 'specifiek' && !(week.recovery && isGold(week)) ? goalLand(settings) : null; // het eind van de rit lijkt op je doel, behalve in een rustweek
+  const land = week.phase === 'specifiek' && !(week.recovery && isGold(week)) && !week.back ? goalLand(settings) : null; // het eind van de rit lijkt op je doel, behalve in een rustweek
   // Blijven er door feestdagen te weinig dagen over voor de test of de oefenrit, dan gaat die voor de lange rit.
   const swap = !week.calm && (week.ftpTest || week.ftpTry) && longDay.avail >= 45 && days.some((x) => x.free)
     && usable.filter((x) => x !== longDay && x.avail >= 45).length < (week.ftpTry ? 2 : 1);
@@ -1603,7 +1622,7 @@ function generateRideWeek(week, settings, level) {
   const duo = !swap && blockWeekend(week, settings, days, longDay, longMin) ? (goalLand(settings) === 'berg' && days[5].avail >= 55 ? (week.climbNext && days[5].avail >= 60 ? 60 : 55) : 50) : 0;
   if (duo) longMin = Math.min(longMin, Math.max(210, r5(Math.min(week.weekMax || Infinity, days.reduce((n, x) => n + (x.avail >= 30 ? x.avail : 0), 0)) - duo - 40)));
   if (swap || runFirst > 60) { /* geen lange rit deze week */ }
-  else add(longDay, 'ride', { fn: 'long', min: longMin, ...(week.recovery && isGold(week) && week.start >= SMOOTH_FROM ? { phase: 'basis' } : {}) /* in een rustweek blijft hij helemaal rustig, ook als hij wat langer is */, ...(land ? { land } : week.phase === 'taper' && week.start >= SMOOTH_FROM && goalLand(settings) === 'heuvel' && !fresh ? { land: 'heuvel' } : {}), ...(week.dress ? { dress: true } : {}), ...(land === 'heuvel' && !fresh && !week.mid ? hillBumps(week, settings, longMin) : {}), ...(isGold(week) && week.phase === 'basis' && !week.recovery && !week.mid && !fresh && week.start >= SMOOTH_FROM && week.hardIdx >= 7 && week.hardIdx % 2 === 1 && longMin >= 180 && goalLand(settings) === 'berg' && rideTier(settings, week) !== 'starter' ? { tempo: true, lvl: 1 } : isGold(week) && week.phase === 'opbouw' && goalLand(settings) === 'heuvel' && !week.recovery && !week.mid && !week.past && !week.calm && !week.ftpTest && !fresh && week.start >= SMOOTH_FROM && week.idx >= 5 && longMin >= 180 && rideTier(settings, week) !== 'starter' ? { tempo: true, lvl: 1 } /* vlak voor de laatste fase alvast tempo aan het eind */ : isGold(week) && (week.phase === 'basis' || (week.phase === 'opbouw' && goalLand(settings) === 'heuvel' && !week.ftpTest)) && !week.recovery && !week.mid && !week.past && !week.calm && !fresh && week.start >= SMOOTH_FROM && week.idx >= 2 && week.hardIdx % 2 === 0 && longMin >= 90 && rideTier(settings, week) !== 'starter' ? { sprints: true } /* in de winter om de week een paar korte sprintjes aan het eind */ : {}), ...(land === 'heuvel' && week.eased && week.phase === 'specifiek' && week.start >= SMOOTH_FROM ? { lvl: Math.min(1, lvlFor(week, settings)) } : {}), ...(land === 'heuvel' && week.phase === 'specifiek' && week.start >= SMOOTH_FROM && !week.dress && !week.eased && !fresh && longMin >= 180 && week.hardIdx % 2 === 1 ? { steady: true } : {}), ...longClimbs(week, settings, longMin), ...(isGold(week) && week.phase === 'taper' && week.start >= SMOOTH_FROM && goalLand(settings) === 'berg' && !fresh && longMin >= 90 ? { climbs: [2, 10] } : {}) });
+  else add(longDay, 'ride', { fn: 'long', min: longMin, ...(week.back || (week.recovery && isGold(week) && week.start >= SMOOTH_FROM) ? { phase: 'basis' } : {}) /* in een rustweek blijft hij helemaal rustig, ook als hij wat langer is */, ...(land ? { land } : week.phase === 'taper' && week.start >= SMOOTH_FROM && goalLand(settings) === 'heuvel' && !fresh ? { land: 'heuvel' } : {}), ...(week.dress ? { dress: true } : {}), ...(land === 'heuvel' && !fresh && !week.mid ? hillBumps(week, settings, longMin) : {}), ...(isGold(week) && week.phase === 'basis' && !week.recovery && !week.mid && !fresh && week.start >= SMOOTH_FROM && week.hardIdx >= 7 && week.hardIdx % 2 === 1 && longMin >= 180 && goalLand(settings) === 'berg' && rideTier(settings, week) !== 'starter' ? { tempo: true, lvl: 1 } : isGold(week) && week.phase === 'opbouw' && goalLand(settings) === 'heuvel' && !week.recovery && !week.mid && !week.past && !week.calm && !week.ftpTest && !fresh && week.start >= SMOOTH_FROM && week.idx >= 5 && longMin >= 180 && rideTier(settings, week) !== 'starter' ? { tempo: true, lvl: 1 } /* vlak voor de laatste fase alvast tempo aan het eind */ : isGold(week) && (week.phase === 'basis' || (week.phase === 'opbouw' && goalLand(settings) === 'heuvel' && !week.ftpTest)) && !week.recovery && !week.mid && !week.past && !week.calm && !fresh && week.start >= SMOOTH_FROM && week.idx >= 2 && week.hardIdx % 2 === 0 && longMin >= 90 && rideTier(settings, week) !== 'starter' ? { sprints: true } /* in de winter om de week een paar korte sprintjes aan het eind */ : {}), ...(land === 'heuvel' && week.eased && week.phase === 'specifiek' && week.start >= SMOOTH_FROM ? { lvl: Math.min(1, lvlFor(week, settings)) } : {}), ...(land === 'heuvel' && week.phase === 'specifiek' && week.start >= SMOOTH_FROM && !week.dress && !week.eased && !fresh && longMin >= 180 && week.hardIdx % 2 === 1 ? { steady: true } : {}), ...longClimbs(week, settings, longMin), ...(isGold(week) && week.phase === 'taper' && week.start >= SMOOTH_FROM && goalLand(settings) === 'berg' && !fresh && longMin >= 90 ? { climbs: [2, 10] } : {}) });
 
   // Is de lange rit langer dan je normale tijd (zomer), dan de rest van de week
   // lichter: één kwaliteitstraining en korte rustige ritten.
@@ -1894,7 +1913,7 @@ export function longRunMin(week, settings, level = 1) {
   // Marathon: drie heel lange lopen achter elkaar is te veel. De week voor je langste loop is korter, die daarvoor iets langer.
   if (week.start >= SMOOTH_FROM && cap > 150 && !base && week.phase === 'specifiek' && !week.recovery) m = week.idx === peak - 1 ? Math.min(m, 105) : week.idx === peak - 2 ? Math.max(m, Math.min(145, m + 10)) : m;
 
-  m *= easeNow(settings, week);
+  m *= Math.min(easeNow(settings, week), backEase(settings, week, true));
   // Je lichaam gaat voor het doel: hooguit twaalf minuten langer dan je langste loop van de laatste zes weken, en
   // daarna elke week twaalf erbij, behalve na een rustige week. Loop je minder dan je schema vroeg, dan springt de lange loop dus niet vooruit.
   const f = week.start && !settings.runOwn ? fitAt(settings, week) : null; const did = f ? f.runBest || (f.run ? f.run / 0.85 : 0) : 0;
@@ -2011,7 +2030,7 @@ function generateRunWeek(week, settings, level) {
 
   // Loop je nog niet elke week, dan blijven de andere lopen duidelijk korter dan je lange duurloop, en groeien ze mee.
   const fresh = runBase(settings, week) && !['regular', 'strong'].includes(runTier(settings, week));
-  const soft = fresh && week.idx < 12 ? clamp(r5(longMin * Math.min(0.85, 0.6 + 0.03 * week.idx)), 20, 60) : Infinity;
+  const soft = fresh && week.idx < 12 ? clamp(r5(longMin * Math.min(0.85, 0.6 + 0.03 * week.idx)), 20, 60) : week.back ? clamp(r5(longMin * 0.75), 30, 45) : Infinity; // net terug: ook je andere lopen kort
   const hard = new Set([longDay.d]); const heavy = !!week.past?.big; // na een zware wedstrijd pas donderdag weer iets pittigs
   const runDays = new Set([longDay.d]);
   const near = (d) => runDays.has(mod(d - 1, 7)) || runDays.has(mod(d + 1, 7));

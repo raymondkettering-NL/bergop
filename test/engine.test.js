@@ -1,4 +1,4 @@
-import { earlyRestAt, pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
+import { earlyRestAt, pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, runEaseFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
 import { setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
@@ -2769,6 +2769,23 @@ t('Meegroeien: wat je activiteiten zeggen over je langste rit en een pauze', () 
   eq(far([a(16, 150), a(20, 60), a(24, 90)]), '{"long":150,"step":0,"ease":[0.75,0.9]}', 'nog in de pauze');
   eq(JSON.parse(far([a(2, 45), a(16, 150), a(20, 60)])).ease.join(), '0.9', 'net terug');
   eq(JSON.parse(far([a(2, 40, 'Run'), a(6, 40, 'Run'), a(12, 40, 'Run'), a(16, 150)])).ease.length, 0, 'doorgesport met lopen is geen pauze');
+});
+t('Net terug na een pauze: eerst een of twee rustige weken, ook als je wel bleef fietsen, en een test schuift op', () => {
+  const T = '2027-03-01'; const ran = (...n) => runEaseFrom(n.map((k) => addDays(T, -k)), T).join();
+  eq(ran(1, 4, 8), '', 'gewoon gelopen'); eq(ran(12, 15), '0.75,0.9', 'twaalf dagen niet'); eq(ran(24, 27), '0.6,0.75,0.9', 'ruim drie weken niet'); eq(ran(2, 26), '0.75,0.9', 'een week terug'); eq(ran(), '', 'nooit gelopen');
+  const f = [0, 60, 0, 60, 0, 60, 180]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], gold: '2027-01-04', avail: { free: f, kids: f } };
+  const look = (s) => season(s).map((w) => ({ w, x: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride') }));
+  const HARD = /runtempo|runint|runmp|runstrides|runtest|hiit|vo2|threshold|sweetspot|climb|ftptest|horn|^test|ftp/; const hard = (l) => l.x.filter((y) => HARD.test(y.spec.fn)).length;
+  for (const run of [true, false]) {
+    const s0 = { ...base, ...(run ? { eventSport: 'Run', eventDate: '2027-06-27', eventKm: 21.1, eventHm: '', runBase: 'weekly', ran: { km: 21.3 } } : { eventSport: 'Ride', eventDate: '2027-06-27', eventKm: 150, eventHm: 1500, rideNow: 150, rideBase: 'regular' }) };
+    const one = { from: '2027-01-04', run: 70, runBest: 80, runWeek: 150, runTyp: 45, ride: 150, long: 150, week: 300, step: 15, ease: [] };
+    const plain = { ...s0, fit: [one] }; const was = look(plain); const at = was.find((l) => l.w.idx > 3 && l.w.ftpTest).w; // de rustige week valt precies in de testweek
+    const s = { ...s0, fit: [one, { ...one, from: at.start, step: 0, ...(run ? { runEase: [0.75, 0.9] } : { ease: [0.75, 0.9] }) }] }; const now = look(s); const k = at.idx;
+    ok(hard(was[k]) > 0 && hard(now[k]) === 0, `${run}: week ${k} ${JSON.stringify(now[k].x.map((y) => y.spec.fn))}`); ok(now[k].w.back && !now[k].w.ftpTest && !now[k + 1].w.back, 'alleen de eerste week');
+    ok(now.slice(k + 1, k + 5).some((l) => l.w.ftpTest), 'de test schuift op'); ok(hard(now[k + 1]) > 0, 'daarna weer gewoon');
+    const top = (l) => Math.max(...l.x.map((y) => y.spec.min || 0)); ok(top(now[k]) < top(was[k]), `${top(now[k])} niet korter dan ${top(was[k])}`);
+    const kinds = (list) => list.slice(0, k).map((l) => l.x.map((y) => y.spec.fn).join(' ')).join(' | '); eq(kinds(now), kinds(was), 'ervoor verandert er geen training');
+  }
 });
 t('Meegroeien: zwaarte, herstel van je niveau, sporturen en een krap doel', () => {
   const s = growS({ fit: growFit({ rideWeek: 240, sport: 240 }) }); const w = season(s)[0];

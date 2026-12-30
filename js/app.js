@@ -2,7 +2,7 @@ import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, daySho
 import {
   pickDays,
   DEFAULT_SETTINGS, PHASES, earlyRestAt, setTurn, setGold, goldRides, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
+  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, runEaseFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart, noPlus, plusOf,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName, calName } from './workouts.js';
@@ -941,7 +941,10 @@ function longNow(acts, hurt, first = false) {
   const last = Object.values(state.analysis).filter((x) => x.fam === 'long' && x.date <= t).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const ctl = latestWell('ctl'); const atl = latestWell('atl');
   const tired = worn(data.wellness, t, feltNights()) || !!(ctl && atl && ctl.value - atl.value < -30);
-  return longFrom(acts, t, { planned, good: !hurt && !tired && !(last && last.verdict === 'zwaar' && last.date >= addDays(t, -13)) });
+  // Alleen lopen telt: wie door een blessure een tijd fietste, begint met lopen weer rustig. Een training via extern kan een loop zijn.
+  const ran = [...acts.filter((a) => a.sport === 'Run' && a.min >= 10).map((a) => a.date), ...Object.keys(actsBy).filter((d) => d <= t && strayOn(d))];
+  const runEase = runGoal() ? runEaseFrom(ran, t) : [];
+  return { runEase, ...longFrom(acts, t, { planned, good: !hurt && !tired && !(last && last.verdict === 'zwaar' && last.date >= addDays(t, -13)) }) };
 }
 // Wat je al kunt telt mee: kun je de afstand al, dan blijft de lange training binnen je uren en
 // worden de intervallen zwaarder. Lopende weken blijven staan; een nieuwe stand geldt vanaf maandag.
@@ -975,7 +978,7 @@ function updateFit() {
     || Math.abs(now.runWeek - (last.runWeek || 0)) >= 20 || Math.abs(now.week - (last.week || 0)) >= 40
     || Math.abs(now.steady - (last.steady || 0)) >= 2 && now.runWeek >= 180
     || Math.abs(now.rideWeek - (last.rideWeek || 0)) >= 40 || Math.abs(now.rideSteady - (last.rideSteady || 0)) >= 2 && now.rideWeek >= 360
-    || (s.grow && (Math.abs(now.sport - (last.sport || 0)) >= 40 || Math.abs(now.long - (last.long || 0)) >= 5 || now.step !== last.step || String(now.ease) !== String(last.ease || '')))
+    || (s.grow && (Math.abs(now.sport - (last.sport || 0)) >= 40 || Math.abs(now.long - (last.long || 0)) >= 5 || now.step !== last.step || String(now.ease) !== String(last.ease || '') || String(now.runEase || '') !== String(last.runEase || '')))
     || Math.abs(now.runBest - (last.runBest || 0)) >= 10 || Math.abs(now.runTyp - (last.runTyp || 0)) >= 10 || Math.abs(now.rideTyp - (last.rideTyp || 0)) >= 10) {
     s.fit = [...old, { from, ...now }].slice(-30);
     changed = true;
@@ -3258,7 +3261,7 @@ function viewWeekTab() {
   if (w.mid && !w.after && w.end >= t && w.start >= '2027-01-04') out.push(h('p', { class: 'small muted week-rest' }, midLine(w)));
   // Op een laptop is er ruimte: daar staat vandaag open, of in een andere week je eerste training. Klap je hem dicht, dan blijft hij dicht.
   const wideOpen = innerWidth < 1180 ? null : (plan.days.find((d) => d.date === t && materialize(d).length) || plan.days.find((d) => d.date > t && materialize(d).length) || plan.days.find((d) => materialize(d).length))?.date;
-  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : oneGymText(w)) : '';
+  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : w.back ? `Je ${runGoal() ? 'liep' : 'sportte'} een tijd niet, dus deze week is alles rustig. Daarna komen je zware trainingen stap voor stap terug.` : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : oneGymText(w)) : '';
   const add = w.end >= t ? plan.days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.plus || 0), 0) : 0; // iets meer dan je uren
   if (add) out.push(h('p', { class: 'small muted week-rest' }, chip(`Extra ${add < 60 ? `${add} min` : fmtHours(add)}`, 'plus'), ' Deze week staat er iets meer dan in je uren past. Overslaan mag.'));
   if (why) out.push(h('p', { class: 'small muted week-rest' }, why));
