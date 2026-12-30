@@ -1083,7 +1083,7 @@ function eventBody(date, sess) {
     moving_time: sess.minutes * 60,
     external_id: `kbm-${date}-${sess.slot}`,
     // ROUVY haalt alleen trainingen op die als binnen zijn aangevinkt.
-    ...(state.settings.trainerApp === 'rouvy' && sess.sport === 'Ride' ? { indoor: !!sess.indoor } : {}),
+    ...((state.settings.trainerApp === 'rouvy' || state.settings.rouvyToo) && sess.sport === 'Ride' ? { indoor: !!sess.indoor } : {}),
     ...(sess.ext ? { icu_training_load: sess.load } : {}),
   };
 }
@@ -3727,7 +3727,7 @@ const NO_SWAP = { mix: 'Deze rit hoort bij de aanloop naar je test', prik: 'Deze
 function rouvyWhy(day) {
   const { spec } = rideOf(day); const why = canRouvy() && canRun(day) && NO_SWAP[spec.fn]; if (!why) return null;
   // Eerst wat wel kan: de training zelf rijd je gewoon in ROUVY.
-  const own = !spec.indoor ? '' : calOn() && state.settings.trainerApp === 'rouvy' ? 'Deze training kun je gewoon in ROUVY rijden. Hij staat daar op de dag zelf bij Workouts, in de tegel van intervals.icu, als ROUVY bij je kalender mag. ' : 'Deze training kun je gewoon in ROUVY rijden. ';
+  const own = !spec.indoor ? '' : calOn() ? 'Deze training kun je gewoon in ROUVY rijden. Hij staat daar op de dag zelf bij Workouts, in de tegel van intervals.icu, als ROUVY bij je kalender mag. ' : 'Deze training kun je gewoon in ROUVY rijden. ';
   return h('p', { class: 'hint' }, `${own}${own ? 'Ruil hem alleen niet voor een standaardworkout van ROUVY' : 'Ruil deze rit liever niet voor een standaardworkout van ROUVY'}: ${why.charAt(0).toLowerCase()}${why.slice(1)}.`);
 }
 function rouvyBtn(day) {
@@ -5657,7 +5657,7 @@ function partTrainer() {
           : `De trainingen staan alleen in je intervals.icu-kalender en op je ${headName()}.`)),
     !foot && inside() && s.trainerApp !== 'rouvy' ? h('div', { class: 'field' },
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.rouvyToo, onchange: (e) => { s.rouvyToo = e.target.checked; settingsChanged(); } }), ' Af en toe een rit ruilen voor ROUVY'),
-      s.rouvyToo ? h('small', { class: 'muted' }, `Bij je ritten staat nu de knop "Ruil voor ROUVY". ${s.trainerApp === 'geen' ? 'Verder verandert er niets.' : `Al je andere trainingen blijven naar ${TRAINER_APPS[s.trainerApp]} gaan.`}`) : null) : null,
+      s.rouvyToo ? h('small', { class: 'muted' }, `Bij je ritten staat nu de knop "Ruil voor ROUVY". ${s.trainerApp === 'geen' ? 'Verder verandert er niets.' : `Al je andere trainingen blijven naar ${TRAINER_APPS[s.trainerApp]} gaan.`} Geef je ROUVY in intervals.icu toegang tot je kalender, dan staat je binnenrit daar op de dag zelf ook bij Workouts.`) : null) : null,
     wiz || foot ? null : powerField(),
   ];
 }
@@ -6221,7 +6221,7 @@ function longLoop(w) {
 // Met goud: in de zwaarste weken staat kracht er één keer in, en één keer zijn zaterdag en zondag allebei stevig.
 function oneGymText(w) {
   const { days } = weekPlan(w); const duo = days.some((d) => d.sessions.some((x) => x.spec.duo && x.spec.fn === 'sweetspot'));
-  const gym = days.some((d) => d.oneGym) ? `Kracht staat er deze week één keer in. Zo houd je frisse benen voor je lange ${runGoal() ? 'loop' : 'rit'}. Vaker gaan mag altijd.` : days.some((d) => d.tipGym) ? 'Tip: één keer kracht is deze week genoeg. Een keer overslaan mag gerust.' : '';
+  const gym = days.some((d) => d.matGym) ? 'Deze week matoefeningen in plaats van gewichten. Zo houd je frisse benen voor je lange rit. Toch naar de gym mag altijd.' : days.some((d) => d.oneGym) ? `Kracht staat er deze week één keer in. Zo houd je frisse benen voor je lange ${runGoal() ? 'loop' : 'rit'}. Vaker gaan mag altijd.` : days.some((d) => d.tipGym) ? 'Tip: één keer kracht is deze week genoeg. Een keer overslaan mag gerust.' : '';
   return [duo ? 'Zaterdag en zondag zijn allebei stevig: zo leer je rijden op vermoeide benen.' : '', gym].filter(Boolean).join(' ');
 }
 // Na een zwaar tussendoel is de week soms lichter, en soms alleen het begin ervan. Zeg wat er echt staat.
