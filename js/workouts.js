@@ -200,6 +200,10 @@ const NOTE_HIIT = 'Blijf zitten, ook in de harde stukken, en adem rustig in de p
 export const HIIT = {
   '3030': { label: '30/30', plain: 'Korte stukken hard: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.', goal: 'VO2max met korte stukken: veel tijd vlak bij je maximum, zonder dat het lang pijn doet.',
     sets: [2, 2, 2, 2], reps: [8, 9, 10, 12], steps: [{ m: 0.5, p: 120 }, { m: 0.5, p: 50 }] },
+  // De opzet uit onderzoek van Rønnestad (2015 en 2020): drie blokken van 13, met drie minuten rust ertussen. Alleen binnen, want
+  // buiten is elke 15 seconden wisselen onhandig. long = genoeg tijd voor de volle opzet op het hoogste niveau.
+  '3015': { label: '30/15', plain: 'Korte stukken hard met nog kortere pauzes. Je hart blijft hoog, terwijl elk stuk maar 30 seconden duurt.', goal: 'Heel korte pauzes, dus je zit lang vlak bij je maximum. Begin beheerst, dan haal je het laatste blok ook.',
+    sets: [2, 2, 2, 3], reps: [8, 10, 13, 9], long: 13, rest: 3, steps: [{ m: 0.5, p: 118 }, { m: 0.25, p: 55 }] },
   '4020': { label: '40/20', goal: 'Korte pauzes, dus je hart blijft hoog. Goed voor je zuurstofopname.',
     sets: [2, 2, 2, 3], reps: [6, 8, 10, 7], steps: [{ m: 40 / 60, p: 115 }, { m: 20 / 60, p: 50 }] },
   tabata: { label: 'Tabata', goal: 'Heel kort en heel hard. Vier minuten per blok, maar die tellen.',
@@ -223,8 +227,9 @@ export const HIIT = {
 // In de harde stukken trap je snel rond.
 const spin = (steps) => steps.map((s) => (s.p >= 90 ? { ...s, c: s.p >= 110 ? 95 : 90 } : s));
 function hiitSession(spec) {
-  const v = HIIT[spec.v] || HIIT['3030'];
+  const v = HIIT[spec.v === '3015' && !spec.indoor ? '3030' : spec.v] || HIIT['3030'];
   const lvl = clamp(spec.lvl || 0, 0, 3);
+  const times = lvl === 3 && v.long && spec.min >= 50 ? v.long : v.reps[lvl];
   const blocks = [WU(8, 50, 70), { title: 'Wakker maken', steps: [{ m: 1, p: 95 }, { m: 1, p: 55 }] }];
   if (v.pyramid) {
     const steps = v.pyramid[lvl].flatMap((m) => [{ m, p: 110 }, { m, p: 50 }]);
@@ -232,13 +237,13 @@ function hiitSession(spec) {
   } else {
     if (v.start) blocks.push({ title: 'Harde start', steps: spin([v.start]) });
     for (let s = 0; s < v.sets[lvl]; s++) {
-      blocks.push({ title: `${ctx.words ? 'Korte felle blokken' : v.label}, blok ${s + 1}`, n: v.reps[lvl], steps: spin(v.steps) });
-      if (s < v.sets[lvl] - 1) blocks.push({ title: 'Herstel', steps: [{ m: 4, p: 55 }] });
+      blocks.push({ title: `${ctx.words ? 'Korte felle blokken' : v.label}, blok ${s + 1}`, n: times, steps: spin(v.steps) });
+      if (s < v.sets[lvl] - 1) blocks.push({ title: 'Herstel', steps: [{ m: v.rest || 4, p: 55 }] });
     }
   }
   if (v.end) blocks.push({ title: 'Hard eindigen', steps: spin([v.end]) });
   blocks.push(CD(5, 50));
-  const reps = v.pyramid ? v.pyramid[lvl].join('-') : `${v.sets[lvl] > 1 ? `${v.sets[lvl]}x` : ''}${v.reps[lvl]}`;
+  const reps = v.pyramid ? v.pyramid[lvl].join('-') : `${v.sets[lvl] > 1 ? `${v.sets[lvl]}x` : ''}${times}`;
   return ride({
     key: 'hiit', kind: 'quality', hard: true, indoor: spec.indoor, spec,
     name: `HIIT ${v.label} ${reps}`, notes: [ctx.words ? v.plain || v.goal : v.goal, NOTE_HIIT], blocks,

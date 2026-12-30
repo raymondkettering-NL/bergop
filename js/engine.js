@@ -827,7 +827,13 @@ export const HIIT_BY_PHASE = {
   specifiek: ['overunder', 'pyramid', 'prikken', '3030', 'dubbel', 'vo2short', 'raket'],
   taper: ['3030'],
 };
+// 30/15 komt erbij vanaf deze maandag; weken van daarvoor blijven zoals ze waren. In elke fase is je eerste korte training
+// 30/15 en daarna om en om met de rest: in de loting met de andere vormen kwam hij in de meeste schema's nooit langs.
+const SHORT_FROM = '2027-01-04';
+const short3015 = (week) => week.start >= SHORT_FROM && week.phase !== 'taper';
+const turn3015 = (week) => short3015(week) && (week.hardIdx >> 1) % 2 === (week.phase === 'basis' ? 1 : 0);
 export const hiitFor = (week, k = 0) => {
+  if (!k && turn3015(week)) return { fn: 'hiit', v: '3015' };
   const list = shuffled(HIIT_BY_PHASE[week.phase] || HIIT_BY_PHASE.basis, week.turn, 'hiit');
   return { fn: 'hiit', v: list[(week.number + k * 2) % list.length] };
 };
@@ -839,7 +845,7 @@ export const readyAt = (settings, week) => (settings?.ready || []).filter((x) =>
 export const hardBlock = (settings, week) => ['specifiek', 'taper'].includes(week.phase) && !!readyAt(settings, week)?.ok;
 const HARD_HIIT = ['3030', 'vo2short', '4020'];
 export function hardFns(week, land) {
-  const h = week.hardIdx; const hiit = { fn: 'hiit', v: shuffled(HARD_HIIT, week.turn, 'hard')[week.number % 3] };
+  const h = week.hardIdx; const list = shuffled(short3015(week) ? ['3015', ...HARD_HIIT] : HARD_HIIT, week.turn, 'hard'); const hiit = { fn: 'hiit', v: list[week.number % list.length] };
   if (week.phase === 'taper') return [hiit]; // minder doen, wel scherp blijven
   // Bergen: om de week een klimblok, want daar klim je lang net onder je grens. Anders om de drie weken; op het
   // vlakke is dat blok lang stevig doorrijden. Er is geen onderzoek dat precies dit vergelijkt.
@@ -1248,7 +1254,7 @@ function generateRideWeek(week, settings, level) {
     if (week.kids) min = Math.min(min, 90);
     if (week.phase === 'taper') min = Math.min(min, 60);
     min = Math.min(min, Math.max(45, soft));
-    if (q.fn === 'hiit') min = 35;
+    if (q.fn === 'hiit') min = q.v === '3015' && !week.kids && lvlFor(week, settings) >= 3 && day.avail >= 50 ? 50 : 35;
     if (swap) min = Math.min(min, 60);
     // Zonder vermogensmeter buiten zijn intervallen op % FTP niet goed te rijden: dan binnen op de trainer.
     add(day, 'ride', { ...q, min, ...(settings.outdoorPower || settings.trainer === false ? {} : { indoor: true }) });
