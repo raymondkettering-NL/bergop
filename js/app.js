@@ -2222,15 +2222,23 @@ function gymPlus(t, day) {
   if (!rideOf(day) || day.sessions.some((x) => x.slot === 'gym') || rideOf(day).spec.fn === 'event' || isEve(t) || hurtNow() || (actsBy[t] || []).some(isGymAct)) return null;
   return h('button', { type: 'button', class: 'btn', onclick: () => change(t, { gym: { fn: 'gym', lvl: 0, phase: weekFor(weeks(), t)?.phase, extra: true } }, 'Kracht erbij gezet') }, 'Kracht erbij');
 }
+// Kracht of matoefeningen vandaag niet doen. Zonder vraag vooraf: met 'Terug naar het plan' staat hij er weer.
+function gymOff(t, day) {
+  const gym = day.sessions.find((x) => x.slot === 'gym'); const own = gym && materialize(day).find((x) => x.slot === 'gym');
+  if (!own || statusOf(t, own)[0] === 'gedaan') return [];
+  const name = make(gym.spec).name;
+  return [h('button', { type: 'button', class: 'btn', onclick: () => change(t, { gym: null }, `${name} overgeslagen`) }, gym.spec.fn === 'gym' ? 'Kracht overslaan' : 'Oefeningen overslaan'), moveGym(day, gym, { label: `${gym.spec.fn === 'gym' ? 'Kracht' : 'Oefeningen'} naar andere dag…` })];
+}
 function changes(t, day, extra) {
   const ride = canRun(day); const own = day.sessions.find((x) => x.slot === 'ride');
   const main = own && own.spec.fn !== 'event' && !rideDone(t, own.spec) ? own : null;
   const [easy, ...feller] = ride ? easierBtns(day) : []; const swaps = ride ? swapBtns(day) : [];
+  const [gymSkip, gymMove] = gymOff(t, day); const lone = !own; // alleen kracht vandaag: dan staat overslaan vooraan
   const first = [
-    ride ? longerBlock(day) : null, ride ? insideBtn(day) : null, easy, gymPlus(t, day), besideBtn(t, day), pullBtn(t, day),
-    main ? [h('button', { type: 'button', class: 'btn', onclick: () => skipAhead(t) }, isRunFn(main.spec.fn) ? 'Loop overslaan' : 'Rit overslaan'), moveMenu(day, main)] : null, extra,
+    lone ? [gymSkip, gymMove] : null, ride ? longerBlock(day) : null, ride ? insideBtn(day) : null, easy, gymPlus(t, day), besideBtn(t, day), pullBtn(t, day),
+    main ? [h('button', { type: 'button', class: 'btn', onclick: () => skipAhead(t) }, isRunFn(main.spec.fn) ? 'Loop overslaan' : 'Rit overslaan'), moveMenu(day, main)] : null, lone ? null : gymSkip, extra,
   ].flat().filter(Boolean);
-  const rest = [state.overrides[t] && !state.overrides[t].frozen ? h('button', { type: 'button', class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan') : null, feller, swaps,
+  const rest = [state.overrides[t] && !state.overrides[t].frozen ? h('button', { type: 'button', class: 'btn', onclick: () => undoDay(t) }, 'Terug naar het plan') : null, feller, swaps, lone ? null : gymMove,
     day.sessions.length ? shortOption(t, day) : null, ride ? rouvyWhy(day) : null,
   ].flat().filter(Boolean);
   return first.length < 2 || rest.length < 2 ? [...first, ...rest] : [...first, h('details', { class: 'more' }, h('summary', {}, 'Meer keuzes'), h('div', { class: 'stack' }, rest))];
@@ -4623,7 +4631,7 @@ function viewLog() {
     .replace(/Niveau (\S+) → (\d,\d+)\./, (_, a, b) => (lvl(a) === lvl(b) ? 'De zwaarte blijft gelijk.' : lvl(b) > lvl(a) ? (lvl(b) <= 1 ? 'Je zware trainingen gaan weer een stapje richting gewoon.' : 'Je zware trainingen gaan een stapje omhoog.') : 'Je zware trainingen gaan een stapje omlaag.'))
     .replace(/; Gym: /g, '. ').replace(/krachtrondje/g, 'Krachttraining').replace(/ → overgeslagen/g, ' overgeslagen').replace(/ \(\d+,\d+ u\)/g, '').replace(/ Volgens plan\./, '')
     .replace(/Belasting \d+ tegen \d+ gepland/, 'Zwaarder dan gepland').replace(/ \((binnen|buiten)\)/g, '').replace(/(\d+)'/g, '$1 min')
-    .split(' → ').map((p) => p.replace(/^((?:.*: )?)(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout|Cadansladder|Wisselslag|Eb en vloed|Vonken|Uitbollen|Snokken|Tandje bijsteken|Opstap|Drempelkus|Stoempen|Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Katoen geven|Dokkeren|Vroege vlucht|Chasse patate|Grote longen|Hagelbui|Vier om één|Aftellen|Haarspelden|Demarrage|Waaiers|Sweet spot|Drempel|VO2max|HIIT|Tempo) [^.;:]*?(?=$|[.;:]| (?:verplaatst|overgeslagen|in plaats|langer|korter|weer|blijft|vervalt)\b)/, (_, a, n) => `${a}${showName(`${n} `)}`)).join(' naar ');
+    .split(' → ').map((p) => p.replace(/^((?:.*: )?)(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout|Cadansladder|Wisselslag|Eb en vloed|Vonken|Uitbollen|Snokken|Tandje bijsteken|Opstap|Drempelkus|Stoempen|Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Katoen geven|Dokkeren|Vroege vlucht|Chasse patate|Tank leeg|Grote longen|Hagelbui|Vier om één|Aftellen|Haarspelden|Demarrage|Waaiers|Sweet spot|Drempel|VO2max|HIIT|Tempo) [^.;:]*?(?=$|[.;:]| (?:verplaatst|overgeslagen|in plaats|langer|korter|weer|blijft|vervalt)\b)/, (_, a, n) => `${a}${showName(`${n} `)}`)).join(' naar ');
   return [h('details', { class: 'more' }, h('summary', {}, 'Logboek'),
     h('p', { class: 'small muted' }, `Wat er veranderde, en meestal ook waarom.${hasLink() ? ' Aanpassingen staan ook als notitie in je intervals.icu-kalender.' : ''}`),
     entries.length ? fold(entries, 3, (e) => h('li', {},

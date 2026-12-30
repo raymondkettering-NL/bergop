@@ -847,7 +847,7 @@ export function goldRides(week, days, settings) {
   return days;
 }
 // De korte felle trainingen gaan om de beurt, te beginnen met 30/15. In de laatste weken staan de lange blokken eerder.
-const goldHiit = (week, k = 0) => goldTurn(week.phase === 'specifiek' ? ['3015', 'drie', '9030', '4om1', 'afbouw'] : ['3015', '4om1', '9030', 'drie', 'afbouw'], week, (week.phase === 'basis' ? Math.floor(week.hardIdx / 3) : week.hardIdx >> 1) + k * 2, 'goud');
+const goldHiit = (week, k = 0) => goldTurn(week.phase === 'specifiek' ? ['3015', 'drie', '9030', '4om1', 'tank', 'afbouw'] : ['3015', '4om1', 'tank', '9030', 'drie', 'afbouw'], week, (week.phase === 'basis' ? Math.floor(week.hardIdx / 3) : week.hardIdx >> 1) + k * 2, 'goud');
 const GOLD_TURN = { tempo: ['duw', 'schakel', 'katoen'], sweetspot: ['boost', 'dokker', 'stap', 'vlucht', 'stoot'], climb: ['haarspeld', 'aanval'], vo2: ['acht', 'drie'] };
 // Drempel: over en onder, een piramide, een spurt aan het eind van elk blok, of steeds korter en harder.
 const goldEdge = (week) => goldTurn(['overonder', 'piramide', 'spurt', 'finale'], week, (week.hardIdx || 0) >> 1, 'drempel');

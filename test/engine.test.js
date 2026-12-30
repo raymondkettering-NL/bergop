@@ -1389,7 +1389,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '121:1,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '121:1,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -1798,7 +1798,7 @@ t('Goud: elke vorm past in je tijd, klopt in de stappen en heeft een gewone naam
   setRideContext({ soft: true }); for (const [fn, form] of [['climb', 'haarspeld'], ['sweetspot', 'dokker'], ['z2', 'wissel'], ['long', ''], ['threshold', 'heuvel']]) ok(!/ (6|7)\drpm/.test(make({ fn, form, gold: 1, min: 75, lvl: 2, indoor: true }).text), `knie of rug: niet zwaar trappen (${fn})`); setRideContext({ soft: false, outdoorPower: false });
   const m = (lvl, min = 35, indoor = true) => make({ fn: 'hiit', v: '3015', gold: 1, lvl, min, indoor });
   eq([0, 1, 2, 3].map((l) => m(l).name.replace(' (binnen)', '')).join(), 'Hagelbui 2x8,Hagelbui 2x10,Hagelbui 2x13,Hagelbui 3x9'); ok(m(3, 50).name.startsWith('Hagelbui 3x13') && m(3, 50).minutes <= 52, m(3, 50).name);
-  ok(/^- 30s 118% 95rpm\n- 15s 55% \d+rpm$/m.test(m(3, 50).text) && /3m 55%/.test(m(3, 50).text), m(3, 50).text); ok(m(1, 35, false).name.startsWith('Grote longen'), 'buiten niet elke 15 seconden wisselen');
+  ok(/^- 30s 118% 95rpm\n- 15s 55% \d+rpm$/m.test(m(3, 50).text) && /3m 55%/.test(m(3, 50).text), m(3, 50).text); ok(m(1, 35, false).name.startsWith('Grote longen'), 'buiten niet elke 15 seconden wisselen'); ok(make({ fn: 'hiit', v: 'tank', gold: 1, lvl: 1, min: 35, indoor: false }).name.startsWith('Grote longen'), 'tank leeg ook alleen binnen');
   const test = (gold) => make({ fn: 'ramptest', min: 45, ...(gold ? { gold } : {}) }); eq(stepsOf(test(1)), stepsOf(test()), 'de test meet voor iedereen hetzelfde'); eq(plainName(test(1).name), 'Test van je niveau');
 });
 t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
@@ -1807,7 +1807,7 @@ t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
 t('Goud: de app onthoudt het op dit apparaat, toont het bij je account en gaat terug als het weg is', () => {
   eq(goldApp.on.gold, '2026-01-07'); ok(/Goud staat aan\. Er staan gouden trainingen/.test(goldApp.on.text), goldApp.on.text.slice(0, 200)); ok(!/2026-01-07/.test(goldApp.on.sent), 'niet mee in de opslag in je account');
   eq(goldApp.off.gold, undefined); ok(!/Goud staat aan/.test(goldApp.off.text)); eq(goldApp.down.gold, '2026-01-07', 'geen antwoord: blijft staan');
-  const n = (o) => JSON.stringify(newsLog(o, '120')); ok(/goud/.test(n({ gold: true }))); eq(n({}), '[]', 'een ander ziet niets');
+  const n = (o) => JSON.stringify(newsLog(o, '120')); ok(/goud/.test(n({ gold: true }))); ok(!/goud/i.test(n({})), 'een ander ziet er niets van');
 });
 t('HIIT: kidsweken hebben HIIT, en niet elke week dezelfde', () => {
   const kids = plans.filter((p) => p.week.kids && !p.week.recovery && !p.week.mid && p.week.phase === 'opbouw');
@@ -3573,11 +3573,16 @@ const besideGym = await (async () => {
     byText(doc, /^Zet in mijn schema$/, 'dialog')?.click(); await until(() => /ride/.test(plan())); await wait(80); r.after = plan(); r.hero = doc().querySelector('.hero')?.textContent || '';
     delete w.kbm.state.overrides[t]; w.kbm.render(); await wait(50);
     if (!r.last) { const from = addDays(t, 1); r.was = plan(from); r.menu2 = await open(); byText(doc, /^Rit van .* naar vandaag/, 'dialog')?.click(); await wait(150); byText(doc, /^Verplaats$/, 'dialog')?.click(); await until(() => /ride/.test(plan())); r.pulled = plan(); r.left = plan(from); }
+    delete w.kbm.state.overrides[t]; w.kbm.render(); await wait(50); await open(); byText(doc, /^Kracht overslaan$/, 'dialog')?.click(); await until(() => !plan()); await wait(100);
+    r.skipped = plan(); r.rest = doc().querySelector('.hero')?.textContent || ''; await open(); byText(doc, /^Terug naar het plan$/, 'dialog')?.click(); await until(() => plan()); r.back = plan(); r.hurt = !!w.kbm.state.settings.injury?.on;
     return r;
   } });
 })();
 t('Krachtdag: een rustige rit erbij, en je kracht blijft staan', () => {
   const x = besideGym; eq(x.before, 'gym gym'); ok(/Training doen/.test(x.menu), `${x.menu} | ${x.first}`); ok(!/Gym/.test(x.sheet) && /Lopen/.test(x.sheet), x.sheet); ok(/^gym gym,ride (z2|recovery) \d+$/.test(x.after), x.after); ok(/Ook vandaag: Kracht/.test(x.hero), x.hero);
+});
+t('Krachtdag: kracht overslaan met één tik, en weer terug', () => {
+  const x = besideGym; ok(/anders\?Kracht overslaan/.test(x.menu), x.menu); eq(x.skipped, ''); ok(/Overgeslagen: Kracht/.test(x.rest), x.rest); eq(x.back, 'gym gym'); eq(x.hurt, false, 'geen blessure');
 });
 t('Krachtdag: de volgende rit van de week naar vandaag halen', () => {
   const x = besideGym; if (x.last) return; ok(/^ride /.test(x.was) && /Rit van \w+ naar vandaag/.test(x.menu2), `${x.was} ${x.menu2}`); eq(x.pulled, `gym gym,${x.was}`); eq(x.left, '', 'daar staat hij niet meer');

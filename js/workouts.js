@@ -571,13 +571,15 @@ export const GOLD_HIIT = {
     sets: [1, 1, 1, 1], reps: [3, 4, 5, 6], steps: [[[4, 105], [1, 50]], [[3.75, 106], [1, 48]], [[4.25, 104], [1, 52]]] },
   '9030': { name: 'Chasse patate', plain: 'Ongeveer anderhalve minuut hard en maar een halve minuut rust. Alsof je alleen achter de kopgroep aan rijdt.', goal: 'Ongeveer anderhalve minuut ruim boven je FTP en maar een halve minuut rust. Alsof je alleen achter de kopgroep aan rijdt.',
     sets: [1, 2, 2, 2], reps: [6, 4, 5, 6], steps: [[[1.5, 112], [0.5, 50]], [[1.25, 114], [0.5, 48]], [[1.75, 110], [0.5, 52]]] },
+  tank: { name: 'Tank leeg', goal: 'Eerst een stevig blok, daarna heel korte felle stukjes met nog kortere pauzes. Daarmee rijd je het laatste restje uit je benen.',
+    first: [8, 9, 9, 10], sets: [1, 1, 2, 2], reps: [6, 8, 6, 8], steps: [[[1 / 3, 130], [1 / 6, 50]], [[0.25, 136], [0.25, 50]], [[5 / 12, 126], [0.25, 50]]] },
   afbouw: { name: 'Aftellen', goal: 'Elk blok is korter dan het vorige, met even lang rust. Het langste heb je dus meteen gehad.',
     list: [[4, 3, 2], [4, 3.5, 2.5], [5, 4, 3], [5, 4, 3, 2]] },
   drie: { name: 'Grote longen', plain: 'Blokken van ongeveer drie minuten hard. Rijd elk blok even hard.', goal: 'Blokken van ongeveer drie minuten ruim boven je FTP. Daar groeit je zuurstofopname van. Rijd elk blok even hard.',
     sets: [1, 1, 1, 1], reps: [3, 4, 5, 5], steps: [[[3, 113], [2.5, 50]], [[3.25, 112], [2.5, 48]], [[2.75, 114], [2.5, 52]]] },
 };
 function goldHiitRide(spec) {
-  const g = at3(spec); const v = GOLD_HIIT[spec.v === '3015' && !spec.indoor ? 'drie' : spec.v] || GOLD_HIIT.drie; const lvl = clamp(spec.lvl || 0, 0, 3);
+  const g = at3(spec); const v = GOLD_HIIT[['3015', 'tank'].includes(spec.v) && !spec.indoor ? 'drie' : spec.v] || GOLD_HIIT.drie; const lvl = clamp(spec.lvl || 0, 0, 3);
   const title = ctx.words ? 'Korte felle blokken' : v.name; const pair = v.steps?.[g].map(([m, p]) => ({ m, p })); let say; let main;
   if (v.list) {
     const shift = [0, 0.5, -0.5][g]; const list = v.list[lvl].map((m, i, all) => (i === 0 ? m + shift : i === all.length - 1 ? m - shift : m));
@@ -585,6 +587,7 @@ function goldHiitRide(spec) {
   } else {
     const times = lvl === 3 && v.long && spec.min >= 50 ? v.long : v.reps[lvl]; const sets = v.sets[lvl];
     main = Array.from({ length: sets }).flatMap((_, s) => [{ title: sets > 1 ? `${title}, blok ${s + 1}` : title, n: times, steps: spin(pair) }, ...(s < sets - 1 ? [{ title: 'Herstel', steps: [{ m: 3, p: 55 }] }] : [])]);
+    if (v.first) main.unshift({ title: ctx.words ? 'Stevig blok' : 'Aanloop', steps: [{ m: v.first[lvl] + [0, 1, -1][g], p: [88, 87, 90][g] }, { m: 3, p: 55 }] });
     say = sets > 1 ? `${sets}x${times}` : `${times} keer`;
   }
   const wake = [[2, 0.5, 100, 0.5], [1, 0.75, 98, 1.25], [2, 1 / 3, 105, 2 / 3]][g];
@@ -950,7 +953,7 @@ const PLAIN = [
   [/^Hardlopen/, 'Rustige loop'],
   // De namen in goud.
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
-  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen|Chasse patate)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
+  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 // De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.
