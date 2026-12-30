@@ -1778,7 +1778,7 @@ t('Goud: alleen wie het heeft, vanaf de maandag erna, en rustige weken blijven r
   ok(variedWeeks.every(({ rides }) => rides.every((x) => !x.spec.gold)), 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
   const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
   const all = goldWeeks('2026-12-30'); const found = new Set(all.flatMap((x) => x.rides).map((x) => callOf(make(x.spec))));
-  for (const n of ['Hagelbui', 'Harmonica', 'Finale', 'Drempelkus', 'Dokkeren', 'Opstap', 'Haarspelden', 'Bergskes deel', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`);
+  for (const n of ['Hagelbui', 'Harmonica', 'Drempelkus', 'Dokkeren', 'Opstap', 'Haarspelden', 'Bergskes deel', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`); ok(['Pieken', 'Eindspurt', 'Finale'].some((n) => found.has(n)), 'nog een andere drempelvorm');
   all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => x.spec.fn.replace('sweetspot', 'threshold')).join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); if (w.recovery) ok(rides.every((x) => ['z2', 'recovery', 'long', 'openers', 'event'].includes(x.spec.fn)), `rustweek ${w.number}`);
     const z = rides.filter((x) => x.spec.fn === 'z2').map((x) => make(x.spec)); ok(z.every((x, k) => !x.hard && (!k || callOf(x) !== callOf(z[k - 1]))), `twee keer dezelfde in week ${w.number}`); });
   ok(all.flatMap((x) => x.rides).filter((x) => x.spec.fn === 'z2').every((x) => make(x.spec).blocks.every((b) => b.steps.every((q) => (q.p || q.to) <= 76))), 'rustig blijft rustig');
@@ -1808,6 +1808,12 @@ t('Goud: vaste zware trainingen komen steeds terug, en nooit twee dezelfde korte
   const few = goldWeeks('2026-12-20', { ...varied, mids: [], kidsMode: 'never', avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 60, 0, 60, 0, 0, 120] } }).flatMap(({ rides }) => rides).map((x) => callOf(make(x.spec)));
   for (const n of ['Hagelbui', 'Drempelkus', 'Haarspelden', 'Harmonica']) ok(few.filter((x) => x === n).length >= 2, `${n} komt terug, ook met drie ritten per week: ${few.filter((x) => x === n).length}`);
   for (const kids of [false, true]) for (const place of [1, 2, 3]) for (const { w, rides } of goldWeeks('2026-12-20', { ...varied, mids: [], ...(kids ? { kidsMode: 'always' } : {}) }, place)) { const v = rides.filter((y) => y.spec.fn === 'hiit').map((y) => y.spec.v); eq(new Set(v).size, v.length, `week ${w.number}: ${v}`); }
+});
+t('Goud: een testweek schuift de beurten niet op', () => {
+  const s = { ...varied, mids: [], kidsMode: 'never' }; const hards = (s2) => goldWeeks('2026-12-20', s2).filter(({ w }) => w.phase === 'opbouw' && !w.recovery && !w.ftpTest && !w.hornTest).map(({ rides }) => rides.map((x) => x.spec).find((x) => hardFn(x.fn, 'opbouw') && x.fn !== 'long')).map((x) => `${x.fn} ${x.form || x.v}`);
+  const wk = season(s).filter((w) => w.phase === 'opbouw' && !w.recovery); ok(wk.some((w) => w.ftpTest) && wk.some((w) => w.hornTest), 'er zijn testweken');
+  eq(wk.filter((w) => !w.ftpTest && !w.hornTest).map((w) => w.clean.length).join(), wk.filter((w) => !w.ftpTest && !w.hornTest).map((w, i) => i).join());
+  eq(hards(s).slice(0, 3).join(), 'threshold overonder,sweetspot boost,threshold piramide');
 });
 t('Goud: ook in 30 tot 39 minuten een stevige training die echt past', () => {
   setRideContext({ outdoorPower: true }); const seen = new Set();

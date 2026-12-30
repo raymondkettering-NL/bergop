@@ -297,6 +297,8 @@ export function season(settings) {
   evenLongs(weeks, settings);
   evenCross(weeks, settings);
   evenWeeks(weeks, settings);
+  // Voor de beurten van goud: welke zware weken er in deze fase al waren. Een testweek telt niet mee, want de test neemt daar de plaats in.
+  const done = {}; for (const w of weeks) { w.clean = done[w.phase] ??= []; if (!w.recovery && !w.ftpTest && !w.ftpTry && !w.hornTest) done[w.phase] = [...w.clean, w.hardIdx]; }
   return weeks;
 }
 // Drie weken opbouwen, één week lichter. Zit een feestweek, een tussendoel of de afbouw in de weg, dan hooguit vier.
@@ -849,20 +851,21 @@ export function goldRides(week, days, settings) {
 // De korte felle trainingen gaan om de beurt, te beginnen met 30/15. In de laatste weken staan de lange blokken eerder.
 // Hagelbui, Drempelkus, Haarspelden en Harmonica zijn vast: ze komen steeds terug en beginnen later in het seizoen een stap hoger; de rest is afwisseling.
 const goldFixed = (spec, form) => (spec.fn === 'hiit' ? spec.v === '3015' : spec.fn === 'sweetspot' ? form === 'boost' : spec.fn === 'climb' ? form === 'haarspeld' : spec.fn === 'threshold' && form === 'overonder');
+// Hoe vaak een training al aan de beurt was. every: alleen de weken met dezelfde soort, want veel trainingen staan er om de week.
+const goldBeen = (week, every = 1) => (week.clean || []).filter((h) => (week.hardIdx - h) % every === 0).length;
 const GOLD_HIITS = ['3015', '4om1', '3015', 'tank', '9030', '3015', 'drie', '3015', 'afbouw'];
 function goldHiit(week, k = 0) {
-  const i = week.phase === 'basis' ? Math.floor(week.hardIdx / 3) : week.hardIdx >> 1; const first = goldTurn(GOLD_HIITS, week, i, 'goud'); if (!k) return first;
+  const i = week.phase === 'basis' ? goldBeen(week, 3) : week.kids ? goldBeen(week) >> 1 : week.hardIdx >> 1; const first = goldTurn(GOLD_HIITS, week, i, 'goud'); if (!k) return first;
   for (let j = i + 2; ; j++) { const v = goldTurn(GOLD_HIITS, week, j, 'goud'); if (v !== first) return v; } // twee in een week: nooit dezelfde
 }
 const GOLD_TURN = { tempo: ['duw', 'schakel', 'katoen'], sweetspot: ['boost', 'dokker', 'boost', 'stap', 'boost', 'stoot', 'boost', 'vlucht'], climb: ['haarspeld', 'haarspeld', 'aanval'], vo2: ['acht', 'drie'] };
 // Drempel: over en onder, een piramide, een spurt aan het eind van elk blok, of steeds korter en harder.
-// De testweken vallen op de even plekken: daarom staat Harmonica op de oneven.
-const GOLD_EDGE = ['finale', 'overonder', 'piramide', 'overonder', 'spurt', 'overonder']; // voor iedereen dezelfde volgorde, met eigen stappen per plek
-const goldEdge = (week) => GOLD_EDGE[((week.hardIdx || 0) >> 1) % GOLD_EDGE.length];
+const GOLD_EDGE = ['overonder', 'spurt', 'piramide', 'finale', 'overonder', 'piramide']; // voor iedereen dezelfde volgorde, met eigen stappen per plek. Met drie ritten per week zie je de oneven plekken niet
+const goldEdge = (week) => GOLD_EDGE[goldBeen(week) % GOLD_EDGE.length];
 const GOLD_CALM = { tempo: 'schakel', sweetspot: 'stap', climb: 'haarspeld', vo2: 'drie' }; // wie net fietst: zonder felle stukjes
 const GOLD_EASY_TURN = ['ladder', 'eb', 'wissel', 'vonken'];
 function goldForm(spec, week, starter, i, feel) {
-  const h = week.hardIdx || 0;
+  const h = goldBeen(week);
   if (spec.fn === 'z2') return goldTurn(feel ? GOLD_EASY_TURN.filter((x) => x !== 'eb') : GOLD_EASY_TURN, week, week.number * 5 + i, 'z2'); // op hartslag merk je niets van eb en vloed
   if (spec.fn === 'threshold') return starter ? 'overonder' : goldEdge(week);
   if (!GOLD_TURN[spec.fn]) return '';
@@ -872,7 +875,7 @@ function goldForm(spec, week, starter, i, feel) {
 // piramide, anders zie je die nooit. Staat er die week al een drempeltraining,
 // dan wisselen de twee van plek: de tweede valt vaak af, en twee keer drempel in een week is te veel.
 function goldFns(list, week, settings) {
-  const h = week.hardIdx || 0;
+  const h = goldBeen(week);
   if (!isGold(week) || week.kids || h % 2 || !['opbouw', 'specifiek'].includes(week.phase) || rideTier(settings, week) === 'starter') return list;
   if (list.some((q) => q.fn === 'threshold')) return list; // de Heuvelronde blijft
   return list.map((q) => (q === 'sweetspot' ? { fn: 'threshold', form: goldEdge(week) } : q === 'threshold' ? 'sweetspot' : q));
@@ -987,7 +990,7 @@ export function runForm(fn, settings, week, i = 0) {
   const tier = runTier(settings, week); const base = runBase(settings, week);
   if (tier === 'starter' || (base && week.idx < base.noTest) || (!tier && !isRunGoal(settings))) return '';
   const at = (fn === 'run' ? week.number * 2 + i : fn === 'runlong' ? week.number : Math.floor(week.hardIdx / 2));
-  if (isGold(week)) return goldTurn(GOLD_RUN_TURN[fn], week, fn === 'run' ? week.number * 3 + i : at, fn); // drie verder per week: zo komen alle vormen langs
+  if (isGold(week)) return goldTurn(GOLD_RUN_TURN[fn], week, fn === 'run' ? week.number * 3 + i : fn === 'runlong' ? at : goldBeen(week, 2), fn); // drie verder per week: zo komen alle vormen langs
   const turn = shuffled(RUN_TURN[fn], week.turn, fn); return turn[at % turn.length];
 }
 function shapeRuns(week, days, settings) {
