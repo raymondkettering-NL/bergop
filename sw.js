@@ -1,7 +1,7 @@
 // Bewaart alleen de app zelf, zodat hij snel opent. Gegevens van intervals.icu
 // worden nooit bewaard: die gaan altijd rechtstreeks over het netwerk.
 // Ophogen bij elke wijziging, samen met js/version.js: alleen dan komt een nieuwe versie door.
-const VERSION = 'kbm-121';
+const VERSION = 'kbm-122';
 // Elk bestand met zijn controlegetal (sha-256, eerste 12 tekens), gezet door tools/stamp.sh.
 const SHELL = {
   './': 'a1ac4881726f',
@@ -12,8 +12,8 @@ const SHELL = {
   'icon.svg': '4d1a100f6b3e',
   'icon-180.png': '99f6930b92ff',
   'icon-512.png': 'a6128a88fa31',
-  'js/app.js': 'e9b6dadff3e8',
-  'js/engine.js': '62300e88bad8',
+  'js/app.js': '8e97400b7728',
+  'js/engine.js': 'a9e8270853ac',
   'js/workouts.js': 'c6bfa1631c90',
   'js/exercises.js': 'f8c97a474d73',
   'js/api.js': 'f00c2e635e6a',
@@ -33,7 +33,7 @@ const SHELL = {
   'js/landing.js': '4b4489ab018d',
   'js/feest.js': '3af8410d4e72',
   'js/signs.js': '889b5460d59e',
-  'js/version.js': 'dfa5da669a27',
+  'js/version.js': '09c8d57d767d',
   'js/install.js': '8e55ff464dbc',
   'css/landing.css': '73ab98500e60',
   'assets/fonts/sofia-sans-extra-condensed-latin.woff2': '1194eac07dcf',
