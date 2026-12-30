@@ -21,13 +21,13 @@ export async function saysNo(res) {
 // Mag dit account nog? Alleen een duidelijk "nee" telt: ligt de poort eruit, dan werkt de app gewoon door.
 export const isBlocked = async (id, name, opts) => ['blocked', 'wis'].includes(await askGate(id, name, opts));
 // 'ok' = aangemeld, 'blocked' of 'wis' = geen toegang, 'down' = geen antwoord: dan straks nog eens proberen.
-// onGold krijgt bij 'ok' de dag waarop je goud kreeg, of null.
+// onGold krijgt bij 'ok' de dag waarop je goud kreeg (of null) en je plek in die lijst.
 export async function askGate(id, name, { onGold, ...opts } = {}) {
   try {
     const res = await gatePost('/check', { id, name }, opts); const no = await saysNo(res);
     if (no || !res.ok) return no || 'down';
     const j = await res.json().catch(() => null);
-    if (j?.ok === true) onGold?.(/^\d{4}-\d\d-\d\d$/.test(j.goud) ? j.goud : null);
+    if (j?.ok === true) onGold?.(/^\d{4}-\d\d-\d\d$/.test(j.goud) ? j.goud : null, Number(j.plek) || 1);
     return 'ok';
   } catch { return 'down'; }
 }

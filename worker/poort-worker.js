@@ -61,6 +61,12 @@ async function lineOf(env, key, id) {
   return null;
 }
 
+// De hoeveelste je bent in de lijst. Regels zonder nummer tellen niet mee.
+async function placeOf(env, key, id) {
+  const all = String(await env.LIJST.get(key) ?? '').split(/[\r\n,;]+/).map((line) => { const low = line.toLowerCase(); return (low.match(/(?:^|[^\da-z])(i\d{1,15})(?![\da-z])/) || low.match(/(?:^|[^\da-z])(\d{1,15})(?![\da-z])/))?.[1]; });
+  return all.filter(Boolean).indexOf(id) + 1 || 1;
+}
+
 // null = welkom, 'wis' = eerst nog leegmaken, 'blok' = geen toegang.
 async function blockOf(env, id) {
   const rest = await lineOf(env, 'blok', id);
@@ -117,7 +123,7 @@ async function check(env, data, origin) {
   if (block) return reply(403, { blocked: true, ...(block === 'wis' ? { wis: true } : {}) }, origin);
   // Lukt het vastleggen niet, dan nog geen goud: anders zou de dag per apparaat kunnen verschillen.
   const goud = await remember(env, id, data.name, 'app').catch(() => null);
-  return reply(200, { ok: true, ...(goud ? { goud } : {}) }, origin);
+  return reply(200, { ok: true, ...(goud ? { goud, plek: await placeOf(env, 'goud', id).catch(() => 1) } : {}) }, origin);
 }
 
 // Wie is dit? Dat vraagt de Worker met de inlog van die persoon aan intervals.icu. De inlog wordt niet bewaard.

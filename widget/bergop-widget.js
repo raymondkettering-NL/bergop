@@ -76,10 +76,14 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const rawName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
 // Dezelfde gewone woorden als in de app (PLAIN in js/workouts.js).
 const PLAIN = [
-  [/^(Z2 duur|Golfslag|Vliegwiel|Cadansladder|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
+  [/^(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout)/, 'Rustige rit'], [/^Sweet spot/, 'Stevige blokken'], [/^(FTP-test|Drempeltest)/, 'Test van je niveau'],
   [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],
+  // De namen in goud.
+  [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Losdraaien/, 'Herstelrit'], [/^(Opstap|Drempelkus|Krachtstoot)/, 'Stevige blokken'], [/^(Versneller|Opschakelen)/, 'Vlotte blokken'],
+  [/^(Over en onder|Pieken|Achtbaan)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
+  [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 const plainName = (name) => { const hit = PLAIN.find(([re]) => re.test(name)); return hit ? hit[1] : name; };
 
@@ -118,7 +122,7 @@ function extraAct(a, main) {
   const load = a.icu_training_load || 0; const min = (a.moving_time || 0) / 60; const hour = min ? (load * 60) / min : 0;
   if (!(min > 0) || !(load > 0) || (a.start_date_local || '') < '2026-12-29') return false;
   if (main.run) return !/^Hardlopen|^Lopen en wandelen/.test(main.raw) && isRunAct(a) && min < main.min * (/^Lange duurloop/.test(main.raw) ? 0.5 : 0.6) && hour < 75;
-  const share = /^Lange rit/.test(main.raw) || main.min >= 100 ? 0.5 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
+  const share = /^(Lange rit|Grote ronde)/.test(main.raw) || main.min >= 100 ? 0.5 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
   if (!share || !isRideAct(a)) return false;
   return min < main.min * share ? hour < 48 : share === 0.6 && hour < 35;
 }
@@ -129,7 +133,7 @@ function didToday(acts, main, ticked = false, tickedRide = false) {
   if (main && !main.ride) { done = ticked || (acts || []).some(isGymAct); gymMin = Math.max(0, ...(acts || []).filter(isGymAct).map((a) => Math.round((a.moving_time || 0) / 60))); }
   else if (main) {
     const mustRun = main.run && !/^Hardlopen|^Lopen en wandelen/.test(main.raw); // een lange of pittige loop moet je lopen
-    const runOk = main.run || /^(Z2 duur|Herstelrit)/.test(main.raw); // een loop telt ook voor een rustige rit
+    const runOk = main.run || /^(Z2 duur|Herstelrit|Losdraaien|Cadansladder|Wisselslag|Eb en vloed|Vonken)/.test(main.raw); // een loop telt ook voor een rustige rit
     const fits = (a) => a.role === 'mine' || (!extraAct(a, main) && ((!mustRun && isTrainRide(a, main.min)) || (runOk && isRunAct(a))));
     own = all.find((a) => fits(a) && (main.run ? isRunAct(a) : isTrainRide(a))) || all.find(fits) || null;
     done = !!own || (acts || []).some(fits) || tickedRide; // of zelf afgevinkt in de app

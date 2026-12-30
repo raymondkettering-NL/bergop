@@ -1,8 +1,8 @@
 import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
-import { setGold, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
+import { setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName, calName } from '../js/workouts.js';
+import { make, HIIT, GOLD_HIIT, renderBlocks, setRideContext, fmtHours, RUN_FORMS, plainName, calName } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart, profileChart } from '../js/ui.js';
 import { MAT, GYM, GYM_TEXT, exerciseSheet } from '../js/exercises.js';
 import { addDays, dow, weekStart, localToday, easter, freeDay, freeFor } from '../js/dates.js';
@@ -771,7 +771,7 @@ async function runPoort() {
     r.w9.after = await call('/check', { id: 'i9' }); r.w9.again = await login9(); r.w9.twice = await call('/gewist', { token: 'tok9' }); who = { id: 'i8' }; r.w9.plain = await call('/gewist', { token: 'x' }); r.w9.same = kv.get('blok') === lijst; who = { id: 'i7' }; r.w9.free = await call('/gewist', { token: 'x' }); r.w9.i7 = kv.has('gewist:i7') || kv.has('gewist:i8'); kv.set('blok', 'i8'); r.w9.back = (await call('/check', { id: 'i9' })).status; r.w9.tidy = !kv.has('gewist:i9'); kv.delete('gebruiker:i9');
     window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
     who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7');
-    { const chk = async (id) => (await call('/check', { id })).body.goud; const g = r.gold = { today: new Date().toISOString().slice(0, 10) }; g.none = await chk('i5'); kv.set('goud', 'gebruiker:i5\ni8, i55 Tom'); g.first = await chk('i5'); g.kv = JSON.parse(kv.get('gebruiker:i5')).goud; g.part = await chk('i55'); g.no = await chk('i6');
+    { const chk = async (id) => (await call('/check', { id })).body.goud; const g = r.gold = { today: new Date().toISOString().slice(0, 10) }; g.none = await chk('i5'); kv.set('goud', 'gebruiker:i5\ni8, i55 Tom'); g.first = await chk('i5'); g.place = []; kv.set('goud', '<nummer>\nTom 2 i55\n\ni5, i8'); for (const id of ['i55', 'i5']) g.place.push((await call('/check', { id })).body.plek); kv.set('goud', 'gebruiker:i5\ni8, i55 Tom'); g.kv = JSON.parse(kv.get('gebruiker:i5')).goud; g.part = await chk('i55'); g.no = await chk('i6');
       kv.set('gebruiker:i5', JSON.stringify({ naam: 'A', eerst: '2026-11-01', laatst: '2026-11-02', bron: 'app', goud: '2026-11-02' })); g.old = await chk('i5'); g.blocked = await chk('i8'); kv.set('goud', 'i55'); g.off = await chk('i5'); g.offKv = JSON.parse(kv.get('gebruiker:i5')).goud; g.same = kv.get('goud'); for (const k of ['goud', 'gebruiker:i5', 'gebruiker:i55', 'gebruiker:i6']) kv.delete(k); }
     // De ROUVY-lijst: niet zonder inlog, niet voor een geblokkeerd account, en netjes leeg als hij er nog niet staat.
     r.listNo = [await call('/ritten', {}), await call('/ritten', { token: 'nep' })];
@@ -1714,7 +1714,7 @@ const varied = { ...S, eventDate: '2027-09-05', eventKm: 216, eventHm: 4400, pla
 const variedWeeks = season(varied).map((w) => ({ w, rides: generateWeek(w, varied, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') }));
 t('Vormen: even lang en even zwaar als het vlakke blok, zonder kapotte stappen', () => {
   setRideContext({ outdoorPower: true });
-  const sets = { z2: ['golf', 'snel', 'ladder', 'trap', 'zon', 'peper'], tempo: ['op', 'prik'], sweetspot: ['op', 'prik', 'kracht'], threshold: ['op'], climb: ['op', 'kracht'], long: ['snel'] };
+  const sets = { z2: ['golf', 'snel', 'trap', 'zon', 'peper'], tempo: ['op', 'prik'], sweetspot: ['op', 'prik', 'kracht'], threshold: ['op'], climb: ['op', 'kracht'], long: ['snel'] };
   for (const [fn, forms] of Object.entries(sets)) for (const form of forms) for (const min of [30, 45, 60, 75, 95, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
     const a = make({ fn, min, lvl, indoor: true, phase: 'opbouw', land: 'berg' }); const b = make({ fn, form, min, lvl, indoor: true, phase: 'opbouw', land: 'berg' });
     eq(b.minutes, a.minutes, `${fn} ${form} ${min}`); ok(Math.abs(b.load - a.load) <= Math.max(2, a.load * 0.05), `${fn} ${form} ${min}: ${b.load} tegen ${a.load}`);
@@ -1756,37 +1756,52 @@ t('Afwisseling: de Heuvelronde groeit naar de tocht, en rustige ritten zijn niet
   ok(new Set(variedWeeks.flatMap(({ rides }) => rides).filter((x) => x.spec.fn === 'z2').map((x) => x.spec.form)).size >= 5);
 });
 
-t('HIIT 30/15: groeit van 2x8 naar 3x13, en alleen binnen', () => {
-  const m = (lvl, min = 35, indoor = true) => make({ fn: 'hiit', v: '3015', lvl, min, indoor });
-  eq([0, 1, 2, 3].map((l) => m(l).name.replace(' (binnen)', '')).join(), 'HIIT 30/15 2x8,HIIT 30/15 2x10,HIIT 30/15 2x13,HIIT 30/15 3x9'); ok(m(3, 50).name.startsWith('HIIT 30/15 3x13'), m(3, 50).name); ok(m(3, 50).minutes <= 52, String(m(3, 50).minutes)); ok(m(1, 50).name.startsWith('HIIT 30/15 2x10'), 'lager niveau blijft korter');
-  ok(/^- 30s 118% 95rpm\n- 15s 55% \d+rpm$/m.test(m(3, 50).text) && /3m 55%/.test(m(3, 50).text), m(3, 50).text);
-  eq(m(1, 35, false).name.slice(0, 10), 'HIIT 30/30', 'buiten niet elke 15 seconden wisselen');
-});
-const goldWeeks = (since, s = varied) => { setGold(since); const out = season(s).map((w) => ({ w, rides: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') })); setGold(''); return out; };
-const GOLD = ['3015', '4om1', 'afbouw', 'duw', 'stap', 'boost', 'ladder', 'overonder', 'piramide']; const goldOnes = (list) => list.flatMap(({ rides }) => rides).filter((x) => !/test|try/.test(x.spec.fn)).filter((x) => GOLD.includes(x.spec.v) || GOLD.includes(x.spec.form));
-t('Goud: alleen wie het heeft krijgt andere zware trainingen, vanaf de maandag erna en even vaak', () => {
-  eq(goldOnes(variedWeeks).length, 0, 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
-  const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
-  const all = goldWeeks('2026-12-30'); const found = new Set(goldOnes(all).map((x) => x.spec.v && GOLD.includes(x.spec.v) ? x.spec.v : x.spec.form)); ok(found.size >= 4 && found.has('3015'), [...found].join());
-  ok(goldOnes(all.filter(({ w }) => w.recovery || w.phase === 'taper')).length === 0, 'rustige weken blijven rustig');
-  all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => x.spec.fn.replace('sweetspot', 'threshold')).join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); ok(rides.filter((x) => x.spec.fn === 'threshold').length <= 1 || variedWeeks[i].rides.filter((x) => x.spec.fn === 'threshold').length > 1, `niet twee keer drempel in week ${w.number}`); });
-  ok(found.has('ladder') && all.flatMap((x) => x.rides).filter((x) => x.spec.form === 'ladder').every((x) => x.spec.fn === 'z2' && x.spec.min >= 40 && !make(x.spec).hard && /105rpm/.test(make({ ...x.spec, indoor: true }).text)), 'cadansladder is een rustige rit'); eq(plainName('Cadansladder 60\''), 'Rustige rit');
-  ok(found.has('overonder') && found.has('piramide') && goldOnes(all).length >= 8, `${goldOnes(all).length}: ${[...found]}`);
-  for (const x of goldOnes(all)) { const y = make(x.spec); ok(y.minutes <= Math.max(x.spec.min, 45) + 7, `${y.name}: ${y.minutes} bij ${x.spec.min}`); }
-});
-t('Goud: elke vorm past in je tijd en klopt in de stappen', () => {
-  setRideContext({ outdoorPower: true });
-  for (const [fn, form] of [['tempo', 'duw'], ['sweetspot', 'stap'], ['sweetspot', 'boost'], ['threshold', 'overonder'], ['threshold', 'piramide']]) for (const min of [45, 55, 60, 75, 90, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
-    const x = make({ fn, form, min, lvl, indoor: true, phase: 'opbouw' }); const plainOne = make({ fn, min, lvl, indoor: true, phase: 'opbouw' });
-    ok(x.minutes <= min && x.minutes >= min - 6, `${x.name} ${min}: ${x.minutes}`); ok(Math.abs(x.load - plainOne.load) <= plainOne.load * 0.2, `${x.name} ${min}: ${x.load} tegen ${plainOne.load}`);
-    ok(x.blocks.every((b) => b.steps.every((s) => s.m > 0 && (s.p > 0 || s.from > 0))) && !/undefined|NaN/.test(x.text + x.name), x.text);
+const goldWeeks = (since, s = varied, place = 1) => { setGold(since, place); const out = season(s).map((w) => ({ w, rides: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') })); setGold(''); return out; };
+const stepsOf = (x) => renderBlocks(x.blocks.slice(1, -1).map((b) => ({ n: b.n, steps: b.steps })), x.onHr, !x.indoor); const callOf = (x) => x.name.replace(' (binnen)', '').replace(/[ ,]*\d.*$/, '');
+const noTest = (list) => list.flatMap(({ rides }) => rides).filter((x) => !['ramptest', 'ramptry', 'horntest', 'event'].includes(x.spec.fn));
+t('Goud: een gouden rit is nergens gelijk aan een gewone, en ook niet aan die van een ander met goud', () => {
+  const kinds = [varied, { ...varied, mids: [], outdoorPower: true }, { ...varied, mids: [], eventKm: 150, eventHm: 300, ready: [{ from: '2027-01-01', ok: true }] }, { ...varied, eventHm: 1800, trainer: false, ready: [{ from: '2027-01-01', ok: true }] }];
+  for (const s of kinds) {
+    setRideContext({ outdoorPower: !!s.outdoorPower, noTrainer: s.trainer === false }); const steps = new Set(); const names = new Set(); const sum = (list, k) => list.flatMap(({ rides }) => rides).reduce((n, x) => n + Number(make(x.spec)[k]), 0);
+    for (let turn = 0; turn <= 8; turn++) { setTurn(turn * 7919, '2026-12-28'); for (const x of noTest(goldWeeks('', s)).map((y) => make(y.spec))) { steps.add(stepsOf(x)); names.add(callOf(x)); } }
+    const base = goldWeeks('', s); const seen = new Map();
+    for (const place of [1, 2, 3]) {
+      const all = goldWeeks('2026-12-20', s, place);
+      for (const y of noTest(all)) { const x = make(y.spec); eq(y.spec.gold, place); ok(!steps.has(stepsOf(x)), `zelfde stappen: ${x.name}\n${stepsOf(x)}`); ok(!names.has(callOf(x)), `zelfde naam: ${x.name}`);
+        ok(!/undefined|NaN|bergop/i.test(x.text + x.name) && x.blocks.every((b) => b.steps.every((q) => q.m > 0)), x.text); ok((seen.get(stepsOf(x)) ?? place) === place, `ook bij een ander: ${x.name}`); seen.set(stepsOf(x), place); }
+      eq(sum(all, 'hard'), sum(base, 'hard'), 'even vaak zwaar'); for (const [k, most] of [['minutes', 0.01], ['load', 0.05]]) ok(Math.abs(sum(all, k) - sum(base, k)) <= sum(base, k) * most, `${k}: ${sum(all, k)} tegen ${sum(base, k)}`);
+    }
   }
-  setRideContext({ outdoorPower: false });
-  ok(/^Drempel piramide 3-4-8-4-3/.test(make({ fn: 'threshold', form: 'piramide', min: 60, lvl: 1, indoor: true }).name)); ok(/over en onder/.test(make({ fn: 'threshold', form: 'piramide', min: 45, lvl: 1, indoor: true }).name), 'te weinig tijd voor de piramide');
-  ok(make({ fn: 'hiit', v: '4om1', lvl: 1, min: 35, indoor: true }).name.startsWith('HIIT 4 om 1 4')); ok(make({ fn: 'hiit', v: 'afbouw', lvl: 2, min: 35, indoor: true }).name.startsWith('HIIT Aflopend 5-4-3'));
+  setTurn(0); setRideContext({ outdoorPower: false, noTrainer: false });
+});
+t('Goud: alleen wie het heeft, vanaf de maandag erna, en rustige weken blijven rustig', () => {
+  ok(variedWeeks.every(({ rides }) => rides.every((x) => !x.spec.gold)), 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
+  const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
+  const all = goldWeeks('2026-12-30'); const found = new Set(all.flatMap((x) => x.rides).map((x) => callOf(make(x.spec))));
+  for (const n of ['Hagelbui', 'Over en onder', 'Pieken', 'Drempelkus', 'Opstap', 'Krachtstoot', 'Haarspelden', 'Klimmersronde deel', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`);
+  all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => x.spec.fn.replace('sweetspot', 'threshold')).join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); if (w.recovery) ok(rides.every((x) => ['z2', 'recovery', 'long', 'openers', 'event'].includes(x.spec.fn)), `rustweek ${w.number}`);
+    const z = rides.filter((x) => x.spec.fn === 'z2').map((x) => make(x.spec)); ok(z.every((x, k) => !x.hard && (!k || callOf(x) !== callOf(z[k - 1]))), `twee keer dezelfde in week ${w.number}`); });
+  ok(all.flatMap((x) => x.rides).filter((x) => x.spec.fn === 'z2').every((x) => make(x.spec).blocks.every((b) => b.steps.every((q) => (q.p || q.to) <= 76))), 'rustig blijft rustig');
+  const [day] = goldRides({ start: '2027-01-04', phase: 'basis' }, [{ sessions: [{ slot: 'ride', spec: { fn: 'z2', min: 60, gold: 2 } }] }], varied); eq(day.sessions[0].spec.gold, undefined, 'goud weg: weer gewoon');
+});
+t('Goud: elke vorm past in je tijd, klopt in de stappen en heeft een gewone naam', () => {
+  setRideContext({ outdoorPower: true });
+  const forms = { tempo: ['duw', 'schakel'], sweetspot: ['stap', 'boost', 'stoot'], threshold: ['overonder', 'piramide'], climb: ['haarspeld', 'aanval'], z2: ['ladder', 'eb', 'wissel', 'vonken'], long: [''], openers: [''], recovery: [''] };
+  for (const [fn, list] of Object.entries(forms)) for (const form of list) for (const gold of [1, 2, 3]) for (const land of fn === 'climb' || fn === 'long' ? ['berg', 'heuvel', 'vlak', undefined] : [undefined]) for (const min of [45, 55, 60, 75, 90, 120, 240]) for (let lvl = 0; lvl <= 3; lvl++) for (const phase of ['basis', 'specifiek']) {
+    const spec = { fn, min, lvl, indoor: true, phase, land }; const x = make({ ...spec, form, gold }); const was = make(spec); const say = `${x.name} ${min} ${lvl}`;
+    ok(x.minutes <= min && x.minutes >= Math.min(min, was.minutes) - 6, `${say}: ${x.minutes}`); ok(Math.abs(x.load - was.load) <= Math.max(3, was.load * 0.2), `${say}: ${x.load} tegen ${was.load}`); eq(x.hard, was.hard, say); eq(x.kind, was.kind, say);
+    ok(x.blocks.every((b) => b.steps.every((q) => q.m > 0 && (q.p > 0 || q.from > 0))) && !/undefined|NaN/.test(x.text + x.name), x.text); if (fn !== 'long') ok(plainName(x.name) !== x.name, x.name);
+  }
+  for (const gold of [1, 2, 3]) for (const form of ['acht', 'drie']) for (const min of [45, 60, 90]) { const x = make({ fn: 'vo2', form, gold, min, lvl: 2, indoor: true }); ok(x.minutes <= min && !/undefined|NaN/.test(x.text), `${x.name}: ${x.minutes}`); }
+  for (const v of Object.keys(GOLD_HIIT)) for (const gold of [1, 2, 3]) for (let lvl = 0; lvl <= 3; lvl++) { const x = make({ fn: 'hiit', v, gold, lvl, min: 35, indoor: true }); ok(x.minutes >= 25 && x.minutes <= 48 && !/undefined|NaN/.test(x.text), `${x.name}: ${x.minutes}`); eq(plainName(x.name), v === 'drie' ? 'Korte zware blokken' : 'Korte felle blokken'); }
+  setRideContext({ soft: true }); ok(!/ (6|7)\drpm/.test(make({ fn: 'climb', form: 'haarspeld', gold: 1, min: 75, lvl: 2, indoor: true }).text), 'knie of rug: niet zwaar trappen'); setRideContext({ soft: false, outdoorPower: false });
+  const m = (lvl, min = 35, indoor = true) => make({ fn: 'hiit', v: '3015', gold: 1, lvl, min, indoor });
+  eq([0, 1, 2, 3].map((l) => m(l).name.replace(' (binnen)', '')).join(), 'Hagelbui 2x8,Hagelbui 2x10,Hagelbui 2x13,Hagelbui 3x9'); ok(m(3, 50).name.startsWith('Hagelbui 3x13') && m(3, 50).minutes <= 52, m(3, 50).name);
+  ok(/^- 30s 118% 95rpm\n- 15s 55% \d+rpm$/m.test(m(3, 50).text) && /3m 55%/.test(m(3, 50).text), m(3, 50).text); ok(m(1, 35, false).name.startsWith('Grote longen'), 'buiten niet elke 15 seconden wisselen');
+  const test = (gold) => make({ fn: 'ramptest', min: 45, ...(gold ? { gold } : {}) }); eq(stepsOf(test(1)), stepsOf(test()), 'de test meet voor iedereen hetzelfde'); eq(plainName(test(1).name), 'Test van je niveau');
 });
 t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
-  const g = wk.gold; eq(g.none, undefined); eq(g.first, g.today); eq(g.kv, g.today); eq(g.part, g.today); eq(g.old, '2026-11-02'); eq(g.no, undefined); eq(g.blocked, undefined, 'geblokkeerd'); eq(g.off, undefined, 'van de lijst'); eq(g.offKv, undefined); eq(g.same, 'i55', 'de Worker schrijft niet in de lijst');
+  const g = wk.gold; eq(g.none, undefined); eq(g.first, g.today); eq(g.place.join(), '1,2', 'plek in de lijst'); eq(g.kv, g.today); eq(g.part, g.today); eq(g.old, '2026-11-02'); eq(g.no, undefined); eq(g.blocked, undefined, 'geblokkeerd'); eq(g.off, undefined, 'van de lijst'); eq(g.offKv, undefined); eq(g.same, 'i55', 'de Worker schrijft niet in de lijst');
 });
 t('Goud: de app onthoudt het op dit apparaat, toont het bij je account en gaat terug als het weg is', () => {
   eq(goldApp.on.gold, '2026-01-07'); ok(/Goud staat aan\. Er staan gouden trainingen/.test(goldApp.on.text), goldApp.on.text.slice(0, 200)); ok(!/2026-01-07/.test(goldApp.on.sent), 'niet mee in de opslag in je account');

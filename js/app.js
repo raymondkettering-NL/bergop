@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow, freeDay } from './dates.js';
 import {
   pickDays,
-  DEFAULT_SETTINGS, PHASES, setTurn, setGold, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
+  DEFAULT_SETTINGS, PHASES, setTurn, setGold, goldRides, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
   sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart,
 } from './engine.js';
@@ -344,7 +344,7 @@ function setOrder(fresh = false) {
   cache.key = ''; if (id) save(); else store(); // zonder koppeling telt dit niet als wijziging van jou, anders wint het straks van je plan in je account
 }
 function weeks() {
-  setTurn(state.demo ? 0 : state.turn?.n, state.turn?.from); setGold(state.demo ? '' : state.gold);
+  setTurn(state.demo ? 0 : state.turn?.n, state.turn?.from); setGold(state.demo ? '' : state.gold, state.goldAt);
   // Een lange rit die je binnen deed, telt niet als stap: de volgende lange rit springt dan niet te ver.
   const inside = Object.keys(state.overrides || {}).filter((d) => state.overrides[d]?.ride?.wasLong).map(weekStart).sort();
   if (inside.join() !== (state.settings.insideWeeks || []).join()) state.settings.insideWeeks = inside;
@@ -370,7 +370,7 @@ const planApp = () => String(state.settings.otherApp || '').trim() || 'je andere
 
 // Kwam er twee weken op rij bijna niets van? Dan eerst een week zonder zware training. Vlak voor je doel blijft het schema staan.
 const quiet = (w) => w.phase !== 'race' && w.phase !== 'taper' && [7, 14].every((n) => { const r = state.reviewed[addDays(w.start, -n)]; return r && !r.skipped && r.compliance != null && r.compliance < 0.6; });
-const basePlan = (week) => applyOverrides(generateWeek(quiet(week) ? { ...week, calm: true } : week, state.settings, levelFor(week)), state.overrides);
+const basePlan = (week) => { const p = applyOverrides(generateWeek(quiet(week) ? { ...week, calm: true } : week, state.settings, levelFor(week)), state.overrides); goldRides(week, p.days, state.settings); return p; };
 function weekPlan(week) {
   if (otherPlan()) {
     const p = generateWeek(week, state.settings, 1);
@@ -683,7 +683,7 @@ function runAnalysis() {
     const r = analyzeRide(a, planned, history, { tired: worn(data.wellness, date, feltNights()) });
     st.analysis[a.id] = { v: 2, date, fam, name: planned ? planned.name : (a.name || (sport === 'Run' ? 'Loop' : 'Rit')), verdict: r.verdict, reasons: r.reasons, ...(planned && QUALITY_FNS.has(fam) ? { lvl: planned.spec.lvl ?? 1 } : {}),
       ...(sport === 'Ride' && planned && date >= addDays(t, -21) ? { p: { kind: planned.kind, load: planned.load, minutes: planned.minutes } } : {}), // wat er stond, voor als de blokken later komen
-      ...(sport === 'Ride' && planned?.key === 'long' && planned.blocks.length > 3 && power(a) && date >= addDays(t, -21) ? { late: true } : {}) };
+      ...(sport === 'Ride' && planned?.key === 'long' && planned.blocks.some((b) => b.steps.some((q) => q.p > 70)) && power(a) && date >= addDays(t, -21) ? { late: true } : {}) };
     if (planned && r.verdict && QUALITY_FNS.has(fam) && date >= addDays(t, -21)) {
       const before = st.adj[fam] || 0;
       st.adj[fam] = nextAdj(before, r.verdict);
@@ -1009,7 +1009,7 @@ function landLine() {
   if (all.some((x) => x.phase === 'specifiek' && x.end >= t)) {
     const land = LAND_TEXT[goalLand(s)];
     // Bij weinig uren zitten er geen korte klimmetjes in: beloof dan alleen de blokken die er wel staan.
-    const short = goalLand(s) !== 'heuvel' || all.filter((x) => x.phase === 'specifiek').flatMap((x) => weekPlan(x).days).flatMap((d) => d.sessions).some((x) => (x.spec.fn === 'long' && make(x.spec).blocks.some((b) => b.steps.some((q) => q.p > 70))) || /^Heuvelronde/.test(make(x.spec).name));
+    const short = goalLand(s) !== 'heuvel' || all.filter((x) => x.phase === 'specifiek').flatMap((x) => weekPlan(x).days).flatMap((d) => d.sessions).some((x) => (x.spec.fn === 'long' && make(x.spec).blocks.some((b) => b.steps.some((q) => q.p > 70))) || x.spec.form === 'heuvel');
     out.push(land ? `${mainGoal().short} ${land[1]}, dus in de laatste weken oefen je ${short ? land[0] : 'klimblokken'}.` : 'Vul bij je doel de hoogtemeters in, dan lijken je zware trainingen in de laatste weken op je tocht.');
   }
   return out.join(' ');
@@ -1315,9 +1315,9 @@ async function checkGate() {
   const id = data.athlete?.id || state.athleteIcu;
   if (!gateUrl() || state.demo || !hasLink() || !id || Date.now() - gateAt < 3600e3) return;
   gateAt = Date.now();
-  let gold; const says = await askGate(id, data.athlete?.name || state.athleteName || '', { onGold: (since) => { gold = since; } });
+  let gold; let place = 1; const says = await askGate(id, data.athlete?.name || state.athleteName || '', { onGold: (since, at) => { gold = since; place = at; } });
   if (says === 'down') gateAt = Date.now() - 3540e3; // niet aangemeld: over een minuut mag het weer
-  if (gold !== undefined && !signedOut && gold !== (state.gold || null)) takeGold(gold);
+  if (gold !== undefined && !signedOut && (gold !== (state.gold || null) || (gold && place !== (state.goldAt || 1)))) takeGold(gold, place);
   if (!['blocked', 'wis'].includes(says) || signedOut) return;
   if (says === 'wis') { await emptyAccount(state.apiToken); return; }
   if (pushTimer) { clearTimeout(pushTimer); await pushState(); } // je plan blijft in je eigen account
@@ -1328,8 +1328,8 @@ async function checkGate() {
 }
 const hasGold = () => !!state.gold && !state.demo;
 // Goud gekregen of kwijt: je schema en je kalender gaan mee. De datum komt van de poort, dus op al je apparaten gelijk.
-function takeGold(since) {
-  if (since) state.gold = since; else delete state.gold;
+function takeGold(since, place) {
+  if (since) { state.gold = since; state.goldAt = place; } else { delete state.gold; delete state.goldAt; }
   store(); if (!data.loadedAt || state.setup || wiz) return; // het laden zelf zet straks alles klaar
   render(); lastAutoSync = 0; autoSync();
 }
@@ -4623,7 +4623,7 @@ function viewLog() {
     .replace(/Niveau (\S+) → (\d,\d+)\./, (_, a, b) => (lvl(a) === lvl(b) ? 'De zwaarte blijft gelijk.' : lvl(b) > lvl(a) ? (lvl(b) <= 1 ? 'Je zware trainingen gaan weer een stapje richting gewoon.' : 'Je zware trainingen gaan een stapje omhoog.') : 'Je zware trainingen gaan een stapje omlaag.'))
     .replace(/; Gym: /g, '. ').replace(/krachtrondje/g, 'Krachttraining').replace(/ → overgeslagen/g, ' overgeslagen').replace(/ \(\d+,\d+ u\)/g, '').replace(/ Volgens plan\./, '')
     .replace(/Belasting \d+ tegen \d+ gepland/, 'Zwaarder dan gepland').replace(/ \((binnen|buiten)\)/g, '').replace(/(\d+)'/g, '$1 min')
-    .split(' → ').map((p) => p.replace(/^((?:.*: )?)(Z2 duur|Golfslag|Vliegwiel|Cadansladder|Trappenhuis|Zonsopgang|Peper en zout|Sweet spot|Drempel|VO2max|HIIT|Tempo) [^.;:]*?(?=$|[.;:]| (?:verplaatst|overgeslagen|in plaats|langer|korter|weer|blijft|vervalt)\b)/, (_, a, n) => `${a}${showName(`${n} `)}`)).join(' naar ');
+    .split(' → ').map((p) => p.replace(/^((?:.*: )?)(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout|Cadansladder|Wisselslag|Eb en vloed|Vonken|Losdraaien|Versneller|Opschakelen|Opstap|Drempelkus|Krachtstoot|Over en onder|Pieken|Achtbaan|Grote longen|Hagelbui|Vier om één|Aftellen|Haarspelden|Demarrage|Waaiers|Sweet spot|Drempel|VO2max|HIIT|Tempo) [^.;:]*?(?=$|[.;:]| (?:verplaatst|overgeslagen|in plaats|langer|korter|weer|blijft|vervalt)\b)/, (_, a, n) => `${a}${showName(`${n} `)}`)).join(' naar ');
   return [h('details', { class: 'more' }, h('summary', {}, 'Logboek'),
     h('p', { class: 'small muted' }, `Wat er veranderde, en meestal ook waarom.${hasLink() ? ' Aanpassingen staan ook als notitie in je intervals.icu-kalender.' : ''}`),
     entries.length ? fold(entries, 3, (e) => h('li', {},
