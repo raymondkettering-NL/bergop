@@ -6193,7 +6193,7 @@ function longLoop(w) {
 // Met goud: in de zwaarste weken staat kracht er één keer in, en één keer zijn zaterdag en zondag allebei stevig.
 function oneGymText(w) {
   const { days } = weekPlan(w); const duo = days.some((d) => d.sessions.some((x) => x.spec.duo && x.spec.fn === 'sweetspot'));
-  const gym = days.some((d) => d.oneGym) ? `Kracht staat er deze week één keer in. Zo houd je frisse benen voor je lange ${runGoal() ? 'loop' : 'rit'}. Vaker gaan mag altijd.` : '';
+  const gym = days.some((d) => d.oneGym) ? `Kracht staat er deze week één keer in. Zo houd je frisse benen voor je lange ${runGoal() ? 'loop' : 'rit'}. Vaker gaan mag altijd.` : days.some((d) => d.tipGym) ? 'Tip: één keer kracht is deze week genoeg. Een keer overslaan mag gerust.' : '';
   return [duo ? 'Zaterdag en zondag zijn allebei stevig: zo leer je rijden op vermoeide benen.' : '', gym].filter(Boolean).join(' ');
 }
 // Na een zwaar tussendoel is de week soms lichter, en soms alleen het begin ervan. Zeg wat er echt staat.

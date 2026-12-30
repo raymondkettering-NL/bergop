@@ -951,7 +951,7 @@ t('gym nooit op de dag vóór een zware training', () => {
 t('twee keer gym in een normale week', () => {
   for (const p of plans.filter((x) => !x.week.recovery && !x.week.mid && !x.week.past?.big && ['basis', 'opbouw', 'specifiek'].includes(x.week.phase))) { // net na een zware tocht is het de eerste dagen matwerk
     const n = p.days.filter((d) => d.sessions.some((x) => x.spec.fn === 'gym')).length;
-    eq(n, 2, `week ${p.week.number}:`);
+    eq(n, p.days.some((d) => d.oneGym) ? 1 : 2, `week ${p.week.number}:`); // in de zwaarste weken één keer
   }
 });
 
@@ -1662,7 +1662,7 @@ t('Kracht: koos je niets, dan staat hij nooit voor een zware dag en valt hij nie
     const s = { ...restPlan, mids: [], holidays: false, gymMode: 'gym', gymDays: [0, 2], gymPicked: false, gymFix: '2020-01-06', avail: { free, kids: free } };
     for (const w of season(s).filter((x) => x.start >= '2027-01-04' && !['taper', 'race'].includes(x.phase))) {
       const { days } = generateWeek(w, s, 1); const on = days.filter((d) => d.sessions.some((x) => x.slot === 'gym'));
-      eq(on.length, 2, `week ${w.number}, ${free}`);
+      eq(on.length, days.some((d) => d.oneGym) ? 1 : 2, `week ${w.number}, ${free}`); // in de zwaarste weken één keer
       for (const d of on) if (d.sessions.some((x) => x.spec.fn === 'gym')) ok(!days[d.d + 1]?.sessions.some((x) => /^(long|threshold|vo2|sweetspot|climb|tempo|ramptest|horntest)$/.test(x.spec.fn)), `week ${w.number}, dag ${d.d}, ${free}`);
     }
   }
@@ -1824,9 +1824,26 @@ t('Goud: steile bultjes groeien naar de generale repetitie, en wedstrijdtempo bi
     const free = [0, 60, 0, 60, 0, 60, 180]; const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', holidays: false, kidsMode: 'never', mids: [], eventDate: '2027-04-17', eventKm: hm > 2000 ? 240 : 150, eventHm: hm, avail: { free, kids: free }, grow: '2026-12-28', rideNow: 120, rideBase: 'regular', fit: [{ from: '2026-12-28', ride: 120, long: 120, week: 260, step: 15 }] };
     const rides = goldWeeks('2026-12-24', s, place).flatMap(({ rides }) => rides).filter((x) => x.spec.bumps); const n = rides.map((x) => x.spec.bumps.n); const top = rides.findIndex((x) => x.spec.dress);
     ok(rides.length >= 5 && top > 2 && Math.max(...n) === n[top] && n[0] < n[top], `plek ${place}, ${hm} hoogtemeters: ${n}`);
-    for (const x of rides) { const m = make(x.spec); eq(m.minutes, x.spec.min, m.name); eq(m.blocks.filter((b) => b.title.startsWith('Steile bultjes')).reduce((k, b) => k + b.n, 0), x.spec.bumps.n, m.name); }
+    for (const x of rides) { const m = make(x.spec); eq(m.minutes, x.spec.min, m.name); eq(m.blocks.filter((b) => /^(Extra s|S)teile bultjes/.test(b.title)).reduce((k, b) => k + b.n, 0), x.spec.bumps.n, m.name); }
   }
   for (const gold of [1, 2, 3]) for (const rp of [84, 94, 98]) for (const lvl of [0, 1, 2, 3]) { const b = make({ fn: 'runmp', min: 60, lvl, rp, gold }).blocks.find((x) => x.title === 'Wedstrijdtempo'); eq(b.steps.filter((x) => x.p >= 80).length, 1, `één tempo: ${rp} ${lvl}`); }
+});
+t('Goud: klimblokken groeien elke keer, de rit na de generale repetitie blijft lang, en wedstrijdtempo staat in lange stukken', () => {
+  const free = [0, 60, 0, 60, 0, 60, 180]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free, kids: free } };
+  const ride = { ...base, grow: '2027-01-04', rideNow: 120, rideBase: 'regular', fit: [{ from: '2027-01-04', ride: 120, long: 120, week: 260, step: 15, ease: [] }] };
+  const look = (s, gold) => { setGold(gold, 1); try { return season(s).map((w) => ({ w, list: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride').map((x) => x.spec) })); } finally { setGold(''); } };
+  const berg = { ...ride, eventKm: 216, eventHm: 4400, eventDate: '2027-09-12', eventName: 'Bergtocht', eventShort: 'B' }; /* zonder oefenrit op de Horn: daarna is een week bewust lichter */ const all = look(berg, '2026-12-29');
+  const blocks = all.flatMap(({ w, list }) => (w.eased || w.phase === 'taper' ? [] : list.filter((x) => x.climbs).map((x) => x.climbs[1]))); ok(blocks.length >= 8 && blocks.every((m, i) => !i || m >= blocks[i - 1]) && blocks[blocks.length - 1] === 50, `${blocks}`);
+  const quality = all.filter(({ w }) => w.phase === 'specifiek' && !w.recovery).map(({ list }) => list.filter((x) => !['long', 'z2'].includes(x.fn)).map((x) => make(x).name).join()); ok(quality.every((x, i) => !i || x !== quality[i - 1]), `${quality}`);
+  for (const [km, hm, date, most] of [[216, 4400, '2027-09-12', 225], [240, 2700, '2027-04-24', 240]]) {
+    const s = { ...ride, eventKm: km, eventHm: hm, eventDate: date }; const last = (g) => look(s, g).filter(({ w }) => w.eased && w.phase === 'specifiek').map(({ list }) => list.find((x) => x.fn === 'long').min);
+    const g = last('2026-12-29'); ok(g.length && g.every((m) => m > 195 && m <= most), `${km}: ${g}`); ok(last('').every((m) => m <= 195), 'zonder goud verandert er niets');
+    for (const { list } of look(s, '2026-12-29')) ok(list.filter((x) => x.fn !== 'event').reduce((n, x) => n + make(x).minutes, 0) <= 360, 'binnen je uren');
+  }
+  for (const [km, cuts] of [[42.2, '24,24'], [21.1, '20,12']]) {
+    const s = { ...base, eventSport: 'Run', eventHm: 0, runBase: 'weekly', eventDate: '2027-04-18', eventKm: km, avail: { free: [0, 60, 0, 60, 0, 60, 120], kids: [0, 60, 0, 60, 0, 60, 120] } };
+    const got = look(s, '2026-12-29').flatMap(({ list }) => list).filter((x) => x.cuts); eq(got.length, 1); eq(got[0].cuts.join(), cuts); const m = make(got[0]); eq(m.minutes, got[0].min, m.name); eq(m.blocks.find((b) => b.title === 'Wedstrijdtempo').steps.filter((x) => x.p >= 80).map((x) => x.m).join(), cuts);
+  }
 });
 t('Goud: Vliegende start begint elk blok fel, en met een blessure niet', () => {
   for (const gold of [1, 2, 3]) for (let lvl = 0; lvl <= 3; lvl++) {
@@ -1855,7 +1872,7 @@ t('Goud: in de zwaarste weken één keer kracht, en één stevig weekend voor ee
   const gyms = (x) => x.days.filter((d) => d.sessions.some((y) => y.slot === 'gym' && y.spec.fn === 'gym')).length; const late = (x, n) => x.w.phase === 'specifiek' && !x.w.recovery && x.w.total - 1 - x.w.idx <= n;
   for (const [km, hm, date, duos] of [[150, 1500, '2027-04-24', 0], [240, 2700, '2027-04-24', 1], [216, 4400, '2027-09-12', 1]]) for (const own of [{}, { gymPicked: true, gymDays: [0, 4], gymFix: '2027-01-04' }]) {
     const s = { ...base, ...own, eventKm: km, eventHm: hm, eventDate: date }; const all = look(s, '2026-12-29'); const heavy = all.filter((x) => late(x, 6)); ok(heavy.length >= 3 && heavy.every((x) => gyms(x) === 1), `${km}: ${heavy.map(gyms)}`);
-    ok(look(s, '').filter((x) => late(x, 6)).every((x) => gyms(x) === 2), 'zonder goud blijft het zoals het was'); ok(all.slice(0, 6).filter((x) => !x.w.recovery).every((x) => gyms(x) === 2), 'in het begin gewoon twee keer');
+    ok(look(s, '').filter((x) => late(x, 6)).every((x) => gyms(x) === (own.gymPicked ? 2 : 1) && x.days.some((d) => (own.gymPicked ? d.tipGym : d.oneGym))), 'zonder goud: ook één keer, maar je eigen krachtdagen blijven staan, met een tip'); ok(all.slice(0, 6).filter((x) => !x.w.recovery).every((x) => gyms(x) === 2), 'in het begin gewoon twee keer');
     if (hm > 4000) {
       const top = all.filter((x) => late(x, 5)).flatMap((x) => x.days.flatMap((d) => d.sessions)).filter((y) => y.spec.climbs).map((y) => y.spec); ok(top.some((x) => x.climbs.join() === '2,50') && top.every((x) => make(x).minutes === x.min), 'twee heel lange klimmen, en de tijd klopt');
     }
