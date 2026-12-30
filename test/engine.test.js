@@ -2772,7 +2772,7 @@ t('Meegroeien: wat je activiteiten zeggen over je langste rit en een pauze', () 
 });
 t('Net terug na een pauze: eerst een of twee rustige weken, ook als je wel bleef fietsen, en een test schuift op', () => {
   const T = '2027-03-01'; const ran = (...n) => runEaseFrom(n.map((k) => addDays(T, -k)), T).join();
-  eq(ran(1, 4, 8), '', 'gewoon gelopen'); eq(ran(12, 15), '0.75,0.9', 'twaalf dagen niet'); eq(ran(24, 27), '0.6,0.75,0.9', 'ruim drie weken niet'); eq(ran(2, 26), '0.75,0.9', 'een week terug'); eq(ran(), '', 'nooit gelopen');
+  eq(ran(1, 4, 8), '', 'gewoon gelopen'); eq(ran(12, 15), '0.75,0.9', 'twaalf dagen niet'); eq(ran(24, 27), '0.6,0.65,0.8', 'ruim drie weken niet'); eq(ran(2, 26), '0.65,0.8', 'een week terug'); eq(ran(), '', 'nooit gelopen');
   const f = [0, 60, 0, 60, 0, 60, 180]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], gold: '2027-01-04', avail: { free: f, kids: f } };
   const look = (s) => season(s).map((w) => ({ w, x: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride') }));
   const HARD = /runtempo|runint|runmp|runstrides|runtest|hiit|vo2|threshold|sweetspot|climb|ftptest|horn|^test|ftp/; const hard = (l) => l.x.filter((y) => HARD.test(y.spec.fn)).length;
@@ -2786,6 +2786,13 @@ t('Net terug na een pauze: eerst een of twee rustige weken, ook als je wel bleef
     const top = (l) => Math.max(...l.x.map((y) => y.spec.min || 0)); ok(top(now[k]) < top(was[k]), `${top(now[k])} niet korter dan ${top(was[k])}`);
     const kinds = (list) => list.slice(0, k).map((l) => l.x.map((y) => y.spec.fn).join(' ')).join(' | '); eq(kinds(now), kinds(was), 'ervoor verandert er geen training');
   }
+  // Drie weken of langer niet gelopen, midden in de laatste fase voor een marathon: eerst lopen en wandelen, geen tempo in de lange loop.
+  const one = { from: '2027-01-04', run: 100, runBest: 120, runWeek: 200, runTyp: 45, ride: 60, long: 60, week: 260, step: 15, ease: [] };
+  const m0 = { ...base, eventSport: 'Run', eventDate: '2027-06-27', eventKm: 42.2, eventHm: '', runBase: 'weekly', ran: { km: 21.3 }, avail: { free: [0, 60, 0, 60, 0, 60, 120], kids: [0, 60, 0, 60, 0, 60, 120] } };
+  const at = season({ ...m0, fit: [one] }).findIndex((w, i, l) => w.phase === 'specifiek' && !w.recovery && !l[i + 1].recovery);
+  const s = { ...m0, fit: [one, { ...one, from: season({ ...m0, fit: [one] })[at].start, runEase: [0.6, 0.65, 0.8] }] }; const now = look(s).slice(at, at + 3); const runs = (l) => l.x.filter((y) => /^run/.test(y.spec.fn)); const long = now.map((l) => l.x.find((y) => y.spec.fn === 'runlong').spec);
+  ok(runs(now[0]).length > 1 && runs(now[0]).every((y) => y.spec.walk && y.spec.min <= 60), JSON.stringify(runs(now[0]))); ok(runs(now[1]).every((y) => !y.spec.walk) && !hard(now[1]) && now[1].w.back, 'tweede week: gewoon lopen, nog rustig');
+  ok(long[0].min <= 60 && long[1].min <= 80 && long[2].min <= 100 && long[0].min <= long[1].min, long.map((x) => x.min).join()); ok(!long[0].mp && !long[1].mp, 'nog geen tempo in de lange loop');
 });
 t('Meegroeien: zwaarte, herstel van je niveau, sporturen en een krap doel', () => {
   const s = growS({ fit: growFit({ rideWeek: 240, sport: 240 }) }); const w = season(s)[0];
@@ -4385,10 +4392,13 @@ t('Voortgang: daalt je fitheid, dan heet dat niet "goed vast"', () => {
   const T = '2026-12-29'; const a = (n) => ({ type: 'Ride', start_date_local: `${addDays(T, -n)}T10:00:00`, moving_time: 2400 }); const well = { [T]: { ctl: 45, atl: 45 }, [addDays(T, -28)]: { ctl: 55, atl: 55 } };
   const p = progress({ acts: [...[2, 5, 9, 12, 16, 20, 24].map(a), ...[30, 36, 42, 48].map(a)], well, t: T }); ok(p.lines.some((x) => x.name === 'Fitheid' && x.way === 'down'), JSON.stringify(p)); eq(p.head, 'Je pakt het weer op.');
 });
-const setBack = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [] }, act: async ({ doc: page }) => {
+const setBack = await inApp({ token: '', settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [] }, act: async ({ doc: page, w }) => {
+  // Een andere baan in hetzelfde tabblad kan de focus afpakken. Daarom houdt de test zelf bij wat de app het laatst focus gaf.
+  let last = null; const real = w.HTMLElement.prototype.focus; w.HTMLElement.prototype.focus = function focus(...a) { last = this; return real.apply(this, a); };
   const doc = page(); const go = async (s) => { doc.querySelector(s).click(); await new Promise((r) => { setTimeout(r, 200); }); };
   await go('[data-tab=instellingen]'); await go('[data-set=feest]'); await go('[data-tab=vandaag]'); await go('[data-tab=instellingen]'); await go('[data-set=week]'); await go('.set-back');
-  return { menu: !!doc.querySelector('[data-set=week]'), focus: doc.activeElement?.dataset.set };
+  for (let i = 0; i < 30 && last?.dataset.set !== 'week'; i++) await new Promise((r) => { setTimeout(r, 100); }); // draait alles tegelijk, dan duurt het soms iets langer
+  return { menu: !!doc.querySelector('[data-set=week]'), focus: last?.isConnected ? last.dataset.set : 'weg' };
 } });
 t('Instellen: terug brengt je naar het menu, ook als je eerder via de onderbalk wegging', () => { eq(JSON.stringify(setBack), '{"menu":true,"focus":"week"}'); });
 t('Voortgang: zonder trainingen en met fitheid nul ben je begonnen', () => {
