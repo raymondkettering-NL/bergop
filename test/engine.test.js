@@ -1971,7 +1971,7 @@ t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
 t('Goud: de app onthoudt het op dit apparaat, toont het bij je account en gaat terug als het weg is', () => {
   eq(goldApp.on.gold, '2026-01-07'); ok(/Goud staat aan\. Er staan gouden trainingen/.test(goldApp.on.text), goldApp.on.text.slice(0, 200)); ok(!/2026-01-07/.test(goldApp.on.sent), 'niet mee in de opslag in je account');
   eq(goldApp.off.gold, undefined); ok(!/Goud staat aan/.test(goldApp.off.text)); eq(goldApp.down.gold, '2026-01-07', 'geen antwoord: blijft staan');
-  const n = (o) => JSON.stringify(newsLog(o, '120')); ok(/goud/.test(n({ gold: true }))); ok(!/goud/i.test(n({})), 'een ander ziet er niets van');
+  ok(!/goud/i.test(JSON.stringify([{}, { gold: true }, { run: true, gold: true }].map((o) => newsLog(o)))), 'niets over goud in het nieuws');
 });
 t('HIIT: kidsweken hebben HIIT, en niet elke week dezelfde', () => {
   const kids = plans.filter((p) => p.week.kids && !p.week.recovery && !p.week.mid && p.week.phase === 'opbouw');
