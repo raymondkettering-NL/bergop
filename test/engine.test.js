@@ -1828,6 +1828,18 @@ t('Goud: steile bultjes groeien naar de generale repetitie, en wedstrijdtempo bi
   }
   for (const gold of [1, 2, 3]) for (const rp of [84, 94, 98]) for (const lvl of [0, 1, 2, 3]) { const b = make({ fn: 'runmp', min: 60, lvl, rp, gold }).blocks.find((x) => x.title === 'Wedstrijdtempo'); eq(b.steps.filter((x) => x.p >= 80).length, 1, `één tempo: ${rp} ${lvl}`); }
 });
+t('Goud: Vliegende start begint elk blok fel, en met een blessure niet', () => {
+  for (const gold of [1, 2, 3]) for (let lvl = 0; lvl <= 3; lvl++) {
+    const spec = { fn: 'hiit', v: 'start', gold, lvl, min: 45, indoor: true }; const m = make(spec); const b = m.blocks.find((x) => x.title === 'Vliegende start');
+    ok(b && b.steps[0].m <= 0.5 && b.steps[0].p >= 125 && b.steps[1].m >= 3 && b.steps[1].p < 110 && b.steps[2].p >= 60, m.name); ok(m.hard && m.minutes <= 48, `${m.minutes}`);
+    for (const c of ['hurt', 'soft']) { setRideContext({ [c]: true }); try { const h = make(spec); ok(/^Vier om twee/.test(h.name) && !h.blocks.some((x) => x.title === 'Vliegende start'), h.name); } finally { setRideContext({ [c]: false }); } }
+  }
+});
+t('Goud: Vliegende start staat ook echt in het schema voor een bergtocht', () => {
+  const free = [0, 60, 0, 60, 0, 60, 180]; const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free, kids: free }, grow: '2027-01-04', rideNow: 120, rideBase: 'regular', fit: [{ from: '2027-01-04', ride: 120, long: 120, week: 260, step: 15, ease: [] }], eventKm: 216, eventHm: 4400, eventDate: '2027-09-12' };
+  const all = (gold) => { setGold(gold, 1); try { return season(s).flatMap((w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).map((x) => x.spec?.v)); } finally { setGold(''); } };
+  ok(all('2026-12-29').includes('start')); ok(!all('').includes('start'), 'alleen in goud');
+});
 t('Goud: in de winter om de week korte sprintjes aan het eind van je lange rit, even lang en niet met een blessure', () => {
   const free = [0, 60, 0, 60, 0, 60, 180]; const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free, kids: free }, grow: '2027-01-04', rideNow: 120, rideBase: 'regular', fit: [{ from: '2027-01-04', ride: 120, long: 120, week: 260, step: 15, ease: [] }], eventKm: 216, eventHm: 4400, eventDate: '2027-09-12' };
   const find = (gold) => { setGold(gold, 1); try { return season(s).flatMap((w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.sprints).map((x) => ({ w, spec: x.spec }))); } finally { setGold(''); } };

@@ -966,9 +966,9 @@ export function goldRides(week, days, settings) {
 const goldFixed = (spec, form) => (spec.fn === 'hiit' ? spec.v === '3015' : spec.fn === 'sweetspot' ? true : spec.fn === 'climb' ? form === 'haarspeld' : spec.fn === 'threshold' && form === 'overonder');
 // Hoe vaak een training al aan de beurt was. every: alleen de weken met dezelfde soort, want veel trainingen staan er om de week.
 const goldBeen = (week, every = 1) => (week.clean || []).filter((h) => (week.hardIdx - h) % every === 0).length;
-const GOLD_HIITS = ['3015', '4om1', '3015', 'tank', '9030', '3015', 'drie', '3015', 'afbouw'];
+const GOLD_HIITS = ['3015', '4om1', '3015', 'tank', '9030', 'start', 'drie', '3015', 'afbouw'];
 function goldHiit(week, k = 0) {
-  if (week.phase === 'basis' && week.hardIdx >= 10 && !k) return '4om1'; /* laat in de basis: langere blokken, want Hagelbui had je net */ const i = week.phase === 'basis' ? goldBeen(week, 3) : week.kids ? goldBeen(week) >> 1 : week.hardIdx >> 1; const first = goldTurn(GOLD_HIITS, week, i, 'goud'); if (!k) return first;
+  if (week.phase === 'basis' && week.hardIdx >= 10 && !k) return '4om1'; /* laat in de basis: langere blokken, want Hagelbui had je net */ const i = week.phase === 'basis' ? goldBeen(week, 3) : week.kids ? goldBeen(week) >> 1 : week.hardIdx >> 1; const first = goldTurn(GOLD_HIITS, week, i, 'goud'); if (!k) return !i && first === '3015' && week.phase === 'opbouw' && week.start >= SMOOTH_FROM ? 'start' : first; /* Hagelbui had je de hele winter al */
   for (let j = i + 2; ; j++) { const v = goldTurn(GOLD_HIITS, week, j, 'goud'); if (v !== first) return v; } // twee in een week: nooit dezelfde
 }
 const GOLD_TURN = { tempo: ['duw', 'schakel', 'katoen'], sweetspot: ['boost', 'dokker', 'boost', 'stap', 'boost', 'stoot', 'boost', 'vlucht'], climb: ['haarspeld', 'vals', 'haarspeld', 'aanval', 'haarspeld', 'vals'], vo2: ['acht', 'drie'] };
@@ -1002,7 +1002,7 @@ function goldFns(list, week, settings) {
   // Voor de bergen, aan het eind van de opbouw: één keer lang en gelijkmatig net onder je drempel.
   if (week.hungry && week.phase === 'opbouw' && goalLand(settings) === 'berg' && week.total - week.idx <= 11 && week.start >= SMOOTH_FROM && !week.ftpTest && !week.hornTest) return [{ fn: 'threshold', form: 'spurt' }, ...list.filter((q) => q !== 'sweetspot' && q !== 'threshold')].slice(0, list.length);
   if (week.hungry && week.phase === 'opbouw' && h % 4 === 3 && !week.ftpTest && !week.hornTest && goalLand(settings) === 'berg') return [{ fn: 'sweetspot', form: 'vals' }, ...list.filter((q) => q !== 'sweetspot')].slice(0, list.length);
-  if (h % 4 === (week.phase === 'opbouw' ? 3 : 2)) return [{ fn: 'hiit', v: week.phase === 'specifiek' && ((week.hungry && goalLand(settings) === 'berg') || (goalLand(settings) === 'heuvel' && week.start >= SMOOTH_FROM && week.total - 1 - week.idx <= 6)) ? '4om1' : '3015', ...(week.phase === 'specifiek' && goalLand(settings) === 'heuvel' && week.start >= SMOOTH_FROM && week.total - 1 - week.idx <= 6 ? { lvl: 2 } : {}) }, ...list.filter((q) => q.fn !== 'hiit')].slice(0, list.length);
+  if (h % 4 === (week.phase === 'opbouw' ? 3 : 2)) return [{ fn: 'hiit', v: week.phase === 'specifiek' && ((week.hungry && goalLand(settings) === 'berg') || (goalLand(settings) === 'heuvel' && week.start >= SMOOTH_FROM && week.total - 1 - week.idx <= 6)) ? '4om1' : week.phase === 'opbouw' && goalLand(settings) !== 'vlak' && week.start >= SMOOTH_FROM ? 'start' /* klimmen: leren doorrijden na een versnelling */ : '3015', ...(week.phase === 'specifiek' && goalLand(settings) === 'heuvel' && week.start >= SMOOTH_FROM && week.total - 1 - week.idx <= 6 ? { lvl: 2 } : {}) }, ...list.filter((q) => q.fn !== 'hiit')].slice(0, list.length);
 
   if (h % 2) return list;
   return list.map((q) => (q === 'sweetspot' ? { fn: 'threshold', form: goldEdge(week), ...(nearRace(week) ? { lvl: Math.min(1, lvlFor(week, settings)) } : {}) } : q === 'threshold' ? 'sweetspot' : q));
