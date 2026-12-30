@@ -11,7 +11,7 @@ Een eigen, gratis trainingsapp die je naar de Kitzbüheler Radmarathon brengt. H
 
 **Het seizoen.** Vanaf de startdatum tot de tocht: basis, opbouw, specifiek, afbouw en de doelweek. Elke 4e week is een herstelweek. Drukke weken (korter, binnen op de trainer) kun je om de week laten terugkomen of per week zelf aanwijzen. De tijd per dag stel je zelf in.
 
-**Afwisseling en cadans.** Rustige ritten hebben wisselende vormen, zware blokken ook, met ongeveer dezelfde belasting. Naar een heuveltocht toe komt de Heuvelronde terug als deel 1, 2 en 3; voor de bergen zijn er klimblokken met een zwaar verzet. Bij de korte, felle trainingen op de trainer zit ook 30/15 (30 seconden hard, 15 rustig), naar onderzoek van Rønnestad met goed getrainde fietsers. Een blok kan een cadans hebben (`90rpm`), altijd als één getal en ook in woorden. Ook lopen heeft vormen (rustig, tempo, intervallen, lange duurloop), alleen voor wie al gewend is aan lopen en zonder blessure. Toont je horloge de stapjes niet goed, dan stuur je met één tik een eenvoudige versie: één blok, met de wissels in woorden.
+**Afwisseling en cadans.** Rustige ritten hebben wisselende vormen, zware blokken ook, met ongeveer dezelfde belasting. Naar een heuveltocht toe komt de Heuvelronde terug als deel 1, 2 en 3; voor de bergen zijn er klimblokken met een zwaar verzet. Een blok kan een cadans hebben (`90rpm`), altijd als één getal en ook in woorden. Ook lopen heeft vormen (rustig, tempo, intervallen, lange duurloop), alleen voor wie al gewend is aan lopen en zonder blessure. Toont je horloge de stapjes niet goed, dan stuur je met één tik een eenvoudige versie: één blok, met de wissels in woorden.
 
 **Vandaag.** De berg toont je hele plan; het vak van deze week klapt open tot je training van vandaag. Daaronder één zin van de coach en twee knoppen: "Bekijk de stappen" en "Vandaag anders" (korter, rustiger, ruilen, druk of een blessure). Slaap, herstel en vorm staan er in één woord, met een balkje en het getal klein eronder. Tik op het aftellen voor je doelen en de tochtkaart.
 
@@ -140,6 +140,8 @@ Iemand blokkeren: zoek in de KV-lijst het nummer op (`gebruiker:i123`) en voeg d
 
 - `wis`: opent diegene Bergop, dan haalt de app het plan en de geplande trainingen van Bergop vanaf vandaag uit het intervals.icu-account en maakt het apparaat leeg. Wie is uitgelogd, kan daarvoor nog één keer inloggen. Daarna is er geen toegang meer. Is het gelukt, dan verandert de waarde vanzelf in `gewist` met de datum, en gaat de naam van de lijst. Lukt het niet, dan blijft `wis` staan en probeert de app het de volgende keer opnieuw. Dit is niet terug te draaien, dus controleer het nummer.
 - iets anders: alleen blokkeren. Het plan blijft in het intervals.icu-account staan.
+
+Iemand goud geven: voeg de sleutel `goud:i123` toe met de waarde `ja`. Vanaf de maandag erna krijgt diegene op een fietsdoel ook 30/15 (naar onderzoek van Rønnestad), blokken van 4 om 1, een aflopende reeks, over en onder, een piramide, tempo met versnellingen en blokken met een opstap. Ze komen in plaats van een gewone zware training. De Worker verandert `ja` zelf in `sinds` met de datum. Haal de sleutel weg en het gewone schema komt terug. Het is geen slot: deze code is openbaar.
 
 Het kan een minuut duren voor het werkt, en een app die openstaat vraagt het hooguit eens per uur. De widget wist niets, maar gaat wel dicht. Haal de sleutel weg om iemand weer toe te laten.
 

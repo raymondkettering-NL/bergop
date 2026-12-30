@@ -21,8 +21,15 @@ export async function saysNo(res) {
 // Mag dit account nog? Alleen een duidelijk "nee" telt: ligt de poort eruit, dan werkt de app gewoon door.
 export const isBlocked = async (id, name, opts) => ['blocked', 'wis'].includes(await askGate(id, name, opts));
 // 'ok' = aangemeld, 'blocked' of 'wis' = geen toegang, 'down' = geen antwoord: dan straks nog eens proberen.
-export async function askGate(id, name, opts) {
-  try { const res = await gatePost('/check', { id, name }, opts); return await saysNo(res) || (res.ok ? 'ok' : 'down'); } catch { return 'down'; }
+// onGold krijgt bij 'ok' de dag waarop je goud kreeg, of null.
+export async function askGate(id, name, { onGold, ...opts } = {}) {
+  try {
+    const res = await gatePost('/check', { id, name }, opts); const no = await saysNo(res);
+    if (no || !res.ok) return no || 'down';
+    const j = await res.json().catch(() => null);
+    if (j?.ok === true) onGold?.(/^\d{4}-\d\d-\d\d$/.test(j.goud) ? j.goud : null);
+    return 'ok';
+  } catch { return 'down'; }
 }
 // Alles wissen: van de lijst af. De poort vraagt met je inlog aan intervals.icu wie je bent. Geeft true als het lukte.
 export async function leaveGate(token, opts) {

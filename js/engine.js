@@ -827,13 +827,30 @@ export const HIIT_BY_PHASE = {
   specifiek: ['overunder', 'pyramid', 'prikken', '3030', 'dubbel', 'vo2short', 'raket'],
   taper: ['3030'],
 };
-// 30/15 komt erbij vanaf deze maandag; weken van daarvoor blijven zoals ze waren. In elke fase is je eerste korte training
-// 30/15 en daarna om en om met de rest: in de loting met de andere vormen kwam hij in de meeste schema's nooit langs.
-const SHORT_FROM = '2027-01-04';
-const short3015 = (week) => week.start >= SHORT_FROM && week.phase !== 'taper';
-const turn3015 = (week) => short3015(week) && (week.hardIdx >> 1) % 2 === (week.phase === 'basis' ? 1 : 0);
+// Goud: extra soorten zware training, voor wie dat van de maker krijgt (zie worker/poort-worker.js). Het gaat in op de
+// maandag erna; weken van daarvoor blijven zoals ze waren. Even vaak zwaar en ongeveer even lang als anders, met een andere inhoud.
+let goldFrom = '';
+export const goldStart = (since) => (since ? addDays(weekStart(since), 7) : '');
+export const setGold = (since) => { goldFrom = goldStart(since); };
+const isGold = (week) => !!goldFrom && week.start >= goldFrom && week.phase !== 'taper';
+// In elke fase is je eerste korte training 30/15, en daarna om en om met blokken van 4 om 1 of een aflopende reeks.
+const goldHiit = (week) => ((week.hardIdx >> 1) % 2 === (week.phase === 'basis' ? 1 : 0) ? '3015' : week.phase === 'opbouw' ? '4om1' : 'afbouw');
+function goldForm(spec, week) {
+  const h = week.hardIdx || 0;
+  if (spec.fn === 'threshold') return h % 4 === 2 ? 'overonder' : 'piramide';
+  return h % 2 ? { tempo: 'duw', sweetspot: 'stap' }[spec.fn] || '' : '';
+}
+// Met drie ritten per week zijn stevige blokken vaak je enige zware training. Dan zijn ze om de week over en onder of een
+// piramide, anders zie je die nooit. Staat er die week al een drempeltraining,
+// dan wisselen de twee van plek: de tweede valt vaak af, en twee keer drempel in een week is te veel.
+function goldFns(list, week, settings) {
+  const h = week.hardIdx || 0;
+  if (!isGold(week) || week.kids || h % 2 || !['opbouw', 'specifiek'].includes(week.phase) || rideTier(settings, week) === 'starter') return list;
+  if (list.some((q) => q.fn === 'threshold')) return list; // de Heuvelronde blijft
+  return list.map((q) => (q === 'sweetspot' ? { fn: 'threshold', form: h % 4 ? 'piramide' : 'overonder' } : q === 'threshold' ? 'sweetspot' : q));
+}
 export const hiitFor = (week, k = 0) => {
-  if (!k && turn3015(week)) return { fn: 'hiit', v: '3015' };
+  if (!k && isGold(week)) return { fn: 'hiit', v: goldHiit(week) };
   const list = shuffled(HIIT_BY_PHASE[week.phase] || HIIT_BY_PHASE.basis, week.turn, 'hiit');
   return { fn: 'hiit', v: list[(week.number + k * 2) % list.length] };
 };
@@ -845,7 +862,7 @@ export const readyAt = (settings, week) => (settings?.ready || []).filter((x) =>
 export const hardBlock = (settings, week) => ['specifiek', 'taper'].includes(week.phase) && !!readyAt(settings, week)?.ok;
 const HARD_HIIT = ['3030', 'vo2short', '4020'];
 export function hardFns(week, land) {
-  const h = week.hardIdx; const list = shuffled(short3015(week) ? ['3015', ...HARD_HIIT] : HARD_HIIT, week.turn, 'hard'); const hiit = { fn: 'hiit', v: list[week.number % list.length] };
+  const h = week.hardIdx; const list = shuffled(isGold(week) ? ['3015', '4om1', 'afbouw', ...HARD_HIIT] : HARD_HIIT, week.turn, 'hard'); const hiit = { fn: 'hiit', v: list[week.number % list.length] };
   if (week.phase === 'taper') return [hiit]; // minder doen, wel scherp blijven
   // Bergen: om de week een klimblok, want daar klim je lang net onder je grens. Anders om de drie weken; op het
   // vlakke is dat blok lang stevig doorrijden. Er is geen onderzoek dat precies dit vergelijkt.
@@ -857,7 +874,7 @@ export function hardFns(week, land) {
 // Op weg naar een tussentocht lijkt de zware training op die tocht: even vaak als anders, met een andere inhoud.
 const HILL_HIIT = ['pyramid', 'dubbel', 'prikken', 'vo2short', 'overunder'];
 function midFns(week, land) {
-  const h = week.hardIdx; const hills = { fn: 'hiit', v: shuffled(HILL_HIIT, week.turn, 'heuvel')[week.number % HILL_HIIT.length] };
+  const h = week.hardIdx; const list = shuffled(isGold(week) ? ['4om1', 'afbouw', ...HILL_HIIT] : HILL_HIIT, week.turn, 'heuvel'); const hills = { fn: 'hiit', v: list[week.number % list.length] };
   const block = { fn: 'climb', land };
   const one = week.phase === 'basis';
   if (land === 'heuvel' && week.hill) { const ronde = { fn: 'threshold', form: 'heuvel', part: week.hill }; return one ? [ronde] : [ronde, hills]; }
@@ -871,7 +888,7 @@ function midFns(week, land) {
 // is er om de week één zware, en in de week ertussen twee.
 function qualityFns(week, settings, rides = 7) {
   const list = allQuality(week, settings);
-  return rides <= 3 && week.start >= REST_FROM && list.length > 1 && (week.hardIdx % 2 === 0 || rideTier(settings, week) === 'starter') ? list.slice(0, 1) : list;
+  return goldFns(rides <= 3 && week.start >= REST_FROM && list.length > 1 && (week.hardIdx % 2 === 0 || rideTier(settings, week) === 'starter') ? list.slice(0, 1) : list, week, settings);
 }
 function allQuality(week, settings) {
   if (week.recovery) return [];
@@ -923,6 +940,7 @@ function shapeRides(week, days, settings) {
       const turn = BLOCK_TURN[mountains && (spec.fn === 'climb' || (spec.fn === 'sweetspot' && week.phase === 'opbouw')) ? 'berg' : spec.fn];
       form = turn ? turn[(week.hardIdx + own(spec.fn)) % turn.length] : '';
       if (form === 'kracht' && starter) form = ''; // zwaar trappen pas als je langer fietst
+      if (isGold(week) && !starter) form = goldForm(spec, week) || form;
     }
     if (form) x.spec = { ...spec, form };
   }

@@ -18,6 +18,8 @@
 //                       het intervals.icu-account en van het apparaat. Wie is uitgelogd, mag daarvoor nog één keer inloggen.
 //   gewist 2027-01-31   zet de Worker er zelf neer als dat is gelukt. Vanaf dan komt diegene er niet meer in.
 //   iets anders         alleen blokkeren, zonder te wissen.
+// Iemand goud geven: voeg de sleutel  goud:i123  toe met de waarde  ja . Diegene krijgt dan ook de gouden trainingen. De
+// Worker maakt er zelf  sinds 2027-01-31  van, zodat goud op elk apparaat op dezelfde dag ingaat. Weghalen = weer gewoon.
 // De ROUVY-ritten staan in één sleutel   ritten:rouvy   [{"naam":"...","soort":"sweetspot","min":60,"tss":55,"id":123}]
 // soort is kort, sweetspot, drempel, heuvels, klimmen of rustig; tss en id mogen weg.
 // bron "inlog" komt van intervals.icu zelf; bron "app" is wat de app van iemand doorgaf.
@@ -51,6 +53,17 @@ async function blockOf(env, id) {
   return v === null ? null : String(v).trim().toLowerCase() === 'wis' ? 'wis' : 'blok';
 }
 const isBlocked = async (env, id) => (await blockOf(env, id)) !== null;
+
+// De dag waarop iemand goud kreeg, of null.
+async function goldOf(env, id) {
+  const v = await env.LIJST.get(`goud:${id}`);
+  if (v === null || /^\s*nee\s*$/i.test(v)) return null;
+  const since = String(v).match(/\d{4}-\d\d-\d\d/)?.[0];
+  if (since) return since;
+  const today = new Date().toISOString().slice(0, 10);
+  // Lukt het vastleggen niet, dan de volgende keer opnieuw: anders zou de datum per apparaat kunnen verschillen.
+  return env.LIJST.put(`goud:${id}`, `sinds ${today}`).then(() => today, () => null);
+}
 
 // Hoogstens één keer per dag per persoon schrijven.
 async function remember(env, id, name, bron) {
@@ -96,7 +109,8 @@ async function check(env, data, origin) {
   const block = await blockOf(env, id);
   if (block) return reply(403, { blocked: true, ...(block === 'wis' ? { wis: true } : {}) }, origin);
   await remember(env, id, data.name, 'app').catch(() => {});
-  return reply(200, { ok: true }, origin);
+  const goud = await goldOf(env, id);
+  return reply(200, { ok: true, ...(goud ? { goud } : {}) }, origin);
 }
 
 // Wie is dit? Dat vraagt de Worker met de inlog van die persoon aan intervals.icu. De inlog wordt niet bewaard.
@@ -121,7 +135,7 @@ async function rides(env, data, origin) {
 async function forget(env, data, origin) {
   const { id, status, error } = await whoIs(data);
   if (!id) return reply(status, { error }, origin);
-  await env.LIJST.delete(`gebruiker:${id}`);
+  await Promise.all(['gebruiker', 'goud'].map((k) => env.LIJST.delete(`${k}:${id}`)));
   return reply(200, { ok: true }, origin);
 }
 
@@ -132,7 +146,7 @@ async function wiped(env, data, origin) {
   if (!id) return reply(status, { error }, origin);
   if (await blockOf(env, id) !== 'wis') return reply(409, { error: 'niet gevraagd' }, origin);
   await env.LIJST.put(`blok:${id}`, `gewist ${new Date().toISOString().slice(0, 10)}`);
-  await env.LIJST.delete(`gebruiker:${id}`);
+  await Promise.all(['gebruiker', 'goud'].map((k) => env.LIJST.delete(`${k}:${id}`)));
   return reply(200, { ok: true }, origin);
 }
 

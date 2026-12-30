@@ -164,6 +164,13 @@ const BLOCK_FORMS = {
     steps: (m, p, c) => { const a = r15(m / 3); return [{ m: a, p: p - 4, c }, { m: a, p, c }, { m: m - 2 * a, p: p + 4, c }]; } },
   prik: { name: 'met peper', note: 'In elk blok zitten korte versnellingen van 15 seconden. Daarna meteen terug naar je tempo, zonder uit te rusten.',
     steps: (m, p, c) => { const k = Math.floor(m / 3); const u = r15(m / k); return Array.from({ length: k }, (_, i) => (i < k - 1 ? u : m - u * (k - 1))).flatMap((x) => [{ m: x - 0.25, p: p - 2, c }, { m: 0.25, p: p + 20, c: 100 }]); } },
+  // De gouden vormen (zie goldForm in engine.js).
+  duw: { name: 'met versnelling', note: 'Ongeveer elke vijf minuten versnel je een halve minuut. Daarna meteen terug naar je tempo, zonder uit te rusten.',
+    steps: (m, p, c) => { const k = Math.max(1, Math.floor(m / 5)); const u = r15(m / k); return Array.from({ length: k }, (_, i) => (i < k - 1 ? u : m - u * (k - 1))).flatMap((x) => [{ m: x - 0.5, p: p - 4, c }, { m: 0.5, p: p + 35, c: 95 }]); } },
+  stap: { name: 'met opstap', note: 'Elk blok begint met vijf minuten vlot en gaat dan door naar stevig. Ertussen rijd je rustig door, dus je staat nooit stil.',
+    steps: (m, p, c) => [{ m: 5, p: p - 10, c }, { m: m - 5, p, c }] },
+  overonder: { name: 'over en onder', note: 'Steeds twee minuten net onder je grens en één minuut er net boven. Zo leer je herstellen terwijl je zwaar doorrijdt.',
+    steps: (m, p, c) => Array.from({ length: m / 3 }).flatMap(() => [{ m: 2, p: p - 3, c }, { m: 1, p: p + 6, c }]) },
   kracht: { name: 'zwaar en soepel', note: 'Eerst een zwaar verzet en langzaam rond, dan schakel je lichter en draai je soepel door op hetzelfde vermogen.',
     steps: (m, p, c, lvl) => { const a = Math.floor(m / 2); return [{ m: a, p, c: [75, 70, 65, 65][lvl] }, { m: m - a, p, c: 85 }]; } },
 };
@@ -204,6 +211,10 @@ export const HIIT = {
   // buiten is elke 15 seconden wisselen onhandig. long = genoeg tijd voor de volle opzet op het hoogste niveau.
   '3015': { label: '30/15', plain: 'Korte stukken hard met nog kortere pauzes. Je hart blijft hoog, terwijl elk stuk maar 30 seconden duurt.', goal: 'Heel korte pauzes, dus je zit lang vlak bij je maximum. Begin beheerst, dan haal je het laatste blok ook.',
     sets: [2, 2, 2, 3], reps: [8, 10, 13, 9], long: 13, rest: 3, steps: [{ m: 0.5, p: 118 }, { m: 0.25, p: 55 }] },
+  '4om1': { label: '4 om 1', plain: 'Vier minuten hard en maar één minuut rust. De blokken tellen zo bijna als één lang stuk. Begin beheerst.', goal: 'Vier minuten net boven je FTP en maar één minuut rust. De blokken tellen zo bijna als één lang stuk. Begin beheerst.',
+    sets: [1, 1, 1, 1], reps: [3, 4, 5, 6], steps: [{ m: 4, p: 105 }, { m: 1, p: 50 }] },
+  afbouw: { label: 'Aflopend', goal: 'Elk blok is korter dan het vorige, met even lang rust. Het langste heb je dus meteen gehad.',
+    sets: [1, 1, 1, 1], reps: [1, 1, 1, 1], pyramid: [[4, 3, 2], [4, 3, 3], [5, 4, 3], [5, 4, 3, 2]] },
   '4020': { label: '40/20', goal: 'Korte pauzes, dus je hart blijft hoog. Goed voor je zuurstofopname.',
     sets: [2, 2, 2, 3], reps: [6, 8, 10, 7], steps: [{ m: 40 / 60, p: 115 }, { m: 20 / 60, p: 50 }] },
   tabata: { label: 'Tabata', goal: 'Heel kort en heel hard. Vier minuten per blok, maar die tellen.',
@@ -247,6 +258,19 @@ function hiitSession(spec) {
   return ride({
     key: 'hiit', kind: 'quality', hard: true, indoor: spec.indoor, spec,
     name: `HIIT ${v.label} ${reps}`, notes: [ctx.words ? v.plain || v.goal : v.goal, NOTE_HIIT], blocks,
+  });
+}
+
+// Goud: een piramide met het langste blok in het midden. Hoe korter het blok, hoe harder.
+function peakRide(spec) {
+  const top = spec.min >= 75 ? 12 : 8; const side = (spec.lvl || 0) >= 2 ? 5 : 4;
+  const list = [[3, 112], [side, 107], [top, 98], [side, 107], [3, 112]];
+  const extra = Math.max(0, Math.floor((spec.min - 15 - list.reduce((n, [m]) => n + m + 3, 0)) / 5) * 5);
+  const blocks = [WU(10, 50, 68), { title: 'Piramide', steps: list.flatMap(([m, p]) => [{ m, p }, { m: 3, p: 55 }]) }];
+  if (extra) blocks.push({ title: 'Duur Z2', steps: [{ m: extra, p: 65 }] });
+  return ride({
+    key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Drempel piramide ${list.map(([m]) => m).join('-')}`,
+    notes: ['De blokken worden langer en daarna weer korter. Hoe korter het blok, hoe harder je rijdt. Houd je in de eerste helft in.', NOTE_POSITION], blocks: [...blocks, CD(5, 50)],
   });
 }
 
@@ -351,12 +375,15 @@ const LIB = {
   sweetspot(spec) {
     const lvl = spec.lvl || 0;
     const work = [10, 12, 15, 20][lvl];
+    if (spec.form === 'stap') return intervalSession(spec, { title: 'Sweet spot', name: 'Sweet spot', work: lvl >= 2 && spec.min >= 75 ? 20 : 15, rest: 5, pWork: lvl >= 2 ? 90 : 88, pRest: 65, nMax: 4 });
     return intervalSession(spec, { title: 'Sweet spot', name: 'Sweet spot', work, rest: 5, pWork: lvl >= 2 ? 90 : 88, nMax: 4, note: 'Stevig, maar je houdt het vol: een paar woorden lukken nog. Hier word je sterker van zonder dat je er dagen moe van bent.' });
   },
 
   threshold(spec) {
     const lvl = spec.lvl || 0;
     if (spec.form === 'heuvel') return hillRide(spec);
+    if (spec.form === 'piramide' && spec.min >= 55) return peakRide(spec);
+    if (['overonder', 'piramide'].includes(spec.form)) return intervalSession({ ...spec, form: 'overonder' }, { title: 'Drempel', name: 'Drempel', work: lvl >= 2 ? 12 : 9, rest: 4, pWork: 97, nMax: 4 });
     return intervalSession(spec, { title: 'Drempel', name: 'Drempel', work: lvl >= 2 ? 10 : 8, rest: 4, pWork: 97, nMax: 4, note: 'Zwaar maar beheerst. Begin zo dat je het laatste blok net zo goed rijdt als het eerste.' });
   },
 

@@ -1,5 +1,5 @@
 import { pickDays, longRunMin, ownStart, insideRide, otherWay, longFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
-import { hiitFor, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
+import { setGold, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, setRideContext, fmtHours, RUN_FORMS, plainName, calName } from '../js/workouts.js';
@@ -770,6 +770,8 @@ async function runPoort() {
     r.w9.after = await call('/check', { id: 'i9' }); r.w9.again = await login9(); r.w9.twice = await call('/gewist', { token: 'tok9' }); who = { id: 'i8' }; r.w9.plain = await call('/gewist', { token: 'x' }); r.w9.i8 = kv.get('blok:i8'); who = { id: 'i7' }; r.w9.free = await call('/gewist', { token: 'x' }); r.w9.i7 = kv.has('blok:i7'); kv.delete('blok:i9');
     window.fetch = async (u, o) => { out.push([String(u), o]); return who ? new Response(JSON.stringify(who)) : new Response('{}', { status: 401 }); };
     who = null; r.wisBad = await call('/wis', { token: 'nep' }); r.wisNone = await call('/wis', { id: 'i7' }); r.wisStill = kv.has('gebruiker:i7');
+    { const chk = async (id) => (await call('/check', { id })).body.goud; const g = r.gold = { today: new Date().toISOString().slice(0, 10) }; g.none = await chk('i5'); kv.set('goud:i5', ' Ja '); g.first = await chk('i5'); g.kv = kv.get('goud:i5');
+      kv.set('goud:i5', 'sinds 2026-11-02'); g.old = await chk('i5'); kv.set('goud:i6', 'nee'); g.no = await chk('i6'); kv.set('goud:i8', 'ja'); g.blocked = await chk('i8'); who = { id: 'i5' }; await call('/wis', { token: 'x' }); g.gone = kv.has('goud:i5'); for (const k of ['goud:i6', 'goud:i8']) kv.delete(k); who = null; }
     // De ROUVY-lijst: niet zonder inlog, niet voor een geblokkeerd account, en netjes leeg als hij er nog niet staat.
     r.listNo = [await call('/ritten', {}), await call('/ritten', { token: 'nep' })];
     who = { id: 'i8' }; r.listBlocked = await call('/ritten', { token: 'x' }); who = { id: 'i7' }; r.listEmpty = await call('/ritten', { token: 'x' });
@@ -779,6 +781,12 @@ async function runPoort() {
   return r;
 }
 const wk = await runPoort();
+const goldRun = (answer, had) => inApp({ notes: [note(plan)], extra: had ? { gold: had } : {}, gate: () => answer(), act: async ({ w, doc, calls }) => {
+  const read = () => JSON.parse(w.localStorage.getItem('kbm.v1')); for (let i = 0; i < 200 && read().gold === had && i * 10 < 900; i++) await new Promise((r) => { setTimeout(r, 10); });
+  [...doc().querySelectorAll('nav button')].find((b) => /Instellen/.test(b.textContent)).click(); await new Promise((r) => { setTimeout(r, 60); }); const acc = [...doc().querySelectorAll('main button, main summary')].find((b) => /Gekoppeld/.test(b.textContent)); acc?.click(); await new Promise((r) => { setTimeout(r, 60); });
+  return { gold: read().gold, text: doc().body.textContent.slice(doc().body.textContent.search(/Goud staat aan|$/)), sent: JSON.stringify(calls) };
+} });
+const goldApp = { on: await goldRun(() => new Response('{"ok":true,"goud":"2026-01-07"}')), off: await goldRun(() => new Response('{"ok":true}'), '2026-01-07'), down: await goldRun(() => new Response('x', { status: 500 }), '2026-01-07') };
 // Ruilen voor ROUVY in de echte app, van knop tot kalender en weer terug.
 const rouvyRun = async (trainerApp, answer, more = {}) => {
   const asked = []; const d0 = new Date(); const pad = (n) => String(n).padStart(2, '0');
@@ -1374,7 +1382,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -1741,14 +1749,41 @@ t('Afwisseling: de Heuvelronde groeit naar de tocht, en rustige ritten zijn niet
   ok(new Set(variedWeeks.flatMap(({ rides }) => rides).filter((x) => x.spec.fn === 'z2').map((x) => x.spec.form)).size >= 5);
 });
 
-t('HIIT 30/15: groeit van 2x8 naar 3x13, alleen binnen, en pas in weken vanaf 4 januari', () => {
+t('HIIT 30/15: groeit van 2x8 naar 3x13, en alleen binnen', () => {
   const m = (lvl, min = 35, indoor = true) => make({ fn: 'hiit', v: '3015', lvl, min, indoor });
   eq([0, 1, 2, 3].map((l) => m(l).name.replace(' (binnen)', '')).join(), 'HIIT 30/15 2x8,HIIT 30/15 2x10,HIIT 30/15 2x13,HIIT 30/15 3x9'); ok(m(3, 50).name.startsWith('HIIT 30/15 3x13'), m(3, 50).name); ok(m(3, 50).minutes <= 52, String(m(3, 50).minutes)); ok(m(1, 50).name.startsWith('HIIT 30/15 2x10'), 'lager niveau blijft korter');
   ok(/^- 30s 118% 95rpm\n- 15s 55% \d+rpm$/m.test(m(3, 50).text) && /3m 55%/.test(m(3, 50).text), m(3, 50).text);
   eq(m(1, 35, false).name.slice(0, 10), 'HIIT 30/30', 'buiten niet elke 15 seconden wisselen');
-  const v = (start, phase = 'opbouw') => Array.from({ length: 12 }, (_, i) => hiitFor({ start, phase, number: i, hardIdx: i }).v); eq(v('2027-01-04').map((x) => +(x === '3015')).join(''), '110011001100', 'om en om'); ok(!v('2026-12-28').includes('3015'), 'oude weken blijven gelijk'); ok(!v('2027-01-04', 'taper').includes('3015'));
-  ok(variedWeeks.some(({ rides }) => rides.some((r) => r.spec.v === '3015')), 'komt echt langs');
-  for (const { rides } of variedWeeks) for (const x of rides.filter((r) => r.spec.v === '3015')) ok(x.spec.indoor && (x.spec.min === 35 || x.spec.lvl >= 3), JSON.stringify(x.spec));
+});
+const goldWeeks = (since, s = varied) => { setGold(since); const out = season(s).map((w) => ({ w, rides: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.slot === 'ride') })); setGold(''); return out; };
+const GOLD = ['3015', '4om1', 'afbouw', 'duw', 'stap', 'overonder', 'piramide']; const goldOnes = (list) => list.flatMap(({ rides }) => rides).filter((x) => !/test|try/.test(x.spec.fn)).filter((x) => GOLD.includes(x.spec.v) || GOLD.includes(x.spec.form));
+t('Goud: alleen wie het heeft krijgt andere zware trainingen, vanaf de maandag erna en even vaak', () => {
+  eq(goldOnes(variedWeeks).length, 0, 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
+  const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
+  const all = goldWeeks('2026-12-30'); const found = new Set(goldOnes(all).map((x) => x.spec.v && GOLD.includes(x.spec.v) ? x.spec.v : x.spec.form)); ok(found.size >= 4 && found.has('3015'), [...found].join());
+  ok(goldOnes(all.filter(({ w }) => w.recovery || w.phase === 'taper')).length === 0, 'rustige weken blijven rustig');
+  all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => x.spec.fn.replace('sweetspot', 'threshold')).join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); ok(rides.filter((x) => x.spec.fn === 'threshold').length <= 1 || variedWeeks[i].rides.filter((x) => x.spec.fn === 'threshold').length > 1, `niet twee keer drempel in week ${w.number}`); });
+  ok(found.has('overonder') && found.has('piramide') && goldOnes(all).length >= 8, `${goldOnes(all).length}: ${[...found]}`);
+  for (const x of goldOnes(all)) { const y = make(x.spec); ok(y.minutes <= Math.max(x.spec.min, 45) + 7, `${y.name}: ${y.minutes} bij ${x.spec.min}`); }
+});
+t('Goud: elke vorm past in je tijd en klopt in de stappen', () => {
+  setRideContext({ outdoorPower: true });
+  for (const [fn, form] of [['tempo', 'duw'], ['sweetspot', 'stap'], ['threshold', 'overonder'], ['threshold', 'piramide']]) for (const min of [45, 55, 60, 75, 90, 120]) for (let lvl = 0; lvl <= 3; lvl++) {
+    const x = make({ fn, form, min, lvl, indoor: true, phase: 'opbouw' }); const plainOne = make({ fn, min, lvl, indoor: true, phase: 'opbouw' });
+    ok(x.minutes <= min && x.minutes >= min - 6, `${x.name} ${min}: ${x.minutes}`); ok(Math.abs(x.load - plainOne.load) <= plainOne.load * 0.2, `${x.name} ${min}: ${x.load} tegen ${plainOne.load}`);
+    ok(x.blocks.every((b) => b.steps.every((s) => s.m > 0 && (s.p > 0 || s.from > 0))) && !/undefined|NaN/.test(x.text + x.name), x.text);
+  }
+  setRideContext({ outdoorPower: false });
+  ok(/^Drempel piramide 3-4-8-4-3/.test(make({ fn: 'threshold', form: 'piramide', min: 60, lvl: 1, indoor: true }).name)); ok(/over en onder/.test(make({ fn: 'threshold', form: 'piramide', min: 45, lvl: 1, indoor: true }).name), 'te weinig tijd voor de piramide');
+  ok(make({ fn: 'hiit', v: '4om1', lvl: 1, min: 35, indoor: true }).name.startsWith('HIIT 4 om 1 4')); ok(make({ fn: 'hiit', v: 'afbouw', lvl: 2, min: 35, indoor: true }).name.startsWith('HIIT Aflopend 5-4-3'));
+});
+t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
+  const g = wk.gold; eq(g.none, undefined); eq(g.first, g.today); eq(g.kv, `sinds ${g.today}`); eq(g.old, '2026-11-02'); eq(g.no, undefined); eq(g.blocked, undefined, 'geblokkeerd'); eq(g.gone, false);
+});
+t('Goud: de app onthoudt het op dit apparaat, toont het bij je account en gaat terug als het weg is', () => {
+  eq(goldApp.on.gold, '2026-01-07'); ok(/Goud staat aan\. Er staan gouden trainingen/.test(goldApp.on.text), goldApp.on.text.slice(0, 200)); ok(!/2026-01-07/.test(goldApp.on.sent), 'niet mee in de opslag in je account');
+  eq(goldApp.off.gold, undefined); ok(!/Goud staat aan/.test(goldApp.off.text)); eq(goldApp.down.gold, '2026-01-07', 'geen antwoord: blijft staan');
+  const n = (o) => JSON.stringify(newsLog(o, '120')); ok(/goud/.test(n({ gold: true }))); eq(n({}), '[]', 'een ander ziet niets');
 });
 t('HIIT: kidsweken hebben HIIT, en niet elke week dezelfde', () => {
   const kids = plans.filter((p) => p.week.kids && !p.week.recovery && !p.week.mid && p.week.phase === 'opbouw');

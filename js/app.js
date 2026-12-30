@@ -1,7 +1,7 @@
 import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, dayShort, dayLong, dayNames, dow, freeDay } from './dates.js';
 import {
   pickDays,
-  DEFAULT_SETTINGS, PHASES, setTurn, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
+  DEFAULT_SETTINGS, PHASES, setTurn, setGold, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
   sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, INJURY_KINDS, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart,
 } from './engine.js';
@@ -156,7 +156,7 @@ if (state.keyGone) store(); // de oude sleutel ook echt uit de opslag
 // het zonder klok of er iets nieuws staat. Veranderde je op twee apparaten iets, dan blijven beide wijzigingen staan.
 const CLOUD_DATE = '2000-01-01';
 const CLOUD_EXT = 'kbm-state';
-const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'cloudBase', 'cloudWas', 'seen', 'lastSync'];
+const LOCAL_ONLY = ['keyGone', 'apiToken', 'demo', 'demoToday', 'cloudSeen', 'cloudId', 'cloudBase', 'cloudWas', 'seen', 'lastSync', 'gold'];
 let pushTimer = null;
 let pushing = null; // het bewaren dat nu bezig is: wissen wacht daarop
 // Ook aan de inhoud te herkennen, voor het geval intervals.icu het external_id weglaat.
@@ -344,7 +344,7 @@ function setOrder(fresh = false) {
   cache.key = ''; if (id) save(); else store(); // zonder koppeling telt dit niet als wijziging van jou, anders wint het straks van je plan in je account
 }
 function weeks() {
-  setTurn(state.demo ? 0 : state.turn?.n, state.turn?.from);
+  setTurn(state.demo ? 0 : state.turn?.n, state.turn?.from); setGold(state.demo ? '' : state.gold);
   // Een lange rit die je binnen deed, telt niet als stap: de volgende lange rit springt dan niet te ver.
   const inside = Object.keys(state.overrides || {}).filter((d) => state.overrides[d]?.ride?.wasLong).map(weekStart).sort();
   if (inside.join() !== (state.settings.insideWeeks || []).join()) state.settings.insideWeeks = inside;
@@ -1315,8 +1315,9 @@ async function checkGate() {
   const id = data.athlete?.id || state.athleteIcu;
   if (!gateUrl() || state.demo || !hasLink() || !id || Date.now() - gateAt < 3600e3) return;
   gateAt = Date.now();
-  const says = await askGate(id, data.athlete?.name || state.athleteName || '');
+  let gold; const says = await askGate(id, data.athlete?.name || state.athleteName || '', { onGold: (since) => { gold = since; } });
   if (says === 'down') gateAt = Date.now() - 3540e3; // niet aangemeld: over een minuut mag het weer
+  if (gold !== undefined && !signedOut && gold !== (state.gold || null)) takeGold(gold);
   if (!['blocked', 'wis'].includes(says) || signedOut) return;
   if (says === 'wis') { await emptyAccount(state.apiToken); return; }
   if (pushTimer) { clearTimeout(pushTimer); await pushState(); } // je plan blijft in je eigen account
@@ -1324,6 +1325,12 @@ async function checkGate() {
   clearDevice();
   await real.disconnect().catch(() => {});
   noAccess('Je bent uitgelogd. Je plan en je trainingen staan nog in je eigen intervals.icu-account.');
+}
+// Goud gekregen of kwijt: je schema en je kalender gaan mee. De datum komt van de poort, dus op al je apparaten gelijk.
+function takeGold(since) {
+  if (since) state.gold = since; else delete state.gold;
+  store(); if (!data.loadedAt || state.setup || wiz) return; // het laden zelf zet straks alles klaar
+  render(); lastAutoSync = 0; autoSync();
 }
 // Alles van de app gaat van het scherm. Loopt het openingsscherm nog, dan blijft dat er rustig overheen staan.
 function onlyThis(...kids) { document.body.replaceChildren(...[document.getElementById('splash'), h('main', { class: 'no-access' }, ...kids)].filter(Boolean)); }
@@ -2358,7 +2365,7 @@ const NEWS_KEY = 'bergop.news';
 function newsSeen() { try { localStorage.setItem(NEWS_KEY, String(NEWS)); } catch { /* privémodus */ } }
 // seen: wat je al zag. Tik je zelf op de versie, dan zie je alles.
 function newsSheet(seen = 0, auto = false) {
-  const log = newsLog({ other: otherPlan(), ext: data.acts.some(isHiddenAct), linked: hasLink() || state.demo, cal: state.settings.autoSync !== false, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
+  const log = newsLog({ other: otherPlan(), ext: data.acts.some(isHiddenAct), linked: hasLink() || state.demo, cal: state.settings.autoSync !== false, rouvy: canRouvy(), run: runGoal(), gym: !noGym(state.settings) && state.settings.gymMode !== 'mat', gold: !!state.gold && !state.demo, hurt: !!inj() && !state.demo, advice: adviceFits() }, seen);
   if (!log.length) return newsSeen(); // niets wat jou aangaat
   const lead = (auto && log.find(([v]) => v === NEWS)) || log[0]; const rest = log.filter((x) => x !== lead); // komt het vanzelf, dan het grote nieuws eerst
   const list = (points) => h('ul', {}, points.map(([head, text]) => h('li', {}, h('b', {}, head), h('span', {}, text))));
@@ -5190,7 +5197,8 @@ function partLink() {
           svgEl('circle', { cx: 12, cy: 12, r: 11, fill: 'currentColor' }),
           svgEl('path', { d: 'M7 12.5l3.2 3.2L17 9', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
         h('div', {}, h('p', { class: 'strong' }, `Gekoppeld${state.athleteName ? ` als ${state.athleteName}` : ''}`),
-          h('p', { class: 'muted small' }, `${data.acts.length ? 'Je activiteiten (ritten en lopen) komen binnen. ' : ''}${otherPlan() || state.settings.autoSync === false ? '' : 'Je trainingen staan in je kalender. '}Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar log je ook in met intervals.icu.`))),
+          h('p', { class: 'muted small' }, `${data.acts.length ? 'Je activiteiten (ritten en lopen) komen binnen. ' : ''}${otherPlan() || state.settings.autoSync === false ? '' : 'Je trainingen staan in je kalender. '}Je instellingen bewaart de app in je eigen intervals.icu-account, zodat je ze op al je apparaten hebt: daar log je ook in met intervals.icu.`),
+          state.gold && !otherPlan() && !runGoal() ? h('p', { class: 'small gold-line' }, h('strong', {}, 'Goud staat aan. '), goldStart(state.gold) > today() ? `Vanaf ${dateNice(goldStart(state.gold))} staan er gouden trainingen in je schema.` : 'Er staan gouden trainingen in je schema.') : null)),
       msg,
       connectHelp(), oldRides(),
       h('p', { class: 'muted small' }, 'Een ander account gebruiken? Log hier uit en ook op intervals.icu, en log daarna opnieuw in.'),
