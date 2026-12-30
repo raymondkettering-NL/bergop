@@ -82,7 +82,7 @@ const PLAIN = [
   [/^Hardlopen/, 'Rustige loop'],
   // De namen in goud.
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht|Vals plat|Kort en krachtig)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
-  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
+  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om twee|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 const plainName = (name) => { const hit = PLAIN.find(([re]) => re.test(name)); return hit ? hit[1] : name; };

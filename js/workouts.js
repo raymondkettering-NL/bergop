@@ -585,8 +585,8 @@ function goldSet(spec, { form, kind, title, work, rest, pWork, pRest, nMax = 4, 
 export const GOLD_HIIT = {
   '3015': { name: 'Hagelbui', plain: 'Korte stukken hard met nog kortere pauzes. Je hart blijft hoog, terwijl elk stuk maar kort duurt.', goal: 'Heel korte pauzes, dus je zit lang vlak bij je maximum. Begin beheerst, dan haal je het laatste blok ook.',
     sets: [2, 2, 2, 3], reps: [8, 10, 13, 9], long: 13, steps: [[[0.5, 118], [0.25, 55]], [[0.5, 117], [1 / 3, 50]], [[5 / 12, 120], [0.25, 57]]] },
-  '4om1': { name: 'Vier om één', plain: 'Lange blokken hard en maar één minuut rust. De blokken tellen zo bijna als één lang stuk. Begin beheerst.', goal: 'Blokken net boven je FTP en maar één minuut rust. De blokken tellen zo bijna als één lang stuk. Begin beheerst.',
-    sets: [1, 1, 1, 1], reps: [3, 4, 5, 5], steps: [[[4, 105], [1, 50]], [[3.75, 106], [1, 48]], [[4.25, 104], [1, 52]]] },
+  '4om1': { name: 'Vier om twee', plain: 'Lange blokken hard, met twee minuten rust. Net te kort om helemaal bij te komen. Begin beheerst.', goal: 'Blokken net boven je FTP, met twee minuten rust. Net te kort om helemaal bij te komen. Begin beheerst.',
+    sets: [1, 1, 1, 1], reps: [3, 4, 5, 5], steps: [[[4, 105], [2, 50]], [[3.75, 106], [2, 48]], [[4.25, 104], [2, 52]]] },
   '9030': { name: 'Chasse patate', plain: 'Korte blokken hard en maar een halve minuut rust. Alsof je alleen achter de kopgroep aan rijdt.', goal: 'Korte blokken ruim boven je FTP en maar een halve minuut rust. Alsof je alleen achter de kopgroep aan rijdt.',
     sets: [1, 2, 2, 2], reps: [6, 4, 5, 6], steps: [[[1.5, 112], [0.5, 50]], [[1.25, 114], [0.5, 48]], [[1.75, 110], [0.5, 52]]] },
   tank: { name: 'Tank leeg', goal: 'Eerst een stevig blok, daarna heel korte felle stukjes met nog kortere pauzes. Daarmee rijd je het laatste restje uit je benen.',
@@ -652,7 +652,7 @@ function goldFinale(spec) {
 // Op weg naar een heuveltocht, in drie delen die steeds iets langer worden. Net als de Heuvelronde (hillRide), met andere blokken.
 function goldHills(spec) {
   const g = at3(spec); const part = clamp(spec.part || 1, 1, 3); const min = clamp(spec.min || 0, 45, 90);
-  const end = [5, 6, 8][part - 1]; const room = min - 10 - 6 - end * 1.5 - 5; const n = room >= 18 ? 2 : 1;
+  const end = [5, 6, 6][part - 1]; const room = min - 10 - 6 - end * 1.5 - 5; const n = room >= 18 ? 2 : 1;
   const off = part === 3 ? 3 : 4; const w = clamp(Math.floor(room / n) - off, 4, [7, 9, 11][part - 1]); const rest = room - n * (w + off); const a = r15(w * [0.5, 0.6, 0.4][g]);
   const [q, qp] = [[0.75, 122], [1, 116], [2 / 3, 125]][g]; const [z, zp] = [[2 / 3, 122], [0.75, 118], [5 / 12, 127]][g]; const early = rest >= 12 ? rest - 5 : 0; // is er tijd over, dan vooral voor de lange klim: zo zijn je benen aan het eind echt moe
   return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Bergskes deel ${part}`,
@@ -681,20 +681,21 @@ const surge = (m, g, less = 0) => { const [a, p, b, q] = [[4, 77, 1, 92], [3.5, 
 const GOLD_END = {
   gewoon: { name: 'met tempowissels', note: `De tempoblokken komen aan het eind, ${LATE}`, pose: NOTE_CLIMB, block: (n, g) => ({ title: 'Tempowissels', n, steps: [...surge(20, g), { m: 10, p: 63 }] }) },
   berg: { name: 'met haarspelden', note: `De lange klimblokken komen aan het eind, ${LATE}`, pose: NOTE_CLIMB,
-    block: (n, g, climbs) => (climbs ? { title: 'Haarspelden', n: climbs[0], steps: [...surge(climbs[1], g, climbs[1] >= 35 ? 3 : 1), { m: 10, p: 63 }] } : { title: 'Haarspelden', n: Math.min(n, 2), steps: n === 3 ? [...surge(30, g), { m: 15, p: 63 }] : [...surge(25, g), { m: 5, p: 63 }] }) },
+    block: (n, g, climbs) => (climbs ? { title: 'Haarspelden', n: climbs[0], steps: [...(climbs[2] ? [...surge(climbs[1] - 15, g, 3), ...surge(15, g, -8)] : surge(climbs[1], g, climbs[1] >= 35 ? 3 : 1)), { m: 10, p: 63 }] } : { title: 'Haarspelden', n: Math.min(n, 2), steps: n === 3 ? [...surge(30, g), { m: 15, p: 63 }] : [...surge(25, g), { m: 5, p: 63 }] }) },
   heuvel: { name: 'met steile bultjes', note: `De steile bultjes komen aan het eind, ${LATE} Buiten hoeft het niet op de seconde: neem de heuvels zoals ze komen.`, pose: NOTE_CLIMB,
     block: (n, g) => ({ title: 'Steile bultjes', n: n * 5, steps: [[[1, 105], [1.5, 90], [3.5, 63]], [[1.5, 100], [1, 88], [3.5, 63]], [[0.75, 108], [2, 90], [3.25, 63]]][g].map(([m, p]) => ({ m, p })) }) },
   vlak: { name: 'met waaiers', note: `Aan het eind rijd je lang stevig door, ${LATE}`, pose: NOTE_STEADY,
     block: (n, g) => ({ title: 'Waaiers', steps: [...Array.from({ length: n * 3 - 1 }).flatMap(() => [[[8, 74], [2, 84]], [[7, 73], [3, 82]], [[8.5, 74], [1.5, 87]]][g].map(([m, p]) => ({ m, p }))), { m: 10, p: 63 }] }) },
 };
 // Een lange rit voor een heuveltocht: het aantal bultjes groeit per week. Vanaf een stuk of tien zit een derde al halverwege, zoals
-// in de tocht zelf, en de rest aan het eind. long: er komen ook drie langere klimmen bij.
-function goldBumps(spec, min, g, { n, long }) {
+// in de tocht zelf, en de rest aan het eind. long: er komen ook drie langere klimmen bij, van zoveel minuten.
+function goldBumps(spec, min, g, { n, long, mid = 0 }) {
+  const climb = long ? 3 * (long + 4) : 0; const longer = { ...LONGER, steps: [{ m: long, p: long >= 10 ? 85 : long >= 8 ? 86 : 88, c: 80 }, { m: 4, p: 62 }] };
   const bumps = (k) => ({ ...GOLD_END.heuvel.block(1, g), n: k }); const way = GOLD_LONG[spec.form] || GOLD_LONG.wissel; const steps = way.steps(g).map(([m, p, c]) => ({ m, p, ...(c ? { c } : {}) }));
-  const early = n >= 10 ? Math.floor(n / 3) : 0; const room = min - 25 - n * 6 - (long ? 30 : 0); const first = early ? Math.round(room * 0.45) : room;
+  const early = mid ? Math.max(2, Math.floor(n / 3) - 1) : n >= 10 ? Math.floor(n / 3) : 0; const room = min - 25 - n * 6 - climb - mid * 11; const half = { title: 'Klimmen halverwege', n: mid, steps: [{ m: 7, p: 90, c: 80 }, { m: 4, p: 62 }] }; const first = early ? Math.round(room * 0.45) : room;
   return ride({ key: 'long', kind: 'long', hard: true, indoor: spec.indoor, spec, name: `Grote ronde ${inName(min)} ${GOLD_END.heuvel.name}${spec.dress ? ', generale repetitie' : ''}`,
     notes: [early ? 'Een deel van de steile bultjes komt halverwege, de rest aan het eind als je benen al moe zijn. Buiten hoeft het niet op de seconde: neem de heuvels zoals ze komen.' : GOLD_END.heuvel.note, spec.dress ? NOTE_DRESS : null, way.note(), spec.dress ? null : NOTE_FUEL, NOTE_CLIMB, NOTE_POSITION].filter(Boolean),
-    blocks: [gWarm(spec, 15), ...gLoop(spec, first, way.title, steps), ...(early ? [bumps(early), ...gLoop(spec, room - first, way.title, steps)] : []), bumps(n - early), ...(long ? [LONGER] : []), gCool(spec, 10)] });
+    blocks: [gWarm(spec, 15), ...gLoop(spec, first, way.title, steps), ...(early ? [bumps(early), ...(mid ? [half] : []), ...gLoop(spec, room - first, way.title, steps)] : []), ...(mid && long >= 8 ? [bumps(n - early - 3), { title: 'Steile bultjes, iets langer', n: 3, steps: [{ m: 3, p: 103 }, { m: 3, p: 63 }] }] : [bumps(n - early)]), ...(long ? [longer] : []), gCool(spec, 10)] });
 }
 const GOLD_MIX = [['Een hapje van alles', [[2, 62], [3, 77], [1, 97], [2, 70], [1, 88], [2, 55]]], ['Heen en weer', [[2, 64], [2, 82], [2, 60], [1, 96], [2, 76], [2, 56]]], ['Met een toetje', [[3, 66], [2, 74], [1, 84], [2, 60], [1, 97], [2, 57]]]];
 const keep = (fn, name) => (spec) => { const w = LIB[fn](spec); return { ...w, name: `${name}${w.indoor && / \(binnen\)$/.test(w.name) ? ' (binnen)' : ''}` }; };
@@ -754,11 +755,11 @@ const GOLD_LIB = {
     const min = Math.max(spec.min, 30); const g = at3(spec); const few = spec.phase === 'taper' && spec.land === 'heuvel' && min >= 90; const hills = spec.bumps && spec.land === 'heuvel' && spec.phase === 'specifiek' && min >= 150 ? spec.bumps : null; if (hills) return goldBumps(spec, min, g, hills); const n = few ? 1 : clamp(1 + (spec.lvl || 0), 1, 3); const end = spec.climbs ? GOLD_END.berg : few ? GOLD_END.heuvel : spec.tempo && min >= 150 ? GOLD_END.gewoon : spec.phase === 'specifiek' && min >= 150 ? GOLD_END[spec.land] || GOLD_END.gewoon : null;
     const both = spec.steady && n > 1 && min >= 250; /* genoeg tijd: alle bultjes en ook de langere klimmen */ const room = min - 25 - (spec.climbs ? spec.climbs[0] * (spec.climbs[1] + 10) : end ? n * 30 + (both ? 30 : 0) : 0); const half = room < 60 ? 0.5 : 1;
     const way = GOLD_LONG[spec.form] || GOLD_LONG.wissel; const steps = way.steps(g).map(([m, p, c]) => ({ m: m * half, p, ...(c ? { c } : {}) }));
-    const split = spec.climbs?.[0] >= 3 && spec.phase === 'specifiek' && room >= 100; /* in de zwaarste weken komt één klimblok al halverwege, zoals in de tocht zelf */ const first = Math.round(room * 0.45);
+    const split = (spec.climbs?.[0] >= 3 || spec.climbs?.[1] >= 40) && spec.phase === 'specifiek' && room >= 100; /* in de zwaarste weken komt één klimblok al halverwege, zoals in de tocht zelf */ const first = Math.round(room * 0.45);
     const calm = split ? [...gLoop(spec, first, way.title, steps), end.block(1, g, [1, spec.climbs[1]]), ...gLoop(spec, room - first, way.title, steps)] : room >= 30 * half ? gLoop(spec, room, way.title, steps) : [{ title: 'Duur Z2', steps: room >= 10 ? [{ m: room - 4, p: 64 }, { m: 4, p: 66, c: 95 }] : [{ m: room, p: 64 }] }];
     const notes = [spec.dress ? NOTE_DRESS : null, way.note(), spec.dress ? null : NOTE_FUEL, spec.film && spec.indoor && min >= 60 ? NOTE_FILM : null, end?.pose, NOTE_POSITION].filter(Boolean);
     return ride({ key: 'long', kind: 'long', hard: spec.phase !== 'basis', indoor: spec.indoor, spec, name: `Grote ronde ${inName(min)}${end ? ` ${end.name}` : way.name}${spec.dress ? ', generale repetitie' : ''}`,
-      notes: end ? [split ? 'Het eerste klimblok komt al halverwege, de andere aan het eind als je benen moe zijn. Zo gaat het in de bergen ook.' : end.note, ...notes] : notes, blocks: [gWarm(spec, 15), ...calm, ...(end && spec.steady && n > 1 ? [end.block(both ? n : n - 1, g), LONGER] : end ? [end.block(n, g, split ? [spec.climbs[0] - 1, spec.climbs[1]] : spec.climbs)] : []), gCool(spec, 10)] });
+      notes: end ? [split ? 'Het eerste klimblok komt al halverwege, de andere aan het eind als je benen moe zijn. Zo gaat het in de bergen ook.' + (spec.climbs[1] >= 40 ? ' Het laatste kwartier is het zwaarst: bewaar daar iets voor.' : '') : end.note, ...notes] : notes, blocks: [gWarm(spec, 15), ...calm, ...(end && spec.steady && n > 1 ? [end.block(both ? n : n - 1, g), LONGER] : end ? [end.block(n, g, split ? [spec.climbs[0] - 1, spec.climbs[1], spec.climbs[1] >= 40 /* het laatste kwartier van de slotklim is steiler */] : spec.climbs)] : []), gCool(spec, 10)] });
   },
   openers(spec) {
     const min = clamp(spec.min, 30, 60); const short = min < 40; const [n, a, p, b] = [[4, 2 / 3, 108, 7 / 3], [3, 1.25, 104, 2.75], [6, 0.5, 112, 1.5]][at3(spec)];
@@ -941,6 +942,7 @@ const GOLD_RUNS = {
       const [a, b] = [[3, 1], [2, 1], [1.5, 1]][g]; const k = Math.max(1, Math.floor(w / (a + b))); const left = w - k * (a + b);
       return [{ title: 'Over de drempel', n, steps: [...Array.from({ length: k }).flatMap(() => [{ m: a, p: 95, hr: [92, 97], say: 'net onder je grens' }, { m: b, p: 103, hr: [98, 103], say: 'net erboven' }]), ...(left > 0 ? [{ m: left, p: 95, hr: [92, 97], say: 'net onder je grens' }] : []), { m: rest, p: 55 }] }]; } },
     snipper: { name: 'met korte rust', note: 'Blokken van een paar minuten, met maar een minuut dribbelen ertussen. Loop elk blok even snel.', blocks: (n, w, rest, g, few) => { const c = [4, 5, 3][g]; const k = clamp(Math.floor((n * (w + rest)) / (c + 1)), 1, few ? [5, 4, 7][g] : w > 8 && n * (w + rest) <= 45 ? [7, 6, 9][g] : 99); /* naast de langste lopen niet nog meer blokken */ return [{ title: 'Korte rust', n: k, steps: [{ m: c, p: 97, hr: [95, 100] }, { m: 1, p: 55 }] }]; } },
+    lang: { name: 'in lange blokken', note: 'Twee lange blokken rond je grens, met kort dribbelen ertussen. Begin beheerst, zodat het tweede blok even snel gaat als het eerste.', blocks: (n, w, rest, g) => [{ title: 'Lange blokken', n: 2, steps: [{ m: [10, 9, 11][g], p: 97, hr: [95, 100] }, { m: 2, p: 55 }] }] },
     wig: { name: 'met slotakkoord', note: 'Elk blok loop je beheerst, en het laatste stukje geef je gas.', blocks: (n, w, rest, g) => { const z = r15(w * [0.25, 0.4, 0.2][g]); return [{ title: 'Slotakkoord', n, steps: [{ m: w - z, p: 96, hr: [92, 96], say: 'beheerst' }, { m: z, p: 105, hr: [98, 103], say: 'gas erop' }, { m: rest, p: 55 }] }]; } },
   },
   runint: {
@@ -964,8 +966,10 @@ const GOLD_RUN = {
   runmp(spec) {
     const g = at3(spec); const p = spec.rp || 84; const { n, w, room } = paceCut({ ...spec, soft10: true }); const one = n === 1 && w >= 20;
     const jog = [2, 1, 1.5][g]; /* het blok zelf loop je in één tempo, zoals in de wedstrijd. In de pauze eerst dribbelen en dan rustig op gang komen */
-    return runSession({ key: 'runmp', kind: 'quality', spec, name: `Wedstrijdtempo ${spec.tune ? 'proeven' : one ? 'in één stuk' : 'op de klok'} ${n}x${w}'`, notes: [one ? 'Eén lang blok op het tempo waarmee je de wedstrijd wilt lopen. Zoek het ritme en houd het vast.' : 'Elk blok loop je precies op het tempo van je wedstrijd: niet sneller, niet langzamer. In de pauze eerst dribbelen, dan rustig weer op gang komen.'],
-      blocks: [IN(10), ...EASY(room - n * (w + 3)), { title: 'Wedstrijdtempo', n, steps: [{ m: w, p }, { m: jog, p: 55 }, { m: 3 - jog, p: 66 }] }, OUT(5)] });
+    const last = p >= 95 && spec.phase === 'specifiek' && n > 1; /* een korte wedstrijd loop je iets boven je grens: het laatste blok mag vlotter */
+    const block = (k, say, x) => ({ title: say, n: k, steps: [x, { m: jog, p: 55 }, { m: 3 - jog, p: 66 }] });
+    return runSession({ key: 'runmp', kind: 'quality', spec, name: `Wedstrijdtempo ${spec.tune ? 'proeven' : one ? 'in één stuk' : 'op de klok'} ${n}x${w}'`, notes: [one ? 'Eén lang blok op het tempo waarmee je de wedstrijd wilt lopen. Zoek het ritme en houd het vast.' : 'Elk blok loop je precies op het tempo van je wedstrijd: niet sneller, niet langzamer. In de pauze eerst dribbelen, dan rustig weer op gang komen.', ...(last ? ['Het laatste blok mag een tikje vlotter, als je benen dat toelaten.'] : [])],
+      blocks: [IN(10), ...EASY(room - n * (w + 3)), block(last ? n - 1 : n, 'Wedstrijdtempo', p >= 95 && spec.phase === 'taper' ? { m: w, p: 103, hr: [98, 104] } : { m: w, p }), ...(last ? [block(1, 'Laatste blok, iets vlotter', { m: w, p: 103, hr: [98, 104] })] : []), OUT(5)] });
   },
   runlong(spec) {
     const g = at3(spec); const min = clamp(Math.round(spec.min || 60), 40, 180); const parts = spec.parts && spec.mp && min >= 50 * spec.parts ? spec.parts : 0; const mp = parts ? parts * 20 : spec.mp && min >= 60 ? Math.min(spec.mp, min - 30) : 0; const end = spec.form === 'slot' && !mp && min >= 60 ? 10 : 0;
@@ -991,8 +995,11 @@ const GOLD_RUN = {
 // Wedstrijdtempo bij lopen: de blokken worden langer, 3x12, 2x19, 1x35. Voor een korte wedstrijd ligt het tempo rond je drempel: dan 4x8 en 3x12.
 function paceCut(spec) {
   if (spec.tune) return (spec.rp || 84) >= 95 ? { nMax: 3, room: spec.min - 15, w: 3, n: 3 } : { nMax: 2, room: spec.min - 15, w: 5, n: 2 }; // de week van je wedstrijd: even voelen, niet vermoeien
-  if (spec.fresh && spec.min >= 50) return (spec.rp || 84) > 86 ? { nMax: 2, room: spec.min - 15, w: 15, n: 2 } : { nMax: 1, room: spec.min - 15, w: 25, n: 1 }; // de week na je langste loop: nog één keer op tempo, maar korter
+  if (spec.fresh && spec.min >= 50) return (spec.rp || 84) > 86 ? { nMax: 2, room: spec.min - 15, w: spec.soft10 ? 10 : 15, n: 2 } : { nMax: 1, room: spec.min - 15, w: 25, n: 1 }; // de week na je langste loop: nog één keer op tempo, maar korter
   const lvl = spec.lvl ?? 1; const short = (spec.rp || 84) >= 95; const nMax = short && !(spec.soft10 && lvl >= 2) ? 4 : 3;
+  if (spec.pair && spec.min >= 55) return { nMax: 2, room: spec.min - 15, w: 14, n: 2 }; // zondag loop je al lang op tempo: doordeweeks iets minder
+  if (short && spec.soft10 && spec.phase === 'taper' && spec.min >= 39) return { nMax: 3, room: spec.min - 15, w: 5, n: 3 }; // in de afbouw korter en een tikje vlotter
+  if (short && spec.soft10 && lvl < 2 && spec.min >= 55) return { nMax: 4, room: spec.min - 15, w: 7, n: 4 };
   return { nMax, ...goldRoom(spec, (short ? (spec.soft10 ? [8, 8, 10, 10] : [8, 8, 12, 12]) : [10, 12, 20, 35])[lvl] || 12, 3, nMax, 1, true) };
 }
 // Zoals runIntervals: hoeveel blokken er in je tijd passen. De rest is rustig lopen.
@@ -1102,7 +1109,7 @@ const PLAIN = [
   [/^Hardlopen/, 'Rustige loop'],
   // De namen in goud.
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht|Vals plat|Kort en krachtig)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
-  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om één|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
+  [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om twee|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 // De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.

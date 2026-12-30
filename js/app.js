@@ -3211,7 +3211,7 @@ function viewWeekTab() {
   if (w.mid && !w.after && w.end >= t && w.start >= '2027-01-04') out.push(h('p', { class: 'small muted week-rest' }, midLine(w)));
   // Op een laptop is er ruimte: daar staat vandaag open, of in een andere week je eerste training. Klap je hem dicht, dan blijft hij dicht.
   const wideOpen = innerWidth < 1180 ? null : (plan.days.find((d) => d.date === t && materialize(d).length) || plan.days.find((d) => d.date > t && materialize(d).length) || plan.days.find((d) => materialize(d).length))?.date;
-  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : '') : '';
+  const why = w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer ? (w.past?.big && all[i - 1]?.midGoal ? afterText(w, all, i) : longLoop(w) ? `Deze week gaat je lange loop voor${crossName(w)}. Volgende week rijd je weer lang.` : oneGymText(w)) : '';
   if (why) out.push(h('p', { class: 'small muted week-rest' }, why));
   const list = h('div', { class: 'days' });
   for (const day of plan.days) {
@@ -4631,7 +4631,7 @@ function viewLog() {
     .replace(/Niveau (\S+) → (\d,\d+)\./, (_, a, b) => (lvl(a) === lvl(b) ? 'De zwaarte blijft gelijk.' : lvl(b) > lvl(a) ? (lvl(b) <= 1 ? 'Je zware trainingen gaan weer een stapje richting gewoon.' : 'Je zware trainingen gaan een stapje omhoog.') : 'Je zware trainingen gaan een stapje omlaag.'))
     .replace(/; Gym: /g, '. ').replace(/krachtrondje/g, 'Krachttraining').replace(/ → overgeslagen/g, ' overgeslagen').replace(/ \(\d+,\d+ u\)/g, '').replace(/ Volgens plan\./, '')
     .replace(/Belasting \d+ tegen \d+ gepland/, 'Zwaarder dan gepland').replace(/ \((binnen|buiten)\)/g, '').replace(/(\d+)'/g, '$1 min')
-    .split(' → ').map((p) => p.replace(/^((?:.*: )?)(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout|Cadansladder|Wisselslag|Eb en vloed|Vonken|Uitbollen|Snokken|Tandje bijsteken|Opstap|Drempelkus|Stoempen|Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kort en krachtig|Kermiskoers|Muurke|Katoen geven|Dokkeren|Vroege vlucht|Chasse patate|Tank leeg|Grote longen|Hagelbui|Vier om één|Aftellen|Haarspelden|Demarrage|Vals plat|Waaiers|Sweet spot|Drempel|VO2max|HIIT|Tempo) [^.;:]*?(?=$|[.;:]| (?:verplaatst|overgeslagen|in plaats|langer|korter|weer|blijft|vervalt)\b)/, (_, a, n) => `${a}${showName(`${n} `)}`)).join(' naar ');
+    .split(' → ').map((p) => p.replace(/^((?:.*: )?)(Z2 duur|Golfslag|Vliegwiel|Trappenhuis|Zonsopgang|Peper en zout|Cadansladder|Wisselslag|Eb en vloed|Vonken|Uitbollen|Snokken|Tandje bijsteken|Opstap|Drempelkus|Stoempen|Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kort en krachtig|Kermiskoers|Muurke|Katoen geven|Dokkeren|Vroege vlucht|Chasse patate|Tank leeg|Grote longen|Hagelbui|Vier om twee|Aftellen|Haarspelden|Demarrage|Vals plat|Waaiers|Sweet spot|Drempel|VO2max|HIIT|Tempo) [^.;:]*?(?=$|[.;:]| (?:verplaatst|overgeslagen|in plaats|langer|korter|weer|blijft|vervalt)\b)/, (_, a, n) => `${a}${showName(`${n} `)}`)).join(' naar ');
   return [h('details', { class: 'more' }, h('summary', {}, 'Logboek'),
     h('p', { class: 'small muted' }, `Wat er veranderde, en meestal ook waarom.${hasLink() ? ' Aanpassingen staan ook als notitie in je intervals.icu-kalender.' : ''}`),
     entries.length ? fold(entries, 3, (e) => h('li', {},
@@ -6189,6 +6189,12 @@ function longLoop(w) {
   if (runGoal() || !w.toCross) return 0;
   const all = weekPlan(w).days.flatMap((d) => d.sessions).map((x) => x.spec);
   return all.some((x) => x.fn === 'long') ? 0 : Math.max(0, ...all.filter((x) => x.fn === 'runlong').map((x) => x.min || 0));
+}
+// Met goud: in de zwaarste weken staat kracht er één keer in, en één keer zijn zaterdag en zondag allebei stevig.
+function oneGymText(w) {
+  const { days } = weekPlan(w); const duo = days.some((d) => d.sessions.some((x) => x.spec.duo && x.spec.fn === 'sweetspot'));
+  const gym = days.some((d) => d.oneGym) ? `Kracht staat er deze week één keer in. Zo houd je frisse benen voor je lange ${runGoal() ? 'loop' : 'rit'}. Vaker gaan mag altijd.` : '';
+  return [duo ? 'Zaterdag en zondag zijn allebei stevig: zo leer je rijden op vermoeide benen.' : '', gym].filter(Boolean).join(' ');
 }
 // Na een zwaar tussendoel is de week soms lichter, en soms alleen het begin ervan. Zeg wat er echt staat.
 function afterText(w, all, i) {

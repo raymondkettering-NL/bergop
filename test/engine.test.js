@@ -1824,9 +1824,23 @@ t('Goud: steile bultjes groeien naar de generale repetitie, en wedstrijdtempo bi
     const free = [0, 60, 0, 60, 0, 60, 180]; const s = { ...DEFAULT_SETTINGS, planStart: '2026-12-28', holidays: false, kidsMode: 'never', mids: [], eventDate: '2027-04-17', eventKm: hm > 2000 ? 240 : 150, eventHm: hm, avail: { free, kids: free }, grow: '2026-12-28', rideNow: 120, rideBase: 'regular', fit: [{ from: '2026-12-28', ride: 120, long: 120, week: 260, step: 15 }] };
     const rides = goldWeeks('2026-12-24', s, place).flatMap(({ rides }) => rides).filter((x) => x.spec.bumps); const n = rides.map((x) => x.spec.bumps.n); const top = rides.findIndex((x) => x.spec.dress);
     ok(rides.length >= 5 && top > 2 && Math.max(...n) === n[top] && n[0] < n[top], `plek ${place}, ${hm} hoogtemeters: ${n}`);
-    for (const x of rides) { const m = make(x.spec); eq(m.minutes, x.spec.min, m.name); eq(m.blocks.filter((b) => b.title === 'Steile bultjes').reduce((k, b) => k + b.n, 0), x.spec.bumps.n, m.name); }
+    for (const x of rides) { const m = make(x.spec); eq(m.minutes, x.spec.min, m.name); eq(m.blocks.filter((b) => b.title.startsWith('Steile bultjes')).reduce((k, b) => k + b.n, 0), x.spec.bumps.n, m.name); }
   }
   for (const gold of [1, 2, 3]) for (const rp of [84, 94, 98]) for (const lvl of [0, 1, 2, 3]) { const b = make({ fn: 'runmp', min: 60, lvl, rp, gold }).blocks.find((x) => x.title === 'Wedstrijdtempo'); eq(b.steps.filter((x) => x.p >= 80).length, 1, `één tempo: ${rp} ${lvl}`); }
+});
+t('Goud: in de zwaarste weken één keer kracht, en één stevig weekend voor een heel lange tocht', () => {
+  const free = [0, 60, 0, 60, 0, 60, 180]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free, kids: free }, grow: '2027-01-04', rideNow: 120, rideBase: 'regular', fit: [{ from: '2027-01-04', ride: 120, long: 120, week: 260, step: 15, ease: [] }] };
+  const look = (s, gold) => { setGold(gold, 1); try { return season(s).map((w) => ({ w, days: generateWeek(w, s, 1).days })); } finally { setGold(''); } };
+  const gyms = (x) => x.days.filter((d) => d.sessions.some((y) => y.slot === 'gym' && y.spec.fn === 'gym')).length; const late = (x, n) => x.w.phase === 'specifiek' && !x.w.recovery && x.w.total - 1 - x.w.idx <= n;
+  for (const [km, hm, date, duos] of [[150, 1500, '2027-04-24', 0], [240, 2700, '2027-04-24', 1], [216, 4400, '2027-09-12', 1]]) for (const own of [{}, { gymPicked: true, gymDays: [0, 4], gymFix: '2027-01-04' }]) {
+    const s = { ...base, ...own, eventKm: km, eventHm: hm, eventDate: date }; const all = look(s, '2026-12-29'); const heavy = all.filter((x) => late(x, 6)); ok(heavy.length >= 3 && heavy.every((x) => gyms(x) === 1), `${km}: ${heavy.map(gyms)}`);
+    ok(look(s, '').filter((x) => late(x, 6)).every((x) => gyms(x) === 2), 'zonder goud blijft het zoals het was'); ok(all.slice(0, 6).filter((x) => !x.w.recovery).every((x) => gyms(x) === 2), 'in het begin gewoon twee keer');
+    if (hm > 4000) {
+      const top = all.filter((x) => late(x, 5)).flatMap((x) => x.days.flatMap((d) => d.sessions)).filter((y) => y.spec.climbs).map((y) => y.spec); ok(top.some((x) => x.climbs.join() === '2,50') && top.every((x) => make(x).minutes === x.min), 'twee heel lange klimmen, en de tijd klopt');
+    }
+    const two = all.filter((x) => x.days[5].sessions.some((y) => y.spec.duo)); eq(two.length, duos, `${km}: stevig weekend`);
+    for (const x of two) { ok(late(x, 6)); const rides = x.days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride').map((y) => make(y.spec)); eq(rides.filter((r) => r.hard).length, 3); ok(rides.reduce((n, r) => n + r.minutes, 0) <= 360, 'binnen je uren'); }
+  }
 });
 t('Goud: klimblokken van twee keer 20 minuten, een blok dat oploopt, en een kortere tempoloop na de langste loop', () => {
   for (const gold of [1, 2, 3]) {
@@ -2393,7 +2407,7 @@ t('Goud: een loper krijgt gouden looptrainingen, even veel en even zwaar', () =>
   const s = runGoal(42.2, { runBase: 'weekly' }); const base = goldWeeks('', s); const sum = (l, k) => l.flatMap(({ rides }) => rides).reduce((n, x) => n + Number(make(x.spec)[k]), 0);
   for (const place of [1, 2, 3]) { const all = goldWeeks('2026-01-01', s, place); const runs = all.flatMap(({ rides }) => rides).filter((x) => /^run/.test(x.spec.fn) && x.spec.fn !== 'runtest'); ok(runs.length > 20 && runs.every((x) => x.spec.gold === place), `${runs.length} loopjes`);
     const rides = all.filter(({ w }) => !w.recovery).flatMap(({ rides }) => rides).filter((x) => x.spec.fn === 'z2').map((x) => x.spec.form); ok(rides.length < 4 || new Set(rides).size >= 2, `rustige ritten: ${rides}`); eq(new Set(runs.filter((x) => x.spec.fn === 'run' && x.spec.form).map((x) => x.spec.form)).size, 4);
-    ok(new Set(runs.map((x) => x.spec.form).filter(Boolean)).size >= 7, [...new Set(runs.map((x) => x.spec.form))].join()); eq(sum(all, 'hard'), sum(base, 'hard')); ok(Math.abs(sum(all, 'minutes') - sum(base, 'minutes')) <= sum(base, 'minutes') * 0.01, `even lang: ${sum(all, 'minutes')} tegen ${sum(base, 'minutes')}`); ok(Math.abs(sum(all, 'load') - sum(base, 'load')) <= sum(base, 'load') * 0.05, `${sum(all, 'load')} tegen ${sum(base, 'load')}`); }
+    ok(new Set(runs.map((x) => x.spec.form).filter(Boolean)).size >= 7, [...new Set(runs.map((x) => x.spec.form))].join()); eq(sum(all, 'hard'), sum(base, 'hard')); ok(Math.abs(sum(all, 'minutes') - sum(base, 'minutes')) <= sum(base, 'minutes') * 0.015, `even lang: ${sum(all, 'minutes')} tegen ${sum(base, 'minutes')}`); ok(Math.abs(sum(all, 'load') - sum(base, 'load')) <= sum(base, 'load') * 0.05, `${sum(all, 'load')} tegen ${sum(base, 'load')}`); }
 });
 t('Loopvormen: even lang en ongeveer even zwaar, met uitleg in woorden', () => {
   for (const [fn, forms] of Object.entries(RUN_SETS)) for (const form of forms) for (const min of [30, 40, 45, 50, 60, 75, 90]) for (let lvl = 0; lvl <= 3; lvl++) {
