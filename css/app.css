@@ -1693,3 +1693,13 @@ nav button { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Het trainingsvak heeft eigen kleuren (licht in de donkere stand, donkerblauw met Nieuwjaar), dus het grijs komt van het vak zelf. */
 .lens > .lens-s { color: color-mix(in srgb, currentColor 78%, transparent); } .lens.did > .lens-s { color: #3c4a4d; }
 .loglist .when { display: block; font-size: 14px; font-weight: 600; } .done-all .u { font: 500 13px/1 var(--text); color: var(--slate); }
+
+/* Extra's: een eigen kleur, die nergens anders iets betekent. De zones houden de hunne. */
+.chip.plus, .lens .chip.plus { background: #b01e78; color: #fff; }
+.lens-s.has-plus { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.lens-s.has-plus > .linkbtn { position: relative; min-height: 0; margin: 0 0 0 auto; padding: 4px 0; color: inherit; font-size: 14px; }
+.lens-s.has-plus > .linkbtn::after { content: ""; position: absolute; inset: -8px 0; } /* raakvlak 44 px */
+.day-item .dn small.pl { margin-top: 3px; }
+.longer.plus { box-shadow: inset 4px 0 0 #b01e78; }
+.plus-hint .chip, .week-rest .chip { margin-right: 2px; }
+@media (prefers-color-scheme: dark) { .chip.plus:not(.lens *) { background: #c42787; } .longer.plus { box-shadow: inset 4px 0 0 #d8409c; } }

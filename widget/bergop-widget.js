@@ -43,6 +43,7 @@ const C = {
 const STATUS = {
   aangepast: { label: 'Aangepast door de coach', short: 'aangepast', color: new Color('#824b00') },
   lichter: { label: 'Iets lichter gemaakt', short: 'lichter', color: new Color('#1f5a94') },
+  extra: { label: 'Extra', short: 'extra', color: new Color('#a01a6c') },
   zwaarder: { label: 'Iets zwaarder gemaakt', short: 'zwaarder', color: new Color('#98380f') },
 };
 // Dezelfde zones en kleuren als in de app.

@@ -749,7 +749,8 @@ const GOLD_LIB = {
     // Geen tijd voor twee lange blokken? Dan twee van ruim een kwartier. De echt lange klimblokken zitten in je weekendrit.
     const two = spec.land === 'berg' && spec.min >= 59 && spec.min < 75;
     const top = two && spec.top && spec.min >= 60; // de langste klimblokken: iets korter in- en uitrijden, zodat er twee keer 20 minuten in een uur past
-    const work = top ? 20 : two ? (lvl >= 2 ? 17 : 15) : flat || spec.land === 'berg' ? blockFit(spec.min, [20, 25, 30, 30][lvl], rest) : [15, 15, 20, 20][lvl];
+    const one = top && spec.one; // één lang blok, als een echte slotklim
+    const work = one ? 40 : top ? 20 : two ? (lvl >= 2 ? 17 : 15) : flat || spec.land === 'berg' ? blockFit(spec.min, [20, 25, 30, 30][lvl], rest) : [15, 15, 20, 20][lvl];
     return goldSet(spec, { form, title: flat ? 'Stevig doorrijden' : 'Klimblok', work, rest: top ? 4.5 : two ? 5 : rest, solo: true, tight: !!top,
       pWork: flat ? 83 : spec.land === 'berg' ? (form === 'vals' ? 91 : 87) : 87 + Math.min(lvl, 3), nMax: 3, c: flat ? undefined : 80, note: flat ? 'Zoek een houding die je lang volhoudt, en zak na elke beurt meteen terug naar je tempo.' : form === 'aanval' ? NOTE_CLIMB : null });
   },
@@ -999,10 +1000,10 @@ function paceCut(spec) {
   if (spec.tune) return (spec.rp || 84) >= 95 ? { nMax: 3, room: spec.min - 15, w: 3, n: 3 } : { nMax: 2, room: spec.min - 15, w: 5, n: 2 }; // de week van je wedstrijd: even voelen, niet vermoeien
   if (spec.fresh && spec.min >= 50) return (spec.rp || 84) > 86 ? { nMax: 2, room: spec.min - 15, w: spec.soft10 ? 10 : 15, n: 2 } : { nMax: 1, room: spec.min - 15, w: 25, n: 1 }; // de week na je langste loop: nog één keer op tempo, maar korter
   const lvl = spec.lvl ?? 1; const short = (spec.rp || 84) >= 95; const nMax = short && !(spec.soft10 && lvl >= 2) ? 4 : 3;
-  if (spec.pair && spec.min >= 55) return { nMax: 2, room: spec.min - 15, w: 16, n: 2 }; // zondag loop je al lang op tempo: doordeweeks iets minder
+  if (spec.pair && spec.min >= 55) return { nMax: 2, room: spec.min - 15, w: 19, n: 2 }; // zondag loop je al lang op tempo: doordeweeks iets minder
   if (short && spec.soft10 && spec.phase === 'taper' && spec.min >= 39) return { nMax: 3, room: spec.min - 15, w: 5, n: 3 }; // in de afbouw korter en een tikje vlotter
   if (short && spec.soft10 && lvl < 2 && spec.min >= 55) return { nMax: 4, room: spec.min - 15, w: 7, n: 4 };
-  return { nMax, ...goldRoom(spec, (short ? (spec.soft10 ? [8, 8, 10, 10] : [8, 8, 12, 12]) : [10, 12, 20, 35])[lvl] || 12, 3, nMax, 1, true) };
+  return { nMax, ...goldRoom(spec, (short ? [8, 8, 12, 12] : [10, 12, 20, 35])[lvl] || 12, 3, nMax, 1, true) };
 }
 // Zoals runIntervals: hoeveel blokken er in je tijd passen. De rest is rustig lopen.
 // fill: past het langere blok niet vaak genoeg, dan iets kortere blokken, zodat er samen het meeste werk in zit.
