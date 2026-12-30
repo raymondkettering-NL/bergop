@@ -1778,7 +1778,7 @@ t('Goud: alleen wie het heeft, vanaf de maandag erna, en rustige weken blijven r
   ok(variedWeeks.every(({ rides }) => rides.every((x) => !x.spec.gold)), 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
   const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
   const all = goldWeeks('2026-12-30'); const found = new Set(all.flatMap((x) => x.rides).map((x) => callOf(make(x.spec))));
-  for (const n of ['Hagelbui', 'Harmonica', 'Pieken', 'Drempelkus', 'Dokkeren', 'Opstap', 'Haarspelden', 'Bergskes deel', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`);
+  for (const n of ['Hagelbui', 'Harmonica', 'Finale', 'Drempelkus', 'Dokkeren', 'Opstap', 'Haarspelden', 'Bergskes deel', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`);
   all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => x.spec.fn.replace('sweetspot', 'threshold')).join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); if (w.recovery) ok(rides.every((x) => ['z2', 'recovery', 'long', 'openers', 'event'].includes(x.spec.fn)), `rustweek ${w.number}`);
     const z = rides.filter((x) => x.spec.fn === 'z2').map((x) => make(x.spec)); ok(z.every((x, k) => !x.hard && (!k || callOf(x) !== callOf(z[k - 1]))), `twee keer dezelfde in week ${w.number}`); });
   ok(all.flatMap((x) => x.rides).filter((x) => x.spec.fn === 'z2').every((x) => make(x.spec).blocks.every((b) => b.steps.every((q) => (q.p || q.to) <= 76))), 'rustig blijft rustig');
@@ -1800,6 +1800,19 @@ t('Goud: elke vorm past in je tijd, klopt in de stappen en heeft een gewone naam
   eq([0, 1, 2, 3].map((l) => m(l).name.replace(' (binnen)', '')).join(), 'Hagelbui 2x8,Hagelbui 2x10,Hagelbui 2x13,Hagelbui 3x9'); ok(m(3, 50).name.startsWith('Hagelbui 3x13') && m(3, 50).minutes <= 52, m(3, 50).name);
   ok(/^- 30s 118% 95rpm\n- 15s 55% \d+rpm$/m.test(m(3, 50).text) && /3m 55%/.test(m(3, 50).text), m(3, 50).text); ok(m(1, 35, false).name.startsWith('Grote longen'), 'buiten niet elke 15 seconden wisselen'); ok(make({ fn: 'hiit', v: 'tank', gold: 1, lvl: 1, min: 35, indoor: false }).name.startsWith('Grote longen'), 'tank leeg ook alleen binnen');
   const test = (gold) => make({ fn: 'ramptest', min: 45, ...(gold ? { gold } : {}) }); eq(stepsOf(test(1)), stepsOf(test()), 'de test meet voor iedereen hetzelfde'); eq(plainName(test(1).name), 'Test van je niveau');
+});
+t('Goud: vaste zware trainingen komen steeds terug, en nooit twee dezelfde korte in één week', () => {
+  const hard = goldWeeks('2026-12-20', { ...varied, mids: [] }).map(({ w, rides }) => ({ w, x: rides.map((y) => y.spec).filter((y) => ['hiit', 'climb', 'threshold'].includes(y.fn)) })); const all = hard.flatMap(({ x }) => x);
+  const share = (fn, is) => { const l = all.filter((y) => y.fn === fn); return l.length < 3 || l.filter(is).length / l.length >= 0.3; };
+  ok(share('hiit', (y) => y.v === '3015') && share('climb', (y) => y.form === 'haarspeld') && share('threshold', (y) => y.form === 'overonder'), all.map((y) => `${y.fn} ${y.v || y.form}`).join());
+  const few = goldWeeks('2026-12-20', { ...varied, mids: [], kidsMode: 'never', avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 60, 0, 60, 0, 0, 120] } }).flatMap(({ rides }) => rides).map((x) => callOf(make(x.spec)));
+  for (const n of ['Hagelbui', 'Drempelkus', 'Haarspelden', 'Harmonica']) ok(few.filter((x) => x === n).length >= 2, `${n} komt terug, ook met drie ritten per week: ${few.filter((x) => x === n).length}`);
+  for (const kids of [false, true]) for (const place of [1, 2, 3]) for (const { w, rides } of goldWeeks('2026-12-20', { ...varied, mids: [], ...(kids ? { kidsMode: 'always' } : {}) }, place)) { const v = rides.filter((y) => y.spec.fn === 'hiit').map((y) => y.spec.v); eq(new Set(v).size, v.length, `week ${w.number}: ${v}`); }
+});
+t('Goud: ook in 30 tot 39 minuten een stevige training die echt past', () => {
+  setRideContext({ outdoorPower: true }); const seen = new Set();
+  for (const fn of ['tempo', 'sweetspot', 'threshold', 'climb', 'vo2']) for (const gold of [1, 2, 3]) for (const min of [30, 35, 38]) { const x = make({ fn, gold, min, lvl: 1, indoor: true }); eq(x.minutes, min, x.name); ok(x.hard && x.load >= 25 && plainName(x.name) !== x.name && !/undefined|NaN/.test(x.text), `${x.name} ${x.load}`); seen.add(callOf(x)); }
+  eq([...seen].sort().join(), 'Kermiskoers,Kort en krachtig,Muurke'); setRideContext({ outdoorPower: false });
 });
 t('Goud: de Worker zet de datum vast, en Alles wissen haalt het weg', () => {
   const g = wk.gold; eq(g.none, undefined); eq(g.first, g.today); eq(g.place.join(), '1,2', 'plek in de lijst'); eq(g.kv, g.today); eq(g.part, g.today); eq(g.old, '2026-11-02'); eq(g.no, undefined); eq(g.blocked, undefined, 'geblokkeerd'); eq(g.off, undefined, 'van de lijst'); eq(g.offKv, undefined); eq(g.same, 'i55', 'de Worker schrijft niet in de lijst');
@@ -2290,6 +2303,24 @@ const runPlans = (s2) => season(s2).map((w) => generateWeek(w, s2, 1));
 const slotRides = (p) => p.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, ...x.spec })));
 
 const RUN_SETS = { run: ['zon', 'paal'], runtempo: ['trap', 'af'], runint: ['ladder', 'kort', 'heuvel'], runlong: ['slot'] };
+t('Goud: ook elke loop is eigen, even lang en ongeveer even zwaar', () => {
+  const forms = { run: ['babbel', 'opneer', 'kwik', 'stoom'], runtempo: ['over', 'snipper', 'wig'], runint: ['vast', 'dertig', 'trapaf', 'geit'], runlong: ['', 'slot'], runmp: [''], runstrides: [''], runopen: [''] }; const mine = new Map(); const normal = new Set();
+  for (const [fn, list] of Object.entries({ ...RUN_SETS, runmp: [], runstrides: [], runopen: [] })) for (const form of ['', ...list]) for (const min of [30, 45, 60, 75, 90]) for (let lvl = 0; lvl <= 3; lvl++) normal.add(stepsOf(make({ fn, form, min, lvl })));
+  for (const [fn, list] of Object.entries(forms)) for (const form of list) for (const min of [30, 45, 60, 75, 90]) for (let lvl = 0; lvl <= 3; lvl++) for (const gold of [1, 2, 3]) {
+    const a = make({ fn, min, lvl }); const b = make({ fn, form, min, lvl, gold }); const at = `${b.name} ${min} ${lvl} plek ${gold}`;
+    eq(b.minutes, a.minutes, at); eq(b.hard, a.hard, at); eq(b.kind, a.kind, at); ok(Math.abs(b.load - a.load) <= Math.max(3, a.load * 0.12), `${at}: ${b.load} tegen ${a.load}`);
+    ok(b.blocks.every((x) => x.steps.every((s) => s.m > 0 && s.p > 0)) && !/undefined|NaN|\.\d{3}/.test(b.text + b.name + (b.simple || '')), `${at} ${b.text}`); ok(!normal.has(stepsOf(b)), `zelfde stappen: ${at}`);
+    const k = `${fn} ${stepsOf(b)}`; ok((mine.get(k) ?? gold) === gold, `ook bij een ander: ${at}`); mine.set(k, gold); if (fn === 'run') ok(/^Hardlopen/.test(b.name) && b.blocks.every((x) => x.steps.every((s) => s.p <= 76 || s.m < 1)), 'rustig blijft rustig');
+  }
+  setRideContext({ hurt: true }); eq(make({ fn: 'runint', form: 'geit', gold: 1, min: 45, lvl: 1 }).name, make({ fn: 'runint', min: 45, lvl: 1 }).name, 'blessure: de gewone loop'); setRideContext({ hurt: false });
+  eq(make({ fn: 'run', walk: true, gold: 1, min: 30 }).name, "Lopen en wandelen 30'", 'wie nog wandelt, wandelt'); eq(make({ fn: 'runtest', gold: 1 }).name, "Drempeltest 30'");
+});
+t('Goud: een loper krijgt gouden looptrainingen, even veel en even zwaar', () => {
+  const s = runGoal(42.2, { runBase: 'weekly' }); const base = goldWeeks('', s); const sum = (l, k) => l.flatMap(({ rides }) => rides).reduce((n, x) => n + Number(make(x.spec)[k]), 0);
+  for (const place of [1, 2, 3]) { const all = goldWeeks('2026-01-01', s, place); const runs = all.flatMap(({ rides }) => rides).filter((x) => /^run/.test(x.spec.fn) && x.spec.fn !== 'runtest'); ok(runs.length > 20 && runs.every((x) => x.spec.gold === place), `${runs.length} loopjes`);
+    const rides = all.filter(({ w }) => !w.recovery).flatMap(({ rides }) => rides).filter((x) => x.spec.fn === 'z2').map((x) => x.spec.form); ok(rides.length < 4 || new Set(rides).size >= 2, `rustige ritten: ${rides}`); eq(new Set(runs.filter((x) => x.spec.fn === 'run' && x.spec.form).map((x) => x.spec.form)).size, 4);
+    ok(new Set(runs.map((x) => x.spec.form).filter(Boolean)).size >= 7, [...new Set(runs.map((x) => x.spec.form))].join()); eq(sum(all, 'hard'), sum(base, 'hard')); eq(sum(all, 'minutes'), sum(base, 'minutes')); ok(Math.abs(sum(all, 'load') - sum(base, 'load')) <= sum(base, 'load') * 0.05, `${sum(all, 'load')} tegen ${sum(base, 'load')}`); }
+});
 t('Loopvormen: even lang en ongeveer even zwaar, met uitleg in woorden', () => {
   for (const [fn, forms] of Object.entries(RUN_SETS)) for (const form of forms) for (const min of [30, 40, 45, 50, 60, 75, 90]) for (let lvl = 0; lvl <= 3; lvl++) {
     const a = make({ fn, min, lvl }); const b = make({ fn, form, min, lvl }); const at = `${fn} ${form} ${min} ${lvl}`;
