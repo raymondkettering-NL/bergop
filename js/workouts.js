@@ -684,7 +684,7 @@ function goldHills(spec) {
   const end = [5, 6, 6][part - 1]; const room = min - 10 - 6 - end * 1.5 - 5; const n = room >= 18 ? 2 : 1;
   const off = part === 3 || n === 1 ? 3 : 4; const w = clamp(Math.floor(room / n) - off, 4, (n === 1 ? [10, 12, 14] : min >= 80 ? [12, 13, 15] : [7, 9, 11])[part - 1]); const rest = room - n * (w + off); const a = r15(w * [0.5, 0.6, 0.4][g]);
   const [q, qp] = [[0.75, 122], [1, 116], [2 / 3, 125]][g]; const [z, zp] = [[2 / 3, 122], [0.75, 118], [5 / 12, 127]][g]; const early = rest >= 12 ? rest - 5 : 0; // is er tijd over, dan vooral voor de lange klim: zo zijn je benen aan het eind echt moe
-  return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: 'Bergskes',
+  return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: 'De HEL-lingen',
     notes: ['Eerst een paar steile stukjes, dan lang doorrijden rond je grens, en aan het eind weer steil als je benen al moe zijn. Dat laatste is waar het om gaat.', NOTE_POSITION],
     blocks: [gWarm(spec, 10), { title: 'Steile stukjes', n: 3, steps: [{ m: q, p: qp, c: 95 }, { m: 2 - q, p: 55 }] },
       ...(early ? [gCalm(spec, early)] : []), { title: 'De lange klim', n, steps: [{ m: a, p: 93, c: heavy() }, { m: w - a, p: 99, c: 88 }, { m: off, p: 55 }] },

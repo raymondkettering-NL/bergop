@@ -14,7 +14,7 @@ const SHELL = {
   'icon-512.png': 'a6128a88fa31',
   'js/app.js': '0d9c4c179668',
   'js/engine.js': '438f4437c39d',
-  'js/workouts.js': '2bb3ed066ed6',
+  'js/workouts.js': '93465af633bd',
   'js/exercises.js': 'f8c97a474d73',
   'js/api.js': 'f00c2e635e6a',
   'js/dates.js': 'aaaeed05962b',
