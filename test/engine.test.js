@@ -311,7 +311,7 @@ const planRes = await inApp({ settings: { planStart: addDays(weekStart(localToda
   const r = {}; const tab = (k) => doc().querySelector(`#nav [data-tab=${k}]`).click(); tab('plan');
   const all = (q) => [...doc().querySelectorAll(q)]; const cls = (x) => x.getAttribute('class').match(/\bw\d/)[0];
   const n = w.kbm.weeks().filter((x) => x.phase !== 'na').length;
-  r.weeks = w.kbm.weeks().length; r.rows = all('.wk').length; r.cur = all('.wk.cur').length; r.bars = all('.wk-b i').slice(0, n).map(cls); r.mtn = all('.plan-mtn .mtn-w').map(cls);
+  r.weeks = w.kbm.weeks().length; r.rows = all('.wk').length; r.cur = all('.wk.cur').length; r.bars = [...all('.all-weeks > details .wk-b i'), ...all('.phases .wk-b i')].slice(0, n).map(cls); r.mtn = all('.plan-mtn .mtn-w').map(cls);
   r.phases = all('.phase h3').length; r.labels = all('.wk').map((x) => x.getAttribute('aria-label'));
   all('.wk.cur')[0].click(); r.opened = !!doc().querySelector('.weeknav'); tab('voortgang'); r.progress = doc().querySelector('#main').textContent; return r;
 } });
@@ -4106,7 +4106,7 @@ t('Je weekend: één dag of allebei, met uitleg', () => {
   ok(/doordeweeks trainen\?.*Je weekend komt erbij: zaterdag en zondag/.test(wkEnd.threeText) && /Je weekend komt erbij: één dag/.test(wkEnd.oneText), wkEnd.oneText); eq([wkEnd.oneOne.length, wkEnd.oneOne.includes(6), wkEnd.bothOne.join()].join('|'), `2|true|${wkEnd.three}`, 'één keer doordeweeks blijft één keer');
   eq(wkEnd.three.length, 3); ok(wkEnd.three.includes(5) && wkEnd.three.includes(6), `beide dagen gekozen, dan blijft dat zo: ${wkEnd.three}`); ok(/is reserve/.test(wkEnd.threeText), wkEnd.threeText);
   eq(wkEnd.swapped, wkEnd.before.split(',').reverse().join(), 'in één tik geruild'); ok(/,long$/.test(wkEnd.before) && wkEnd.back === wkEnd.before, `${wkEnd.before} ${wkEnd.back}`);
-  ok(/In \d+ weken duurt hij langer dan 2u45, tot \du/.test(wkEnd.one), `hoeveel langer staat erbij: ${wkEnd.one}`);
+  ok(/Mag langer duren dan 2u45Zo wordt je langste rit \du/.test(wkEnd.one), `hoeveel langer staat erbij: ${wkEnd.one}`);
   ok(/Je lange rit komt op zondag\./.test(wkEnd.one), wkEnd.one); ok(!wkEnd.oneDays.includes(5) && wkEnd.oneDays.includes(6), String(wkEnd.oneDays)); ok(wkEnd.satDays.includes(5) && !wkEnd.satDays.includes(6), String(wkEnd.satDays));
 });
 t('Een beginner begint rustig, ook in een korte week', () => {
@@ -4320,7 +4320,7 @@ const vijf = await inApp({ token: '', notes: [], settings: { planStart: weekStar
 t('Pijltje bij je tochtkaart, stappen ingeklapt in Week en kracht op een eigen regel', () => {
   ok(vijf.arrow, 'pijltje'); ok(vijf.shut && vijf.table && !vijf.loose, JSON.stringify([vijf.shut, vijf.table, vijf.loose]));
   ok(/Gym, 1 keer per week/.test(vijf.sum), vijf.sum); ok(/Gymdagen/.test(vijf.gym) && /boven op je uren bij Week en tijd/.test(vijf.gym), vijf.gym);
-  ok(!/Gymdagen/.test(vijf.week) && /Gym komt erbij/.test(vijf.week), 'bij je uren blijft alleen staan dat het extra is');
+  ok(!/Gymdagen/.test(vijf.week) && /Kracht\+ .{3,9} per weekKomt boven op deze uren/.test(vijf.week), 'bij je uren blijft alleen staan dat het extra is');
 });
 t('Een herstelweek van een loper is nooit langer dan de gewone week ervoor, ook met weinig uren', () => {
   for (const free of [[0, 60, 0, 0, 0, 90, 0], [0, 60, 0, 60, 0, 90, 0], [0, 45, 0, 45, 0, 60, 60], [60, 60, 60, 60, 0, 120, 90]]) for (const runBase of ['weekly', 'some', 'new']) for (const eventKm of [21.1, 42.2]) {

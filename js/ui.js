@@ -210,10 +210,10 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
     const left = ends[0] < ends[1];
     if (line) svg.append(s('text', { x: left ? pl : W - pr, y: over ? 14 : y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
   }
-  let t = 0;
+  let t = 0; const spikes = []; // in het klein: korte pieken krijgen een zichtbare breedte en liggen bovenop
   for (const st of steps) {
-    const x0 = x(t) + gap / 2;
-    const x1 = Math.max(x0 + 0.5, x(t + st.m) - gap / 2);
+    const x0 = x(t) + gap / 2; const spike = mini && st.from == null && st.p > 100 && x(st.m) - gap < 2.6;
+    const x1 = Math.max(x0 + (spike ? 2.6 : 0.5), x(t + st.m) - gap / 2);
     if (st.from != null) {
       // Een oplopend blok bestaat uit reepjes; samen krijgen ze één vorm met zachte hoeken.
       const ya = y(st.from); const yb = y(st.to); const c = round(x1 - x0, base - Math.max(ya, yb)); const d = c * (yb - ya) / (x1 - x0); const id = `ramp${++ramps}`;
@@ -229,10 +229,11 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
       }
     } else {
       const top = y(st.p);
-      svg.append(s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: round(x1 - x0, base - top), class: `z z${stepZone(st, run).id}` }));
+      const bar = s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: round(x1 - x0, base - top), class: `z z${stepZone(st, run).id}` }); if (spike) spikes.push(bar); else svg.append(bar);
     }
     t += st.m;
   }
+  svg.append(...spikes);
   if (!mini) {
     const every = total > 180 ? 60 : total > 75 ? 30 : 15;
     // Een tijdlijn met begin, streepjes en eind, zodat je de tijden niet leest als de duur van een blok.

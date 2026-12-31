@@ -316,7 +316,7 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   const fit = (from) => { for (let i = 0; i < 4; i++) { const v = well[back(from + i)]?.ctl; if (v != null) return Math.round(v); } return null; };
   const [b, a] = [fit(0), fit(28)];
   if (b != null && a != null && (a || b)) { // twee keer nul is geen fitheid op peil, maar nog geen training
-    if (b - a >= 2) add('up', 'Fitheid', `In vier weken van ${a} naar ${b}. Je kunt meer aan dan een maand geleden.`);
+    if (b - a >= 2) add('up', 'Fitheid', `In vier weken van ${a} naar ${b}.`);
     else if (a - b >= 2) add('down', 'Fitheid', `In vier weken van ${a} naar ${b}. Dat bouw je met trainen weer op.`);
     else add('flat', 'Fitheid', `Al vier weken op peil, rond ${b}.`);
   }
@@ -332,7 +332,7 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
     const [n, o] = [per(now), per(old)]; if (n.length < 3 || o.length < 3) continue;
     const pct = Math.round((middle(n) / middle(o) - 1) * 100);
     const beat = sport === 'Run' ? middle(now.filter((x) => isRun(x) && x.average_heartrate > 80).map((x) => x.average_heartrate)) : 0; const tempo = (v) => { const sec = Math.round(1000 / (v * beat)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }; // beide bij dezelfde hartslag, dus eerlijk te vergelijken
-    if (pct >= 3) add('up', title, sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor: van ${tempo(middle(o))} naar ${tempo(middle(n))} per km.` : `Op rustige ritten trap je ${pct}% meer watt dan in de weken ervoor.`);
+    if (pct >= 3) add('up', title, sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor: van ${tempo(middle(o))} naar ${tempo(middle(n))} per km.` : `${pct}% meer watt op rustige ritten dan in de weken ervoor.`);
     else if (pct > -3) add('flat', title, sport === 'Run' ? 'Op rustige lopen ga je net zo snel als in de weken ervoor.' : 'Op rustige ritten trap je net zoveel watt als in de weken ervoor.');
     else add('down', title, `${sport === 'Run' ? 'Op rustige lopen ga je iets langzamer' : 'Op rustige ritten trap je iets minder watt'} dan in de weken ervoor. Slaap, warmte en vermoeidheid tellen daarin mee.`);
   }

@@ -1699,7 +1699,7 @@ html:has(dialog.wizard.split[open]) { overflow: hidden; scrollbar-gutter: auto; 
 @media (max-width: 999px) { .wiz-peak.live { position: sticky; top: calc(-16px - env(safe-area-inset-top)); z-index: 5; width: min(300px, 100%); margin: 0 auto 6px; padding-bottom: 4px; } .wizard .wiz-peak.live::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); background: var(--paper); z-index: -1; } }
 .fit-link > summary.as-btn { justify-content: center; border: 1px solid var(--edge); border-radius: 10px; color: var(--granite); font-weight: 600; font-size: 15px; }
 @media (min-width: 1000px) {
-  dialog.wizard.split { max-width: none; width: 100vw; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(400px, 44vw) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; align-content: start; }
+  dialog.wizard.split { max-width: none; width: 100vw; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(400px, 44vw) minmax(0, 1fr); grid-template-rows: auto auto minmax(min-content, 1fr) auto; align-content: start; }
   dialog.wizard.split:not([open]) { display: none; }
   .split > .wiz-side { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; padding: 34px clamp(28px, 3.4vw, 60px) 36px; background: #1f2a2c; color: #fff; }
   .wiz-side > .brand { align-self: flex-start; font: 900 34px/1 "Sofia Sans Extra Condensed", var(--num); letter-spacing: -.012em; color: #fff; } .wiz-side .brand-b { fill: #f3c31b; } .wiz-side .brand-line { stroke: #1f2a2c; }
@@ -1792,3 +1792,52 @@ h1, h2, h3, .f3-v, .pg-head, .lens-h b, .mid-name, .wiz-facts dd b, .btn-num { w
   main[data-tab="plan"] .sec > .plan-mtn ~ details:not([open]) { flex: 0 1 auto; margin-top: 8px; } main[data-tab="plan"] .sec > .plan-mtn ~ .row { flex: 0 0 auto; margin-top: 8px; }
 }
 @media (min-width: 1180px) and (max-width: 1210px) { .day-item .dn { font-size: 13px; } } /* Krachttraining past dan op één regel */
+/* Feiten in een lijst: links wat, rechts hoeveel, eronder hooguit één korte zin. De lange uitleg zit achter het knopje. */
+.facts { margin-top: 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); overflow: hidden; }
+.fact + .fact { border-top: 1px solid var(--rule); }
+.fact > summary, .f-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; align-items: center; column-gap: 10px; min-height: 52px; padding: 9px 12px 9px 16px; list-style: none; }
+.fact > summary { cursor: pointer; } .fact > summary::-webkit-details-marker { display: none; }
+.f-n { font-size: 15px; font-weight: 600; color: var(--granite); } .f-v { font-size: 15px; font-weight: 600; color: var(--granite); text-align: right; }
+.fact .f-s { grid-column: 1 / 3; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--slate); }
+.fact > summary svg { grid-column: 3; grid-row: 1; justify-self: end; color: var(--slate); } .fact[open] > summary svg { color: var(--granite); }
+.f-m { padding: 0 16px 14px; } .f-m > * { margin: 0; } .f-m > * + * { margin-top: 8px; } .f-m p { font-size: 14px; line-height: 1.5; color: var(--slate); }
+.fact > .check { margin: 0; padding: 11px 16px; min-height: 52px; } .fact > .check small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--slate); }
+.all-weeks > h2 small { margin-left: 10px; font: 400 14px var(--text); word-spacing: 0; color: var(--slate); } .all-weeks > .phases { margin-top: 14px; }
+/* Rustdagen in Week zijn laag, zodat je trainingen in beeld blijven. */
+@media (max-width: 1179px) { .days .day.free .day-h { min-height: 46px; padding-block: 6px; align-items: center; } }
+@media (min-width: 1180px) {
+  .days .day-h { min-height: 176px; }
+  /* In elk dagvak dezelfde volgorde: naam, tijd, extra, gedaan. */
+  .day-item:has(.dn > small.pl) { display: flex; flex-direction: column; align-items: flex-start; } .day-item:has(.dn > small.pl) .dn { display: contents; } .day-item .dn > small.pl { order: 2; } .day-item:has(.dn > small.pl) .dmin { order: 1; } .day-item:has(.dn > small.pl) .dst { order: 3; }
+}
+@media (min-width: 1000px) {
+  .split .wiz-facts:not(.fit-facts) { grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: minmax(0, 1fr); column-gap: 20px; border-top: 1px solid var(--rule); }
+  .split .wiz-facts:not(.fit-facts) dt { border: 0; }
+}
+/* Op een laptop staan tijd en belasting naast de naam, niet helemaal aan de andere kant. */
+@media (min-width: 1180px) { .day-p .sess-head { justify-content: flex-start; align-items: flex-end; gap: 16px; } .day-p .sess-dur { display: flex; align-items: baseline; gap: 12px; text-align: left; } .day-p .sess-dur small { display: inline-flex; align-items: center; } }
+@media (min-width: 1180px) {
+  .day-p .sess-head { flex-wrap: wrap; row-gap: 4px; } .day-p .sess-main { display: contents; } .day-p :is(.sess-kind, .sess-term) { flex: 1 0 100%; margin: 0; } .day-p .sess-term { order: 3; }
+  .day-p .detail > .tick { margin-top: 16px; }
+}
+/* De week als profiel: grotere tekeningen op één grondlijn, ook bij de dag die je bekijkt. */
+@media (min-width: 1180px) {
+  .days .day-prof .profile.mini { height: 48px; } .day-h[aria-expanded=true] .day-prof { visibility: visible; }
+  .day-p .profile-fig > .steps { margin-top: 18px; }
+}
+@media (min-width: 351px) and (max-width: 999px) { .day-prof { width: 84px; } .day-prof .profile.mini { height: 30px; } }
+@media (max-width: 999px) {
+  .days .day.free .day-h { min-height: 44px; padding-block: 4px; } .days .day.free:not(.today, .goal-day) .day-d { display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; min-width: 84px; white-space: nowrap; }
+}
+.plus-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #b01e78; } @media (prefers-color-scheme: dark) { .plus-dot { background: #d8409c; } }
+/* De knop naar je tochtkaart laat het parcours al zien. */
+.course-btn { display: block; width: 100%; padding: 12px 0 0; overflow: hidden; text-align: left; } .course-btn .course.strip { height: 56px; margin: 0; }
+.course-btn > span { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--rule); }
+main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { flex: 1 1 100%; } .row > .course-btn { flex: 1 1 260px; }
+@media (min-width: 1180px) { main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { width: 440px; } }
+/* Je doel als verkeersbord bovenaan Instellen. */
+.goal-sign { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; margin: 0 0 22px; padding: 12px 16px; border: 2px solid #1c1c1c; border-radius: 12px; background: #f3c31b; color: #1c1c1c; text-align: left; cursor: pointer; font: inherit; box-shadow: 0 0 0 3px #f3c31b; }
+.goal-sign .set-t { font: 600 13px/1.3 var(--text); color: #1c1c1c; } .goal-sign b { grid-column: 1; font: 700 24px/1.1 var(--num); } .goal-sign span { grid-column: 1; font-size: 15px; } .goal-sign svg { grid-column: 2; grid-row: 1 / span 3; }
+.facts > .fact:first-child .f-v { font: 600 20px/1.2 var(--num); }
+@media (max-width: 999px) { .days .day.free:not(.today, .goal-day) .day-s { text-align: right; } .days .day.free:not(.today, .goal-day) :is(.day-d, .day-s) { margin-block: 0; padding-block: 0; min-height: 0; } }
+.course.strip .course-k { fill: #e5b100; } @media (prefers-color-scheme: dark) { .course.strip .course-k { fill: #f3c31b; } }
