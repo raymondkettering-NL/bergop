@@ -4499,6 +4499,25 @@ t('Lopen in een drukke week: niet zwaar op maandag na een lange zondag, en niet 
   const b = run({ eventDate: '2027-10-03', planStart: '2027-02-22', kidsAnchor: '2027-02-22', runBase: 'new', avail: { free: [90, 60, 60, 75, 0, 120, 180], kids: [60, 60, 60, 60, 0, 60, 45] } });
   for (const w of season(b)) ok(generateWeek(w, b, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'runlong').length < 2, `week ${w.idx}: twee lange lopen`);
 });
+t('Na een loopstop: na de weken met lopen en wandelen groeit je lange loop rustig, en de test wacht', () => {
+  const f = [0, 60, 0, 60, 0, 60, 180]; const one = { from: '2027-01-04', run: 100, runBest: 120, runWeek: 240, runTyp: 50, ride: 0, week: 240, long: 0, step: 15, ease: [], runEase: [] };
+  for (const [km, date] of [[42.2, '2027-10-17'], [21.1, '2027-08-15'], [10, '2027-08-15']]) for (let k = 2; k < 14; k++) {
+    const from = addDays('2027-01-04', 7 * k); const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventKm: km, eventHm: 0, eventDate: date, planStart: '2027-01-04', grow: '2027-01-04', runBase: 'weekly', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, fit: [one, { ...one, from, runEase: [0.6, 0.65, 0.8], ease: [] }] };
+    const all = season(s); const at = all.findIndex((w) => w.walk); if (at < 0) continue; let top = 0;
+    all.slice(at, at + 5).forEach((w, i) => { const m = Math.max(0, ...generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'runlong').map((x) => x.spec.min)); if (i) ok(m <= top + 15, `${km} km, ${from}, week ${i}: van ${top} naar ${m}`); top = Math.max(top, m); if (i < 3) ok(!w.ftpTest && !w.ftpTry, `${km} km, ${from}: test in week ${i}`); });
+  }
+});
+t('Drukke week: geen generale repetitie, niet vaker kracht, en daarna geen heel lange rit meer', () => {
+  const f = [0, 60, 0, 60, 0, 60, 180]; const k = [0, 45, 0, 45, 0, 45, 90]; const s = { ...DEFAULT_SETTINGS, eventKm: 216, eventHm: 4400, eventDate: '2027-09-05', planStart: '2026-12-21', grow: '2026-12-21', holidays: false, kidsMode: 'never', mids: [{ name: 'Tocht', date: '2027-04-17', km: 150, hm: 1500, sport: 'Ride' }], avail: { free: f, kids: k } };
+  for (const m of [['2027-08-09'], ['2027-08-02', '2027-08-09']]) for (const { w, long } of longs({ ...s, busyWeeks: Object.fromEntries(m.map((x) => [x, true])) })) { ok(!(w.dress && w.kids), `generale in ${w.start}`); if (w.total - 1 - w.idx <= 2) ok(long <= 210, `${w.start}: ${long}`); }
+  const run = { ...s, eventSport: 'Run', eventKm: 10, eventHm: 0, eventDate: '2027-06-06', mids: [], avail: { free: [0, 60, 0, 60, 0, 0, 90], kids: [0, 45, 0, 45, 0, 0, 60] } }; const gyms = (x, w) => generateWeek(w, x, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'gym').length;
+  for (const base of [run, s]) for (const w of season(base)) { const x = { ...base, busyWeeks: { [w.start]: true } }; const b = season(x)[w.idx]; const plain = { ...b, kids: false }; if (w.start >= '2027-01-04' && b.kids) ok(gyms(x, b) <= gyms(x, plain), `${base.eventKm} km, ${w.start}: ${gyms(x, b)} keer kracht tegen ${gyms(x, plain)}`); }
+});
+t('Begon je schema vlak voor nieuwjaar, dan zakt je lange rit na de eerste rustweek niet terug', () => {
+  const f = [0, 60, 0, 60, 0, 60, 165];
+  for (const planStart of ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28']) { const s = { ...DEFAULT_SETTINGS, eventKm: 150, eventHm: 1500, eventDate: '2027-04-17', planStart, grow: planStart, holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f } };
+    let top = 0; for (const { w, long } of longs(s)) if (!w.recovery && ['opbouw', 'specifiek'].includes(w.phase) && !w.eased) { ok(long >= top - 20 && (!top || long <= top + 45), `${planStart}, ${w.start}: van ${top} naar ${long}`); top = Math.max(top, long); } }
+});
 t('Een latere week druk maken verandert de week waar je in zit niet', () => {
   const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [] }; let kept = 0;
   for (const w of season(s).filter((x) => x.recovery && x.start > '2027-01-10')) {
