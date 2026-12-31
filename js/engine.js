@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   eventSport: 'Ride', // 'Ride' = fietstocht, 'Run' = hardloopwedstrijd: dan lopen eerst, fietsen als tweede
   eventKm: 216,
   eventHm: 4400,
+  goalMin: null, // de tijd die je wilt lopen, in minuten. Alleen bij een loopdoel; leeg mag
   summitName: 'Horn', // de top waar je naartoe rijdt; leeg = de korte naam
   summitAlt: 1670, // finish bij het Alpenhaus (echtsteil.at)
   planStart: '2027-01-04',
@@ -2381,7 +2382,12 @@ export const RUG = {
 export const rugKey = (n) => (n == null ? null : n >= 6 ? 'slecht' : n >= 4 ? 'matig' : 'goed');
 
 // Soorten blessure. Bij "anders" kies je zelf het woord.
-export const INJURY_KINDS = ['rug', 'knie', 'heup', 'schouder', 'nek', 'enkel', 'anders'];
+export const INJURY_KINDS = ['rug', 'knie', 'heup', 'schouder', 'nek', 'enkel', 'kuit', 'achillespees', 'scheenbeen', 'voet', 'anders'];
+const RUN_INJURIES = ['kuit', 'achillespees', 'scheenbeen', 'voet'];
+// Loop je naar een wedstrijd, dan staan de blessures van lopers bovenaan.
+export const injuryKinds = (settings) => (isRunGoal(settings) ? [...RUN_INJURIES, ...INJURY_KINDS.filter((k) => !RUN_INJURIES.includes(k))] : INJURY_KINDS);
+// Je tempo per km (in seconden) bij de tijd die je wilt lopen; null zonder tijd, of als de tijd niet bij de afstand kan horen.
+export const racePace = (settings) => { const p = isRunGoal(settings) ? (Number(settings.goalMin) * 60) / Number(settings.eventKm) : 0; return p >= 150 && p <= 900 ? p : null; };
 // Vijf dagen goed: dan vraagt de app of je blessure uit kan. Zei je "Nog niet", dan pas weer na twee weken.
 // Vragen en niet vanzelf uitzetten: "Goed" blijft staan tot je het aanpast, dus de app weet niet of het nog klopt.
 export const goodFor = (since, keep, today) => daysBetween(since, today) >= 5 && (!keep || daysBetween(keep, today) >= 14);

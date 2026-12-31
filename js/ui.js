@@ -130,9 +130,9 @@ export function weekChart(items, now, say) {
   return h('div', { class: 'uw' }, h('div', { class: 'uw-now' }, h('p', { class: 'uw-n' }, big, rest), name), box,
     has('plan') ? h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan'), items.some((x) => x.ahead) ? h('span', {}, h('i', { class: 'bar-ahead-i' }), 'komt nog') : null) : null);
 }
-export function barChart(items, { height = 160, unit = '', planned = true, name = '' } = {}) {
+export function barChart(items, { height = 160, unit = '', planned = true, name = '', goal = null } = {}) {
   const W = 340; const H = height; const pl = unit.length > 1 ? 46 : 34; const pr = 6; const pt = 8; const pb = 22;
-  const ticks = niceTicks(0, Math.max(1, ...items.flatMap((i) => [i.plan || 0, i.done || 0])));
+  const ticks = niceTicks(0, Math.max(1, goal || 0, ...items.flatMap((i) => [i.plan || 0, i.done || 0])));
   const hi = ticks[ticks.length - 1];
   const bw = (W - pl - pr) / items.length;
   const y = (v) => pt + ((hi - v) * (H - pt - pb)) / hi;
@@ -150,6 +150,7 @@ export function barChart(items, { height = 160, unit = '', planned = true, name 
     svg.append(s('rect', { x: x0 + bw * (planned ? 0.52 : 0.2), y: y(it.done || 0), width: bw * (planned ? 0.36 : 0.6), height: Math.max(0, H - pb - y(it.done || 0)), class: 'bar-done', rx: 3 }));
     if ((items.length - 1 - i) % Math.ceil(items.length / 6) === 0) svg.append(s('text', { x: x0 + bw / 2, y: H - 5, class: 'axis', 'text-anchor': 'middle' }, it.label));
   });
+  if (goal) svg.append(s('line', { x1: pl, x2: W - pr, y1: y(goal), y2: y(goal), class: 'bar-goal' }));
   const legend = h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'bar-plan-i' }), 'gepland'), h('span', {}, h('i', { class: 'bar-done-i' }), 'gedaan'));
   return h('div', {}, svg, planned ? legend : null);
 }
@@ -190,7 +191,10 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
   if (!total) return null;
   const W = mini ? 120 : 340;
   const H = mini ? 30 : tall;
-  const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : snug ? 7 : 14; const pb = mini ? 0 : snug ? 19 : 16; // snug: in een kadertje, zonder lege ruimte erboven
+  // Het woord bij de FTP-lijn komt aan de kant waar de blokken het laagst zijn. Zijn er aan beide kanten pieken, dan krijgt het een eigen regel erboven.
+  const peak = (from, to) => { let at = 0; let m = 0; for (const q of steps) { if (at < to && at + q.m > from) m = Math.max(m, q.p ?? Math.max(q.from, q.to)); at += q.m; } return m; };
+  const ends = [peak(0, total * 0.25), peak(total * 0.75, total)]; const over = !mini && !snug && (run || ftp) && Math.min(...ends) > 100;
+  const pl = mini ? 0 : 4; const pr = mini ? 0 : 4; const pt = mini ? 2 : snug ? 7 : over ? 20 : 14; const pb = mini ? 0 : snug ? 19 : 16; // snug: in een kadertje, zonder lege ruimte erboven
   const maxP = Math.max(112, ...steps.map((x) => (x.from != null ? Math.max(x.from, x.to) : x.p))) + 5;
   const x = (m) => pl + (m * (W - pl - pr)) / total;
   const y = (p) => pt + ((maxP - p) * (H - pt - pb)) / maxP;
@@ -203,10 +207,8 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
     for (const p of line ? [50, 100] : [50]) {
       svg.append(s('line', { x1: pl, x2: W - pr, y1: y(p), y2: y(p), class: p === 100 ? 'ftp' : 'guide' }));
     }
-    // Het woord komt aan de kant waar de blokken het laagst zijn, dan staat er niets doorheen.
-    const peak = (from, to) => { let at = 0; let m = 0; for (const x of steps) { if (at < to && at + x.m > from) m = Math.max(m, x.p ?? Math.max(x.from, x.to)); at += x.m; } return m; };
-    const left = peak(0, total * 0.25) < peak(total * 0.75, total);
-    if (line) svg.append(s('text', { x: left ? pl : W - pr, y: y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
+    const left = ends[0] < ends[1];
+    if (line) svg.append(s('text', { x: left ? pl : W - pr, y: over ? 11 : y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
   }
   let t = 0;
   for (const st of steps) {

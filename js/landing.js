@@ -373,7 +373,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     h('div', { class: 'l-top' },
       h('header', { class: 'l-bar' },
         h('span', { class: 'l-logo' }, wordmark()),
-        h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen')),
+        h('span', { class: 'l-bar-r' }, h('button', { class: 'l-skip', onclick: close(onDemo) }, 'Demo'), h('button', { class: 'l-skip', onclick: close(onLogin) }, 'Inloggen'))),
       h('p', { id: 'l-version', class: 'l-version', role: 'status', hidden: true }), // gevuld door app.js bij een oude kopie
       h('div', { class: 'l-head' },
         h('h1', { class: 'l-h1' }, 'Met je conditie ', wordmark({ run: true })),

@@ -331,7 +331,8 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
       .map((x) => (sport === 'Run' ? (x.distance || 0) / x.moving_time : power(x) || 0) / x.average_heartrate).filter((v) => v > 0);
     const [n, o] = [per(now), per(old)]; if (n.length < 3 || o.length < 3) continue;
     const pct = Math.round((middle(n) / middle(o) - 1) * 100);
-    if (pct >= 3) add('up', title, sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor.` : `Op rustige ritten trap je ${pct}% meer watt dan in de weken ervoor.`);
+    const beat = sport === 'Run' ? middle(now.filter((x) => isRun(x) && x.average_heartrate > 80).map((x) => x.average_heartrate)) : 0; const tempo = (v) => { const sec = Math.round(1000 / (v * beat)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }; // beide bij dezelfde hartslag, dus eerlijk te vergelijken
+    if (pct >= 3) add('up', title, sport === 'Run' ? `Op rustige lopen ga je ${pct}% sneller dan in de weken ervoor: van ${tempo(middle(o))} naar ${tempo(middle(n))} per km.` : `Op rustige ritten trap je ${pct}% meer watt dan in de weken ervoor.`);
     else if (pct > -3) add('flat', title, sport === 'Run' ? 'Op rustige lopen ga je net zo snel als in de weken ervoor.' : 'Op rustige ritten trap je net zoveel watt als in de weken ervoor.');
     else add('down', title, `${sport === 'Run' ? 'Op rustige lopen ga je iets langzamer' : 'Op rustige ritten trap je iets minder watt'} dan in de weken ervoor. Slaap, warmte en vermoeidheid tellen daarin mee.`);
   }
@@ -344,11 +345,13 @@ export function progress({ acts = [], well = {}, t, lthr = null, runLthr = null,
   const seen = new Set(moves.map(day)); const blind = [...new Set(acts.filter((a) => isHiddenAct(a) && day(a) && day(a) <= t && !seen.has(day(a))).map(day))];
   const ext = blind.filter((d) => d > back(28)).length; const count = now.length + ext;
   const before = old.filter((x) => day(x) > back(56)).length + blind.filter((d) => d <= back(28) && d > back(56)).length;
-  if (count) add(before && count > before ? 'up' : count <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${count} ${count === 1 ? 'rit of loop' : 'ritten en lopen'} in vier weken${ext ? (ext === count ? ', via extern' : `, waarvan ${ext} via extern`) : ''}${before ? `, in de vier weken ervoor ${before}` : ''}.`);
+  const did = [...now, ...old]; const [one, many] = ext || (did.some(isRun) && did.some(isRide)) ? ['rit of loop', 'ritten en lopen'] : did.some(isRun) ? ['loop', 'lopen'] : ['rit', 'ritten']; // alleen noemen wat je doet
+  if (count) add(before && count > before ? 'up' : count <= before * 0.6 ? 'down' : 'flat', 'Regelmaat', `${count} ${count === 1 ? one : many} in vier weken${ext ? (ext === count ? ', via extern' : `, waarvan ${ext} via extern`) : ''}${before ? (before === count ? ', net zoveel als in de vier weken ervoor' : `, in de vier weken ervoor ${before}`) : ''}.`);
   const ups = lines.filter((x) => x.way === 'up').length; const downs = lines.filter((x) => x.way === 'down').length;
   const known = lines.some((x) => !['Regelmaat', 'Herstel'].includes(x.name) && !(x.name === 'Fitheid' && !a)) || before > 0; // vanaf nul is er nog niets om mee te vergelijken
   const lower = lines.some((x) => x.name === 'Fitheid' && x.way === 'down'); // daalt je fitheid, dan houd je hem niet vast
   const head = !known ? 'Je bent begonnen.' : lower && ups <= downs ? (lines.some((x) => x.name === 'Regelmaat' && x.way === 'up') ? 'Je pakt het weer op.' : 'Het ging even rustiger.') : ups > 1 && !downs ? 'Je gaat vooruit.' : ups > downs ? 'Er zit vooruitgang in.' : downs > ups ? 'Het ging even rustiger.' : 'Je houdt je conditie goed vast.';
+  if (lines.some((x) => x.name === 'Regelmaat' && x.way === 'down') && /vooruit/.test(head)) return { head: 'Je bent sterker geworden. De laatste weken trainde je minder.', lines, known }; // half zo vaak op pad: dan geen gejuich
   const rest = lines.some((x) => x.name === 'Herstel') && ['Je gaat vooruit.', 'Er zit vooruitgang in.'].includes(head); // erg vermoeid: dan hoort dat in de kop
   return { head: rest ? `${head.slice(0, -1)}, en nu eerst herstellen.` : head, lines, known };
 }

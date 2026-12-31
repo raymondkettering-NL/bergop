@@ -53,7 +53,7 @@ html:has(> body.is-landing) { scroll-padding-bottom: 130px; } /* wat je met Tab 
   --h: clamp(142px, min(calc((100svh - 588px) / 2), 50vw), 236px); }
 /* De kop is donker, met Bergop in het geel van de klimborden. Dat geel komt terug op de knop, in de balk en in het logo. */
 .l-top { background: var(--granite); color: #fff; }
-.l-top .l-version, .l-top .l-skip { color: #e3e9e6; }
+.l-top .l-version, .l-top .l-skip { color: #e3e9e6; } .l-bar-r { display: flex; gap: 22px; }
 .l-top :is(.l-skip, .l-own):focus-visible { outline-color: var(--geel); }
 .l-wall { background: var(--wall); color: var(--granite); padding: 6px 0 26px; }
 .l-head { max-width: 1160px; margin: 0 auto; padding: 8px 20px 0; }

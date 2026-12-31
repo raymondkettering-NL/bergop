@@ -265,6 +265,14 @@ function blockFit(minutes, most, rest) {
   return total(best) ? best : Math.max(10, Math.floor((room - rest) / 5) * 5);
 }
 
+// Is de rit korter dan de klimmen vragen, dan worden de klimmen korter, of het wordt er één minder.
+function fitClimbs(spec, min) {
+  if (!spec.climbs || spec.climbs[0] * (spec.climbs[1] + 10) <= min - 35) return spec;
+  let [k, m, ...more] = spec.climbs; const fit = () => Math.floor(((min - 35) / k - 10) / 5) * 5;
+  while (k > 1 && fit() < 15) k--;
+  m = Math.min(m, fit()); const { climbs, ...plain } = spec; return m >= 15 ? { ...spec, climbs: [k, m, ...more] } : plain;
+}
+
 // Het laatste stuk van de lange rit in de laatste weken, naar wat voor tocht je doel is. n keer een halfuur.
 const LATE = 'met vermoeide benen. Houd er in het begin dus genoeg over.';
 const LONGER = { title: 'Langere klimmen', n: 3, steps: [{ m: 6, p: 88, c: 80 }, { m: 4, p: 62 }] }; // niet elke heuvel is in twee minuten boven
@@ -395,7 +403,7 @@ const LIB = {
   },
 
   long(spec) {
-    const min = Math.max(spec.min, 30);
+    const min = Math.max(spec.min, 30); spec = fitClimbs(spec, min);
     const lvl = spec.lvl || 0;
     const few = spec.phase === 'taper' && spec.land === 'heuvel' && min >= 90; // de week voor een heuveltocht: nog een paar klimmetjes, zodat je benen het ritme houden
     const withTempo = (spec.phase === 'specifiek' && min >= 150) || !!spec.climbs || few;
@@ -763,13 +771,7 @@ const GOLD_LIB = {
       pWork: flat ? 83 : spec.land === 'berg' ? (form === 'vals' ? 91 : 87) : 87 + Math.min(lvl, 3), nMax: 3, c: flat ? undefined : 80, note: flat ? 'Zoek een houding die je lang volhoudt, en zak na elke beurt meteen terug naar je tempo.' : form === 'aanval' ? NOTE_CLIMB : null });
   },
   long(spec) {
-    const min = Math.max(spec.min, 30);
-    // Is de rit korter dan de klimmen vragen, dan worden de klimmen korter, of het wordt er één minder.
-    if (spec.climbs && spec.climbs[0] * (spec.climbs[1] + 10) > min - 35) {
-      let [k, m, ...more] = spec.climbs; const fit = () => Math.floor(((min - 35) / k - 10) / 5) * 5;
-      while (k > 1 && fit() < 15) k--;
-      m = Math.min(m, fit()); const { climbs, ...plain } = spec; spec = m >= 15 ? { ...spec, climbs: [k, m, ...more] } : plain;
-    }
+    const min = Math.max(spec.min, 30); spec = fitClimbs(spec, min);
     const g = at3(spec); const few = spec.phase === 'taper' && spec.land === 'heuvel' && min >= 90; const hills = spec.bumps && spec.land === 'heuvel' && spec.phase === 'specifiek' && min >= 150 ? spec.bumps : null; if (hills) return goldBumps(spec, min, g, hills); const n = few ? 1 : clamp(1 + (spec.lvl || 0), 1, 3); const end = spec.climbs ? GOLD_END.berg : few ? GOLD_END.heuvel : spec.tempo && min >= 150 ? GOLD_END.gewoon : spec.phase === 'specifiek' && min >= 150 ? GOLD_END[spec.land] || GOLD_END.gewoon : null;
     const both = spec.steady && n > 1 && min >= 250; /* genoeg tijd: alle bultjes en ook de langere klimmen */ const kick = spec.sprints && !end && min >= 90 && !ctx.soft && !ctx.hurt; /* met een blessure geen sprintjes */ const room = min - 25 - (kick ? 15 : 0) - (spec.climbs ? spec.climbs[0] * (spec.climbs[1] + 10) : few ? 18 : end ? n * 30 + (both ? 30 : 0) : 0); const half = room < 60 ? 0.5 : 1;
     const way = GOLD_LONG[spec.form] || GOLD_LONG.wissel; const steps = way.steps(g).map(([m, p, c]) => ({ m: m * half, p, ...(c ? { c } : {}) }));
@@ -808,8 +810,11 @@ const GOLD_LIB = {
 // betrouwbare vermogensmeter, en je tempo kent de app niet. p bepaalt de zone.
 const NOTE_RUN_FEEL = 'Bij korte blokken loopt je hartslag achter: loop die op gevoel.';
 const onRun = (blocks) => blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (s.hr || s.p == null ? s : { ...s, hr: runBand(s.p) })) }));
-function runSession({ key, name, kind, hard = true, notes = [], blocks: plain, spec, formed = false }) {
+// Een tempo in seconden per km als 5:41.
+export const paceText = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+function runSession({ key, name, kind, hard = true, notes: said = [], blocks: plain, spec, formed = false }) {
   const blocks = onRun(plain);
+  const notes = ctx.pace && blocks.some((b) => b.title === 'Wedstrijdtempo') ? [...said, `Voor ${ctx.race} is je wedstrijdtempo ${paceText(ctx.pace)} per km.`] : said; // alleen met een eigen doeltijd
   const say = formed ? [runWords(blocks)] : [];
   return {
     key, kind, hard, indoor: false, sport: 'Run', onHr: true, spec, blocks, notes, name,
@@ -1073,7 +1078,7 @@ const OTHER = {
         text: spec.after ? `${kmT} km hardlopen, kort na ${spec.main}. Je bent nog aan het herstellen: loop hem alleen voor je plezier, en sla hem over als je benen nog zwaar of pijnlijk zijn.`
           : spec.cross ? `Je tussendoel, ${kmT} km hardlopen. Fietsen is je hoofdsport: je conditie is er, je benen zijn het lopen minder gewend. Begin dus rustig en loop hem voor je plezier.`
           : spec.mid ? `Je tussendoel, ${kmT} km. Een mooie test voor ${spec.main || 'de wedstrijd'}: begin rustig, en kijk wat er in de tweede helft nog in zit.`
-          : `De dag waar je voor traint: ${kmT} km. Begin langzamer dan je wilt${km > 15 ? ', eet en drink vanaf het eerste half uur' : ''}, en houd over voor het laatste stuk.${km > 15 ? ` ${km > 30 ? 'De eerste 5 km bewust rustig, daarna tot 30 km het gevoel van je blokken op wedstrijdtempo. Pas daarna mag je versnellen.' : 'De eerste 3 km bewust rustig, daarna het gevoel van je blokken op wedstrijdtempo. Na 15 km mag je versnellen.'} Neem het ontbijt, de schoenen en de gelletjes van je lange lopen.` : ''}` };
+          : `De dag waar je voor traint: ${kmT} km. Begin langzamer dan je wilt${km > 15 ? ', eet en drink vanaf het eerste half uur' : ''}, en houd over voor het laatste stuk.${km > 15 ? ` ${km > 30 ? 'De eerste 5 km bewust rustig, daarna tot 30 km het gevoel van je blokken op wedstrijdtempo. Pas daarna mag je versnellen.' : 'De eerste 3 km bewust rustig, daarna het gevoel van je blokken op wedstrijdtempo. Na 15 km mag je versnellen.'} Neem het ontbijt, de schoenen en de gelletjes van je lange lopen.` : ''}${ctx.pace ? ` Voor ${ctx.race} loop je gemiddeld ${paceText(ctx.pace)} per km.` : ''}` };
     }
     const km = spec.km || 216;
     const minutes = Math.round(((km / 25) * 60) / 15) * 15;

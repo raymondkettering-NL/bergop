@@ -1,8 +1,8 @@
-import { earlyRestAt, pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, runEaseFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
+import { injuryKinds, racePace, earlyRestAt, pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, runEaseFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
 import { setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, GOLD_HIIT, renderBlocks, setRideContext, fmtHours, RUN_FORMS, plainName, calName } from '../js/workouts.js';
+import { make, HIIT, GOLD_HIIT, renderBlocks, setRideContext, fmtHours, RUN_FORMS, plainName, calName, paceText } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart, profileChart } from '../js/ui.js';
 import { MAT, GYM, GYM_TEXT, exerciseSheet } from '../js/exercises.js';
 import { addDays, dow, weekStart, localToday, easter, freeDay, freeFor } from '../js/dates.js';
@@ -329,7 +329,7 @@ const everyDay = await inApp({ notes: [], settings: { planStart: weekStart(local
   const st = w.kbm.state; st.demo = true; const bad = []; const tab = (k) => doc().querySelector(`#nav [data-tab=${k}]`).click();
   for (let i = -3; i < 130; i++) {
     st.demoToday = addDays(localToday(), i); st.ticked = { [st.demoToday]: true }; tab('week'); tab('vandaag');
-    const text = doc().querySelector('#main').textContent; const m = text.match(/undefined|NaN|\[object|Infinity|\$\{|morgen[^.]*\. .*Nog 1 dag/i);
+    const text = doc().querySelector('#main').textContent; const m = text.match(/undefined|NaN|\[object|Infinity|\$\{|(?<!goede)morgen[^.]*\. .*Nog 1 dag/i);
     if (m) bad.push(`${st.demoToday}: ${text.slice(Math.max(0, m.index - 40), m.index + 60)}`);
   }
   return bad;
@@ -1393,7 +1393,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '122:1,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '122:1,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3149,7 +3149,7 @@ t('berg: ga je over een week, dan vertelt het gele bord erover, en daarna staat 
   ok(/ \| Test, 200 km/.test(peakRead.last), peakRead.last); eq(peakRead.at, 1); ok(/Test, 200 km/.test(peakRead.aria), peakRead.aria); eq(peakRead.max, '19'); eq(peakRead.back, peakRead.home); eq(peakRead.reading, false);
 });
 t('berg: elk tussendoel staat er met kilometers, bordjes raken elkaar niet, einddoel ook met km', () => {
-  eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, ''); ok(/5 sep 200 km/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
+  eq(heroRes.few.join(' | '), 'Amstel 240 km | Eiberrun 21,1 km'); eq(heroRes.top, ''); ok(/Test, 5 sep$/.test(heroRes.info), heroRes.info); ok(/^Nog \d+ dagen$/.test(heroRes.days.replace(/\u2060/g, '')), heroRes.days);
   eq(heroRes.stops, 8); eq(heroRes.shown, 2, 'veel tussendoelen op een telefoon: een bordje voor de eerstvolgende twee, de rest is een stip'); eq(heroRes.overlap, 0); eq(heroRes.outside, 0);
   eq(heroRes.rows, 'Volgend doel Amstel 17 apr 240 km | Einddoel Test 5 sep 200 km');
   eq(`${heroRes.last}${heroRes.lastTab}`, 'plan', 'tussendoel geweest: alleen het einddoel, dus meteen naar Plan');
@@ -4153,7 +4153,7 @@ t('Drukke week: eigen dagen, los van je gewone week', () => {
 });
 const doneRes = await inApp({ settings: { planStart: weekStart(localToday()), eventDate: addDays(weekStart(localToday()), 251), mids: [], kidsMode: 'never', gymMode: 'none', injury: { on: true, kind: 'rug' }, injuryAsked: true }, extra: { overrides: { [localToday()]: { ride: null, gym: { fn: 'gym', lvl: 0, phase: 'basis' } } } }, notes: [], acts: [{ id: 'g', type: 'WeightTraining', moving_time: 1740, start_date_local: `${localToday()}T09:00:00` }], act: async ({ doc }) => {
   const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const time = (q) => doc().querySelector(q)?.textContent.replace(/\s+/g, ' ').match(/(\d+) min/)?.[1];
-  const r = { hero: time('.hero .lens-h'), after: doc().querySelector('.hero')?.nextElementSibling?.className, acts: doc().querySelector('.hero-acts')?.textContent || '' }; doc().querySelector('#nav [data-tab=week]').click(); await wait(120); r.week = time('.day.today .dmin'); r.tiles = doc().querySelector('section.fields')?.textContent || ''; return r;
+  const r = { hero: time('.hero .lens-h'), after: doc().querySelector('.hero')?.nextElementSibling?.className, acts: doc().querySelector('.hero-acts')?.textContent || '' }; doc().querySelector('#nav [data-tab=week]').click(); await wait(120); r.week = time('.day.today .dmin'); r.tiles = doc().querySelector('.wk-sum')?.textContent || ''; return r;
 } });
 t('Training gedaan: je echte tijd op Vandaag en in Week, en morgen er direct onder', () => {
   eq([doneRes.hero, doneRes.week].join(), '29,29'); eq(doneRes.after, 'next-row'); ok(/Je plan.*Normaal/.test(doneRes.tiles) && !/Niveau|Zwaarte/.test(doneRes.tiles), doneRes.tiles); ok(!/Bekijk de/.test(doneRes.acts), `klaar, dus geen oefeningen meer: ${doneRes.acts}`);
@@ -4164,6 +4164,11 @@ const soreRes = {}; for (const v of [2, 5, 8]) soreRes[v] = await inApp({ token:
 } });
 t('Je blessure in Week zegt hetzelfde als je zelf aangaf', () => {
   eq(soreRes[2], '', 'goed'); ok(/is gevoelig/.test(soreRes[5]), `matig: ${soreRes[5]}`); ok(/doet pijn/.test(soreRes[8]), `slecht: ${soreRes[8]}`);
+});
+t('Klimblokken passen altijd in de rit, hoe kort hij ook is', () => {
+  for (let min = 30; min <= 300; min += 5) for (const k of [1, 2, 3]) for (const m of [15, 20, 25, 35, 50]) {
+    const r = make({ fn: 'long', min, lvl: 2, phase: 'opbouw', climbs: [k, m] }); ok(r.blocks.every((b) => b.steps.every((x) => x.m > 0)), `${min} min, ${k}x${m}`); eq(r.minutes, min);
+  }
 });
 t('Een drukke week geeft een loper echt lucht', () => {
   const s = { ...ownBase, eventSport: 'Run', eventKm: 42.2, eventHm: '', eventDate: '2027-05-30', bikeMode: 'none', runBase: 'regular', holidays: false, avail: { free: [60, 60, 0, 60, 60, 0, 165], kids: [60, 60, 0, 60, 60, 0, 90] } };
@@ -4351,9 +4356,9 @@ t('Voortgang: de coach zegt alleen wat gemeten is, en vergelijkt vier weken met 
   const T = '2026-12-29'; const a = (n, min, w, hr = 130) => ({ type: 'Ride', start_date_local: `${addDays(T, -n)}T10:00:00`, moving_time: min * 60, icu_weighted_avg_watts: w, average_heartrate: hr });
   const f = (acts, well = {}) => { const p = progress({ acts, well, t: T, lthr: 160, hours: (m) => `${m}m` }); return `${p.head} ${p.lines.map((x) => `${x.way}:${x.name}:${x.text}`).join(' ')}`; };
   eq(f([]).trim(), 'Je bent begonnen.');
-  eq(f([a(2, 60, 150)]), 'Je bent begonnen. flat:Regelmaat:1 rit of loop in vier weken.');
+  eq(f([a(2, 60, 150)]), 'Je bent begonnen. flat:Regelmaat:1 rit in vier weken.');
   const up = f([a(1, 90, 165), a(5, 60, 165), a(9, 60, 165), a(12, 60, 165), a(35, 60, 150), a(40, 60, 150), a(45, 60, 150)], { [T]: { ctl: 45 }, [addDays(T, -28)]: { ctl: 38 } });
-  ok(/^Je gaat vooruit\..*van 38 naar 45.*10% meer watt.*90m, eerder was dat 60m.*4 ritten en lopen in vier weken, in de vier weken ervoor 3/.test(up), up);
+  ok(/^Je gaat vooruit\..*van 38 naar 45.*10% meer watt.*90m, eerder was dat 60m.*4 ritten in vier weken, in de vier weken ervoor 3/.test(up), up);
   ok(/rest:Herstel:/.test(f([], { [T]: { ctl: 50, atl: 80 } })) && !/Herstel/.test(f([], { [T]: { ctl: 50, atl: 60 } })), 'veel gedaan: dan zegt de coach dat ook');
   ok(/^Het ging even rustiger.*van 45 naar 38/.test(f([], { [T]: { ctl: 38 }, [addDays(T, -28)]: { ctl: 45 } })));
 });
@@ -4593,6 +4598,22 @@ const moveBack = await (async () => {
 })();
 t('Verplaatst en weer terug: je training staat er één keer', () => { const x = moveBack; ok(x.bronWeg !== x.was, JSON.stringify(x)); eq(x.bron, x.was, 'vanaf de oude dag'); eq(x.doel, x.was, 'vanaf de nieuwe dag'); });
 
+t('Doeltijd en loopblessures: tempo per km alleen bij je wedstrijdtempo, en loopblessures vooraan bij een loopdoel', () => {
+  const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventKm: 21.1, goalMin: 120 };
+  eq(paceText(racePace(s)), '5:41'); eq(paceText(359.7), '6:00');
+  eq(racePace({ ...s, eventSport: 'Ride' }), null); eq(racePace({ ...s, goalMin: null }), null); eq(racePace({ ...s, goalMin: 10 }), null); eq(racePace({ ...s, eventKm: '' }), null);
+  eq(injuryKinds(s).slice(0, 5).join(), 'kuit,achillespees,scheenbeen,voet,rug'); eq(injuryKinds(DEFAULT_SETTINGS)[0], 'rug'); eq(injuryKinds(s).length, injuryKinds(DEFAULT_SETTINGS).length); eq(injuryKinds(s).pop(), 'anders');
+  const list = [{ fn: 'runmp', min: 50, rp: 92 }, { fn: 'runlong', min: 100, mp: 30, rp: 92 }]; const calm = [{ fn: 'run', min: 40 }, { fn: 'runint', min: 45 }, { fn: 'runtempo', min: 45 }, { fn: 'runlong', min: 80 }];
+  const before = [...list, ...calm].map((x) => make(x).text);
+  try {
+    setRideContext({ pace: racePace(s), race: '2:00 op 21,1 km' });
+    for (const x of list) ok(make(x).text.includes('5:41 per km'), x.fn);
+    for (const x of calm) ok(!/per km/.test(make(x).text), x.fn);
+  } finally { setRideContext({ pace: null, race: '' }); }
+  eq([...list, ...calm].map((x) => make(x).text).join(), before.join(), 'zonder doeltijd blijft de tekst gelijk');
+  const plan = (x) => JSON.stringify(season({ ...s, planStart: '2027-01-04', eventDate: '2027-05-30', ...x }).map((w) => generateWeek(w, { ...s, ...x })));
+  eq(plan({ goalMin: 75 }), plan({ goalMin: null }), 'je schema wordt niet zwaarder van een doeltijd');
+});
 t('Goud is na een pauze en vlak voor een korte wedstrijd niet zwaarder dan gewoon', () => {
   const pause = (first, from) => [first, { ...first, from, ease: [0.4, 0.6, 0.7, 1], runEase: [0.4, 0.6, 0.7, 1] }];
   const plan = (free, x) => ({ ...DEFAULT_SETTINGS, planStart: '2026-12-21', grow: '2026-12-21', holidays: false, feest: false, kidsMode: 'never', gymMode: 'none', mids: [], avail: { free, kids: free }, ...x });

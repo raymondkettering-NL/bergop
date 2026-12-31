@@ -90,10 +90,10 @@ export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
 const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = false }) {
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = false, rise = 1 }) { // rise: hoe hoog de klim is; in de wizard hoger bij meer uren
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   // pano: op een laptop is de berg een breed etappeprofiel. pz: hoeveel pixels een eenheid daar is.
-  const W = pano ? 700 : 360; const pz = Math.min(1160, innerWidth - 312) / W; const H = 194; const top = info ? 64 : 50; const low = 150; const base = 172;
+  const W = pano ? 700 : 360; const pz = Math.min(1160, innerWidth - 312) / W; const H = 194; const low = 150; const top = low - (low - (info ? 64 : 50)) * rise; const base = 172;
   const first = all[0].start; const last = s.eventDate;
   const span = Math.max(1, daysBetween(first, last));
   const fx = (d) => Math.min(1, Math.max(0, daysBetween(first, d) / span));
@@ -192,7 +192,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Past het niet, dan wordt alleen de naam korter: de datum of de kilometers erachter blijven staan.
   const fit = (x, n) => { const at = x.length > n ? x.lastIndexOf(', ') : -1; return at < 0 ? cut(x, n) : `${cut(x.slice(0, at), Math.max(6, n - (x.length - at)))}${x.slice(at)}`.replace('…,', '…'); };
   const facts = info ? info.filter(Boolean).map((x) => fit(x, 22)) : [];
-  const cardOf = (rows) => { const w = Math.max(...rows.map((x, i) => x.length * (i ? 4.0 : 4.8))) * k + 15 * kh; const h = (10 + rows.length * 11.5) * kh; return { rows, x: Math.min(sx - w / 2, W - 16 - w), y: fy - 13 - h, w, h }; };
+  const cardOf = (rows) => { const w = Math.max(...rows.map((x, i) => x.length * (i ? 5.2 : 5.7))) * k + 15 * kh; const h = (10 + rows.length * 14.5) * kh; return { rows, x: Math.min(sx - w / 2, W - 16 - w), y: fy - 13 - h, w, h }; };
 
   // Tussendoelen als zwarte bordjes met een lijn naar hun dag, met naam en kilometers.
   const list = mids.sort((a, b) => (a.date < b.date ? -1 : 1)).map((m) => {
@@ -245,7 +245,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   const plate = svgEl('g');
   const write = (c) => plate.replaceChildren(svgEl('rect', { class: 'mtn-card', x: c.x, y: c.y, width: c.w, height: c.h, rx: 3 }),
     svgEl('rect', { class: 'mtn-card-in', x: c.x + 2, y: c.y + 2, width: c.w - 4, height: c.h - 4, rx: 1.8 }),
-    ...c.rows.map((x, i) => svgEl('text', { class: i ? 'mtn-info' : 'mtn-info mtn-days', x: c.x + c.w / 2, y: c.y + (14 + i * 11.5) * kh, 'text-anchor': 'middle' }, noAddress(x))));
+    ...c.rows.map((x, i) => svgEl('text', { class: i ? 'mtn-info' : 'mtn-info mtn-days', x: c.x + c.w / 2, y: c.y + (16.5 + i * 14.5) * kh, 'text-anchor': 'middle' }, noAddress(x))));
   if (card) write(card);
   const at = (f) => `translate(${X(f).toFixed(1)} ${Y(f).toFixed(1)})`;
   svg.append(
