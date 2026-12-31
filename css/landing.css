@@ -337,3 +337,4 @@ html:has(> body.is-landing), body.is-landing { background: #fbfcfb; }
 @media (max-width: 359px) { .l-go-a { font-size: 14px; letter-spacing: -.01em; } .l-go-x span { font-size: 14px; line-height: 1.2; } .l-go-t b { font-size: 38px; } }
 .l-foot a { padding-inline: 4px; margin-inline: -4px; }
 @media (max-width: 599px) { .l-go-x span { white-space: normal; overflow: visible; } }
+@media (min-width: 900px) and (max-height: 920px) { .l-head .l-h1 { font-size: clamp(64px, 7vw, 96px); margin-bottom: .3em; } .l-lead { margin: 6px 0 10px; } .l-row-t { margin-top: 8px; } }

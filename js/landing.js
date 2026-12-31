@@ -206,7 +206,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
     const from = kids[0].offsetLeft; const last = kids[kids.length - 1]; const all = last.offsetLeft + last.offsetWidth - from;
     const m = kids[(kids.length - 1) / 2]; const mid = m ? m.offsetLeft + m.offsetWidth / 2 - from : all / 2;
     const a = el.getBoundingClientRect(); const want = a.left + a.width / 2 - routes.getBoundingClientRect().left - mid;
-    const edge = 20; const room = width - 2 * edge - all;
+    const edge = innerWidth >= 900 ? Math.max(48, (width - 1160) / 2 + 48) : 20; const room = width - 2 * edge - all;
     // Past de rij niet op het scherm, dan begint hij links en veeg je verder.
     routes.style.paddingRight = `${edge}px`; routes.style.paddingLeft = `${room < 0 ? edge : Math.min(Math.max(want, edge), edge + room)}px`;
     return { under: room < 0 || (want >= edge && want <= edge + room) };
@@ -275,11 +275,11 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
   };
 
   // Dag i van het schema: jij op de berg, het aantal dagen tot je doel en wat je die dag doet.
-  const showDay = (i, { text = true } = {}) => {
+  const showDay = (i, { text = true, days = true } = {}) => {
     const last = Number(slide.max); const date = addDays(plan[0].start, i);
     mt.place(i / last); slide.value = i;
     const n = daysBetween(i ? date : localToday(), ev.date);
-    count.replaceChildren(h('b', {}, String(n)), h('span', {}, `${n === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`));
+    if (days) count.replaceChildren(h('b', {}, String(n)), h('span', {}, `${n === 1 ? 'dag' : 'dagen'} tot ${chipName(ev)}`));
     if (!text) return;
     // Aan het begin staat je eerste training, ook als het schema met een rustdag opent.
     let k = 0; if (!i) { const no = (n) => { const x = dayLine(plan, addDays(date, n)); return x?.name === 'Rustdag' || x?.gym; }; while (k < 9 && no(k)) k++; }
@@ -298,7 +298,7 @@ export function showLanding({ onStart, onDemo, onLogin, ready = Promise.resolve(
       const end = e >= ms + hold + back;
       // Onderweg telt alleen het getal; de tekst staat stil bij de top en aan het begin.
       const top = f === 1; nowBox.classList.toggle('going', !top && !end);
-      showDay(Math.round(f * last), { text: top || end });
+      showDay(Math.round(f * last), { text: top || end, days: end }); // het aantal dagen blijft staan: onderweg zou het niet kloppen
       if (!end) ride = requestAnimationFrame(step);
     };
     cancelAnimationFrame(ride); ride = requestAnimationFrame(step);

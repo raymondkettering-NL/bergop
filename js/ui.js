@@ -208,7 +208,7 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
       svg.append(s('line', { x1: pl, x2: W - pr, y1: y(p), y2: y(p), class: p === 100 ? 'ftp' : 'guide' }));
     }
     const left = ends[0] < ends[1];
-    if (line) svg.append(s('text', { x: left ? pl : W - pr, y: over ? 11 : y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
+    if (line) svg.append(s('text', { x: left ? pl : W - pr, y: over ? 14 : y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
   }
   let t = 0;
   for (const st of steps) {

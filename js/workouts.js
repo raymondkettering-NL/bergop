@@ -814,7 +814,7 @@ const onRun = (blocks) => blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (
 export const paceText = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 function runSession({ key, name, kind, hard = true, notes: said = [], blocks: plain, spec, formed = false }) {
   const blocks = onRun(plain);
-  const notes = ctx.pace && blocks.some((b) => b.title === 'Wedstrijdtempo') ? [...said, `Voor ${ctx.race} is je wedstrijdtempo ${paceText(ctx.pace)} per km.`] : said; // alleen met een eigen doeltijd
+  const notes = ctx.pace && blocks.some((b) => b.title === 'Wedstrijdtempo') ? [...said, `Voor ${ctx.race} is je wedstrijdtempo ${paceText(ctx.pace)} per km. Loopt je hartslag te hoog op, volg dan je hartslag.`] : said; // alleen met een eigen doeltijd
   const say = formed ? [runWords(blocks)] : [];
   return {
     key, kind, hard, indoor: false, sport: 'Run', onHr: true, spec, blocks, notes, name,
@@ -920,7 +920,7 @@ const RUN = {
     });
   },
   runtempo(spec) {
-    return runIntervals(spec, { name: 'Tempoloop', title: 'Tempo', work: [8, 8, 10, 12][spec.lvl ?? 1] || 8, rest: 2, p: 98, nMax: spec.sets || 4, forms: TEMPO_FORMS,
+    return runIntervals(spec, { name: 'Tempoloop', title: 'Tempo', work: spec.work || [8, 8, 10, 12][spec.lvl ?? 1] || 8, rest: 2, p: 98, nMax: spec.sets || 4, forms: TEMPO_FORMS,
       note: 'Stevig maar beheerst: korte zinnen lukken nog. In de pauzes dribbelen.' });
   },
   runint(spec) {
@@ -996,7 +996,7 @@ const GOLD_RUN = {
     const last = p >= 95 && spec.phase === 'specifiek' && n > 1; /* een korte wedstrijd loop je iets boven je grens: het laatste blok mag vlotter */
     const block = (k, say, x) => ({ title: say, n: k, steps: [x, { m: jog, p: 55 }, { m: 3 - jog, p: 66 }] });
     return runSession({ key: 'runmp', kind: 'quality', spec, name: `Wedstrijdtempo ${spec.tune ? 'proeven' : one ? 'in één stuk' : 'op de klok'} ${n}x${w}'`, notes: [one ? 'Eén lang blok op het tempo waarmee je de wedstrijd wilt lopen. Zoek het ritme en houd het vast.' : 'Elk blok loop je precies op het tempo van je wedstrijd: niet sneller, niet langzamer. In de pauze eerst dribbelen, dan rustig weer op gang komen.', ...(last ? ['Het laatste blok mag een tikje vlotter, als je benen dat toelaten.'] : [])],
-      blocks: [IN(10), ...EASY(room - n * (w + 3)), block(last ? n - 1 : n, 'Wedstrijdtempo', p >= 95 && spec.phase === 'taper' ? { m: w, p: 103, hr: [98, 104] } : { m: w, p }), ...(last ? [block(1, 'Laatste blok, iets vlotter', { m: w, p: 103, hr: [98, 104] })] : []), OUT(5)] });
+      blocks: [IN(10), ...EASY(room - n * (w + 3)), block(last ? n - 1 : n, 'Wedstrijdtempo', { m: w, p: p >= 95 && spec.phase === 'taper' ? 100 : p }), ...(last ? [block(1, 'Laatste blok, iets vlotter', { m: w, p: 103, hr: [98, 104] })] : []), OUT(5)] });
   },
   runlong(spec) {
     const g = at3(spec); const min = clamp(Math.round(spec.min || 60), 30, 180); const cuts = spec.cuts && spec.mp && min >= 100 ? spec.cuts : null; const mp = cuts ? cuts.reduce((n, x) => n + x + 4, 0) : spec.mp && min >= 60 ? Math.min(spec.mp, min - 30) : 0; const end = spec.form === 'slot' && !mp && min >= 60 ? 10 : 0;
