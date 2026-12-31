@@ -409,7 +409,7 @@ const LIB = {
     const two = !flat && spec.min >= 59 && spec.min < 70; // twee blokken geven meer klimtijd dan één lang blok; de echt lange zitten in je weekendrit
     const work = two ? (lvl >= 2 ? 17 : 15) : spec.land === 'berg' && spec.min >= 42 && spec.min < 50 ? 12 : blockFit(spec.min, [20, 25, 30, 30][lvl], rest);
     return intervalSession(spec, { title: flat ? 'Stevig doorrijden' : 'Klimblok', name: flat ? 'Stevig doorrijden' : 'Klimsimulatie', work, rest: two && lvl >= 2 ? 5 : rest,
-      pWork: flat ? 83 : 87, nMax: 3, c: flat ? undefined : 80, note: flat ? NOTE_STEADY : NOTE_CLIMB });
+      pWork: flat ? 83 : 87 + (spec.min < 50 ? Math.min(lvl, 3) : 0), nMax: 3, c: flat ? undefined : 80, note: flat ? NOTE_STEADY : NOTE_CLIMB });
   },
 
   long(spec) {
@@ -564,7 +564,7 @@ const GOLD_FORMS = {
   katoen: { name: 'Katoen geven', note: 'Om de paar minuten zet je in twee stappen aan: eerst een minuut steviger, dan kort fel. Daarna meteen terug naar je tempo.',
     steps: (m, p, c, g) => beat(m, g, (x) => [{ m: x - 1.5, p: p - 5, c }, { m: 1, p: p + 11, c: 90 }, { m: 0.5, p: p + 32, c: 97 }]) },
   stoot: { name: 'Stoempen', note: 'Stevig doorrijden, en af en toe een paar minuten op een groot verzet. Blijf zitten en duw rustig rond.',
-    steps: (m, p, c, g) => beat(m, g === 2 && m <= 12 ? 0 : g, (x) => { const a = r15(Math.min(3, x * 0.6)); return [{ m: x - a, p: p - 4, c }, { m: a, p: p + 5, c: 67 }]; }) },
+    steps: (m, p, c, g, short) => beat(m, g === 2 && short ? 0 : g, (x) => { const a = r15(Math.min(3, x * 0.6)); return [{ m: x - a, p: p - 4, c }, { m: a, p: p + 5, c: 67 }]; }) },
   dokker: { name: 'Dokkeren', note: 'Zoals over de kasseien: eerst licht en snel rond, dan zwaar en langzaam, op bijna hetzelfde vermogen.',
     steps: (m, p, c, g) => beat(m, g, (x) => { const a = r15(x * [0.6, 0.5, 0.7][g]); return [{ m: a, p, c: 98 }, { m: x - a, p: p + 2, c: 70 }]; }) },
   vlucht: { name: 'Vroege vlucht', note: 'Elk blok begint fel, alsof je in de vlucht wilt zitten. Daarna zak je in twee stappen naar een tempo dat je volhoudt.',
@@ -601,7 +601,7 @@ function goldSet(spec, { form, kind, title, work, rest, pWork, pRest, nMax = 4, 
   return ride({
     key: spec.fn, kind: kind || 'quality', hard: true, indoor: spec.indoor, spec, name: `${f.name} ${f.count ? `${n} keer` : `${n}x${work}'`}`, notes: [f.note, note, NOTE_POSITION].filter(Boolean),
     blocks: [gWarm(spec, tight ? 8 : 10), ...(short ? [] : [{ title: 'Aanloop', steps: [{ m: 5, p: [62, 66, 64][g] }] }]),
-      { title, n, steps: clean([...f.steps(work, pWork, c, g), { m: rest, p: pRest || [56, 54, 58][g] }]) },
+      { title, n, steps: clean([...f.steps(work, pWork, c, g, spec.min < 50), { m: rest, p: pRest || [56, 54, 58][g] }]) },
       ...(extra >= fill ? [gCalm(spec, extra)] : []), gCool(spec, cd)],
   });
 }
@@ -779,7 +779,7 @@ const GOLD_LIB = {
     const one = top && spec.one; // één lang blok, als een echte slotklim
     const work = one ? 40 : top ? 20 : two ? (lvl >= 2 ? 17 : 15) : spec.land === 'berg' && spec.min >= 42 && spec.min < 50 ? 12 : flat || spec.land === 'berg' ? blockFit(spec.min, [20, 25, 30, 30][lvl], rest) : [15, 15, 20, 20][lvl];
     return goldSet(spec, { form, title: flat ? 'Stevig doorrijden' : 'Klimblok', work, rest: top ? 4.5 : two ? 5 : rest, solo: !!(one || top || two), tight: !!top,
-      pWork: flat ? 83 : spec.land === 'berg' ? (form === 'vals' ? 91 : 87) : 87 + Math.min(lvl, 3), nMax: 3, c: flat ? undefined : 80, note: flat ? 'Zoek een houding die je lang volhoudt, en zak na elke beurt meteen terug naar je tempo.' : form === 'aanval' ? NOTE_CLIMB : null });
+      pWork: flat ? 83 : spec.land === 'berg' ? (form === 'vals' ? 91 : 87 + (spec.min < 50 ? Math.min(lvl, 3) : 0)) : 87 + Math.min(lvl, 3), nMax: 3, c: flat ? undefined : 80, note: flat ? 'Zoek een houding die je lang volhoudt, en zak na elke beurt meteen terug naar je tempo.' : form === 'aanval' ? NOTE_CLIMB : null });
   },
   long(spec) {
     const min = Math.max(spec.min, 30); spec = fitClimbs(spec, min);

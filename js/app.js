@@ -5592,7 +5592,7 @@ function startNote(measured = false) {
   const s = state.settings; if (state.demo || s.example || otherPlan() || !hasGoal() || tooSoon() || !s.planStart || s.planStart < weekStart(today())) return null;
   const b = bestStart(s); if (!b?.late || (measured && !b.data)) return null;
   const day = new Date(`${b.date}T12:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
-  return h('p', { class: 'hint start-note' }, `${b.data ? `Met wat je nu al ${runGoal() ? 'loopt' : 'rijdt'}, ${b.date > today() ? 'is' : 'was'} de beste start` : `De beste start ${b.date > today() ? 'is' : 'was'}`} rond ${day}. Je plan past zich aan de weken die er nog zijn aan.`);
+  return h('p', { class: 'hint start-note' }, `${b.data ? `Met wat je nu al ${runGoal() ? 'loopt' : 'rijdt'}, ${b.date > today() ? 'is' : 'was'} rond ${day} een goed moment om te beginnen` : `De beste start ${b.date > today() ? 'is' : 'was'} rond ${day}`}. Je plan past zich aan de weken die er nog zijn aan.`);
 }
 // Wat het schema met deze start en dit doel wordt: hoeveel weken per fase, of een waarschuwing.
 function planSummary() {
