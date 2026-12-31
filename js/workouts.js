@@ -669,7 +669,8 @@ function goldPeak(spec) {
 
 // Van lang en stevig naar kort en fel, zoals het laatste uur van een koers.
 function goldFinale(spec) {
-  const list = (spec.min >= 75 ? [[12, 8, 5, 3], [10, 8, 6, 4], [13, 7, 4, 2]] : [[9, 6, 4, 2], [8, 6, 5, 3], [10, 5, 3, 2]])[at3(spec)];
+  const more = (spec.lvl || 0) >= 2; // verder in je opbouw duren de eerste blokken langer
+  const list = (spec.min >= 75 ? (more ? [[14, 9, 5, 3], [12, 9, 6, 4], [15, 8, 4, 2]] : [[12, 8, 5, 3], [10, 8, 6, 4], [13, 7, 4, 2]]) : more ? [[11, 7, 4, 2], [10, 7, 5, 3], [12, 6, 3, 2]] : [[9, 6, 4, 2], [8, 6, 5, 3], [10, 5, 3, 2]])[at3(spec)];
   const extra = Math.max(0, Math.floor((spec.min - 15 - list.reduce((n, m) => n + m + 3, 0)) / 5) * 5);
   return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Finale ${list.join('-')}`,
     notes: ['Elk blok is korter en harder dan het vorige, zoals het laatste uur van een koers. Begin rustig genoeg, dan heb je aan het eind nog over.', NOTE_POSITION],

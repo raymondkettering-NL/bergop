@@ -2468,6 +2468,11 @@ t('Na de lange klimtest springt je lange rit niet, ook niet met extra minuten', 
   setGold('2027-01-04', 1); const ws = season(s); const long = (w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long')?.spec.min || 0; const after = ws.filter((w) => ws[w.idx - 1]?.hornTest && !w.recovery).map((w) => [long(ws[w.idx - 1]), long(w)]); setGold('', 1);
   ok(after.length && after.every(([a, b]) => b - a <= 45), JSON.stringify(after));
 });
+t('Beginner op weg naar de halve: loop je zondag voor het eerst op wedstrijdtempo, dan is de tempoloop korter', () => {
+  for (const n of [22, 23, 24, 25, 26, 28]) { const s = runGoal(21.1, { runBase: 'new', runNow: 0, planStart: '2027-01-04', grow: '2027-01-04', eventDate: addDays('2027-01-04', n * 7 - 1), holidays: false, avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 60, 0, 60, 0, 0, 120] }, fit: [{ from: '2027-01-04', run: 0, runWeek: 0, ride: 0, long: 0, week: 0, step: 10, ease: [] }] });
+    const both = season(s).map((w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions)).find((l) => l.some((x) => x.spec.fn === 'runlong' && x.spec.mp) && l.some((x) => x.spec.fn === 'runtempo'));
+    if (both) { const m = make(both.find((x) => x.spec.fn === 'runtempo').spec); const hard = m.blocks.reduce((k, b) => k + (b.n || 1) * b.steps.reduce((a, q) => a + (q.p >= 90 ? q.m : 0), 0), 0); ok(hard <= 21, `${n} weken: ${m.name}`); } }
+});
 t('Een hoger niveau geeft nooit duidelijk minder werk, en elke training past in je tijd', () => {
   const work = (m) => m.blocks.reduce((n, b) => n + (b.n || 1) * b.steps.reduce((k, q) => k + (q.p >= 79 ? q.m : 0), 0), 0);
   for (const gold of [0, 1, 2, 3]) for (const [fn, land, form] of [['sweetspot'], ['tempo'], ['climb', 'berg'], ['climb', 'heuvel'], ['climb', 'vlak'], ['threshold', '', gold ? 'overonder' : ''], ['vo2']]) for (const min of [45, 60, 75, 90]) {
