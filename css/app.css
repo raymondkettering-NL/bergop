@@ -1845,4 +1845,9 @@ main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { flex: 1 1 100%;
 /* Voortgang begint met je beklimmingen als beeld. */
 .pg-climb { margin: 14px 0 18px; } .pg-climb .climb-n small { margin-left: 8px; font: 400 15px var(--text); color: var(--slate); } .pg-climb .climbs { margin: 12px 0 6px; } .pg-climb .hint { margin: 0; }
 .set-menu .goal-sign { margin: 3px 3px 24px; width: calc(100% - 6px); }
-.gym-facts { margin: 4px 0 18px; }
+.gym-facts { margin: 14px 0 18px; }
+.gym-facts .f-row { grid-template-columns: minmax(0, 1fr) auto; padding-right: 16px; } .gym-facts .f-s { grid-column: 1 / -1; }
+@media (min-width: 1000px) { .split > .wiz-nav { box-shadow: -4px 0 var(--paper), 4px 0 var(--paper); } } /* de rand van een vak piept er niet meer langs */
+.pg-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 14px; row-gap: 2px; margin-bottom: 8px; } .pg-top > * { margin: 0; } .pg-climb { margin-top: 8px; }
+.phases ~ .dot-key { margin: 12px 0 0; }
+@media (max-width: 999px) { .days .day-hh { margin: 0; } } /* de inhoud staat zo midden in de rij, en je week past beter in beeld */

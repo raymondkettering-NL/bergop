@@ -214,7 +214,7 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
   for (const [i, st] of steps.entries()) {
     const x0 = x(t) + gap / 2; const spike = mini && st.from == null && st.p > 100 && x(st.m) - gap < 2.6;
     const room = spike ? Math.min(2.6, x(st.m + (steps[i + 1]?.m || 0)) * 0.55) : 0; // nooit breder dan ruim de helft van blok en rust samen, dan blijven het losse pieken
-    const x1 = Math.max(x0 + (spike ? room : 0.5), x(t + st.m) - gap / 2);
+    const x1 = Math.max(x0 + (spike ? room : !mini && st.p > 100 ? 1.4 : 0.5), x(t + st.m) - gap / 2); // ook groot blijft een korte piek breed genoeg om zijn kleur te zien
     if (st.from != null) {
       // Een oplopend blok bestaat uit reepjes; samen krijgen ze één vorm met zachte hoeken.
       const ya = y(st.from); const yb = y(st.to); const c = round(x1 - x0, base - Math.max(ya, yb)); const d = c * (yb - ya) / (x1 - x0); const id = `ramp${++ramps}`;

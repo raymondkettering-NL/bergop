@@ -2944,7 +2944,7 @@ function recentCard(t) {
 // Wat je klom, getekend als klim: één keer je tocht is één berg. Wat je nog niet deed, blijft grijs.
 const CLIMB = [[0, 0], [0.3, 0.12], [0.55, 0.4], [0.78, 0.62], [1, 1]];
 function climbs(times, label) {
-  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 64; const gap = 4; const w = (W - gap * (n - 1)) / n;
+  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 88; const gap = 4; const w = (W - gap * (n - 1)) / n;
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'climbs', role: 'img', 'aria-label': label });
   for (let k = 0; k < n; k++) {
     const part = Math.min(1, Math.max(0, times - k)); const X = (f) => (k * (w + gap) + f * w).toFixed(1); const Y = (f) => (H - 4 - f * (H - 8)).toFixed(1);
@@ -3495,7 +3495,8 @@ const WAY = { rest: ['M8 4v14M14 4v14', 'rust'], up: ['M5 17L17 5M8 5h9v9', 'omh
 function progressCard(t) {
   const p = progress({ acts: data.acts, well: wellBy, t, lthr: lthrFromAthlete(data.athlete), runLthr: runLthrFromAthlete(data.athlete), run: runGoal(), hours: fmtHours });
   if (!p.lines.length) return null;
-  return h('section', { class: 'sec pg' }, h('h2', {}, 'Wat de coach ziet'), h('p', { class: `pg-head${/vooruit|pakt het weer op/.test(p.head) && !/herstellen/.test(p.head) ? ' good' : ''}` }, p.head), runGoal() ? null : monthClimb(t),
+  const top = (...x) => h('div', { class: 'pg-top' }, h('h2', {}, 'Wat de coach ziet'), ...x); // het oordeel naast de kop, dan de beklimmingen
+  return h('section', { class: 'sec pg' }, top(h('p', { class: `pg-head${/vooruit|pakt het weer op/.test(p.head) && !/herstellen/.test(p.head) ? ' good' : ''}` }, p.head)), runGoal() ? null : monthClimb(t),
     h('ul', { class: 'pg-list' }, p.lines.map((x) => h('li', { class: `pg-${x.way}` },
       svgEl('svg', { viewBox: '0 0 22 22', role: 'img', 'aria-label': WAY[x.way][1] }, svgEl('path', { d: WAY[x.way][0] })), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))),
     p.known ? null : h('p', { class: 'muted small' }, 'Na een week of vier trainen ziet de coach of je vooruitgaat.'));
@@ -4403,12 +4404,13 @@ function viewPlan() {
     if (groups[groups.length - 1]?.phase !== x.w.phase) groups.push({ phase: x.w.phase, list: [] });
     groups[groups.length - 1].list.push(x);
   }
-  out.push(h('section', { class: 'sec all-weeks' }, h('h2', {}, 'Alle weken', h('small', {}, `uren ${noGym(state.settings) ? '' : 'met kracht, '}zonder ${runGoal() ? 'je loop' : 'de tocht'} zelf`)), rows.some((x) => x.w.end >= t && weekPlan(x.w).days.some((d) => d.sessions.some((y) => plusOf(y.spec)))) ? h('p', { class: 'small muted dot-key' }, h('span', { class: 'plus-dot', 'aria-hidden': 'true' }), ' week met extra minuten, overslaan mag') : null,
+  out.push(h('section', { class: 'sec all-weeks' }, h('h2', {}, 'Alle weken', h('small', {}, `uren ${noGym(state.settings) ? '' : 'met kracht, '}zonder ${runGoal() ? 'je loop' : 'de tocht'} zelf`)),
     h('div', { class: 'phases' }, groups.map(({ phase, list }) => {
       const n = list.length; const first = !told.has(phase); told.add(phase);
       return h('section', { class: 'phase' }, h('h3', {}, PHASES[phase].name, h('small', {}, `${past.some((x) => x.w.phase === phase) ? 'nog ' : ''}${n} ${n === 1 ? 'week' : 'weken'}`)),
         first ? h('p', { class: 'small muted' }, phaseText(phase, s)) : null, h('div', { class: 'weeks' }, list.map(row)));
     })), // wat nog komt gaat voor; terugkijken kan eronder
+    rows.some((x) => x.w.end >= t && weekPlan(x.w).days.some((d) => d.sessions.some((y) => plusOf(y.spec)))) ? h('p', { class: 'small muted dot-key' }, h('span', { class: 'plus-dot', 'aria-hidden': 'true' }), ' week met extra minuten, overslaan mag') : null, // onder de lijst, dan staat je eerste week in beeld
     past.length ? h('details', { class: 'more' }, h('summary', {}, past.length === 1 ? 'De week die voorbij is' : `De ${past.length} weken die voorbij zijn`), h('div', { class: 'weeks' }, past.map(row))) : null));
   return out;
 }
@@ -5832,8 +5834,8 @@ function gymExtra(step = false) {
   if (otherPlan() || state.settings.gymMode === 'none' || !hasGoal()) return null;
   const plain = weeks().filter((x) => !x.recovery && !x.mid && !x.after && !x.kids && x.phase !== 'race'); const w = plain.find((x) => x.end >= today()) || plain[0] || weeks()[0]; if (!w) return null; // een gewone week vanaf nu, dan klopt het met wat je in Week ziet
   const list = weekPlan(w).days.flatMap((d) => materialize(d)).filter((x) => x.slot === 'gym'); const min = list.reduce((n, x) => n + x.minutes, 0);
+  if (step === true) return min ? h('div', { class: 'facts gym-facts' }, fact(list.every((x) => x.kind === 'mat') ? 'Matoefeningen' : 'Kracht', `+ ${fmtHours(min)} per week`, 'Komt boven op de tijd die je net koos.')) : null;
   if (!step) return min ? fact(list.every((x) => x.kind === 'mat') ? 'Matoefeningen' : 'Kracht', `+ ${fmtHours(min)} per week`, step === '' ? 'Komt boven op je uren bij Week en tijd.' : 'Komt boven op deze uren.') : null;
-  return min ? h('p', { class: 'hint gym-extra' }, `${list.every((x) => x.kind === 'mat') ? 'Matoefeningen komen' : 'Gym komt'} erbij: ongeveer ${fmtHours(min)} per week extra, boven op de tijd die je net koos.`) : null;
 }
 // Hoe lang wordt je lange rit echt, als hij langer mag dan de tijd van die dag? Uit je eigen schema gerekend.
 let longMemo = {};
