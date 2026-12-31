@@ -4441,7 +4441,7 @@ function viewPlan() {
   const showPeek = (w) => { planPick = w.start; if (held) peek.style.minHeight = `${peek.offsetHeight}px`; /* krimpt niet, anders verspringt alles onder je vinger */ peek.replaceChildren(...weekPeek(inMtn.find((x) => x.start === w.start), t)); }; showPeek(cur0);
   const pickOf = { at: cur0.start, on: showPeek, say: (w) => `Week ${w.number}, ${dateNice(w.start)}, ${fmtHours(r5(weekMin(w)))}` };
   const m = mountain(t, all, false, true, true, goalBoard(to < 0 ? `✓ ${!didGoal() ? 'geweest' : runGoal() ? 'gelopen' : 'gereden'}` : to === 0 ? 'Vandaag' : `Nog ${to} ${to === 1 ? 'dag' : 'dagen'}`), null, innerWidth >= 1000, pickOf);
-  m.svg.addEventListener('pointerdown', () => { held = true; }); for (const e of ['pointerup', 'pointercancel']) m.svg.addEventListener(e, () => { held = false; peek.style.minHeight = ''; }); // alleen tijdens het slepen even hoog
+  m.svg.addEventListener('pointerdown', () => { held = true; const up = () => { held = false; peek.style.minHeight = ''; for (const e of ['pointerup', 'pointercancel']) removeEventListener(e, up); }; for (const e of ['pointerup', 'pointercancel']) addEventListener(e, up); }); // alleen tijdens het slepen even hoog, ook als je naast de berg loslaat
   const ahead = h('p', { class: 'sub', hidden: true }); const why = h('div', {});
   out.push(card(`Naar ${s.eventName}`,
     h('p', { class: 'sub' }, `${weekCount(all) === 1 ? '1 week' : `${weekCount(all)} weken`}, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}. Tik op een week.`),
