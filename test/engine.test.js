@@ -1168,7 +1168,7 @@ t('zomerweek met lange rit: maar één intervaltraining', () => {
     const long = rides.find((x) => x.spec.fn === 'long');
     if (!long || long.spec.min <= 240) continue;
     const q = rides.filter((x) => ['tempo', 'sweetspot', 'threshold', 'vo2', 'climb', 'ramptest'].includes(x.spec.fn));
-    ok(q.length <= 1, `week ${p.week.number}: ${q.length}`);
+    ok(q.length <= (p.week.ftpTest ? 2 : 1), `week ${p.week.number}: ${q.length}`); // naast een test hoort één korte training
   }
 });
 
@@ -2775,7 +2775,7 @@ t('Net terug na een pauze: eerst een of twee rustige weken, ook als je wel bleef
   eq(ran(1, 4, 8), '', 'gewoon gelopen'); eq(ran(12, 15), '0.75,0.9', 'twaalf dagen niet'); eq(ran(24, 27), '0.6,0.65,0.8', 'ruim drie weken niet'); eq(ran(2, 26), '0.65,0.8', 'een week terug'); eq(ran(), '', 'nooit gelopen');
   const f = [0, 60, 0, 60, 0, 60, 180]; const base = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], gold: '2027-01-04', avail: { free: f, kids: f } };
   const look = (s) => season(s).map((w) => ({ w, x: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride') }));
-  const HARD = /runtempo|runint|runmp|runstrides|runtest|hiit|vo2|threshold|sweetspot|climb|ftptest|horn|^test|ftp/; const hard = (l) => l.x.filter((y) => HARD.test(y.spec.fn)).length;
+  const HARD = /runtempo|runint|runmp|runstrides|runtest|hiit|vo2|threshold|sweetspot|climb|ramptest|horn|^test|ftp/; const hard = (l) => l.x.filter((y) => HARD.test(y.spec.fn)).length;
   for (const run of [true, false]) {
     const s0 = { ...base, ...(run ? { eventSport: 'Run', eventDate: '2027-06-27', eventKm: 21.1, eventHm: '', runBase: 'weekly', ran: { km: 21.3 } } : { eventSport: 'Ride', eventDate: '2027-06-27', eventKm: 150, eventHm: 1500, rideNow: 150, rideBase: 'regular' }) };
     const one = { from: '2027-01-04', run: 70, runBest: 80, runWeek: 150, runTyp: 45, ride: 150, long: 150, week: 300, step: 15, ease: [] };
@@ -4526,6 +4526,17 @@ t('Beginnende loper: het lopen duurt steeds langer, en geen test zolang je nog w
     if (x.spec.fn === 'runlong' && w.idx < 12) { ok(x.spec.walk >= was, `week ${w.idx}: ${was} naar ${x.spec.walk}`); was = x.spec.walk; }
   }
   eq(was, 12); for (const walk of [2, 3, 5, 8, 12]) for (let min = 20; min <= 60; min++) eq(make({ fn: 'run', min, walk }).minutes, min, `${walk}, ${min}`);
+});
+t('Beginnende loper: ook als je loopjes binnenkomen blijft de opbouw rustig', () => {
+  const f = [0, 60, 0, 60, 0, 60, 120]; const one = { from: '2027-01-04', run: 0, runBest: 0, runWeek: 0, runTyp: 0, ride: 0, week: 0, long: 0, step: 15, ease: [], runEase: [] };
+  for (const [km, date] of [[10, '2027-06-27'], [21.1, '2027-07-04']]) {
+    const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventName: 'Loop', eventShort: 'Loop', eventKm: km, eventHm: 0, eventDate: date, planStart: '2027-01-04', grow: '2027-01-04', runBase: 'new', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, fit: [one, { ...one, from: '2027-02-15', run: 55, runBest: 60, runWeek: 120, runTyp: 35 }] };
+    for (const w of season(s).filter((x) => x.idx < 16)) for (const x of generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride')) {
+      ok(!['runtest', 'runint'].includes(x.spec.fn) && !(w.idx < 12 && ['runtempo', 'runmp'].includes(x.spec.fn)), `${km} km, week ${w.idx}: ${x.spec.fn}`);
+      if (w.idx < 12 && /^run/.test(x.spec.fn)) ok(x.spec.walk, `${km} km, week ${w.idx}: ${x.spec.fn} zonder wandelen`);
+    }
+  }
+  for (const walk of [2, 3, 5, 8, 12]) for (let min = 35; min <= 60; min++) eq(make({ fn: 'runstrides', min, walk }).minutes, min, `${walk}, ${min}`);
 });
 t('Drukke week: geen generale repetitie, niet vaker kracht, en daarna geen heel lange rit meer', () => {
   const f = [0, 60, 0, 60, 0, 60, 180]; const k = [0, 45, 0, 45, 0, 45, 90]; const s = { ...DEFAULT_SETTINGS, eventKm: 216, eventHm: 4400, eventDate: '2027-09-05', planStart: '2026-12-21', grow: '2026-12-21', holidays: false, kidsMode: 'never', mids: [{ name: 'Tocht', date: '2027-04-17', km: 150, hm: 1500, sport: 'Ride' }], avail: { free: f, kids: k } };

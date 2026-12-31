@@ -136,7 +136,7 @@ const TEST_ROAD = 'Rijd dit buiten op je vermogensmeter, op een lange rustige we
 const NOTE_POSITION = 'Neutrale onderrug: kantel vanuit de heup, schouders los.';
 const NOTE_CLIMB = 'Blijf zitten bij het klimmen, op een licht verzet. Niet trekken of wringen aan het stuur.';
 // Je maag went er net zo goed aan als je benen: per fase een beetje meer.
-const noteFuel = (spec) => { const g = { opbouw: 60, specifiek: 70 }[spec.phase] || 50; return `Eten en drinken: vanaf het eerste halfuur, ongeveer ${g} gram koolhydraten per uur. ${g > 50 ? 'Valt dat niet goed, neem dan iets minder.' : 'Later in je plan wordt dat stap voor stap meer.'}`; };
+const noteFuel = (spec) => { const g = Math.max({ opbouw: 60, specifiek: 70 }[spec.phase] || 50, spec.eat || 0); return `Eten en drinken: vanaf het eerste halfuur, ongeveer ${g} gram koolhydraten per uur. ${g > 50 ? 'Valt dat niet goed, neem dan iets minder.' : 'Later in je plan wordt dat stap voor stap meer.'}`; };
 
 // Op een slimme trainer. In heel korte stukken loopt de trainer achter, daarom trap je daar eerder aan.
 const ergText = (blocks) => { const quick = blocks.some((b) => b.steps.some((s) => s.m <= 0.7 && s.p >= 90));
@@ -830,8 +830,8 @@ function simpleRun(notes, blocks) {
 const IN = (m = 10) => ({ title: 'Inlopen', steps: [{ m, p: 55 }] });
 const OUT = (m = 5) => ({ title: 'Uitlopen', steps: [{ m, p: 50 }] });
 // Wie net begint: steeds een paar minuten lopen en 1 minuut wandelen, ook als stappen op je horloge. Het lopen duurt gaandeweg langer.
-const WALKS = (min, walk) => { const run = Math.min(typeof walk === 'number' ? walk : 4, Math.max(2, Math.floor((min - 10) / 2) - 1)); const n = Math.floor((min - 10) / (run + 1)); const over = min - 10 - n * (run + 1);
-  return [{ title: 'Inwandelen', steps: [{ m: 5, p: 50, say: 'stevig wandelen' }] }, { title: 'Lopen en wandelen', n, steps: [{ m: run, p: 70, say: 'rustig lopen' }, { m: 1, p: 50, say: 'wandelen' }] },
+const WALKS = (min, walk) => { const run = Math.min(typeof walk === 'number' ? walk : 4, Math.max(2, Math.floor((min - 10) / 2) - 1)); const n = Math.floor((min - 10) / (run + 1)); const left = min - 10 - n * (run + 1); const extra = left >= 3 ? left - 1 : 0; const over = extra ? 0 : left; /* wat overblijft wordt nog een korter stukje lopen */
+  return [{ title: 'Inwandelen', steps: [{ m: 5, p: 50, say: 'stevig wandelen' }] }, { title: 'Lopen en wandelen', n, steps: [{ m: run, p: 70, say: 'rustig lopen' }, { m: 1, p: 50, say: 'wandelen' }] }, ...(extra ? [{ title: 'Nog een korter stuk', steps: [{ m: extra, p: 70, say: 'rustig lopen' }, { m: 1, p: 50, say: 'wandelen' }] }] : []),
     { title: 'Uitwandelen', steps: [{ m: 5 + over, p: 50, say: 'wandelen' }] }]; };
 // Dicht bij je wedstrijd mag je maag wennen aan iets meer.
 const runFuel = (spec, min) => (spec.phase === 'specifiek' && min >= 120 ? 'Oefen meteen je eten en drinken: werk toe naar 60 g koolhydraten per uur, en iets meer als je maag dat goed verdraagt. Neem wat je straks ook neemt.' : 'Oefen meteen je eten en drinken: 30 tot 60 g koolhydraten per uur, wat je straks ook neemt.');
@@ -922,6 +922,7 @@ const RUN = {
   },
   runstrides(spec) {
     const min = clamp(Math.round(spec.min || 40), 35, 60);
+    if (spec.walk) { const b = WALKS(min - 8, spec.walk); return runSession({ key: 'runstrides', kind: 'run', hard: false, spec, formed: true, name: `Lopen en wandelen met versnellingen ${min}'`, notes: [`${WALK_NOTE} Aan het eind vier keer 20 seconden vlot en ontspannen. Geen sprint.`], blocks: [...b.slice(0, -1), STRIDES(4), b[b.length - 1]] }); }
     return runSession({ key: 'runstrides', kind: 'run', hard: false, spec, name: `Duurloop met versnellingen ${min}'`,
       notes: [`Rustig, met aan het eind zes keer 20 seconden vlot en ontspannen. Geen sprint. ${NOTE_RUN_FEEL}`],
       blocks: [IN(10), ...EASY(min - 27), STRIDES(6), OUT(5)] });
@@ -1065,7 +1066,7 @@ const OTHER = {
         text: spec.after ? `${kmT} km hardlopen, kort na ${spec.main}. Je bent nog aan het herstellen: loop hem alleen voor je plezier, en sla hem over als je benen nog zwaar of pijnlijk zijn.`
           : spec.cross ? `Je tussendoel, ${kmT} km hardlopen. Fietsen is je hoofdsport: je conditie is er, je benen zijn het lopen minder gewend. Begin dus rustig en loop hem voor je plezier.`
           : spec.mid ? `Je tussendoel, ${kmT} km. Een mooie test voor ${spec.main || 'de wedstrijd'}: begin rustig, en kijk wat er in de tweede helft nog in zit.`
-          : `De dag waar je voor traint: ${kmT} km. Begin langzamer dan je wilt${km > 15 ? ', eet en drink vanaf het eerste half uur' : ''}, en houd over voor het laatste stuk.` };
+          : `De dag waar je voor traint: ${kmT} km. Begin langzamer dan je wilt${km > 15 ? ', eet en drink vanaf het eerste half uur' : ''}, en houd over voor het laatste stuk.${km > 15 ? ` ${km > 30 ? 'De eerste 5 km bewust rustig, daarna tot 30 km het gevoel van je blokken op wedstrijdtempo. Pas daarna mag je versnellen.' : 'De eerste 3 km bewust rustig, daarna het gevoel van je blokken op wedstrijdtempo. Na 15 km mag je versnellen.'} Neem het ontbijt, de schoenen en de gelletjes van je lange lopen.` : ''}` };
     }
     const km = spec.km || 216;
     const minutes = Math.round(((km / 25) * 60) / 15) * 15;
