@@ -4521,7 +4521,7 @@ t('Na drie korte weken springt je lange rit niet in één keer terug naar je lan
 t('Beginnende loper: het lopen duurt steeds langer, en geen test zolang je nog wandelt', () => {
   const f = [0, 60, 0, 60, 0, 0, 90]; const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventName: 'Loop', eventShort: 'Loop', eventKm: 10, eventHm: 0, eventDate: '2027-06-27', planStart: '2027-01-04', grow: '2027-01-04', runBase: 'new', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, fit: [] };
   let was = 0; for (const w of season(s)) for (const x of generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride')) {
-    if (w.idx < 12) ok(!['runint', 'runtempo', 'runtest', 'runmp'].includes(x.spec.fn), `week ${w.idx}: ${x.spec.fn}`); else ok(!x.spec.walk, `week ${w.idx}: nog wandelen`);
+    if (w.idx < 12) ok(!['runint', 'runtempo', 'runtest', 'runmp'].includes(x.spec.fn), `week ${w.idx}: ${x.spec.fn}`); else ok(!x.spec.walk || (w.idx < 15 && x.spec.walk === 15), `week ${w.idx}: nog wandelen`); // daarna nog even een wandelminuut per kwartier
     if (x.spec.fn === 'runtempo' && w.idx < 14) ok(make(x.spec).blocks.flatMap((b) => Array(b.n || 1).fill(b.steps).flat()).filter((q) => q.p > 90).reduce((n, q) => n + q.m, 0) <= 20, `week ${w.idx}: te veel tempowerk`);
     if (x.spec.fn === 'runlong' && w.idx < 12) { ok(x.spec.walk >= was, `week ${w.idx}: ${was} naar ${x.spec.walk}`); was = x.spec.walk; }
   }
@@ -4536,7 +4536,8 @@ t('Beginnende loper: ook als je loopjes binnenkomen blijft de opbouw rustig', ()
       if (w.idx < 12 && /^run/.test(x.spec.fn)) ok(x.spec.walk, `${km} km, week ${w.idx}: ${x.spec.fn} zonder wandelen`);
     }
   }
-  for (const walk of [2, 3, 5, 8, 12]) for (let min = 35; min <= 60; min++) eq(make({ fn: 'runstrides', min, walk }).minutes, min, `${walk}, ${min}`);
+  for (const min of [60, 80, 95, 110, 125, 140, 160, 200]) for (const climbs of [[2, 45], [3, 30], [2, 20], [4, 25]]) for (const gold of [1, 2, 3]) { const w = make({ fn: 'long', min, climbs, gold, land: 'berg', phase: 'specifiek', lvl: 2 }); ok(w.blocks.every((b) => b.steps.every((q) => q.m > 0)) && Math.abs(w.minutes - min) < 1, `goud, ${min} min met ${climbs}: ${w.minutes}`); }
+  for (const walk of [2, 3, 5, 8, 12]) for (let min = 30; min <= 60; min++) eq(make({ fn: 'runstrides', min, walk }).minutes, min, `${walk}, ${min}`);
 });
 t('Drukke week: geen generale repetitie, niet vaker kracht, en daarna geen heel lange rit meer', () => {
   const f = [0, 60, 0, 60, 0, 60, 180]; const k = [0, 45, 0, 45, 0, 45, 90]; const s = { ...DEFAULT_SETTINGS, eventKm: 216, eventHm: 4400, eventDate: '2027-09-05', planStart: '2026-12-21', grow: '2026-12-21', holidays: false, kidsMode: 'never', mids: [{ name: 'Tocht', date: '2027-04-17', km: 150, hm: 1500, sport: 'Ride' }], avail: { free: f, kids: k } };
