@@ -405,9 +405,9 @@ const LIB = {
         nMax: 3, c: 80, note: NOTE_CLIMB,
       });
     }
-    const flat = land === 'vlak'; const rest = flat ? (spec.min < 50 ? 3 : 5) : 6;
+    const flat = land === 'vlak'; const rest = spec.min < 50 ? 3 : flat ? 5 : 6;
     const two = !flat && spec.min >= 59 && spec.min < 70; // twee blokken geven meer klimtijd dan één lang blok; de echt lange zitten in je weekendrit
-    const work = two ? (lvl >= 2 ? 17 : 15) : blockFit(spec.min, [20, 25, 30, 30][lvl], rest);
+    const work = two ? (lvl >= 2 ? 17 : 15) : spec.land === 'berg' && spec.min >= 42 && spec.min < 50 ? 12 : blockFit(spec.min, [20, 25, 30, 30][lvl], rest);
     return intervalSession(spec, { title: flat ? 'Stevig doorrijden' : 'Klimblok', name: flat ? 'Stevig doorrijden' : 'Klimsimulatie', work, rest: two && lvl >= 2 ? 5 : rest,
       pWork: flat ? 83 : 87, nMax: 3, c: flat ? undefined : 80, note: flat ? NOTE_STEADY : NOTE_CLIMB });
   },
@@ -564,7 +564,7 @@ const GOLD_FORMS = {
   katoen: { name: 'Katoen geven', note: 'Om de paar minuten zet je in twee stappen aan: eerst een minuut steviger, dan kort fel. Daarna meteen terug naar je tempo.',
     steps: (m, p, c, g) => beat(m, g, (x) => [{ m: x - 1.5, p: p - 5, c }, { m: 1, p: p + 11, c: 90 }, { m: 0.5, p: p + 32, c: 97 }]) },
   stoot: { name: 'Stoempen', note: 'Stevig doorrijden, en af en toe een paar minuten op een groot verzet. Blijf zitten en duw rustig rond.',
-    steps: (m, p, c, g) => beat(m, g, (x) => { const a = r15(Math.min(3, x * 0.6)); return [{ m: x - a, p: p - 4, c }, { m: a, p: p + 5, c: 67 }]; }) },
+    steps: (m, p, c, g) => beat(m, g === 2 && m <= 12 ? 0 : g, (x) => { const a = r15(Math.min(3, x * 0.6)); return [{ m: x - a, p: p - 4, c }, { m: a, p: p + 5, c: 67 }]; }) },
   dokker: { name: 'Dokkeren', note: 'Zoals over de kasseien: eerst licht en snel rond, dan zwaar en langzaam, op bijna hetzelfde vermogen.',
     steps: (m, p, c, g) => beat(m, g, (x) => { const a = r15(x * [0.6, 0.5, 0.7][g]); return [{ m: a, p, c: 98 }, { m: x - a, p: p + 2, c: 70 }]; }) },
   vlucht: { name: 'Vroege vlucht', note: 'Elk blok begint fel, alsof je in de vlucht wilt zitten. Daarna zak je in twee stappen naar een tempo dat je volhoudt.',
@@ -631,7 +631,7 @@ function goldHiitRide(spec) {
     const shift = [0, 0.5, -0.5][g]; const list = v.list[lvl].map((m, i, all) => (i === 0 ? m + shift : i === all.length - 1 ? Math.min(3, m - shift) : m));
     main = [{ title, steps: spin(list.flatMap((m, i) => [{ m, p: (list.length > 3 ? [108, 111, 115, 120] : [list[0] >= 4.5 ? 108 : 110, 114, 119])[i] }, { m: Math.min(m, 3), p: 50 }])) }]; say = list.map((m) => String(m).replace('.', ',')).join('-');
   } else {
-    const times = lvl === 3 && v.long && spec.min >= 50 && spec.phase !== 'basis' ? v.long : v.reps[lvl]; const sets = v.sets[lvl];
+    const times = lvl === 3 && v.long && spec.min >= 50 && spec.phase !== 'basis' ? v.long : v.reps[lvl] - (spec.v === '9030' && g === 2 && lvl === 3 ? 1 : 0); const sets = v.sets[lvl];
     main = Array.from({ length: sets }).flatMap((_, s) => [{ title: sets > 1 ? `${title}, blok ${s + 1}` : title, n: times, steps: spin(pair) }, ...(s < sets - 1 ? [{ title: 'Herstel', steps: [{ m: 3, p: 55 }] }] : [])]);
     if (v.first) main.unshift({ title: ctx.words ? 'Stevig blok' : 'Aanloop', steps: [{ m: v.first[lvl] + [0, 1, -1][g], p: [88, 87, 90][g] }, { m: 3, p: 55 }] });
     say = sets > 1 ? `${sets}x${times}` : `${times} keer`;
@@ -671,7 +671,7 @@ function goldPeak(spec) {
 // Van lang en stevig naar kort en fel, zoals het laatste uur van een koers.
 function goldFinale(spec) {
   const more = (spec.lvl || 0) >= 2; // verder in je opbouw duren de eerste blokken langer
-  const list = (spec.min >= 75 ? (more ? [[14, 9, 5, 3], [12, 9, 6, 3], [15, 8, 4, 2]] : [[12, 8, 5, 3], [10, 8, 6, 4], [13, 7, 4, 2]]) : more ? [[11, 7, 4, 2], [10, 7, 5, 3], [12, 6, 3, 2]] : [[9, 6, 4, 2], [8, 6, 5, 3], [10, 5, 3, 2]])[at3(spec)];
+  const list = (spec.min >= 75 ? (more ? [[14, 9, 5, 3], [12, 9, 6, 3], [15, 8, 4, 2]] : [[12, 8, 5, 3], [10, 8, 6, 3], [13, 7, 4, 2]]) : more ? [[11, 7, 4, 2], [10, 7, 5, 3], [12, 6, 3, 2]] : [[9, 6, 4, 2], [8, 6, 5, 3], [10, 5, 3, 2]])[at3(spec)];
   const extra = Math.max(0, Math.floor((spec.min - 15 - list.reduce((n, m) => n + m + 3, 0)) / 5) * 5);
   return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: `Finale ${list.join('-')}`,
     notes: ['Elk blok is korter en harder dan het vorige, zoals het laatste uur van een koers. Begin rustig genoeg, dan heb je aan het eind nog over.', NOTE_POSITION],
@@ -682,7 +682,7 @@ function goldFinale(spec) {
 function goldHills(spec) {
   const g = at3(spec); const part = clamp(spec.part || 1, 1, 3); const min = clamp(spec.min || 0, 45, 90);
   const end = [5, 6, 6][part - 1]; const room = min - 10 - 6 - end * 1.5 - 5; const n = room >= 18 ? 2 : 1;
-  const off = part === 3 || n === 1 ? 3 : 4; const w = clamp(Math.floor(room / n) - off, 4, (n === 1 ? [10, 12, 14] : [7, 9, 11])[part - 1]); const rest = room - n * (w + off); const a = r15(w * [0.5, 0.6, 0.4][g]);
+  const off = part === 3 || n === 1 ? 3 : 4; const w = clamp(Math.floor(room / n) - off, 4, (n === 1 ? [10, 12, 14] : min >= 80 ? [12, 13, 15] : [7, 9, 11])[part - 1]); const rest = room - n * (w + off); const a = r15(w * [0.5, 0.6, 0.4][g]);
   const [q, qp] = [[0.75, 122], [1, 116], [2 / 3, 125]][g]; const [z, zp] = [[2 / 3, 122], [0.75, 118], [5 / 12, 127]][g]; const early = rest >= 12 ? rest - 5 : 0; // is er tijd over, dan vooral voor de lange klim: zo zijn je benen aan het eind echt moe
   return ride({ key: 'threshold', kind: 'quality', hard: true, indoor: spec.indoor, spec, name: 'Bergskes',
     notes: ['Eerst een paar steile stukjes, dan lang doorrijden rond je grens, en aan het eind weer steil als je benen al moe zijn. Dat laatste is waar het om gaat.', NOTE_POSITION],
@@ -768,16 +768,16 @@ const GOLD_LIB = {
     if (brief(spec)) return goldShort(spec, 'kermis');
     const lvl = spec.lvl || 0; const g = at3(spec);
     if (oneOf(spec.form, ['acht', 'drie']) === 'acht' && spec.min >= 50) return goldSet(spec, { form: 'acht', title: 'Lange blokken', work: lvl >= 2 && g === 0 && spec.min < 70 ? 9 : lvl >= 2 && g === 1 && spec.min >= 80 ? 10 : [8, 9, 7][g], rest: lvl >= 2 ? 4 : 3, pWork: 102 + (g === 2 ? 0 : Math.min(lvl, 1)), pRest: 50, nMax: lvl >= 2 && !(g === 1 && spec.min >= 80) ? 4 : 3 });
-    return goldSet(spec, { form: 'drie', title: 'VO2max', work: [3, 3.25, 2.75][g], rest: 2.5, pWork: [114, 113, 115][g] + (lvl < 3 ? 0 : spec.min < 55 ? 1 : -2), pRest: 50, nMax: [4, 5, 6, 6][lvl] });
+    return goldSet(spec, { form: 'drie', title: 'VO2max', work: [3, 3.25, 2.75][g], rest: 2.5, pWork: [114, 113, 115][g] + (lvl === 3 && spec.min < 55 ? 1 : 0), pRest: 50, nMax: [4, 5, 6, 6][lvl] });
   },
   climb(spec) {
     if (brief(spec)) return goldShort(spec, 'muur');
-    const lvl = spec.lvl || 0; const flat = spec.land === 'vlak'; const rest = spec.min < 50 && spec.land !== 'berg' ? 3 : flat ? 5 : 6; const form = flat ? 'waaier' : ctx.soft && spec.form !== 'vals' ? 'aanval' : oneOf(spec.form, ['haarspeld', 'aanval', 'vals']); // knie of rug: niet zwaar trappen
+    const lvl = spec.lvl || 0; const flat = spec.land === 'vlak'; const rest = spec.min < 50 ? 3 : flat ? 5 : 6; const form = flat ? 'waaier' : ctx.soft && spec.form !== 'vals' ? 'aanval' : oneOf(spec.form, ['haarspeld', 'aanval', 'vals']); // knie of rug: niet zwaar trappen
     // Geen tijd voor twee lange blokken? Dan twee van ruim een kwartier. De echt lange klimblokken zitten in je weekendrit.
     const two = spec.land === 'berg' && spec.min >= 59 && spec.min < 75;
     const top = two && spec.top && spec.min >= 60; // de langste klimblokken: iets korter in- en uitrijden, zodat er twee keer 20 minuten in een uur past
     const one = top && spec.one; // één lang blok, als een echte slotklim
-    const work = one ? 40 : top ? 20 : two ? (lvl >= 2 ? 17 : 15) : flat || spec.land === 'berg' ? blockFit(spec.min, [20, 25, 30, 30][lvl], rest) : [15, 15, 20, 20][lvl];
+    const work = one ? 40 : top ? 20 : two ? (lvl >= 2 ? 17 : 15) : spec.land === 'berg' && spec.min >= 42 && spec.min < 50 ? 12 : flat || spec.land === 'berg' ? blockFit(spec.min, [20, 25, 30, 30][lvl], rest) : [15, 15, 20, 20][lvl];
     return goldSet(spec, { form, title: flat ? 'Stevig doorrijden' : 'Klimblok', work, rest: top ? 4.5 : two ? 5 : rest, solo: !!(one || top || two), tight: !!top,
       pWork: flat ? 83 : spec.land === 'berg' ? (form === 'vals' ? 91 : 87) : 87 + Math.min(lvl, 3), nMax: 3, c: flat ? undefined : 80, note: flat ? 'Zoek een houding die je lang volhoudt, en zak na elke beurt meteen terug naar je tempo.' : form === 'aanval' ? NOTE_CLIMB : null });
   },

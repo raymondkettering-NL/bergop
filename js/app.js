@@ -2,7 +2,7 @@ import { addDays, weekStart, localToday, daysBetween, dateFull, dateNice, daySho
 import {
   pickDays,
   DEFAULT_SETTINGS, PHASES, earlyRestAt, setTurn, setGold, goldRides, goldStart, turned, season, weekFor, generateWeek, applyOverrides, assess, adapt, otherWay,
-  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, runEaseFrom, backEase, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, injuryKinds, racePace, terrain, goalLand, knownHm,
+  sessionDone, isExtraAct, didEnough, suggestFixes, planSkip, reviewWeek, isRideAct, isTrainRide, isShortRide, isEbike, isGymAct, isHiddenAct, isRunAct, isRunGoal, bestStart, isRunFn, phaseGoal, RUN_MINS, runSpec, runForm, suggestRunMin, longRunMin, leadExtra, LEAD_MIN, fitFrom, longFrom, runEaseFrom, backEase, reach, longNeed, longOk, lvlCap, growsAt, volumeFrom, fitAt, goalReady, readyAt, hardBlock, startLevel, hardFn, RUG, rugKey, goodFor, MAIN_KM, MAIN_HM, hiitFor, timeAdvice, RUN_KMS, RIDE_KMS, kmStep, rideStep, rideTier, furthest, lengthRange, weekEnough, midGoals, midPlace, injuryWord, injuryKinds, racePace, terrain, goalLand, knownHm,
   insideRide, indoorLimit, isLongFn, ownStart, noPlus, plusOf,
 } from './engine.js';
 import { make, fmtHours, HIIT, setRideContext, hrBand, isSwapped, swapSpec, plainName, calName, paceText } from './workouts.js';
@@ -5587,6 +5587,13 @@ function partGoal() {
   ];
 }
 
+// Begin je later dan het beste is, dan hoor je dat één keer, zonder oordeel. Ben je op tijd, dan staat hier niets.
+function startNote(measured = false) {
+  const s = state.settings; if (state.demo || s.example || otherPlan() || !hasGoal() || tooSoon() || !s.planStart || s.planStart < weekStart(today())) return null;
+  const b = bestStart(s); if (!b?.late || (measured && !b.data)) return null;
+  const day = new Date(`${b.date}T12:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
+  return h('p', { class: 'hint start-note' }, `${b.data ? `Met wat je nu al ${runGoal() ? 'loopt' : 'rijdt'}, ${b.date > today() ? 'is' : 'was'} de beste start` : `De beste start ${b.date > today() ? 'is' : 'was'}`} rond ${day}. Je plan past zich aan de weken die er nog zijn aan.`);
+}
 // Wat het schema met deze start en dit doel wordt: hoeveel weken per fase, of een waarschuwing.
 function planSummary() {
   const s = state.settings;
@@ -5610,7 +5617,7 @@ function planSummary() {
   const past = ago > 0 && !state.demo ? ` Je plan loopt al ${ago} ${ago === 1 ? 'week' : 'weken'}.` : '';
   return h('div', { class: 'plan-sum' },
     h('p', {}, h('b', {}, ((n) => `${n} ${n === 1 ? 'week' : 'weken'}`)(ws.length - (ws.length > 1 && dow(s.eventDate) === 0 ? 1 : 0))), `, van ${dateFull(weekStart(s.planStart))} tot ${dateFull(planEnd(ws))}.${note}${runNote}${past}`),
-    later);
+    startNote(), later);
 }
 
 function partBody() {
@@ -6675,6 +6682,7 @@ function partFinale() {
     [h('dt', {}, 'Tot de start'), h('dd', {}, h('b', {}, `${daysBetween(today(), s.eventDate)} dagen`), cap(dateFull(s.eventDate)))]));
   if (!tight) out.push(moreNote(max));
   if (top && !tight && longWhy(top.min)) out.push(h('p', { class: 'hint' }, longWhy(top.min)));
+  out.push(startNote(true)); // nu je conditie bekend is
   if (adviceFits()) out.push(h('p', { class: 'hint' }, 'Na 2 tot 3 weken krijg je advies over hoe je je doel het beste haalt.'));
   if (!hasLink()) out.push(h('p', { class: 'hint' }, otherPlan() ? 'Koppel hierna intervals.icu, dan zie je hier je ritten en lopen.' : 'Wil je de trainingen op je Garmin of Wahoo? Dat koppel je op het volgende scherm.'));
   return out;

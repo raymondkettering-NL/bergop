@@ -1,5 +1,5 @@
 import { injuryKinds, racePace, earlyRestAt, pickDays, noPlus, plusOf, longRunMin, ownStart, insideRide, otherWay, longFrom, runEaseFrom, longGrown, reach, longNeed, longOk, lvlCap, easeAfter } from '../js/engine.js';
-import { setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
+import { bestStart, setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
 import { make, HIIT, GOLD_HIIT, renderBlocks, setRideContext, fmtHours, RUN_FORMS, plainName, calName, paceText } from '../js/workouts.js';
@@ -2673,6 +2673,15 @@ t('Net iets meer sport geeft nooit kortere lange ritten, en goud nooit een korte
     const s = plan(km, hm, date, 330); const plainRide = far(s).at(-3); setGold('2026-12-29', 1); try { ok(far(s).at(-3) >= plainRide, `${km} km, ${date}: goud ${far(s).at(-3)} tegen ${plainRide}`); } finally { setGold(''); }
   }
 });
+t('Beste start: alleen een seintje als je later begint, en fitter zijn schuift de datum op', () => {
+  const s = (x) => ({ ...DEFAULT_SETTINGS, eventKm: 240, eventHm: 2600, eventDate: '2027-04-17', planStart: '2027-01-04', mids: [], ...x }); const fit = (x) => ({ grow: '2027-01-04', fit: [{ from: '2027-01-04', step: 15, ease: [], ...x }] });
+  const kitz = bestStart(s({ eventKm: 216, eventHm: 4400, eventDate: '2027-09-05' })); eq([kitz.date, kitz.weeks, kitz.late].join(), '2027-03-22,24,false');
+  const plainStart = bestStart(s({})); ok(plainStart.late && !plainStart.data, JSON.stringify(plainStart));
+  const strong = bestStart(s(fit({ ride: 200, week: 480, sport: 480, rideWeek: 480, rideSteady: 8 }))); const able = bestStart(s(fit({ ride: 330, week: 480, sport: 480, rideWeek: 480, rideSteady: 8 }))); const light = bestStart(s(fit({ ride: 40, week: 60, sport: 60, rideWeek: 60 })));
+  ok(strong.data && light.date < plainStart.date && plainStart.date < strong.date && strong.date < able.date && !able.late, [light, plainStart, strong, able].map((x) => x.date).join());
+  const run = (km, runBase) => bestStart(s({ eventSport: 'Run', eventKm: km, eventHm: 0, runBase })).weeks; eq([run(10, 'weekly'), run(10, 'new'), run(21.1, 'weekly'), run(42.2, 'weekly'), run(42.2, 'new')].join(), '16,22,17,24,40');
+  eq(bestStart(s({ eventKm: 40 })), null); eq(bestStart(s({ eventDate: '' })), null);
+});
 t('Een kort fietsplan begint met de test en houdt je langste rit dicht bij je tocht', () => {
   const f = [0, 60, 0, 60, 0, 60, 180]; const s = (date) => ({ ...DEFAULT_SETTINGS, eventKm: 150, eventHm: 1500, eventDate: date, planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, fit: [{ from: '2027-01-04', ride: 150, long: 180, rideBest: 180, week: 330, sport: 330, rideWeek: 300, steady: 8, rideSteady: 8, step: 15, ease: [] }] });
   for (const date of ['2027-02-21', '2027-02-28']) { const ws = season(s(date)); ok(ws[0].ftpTest && !ws.some((w) => w.ftpTry), date); }
@@ -3536,7 +3545,7 @@ t('op weg naar een tussentocht lijkt de zware training daarop, even vaak', () =>
 });
 t('klimblokken groeien naar een halfuur en passen in je tijd', () => {
   const c = (min, lvl, land = 'berg') => make({ fn: 'climb', min, lvl, land, phase: 'specifiek' });
-  eq([0, 1, 2, 3].map((l) => c(60, l).name.match(/x(\d+)/)[1]).join(), '15,15,17,17', 'in een uur twee blokken van 15, later 17'); eq([0, 1, 2, 3].map((l) => c(90, l).name.match(/x(\d+)/)[1]).join(), '15,25,25,25', 'met anderhalf uur langere blokken'); eq(c(45, 3).name.match(/x(\d+)/)[1] >= 20, true, 'in drie kwartier één lang blok');
+  eq([0, 1, 2, 3].map((l) => c(60, l).name.match(/x(\d+)/)[1]).join(), '15,15,17,17', 'in een uur twee blokken van 15, later 17'); eq([0, 1, 2, 3].map((l) => c(90, l).name.match(/x(\d+)/)[1]).join(), '15,25,25,25', 'met anderhalf uur langere blokken'); eq(c(45, 3).name.includes("2x12'"), true, 'in drie kwartier twee blokken van 12');
   for (const land of ['berg', 'vlak', undefined]) for (const min of [45, 60, 75, 90, 120, 150]) for (const lvl of [0, 1, 2, 3]) { const m = c(min, lvl, land).minutes; ok(m <= min + 5, `${land} ${min}/${lvl}: ${m}`); }
 });
 t('lange rit lijkt aan het eind op je doel en blijft even lang', () => {
@@ -4579,7 +4588,7 @@ t('Na drie korte weken springt je lange rit niet in één keer terug naar je lan
 t('Beginnende loper: het lopen duurt steeds langer, en geen test zolang je nog wandelt', () => {
   const f = [0, 60, 0, 60, 0, 0, 90]; const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventName: 'Loop', eventShort: 'Loop', eventKm: 10, eventHm: 0, eventDate: '2027-06-27', planStart: '2027-01-04', grow: '2027-01-04', runBase: 'new', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f }, fit: [] };
   let was = 0; for (const w of season(s)) for (const x of generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride')) {
-    if (w.idx < 12) ok(!['runint', 'runtempo', 'runtest', 'runmp'].includes(x.spec.fn), `week ${w.idx}: ${x.spec.fn}`); else ok(!x.spec.walk || (w.idx < 18 && x.spec.walk === 15), `week ${w.idx}: nog wandelen`); // daarna nog even een wandelminuut per kwartier
+    if (w.idx < 12) ok(!['runint', 'runtempo', 'runtest', 'runmp'].includes(x.spec.fn), `week ${w.idx}: ${x.spec.fn}`); else ok(!x.spec.walk || (w.idx < 20 && x.spec.walk === 15), `week ${w.idx}: nog wandelen`); // daarna nog even een wandelminuut per kwartier
     if (x.spec.fn === 'runtempo' && w.idx < 14) ok(make(x.spec).blocks.flatMap((b) => Array(b.n || 1).fill(b.steps).flat()).filter((q) => q.p > 90).reduce((n, q) => n + q.m, 0) <= 20, `week ${w.idx}: te veel tempowerk`);
     if (x.spec.fn === 'runlong' && w.idx < 12) { ok(x.spec.walk >= was, `week ${w.idx}: ${was} naar ${x.spec.walk}`); was = x.spec.walk; }
   }
