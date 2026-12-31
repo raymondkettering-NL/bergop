@@ -2454,6 +2454,20 @@ const runPlans = (s2) => zonderExtra(s2).map((w) => generateWeek(w, s2, 1));
 const slotRides = (p) => p.days.flatMap((d) => d.sessions.filter((x) => x.slot === 'ride').map((x) => ({ d: d.d, ...x.spec })));
 
 const RUN_SETS = { run: ['zon', 'paal'], runtempo: ['trap', 'af'], runint: ['ladder', 'kort', 'heuvel'], runlong: ['slot'] };
+t('Nooit een looptest en wedstrijdtempo in je lange loop in dezelfde week, en je eerste wedstrijdtempo is kort', () => {
+  for (const km of [21.1, 42.2]) for (const n of [12, 16, 20, 24]) for (const gold of [0, 1]) {
+    setGold(gold ? '2027-01-04' : '', 1); const s = runGoal(km, { runBase: 'weekly', planStart: '2027-01-04', eventDate: addDays('2027-01-04', n * 7 - 1), holidays: false, mids: [] });
+    const all = season(s).map((w) => ({ w, l: generateWeek(w, s, 1).days.flatMap((d) => d.sessions) })); setGold('', 1);
+    for (const { w, l } of all) ok(!(l.some((x) => x.spec.fn === 'runtest') && l.some((x) => x.spec.fn === 'runlong' && x.spec.mp)), `${km} km, ${n} weken, week ${w.number}`);
+    const first = all.flatMap(({ l }) => l).find((x) => x.spec.fn === 'runmp'); if (km > 40 && first) ok(/3x10'/.test(make(first.spec).name), `${n} weken, goud ${gold}: ${make(first.spec).name}`);
+  }
+});
+t('Na de lange klimtest springt je lange rit niet, ook niet met extra minuten', () => {
+  const s = { ...restPlan, eventName: 'Kitzbüheler Radmarathon', eventDate: '2027-09-05', eventSport: 'Ride', eventKm: 216, eventHm: 4400, planStart: '2026-12-21', grow: '2026-12-21', holidays: false, gymMode: 'gym', gymDays: [0, 2], rideBase: 'regular', avail: { free: [0, 60, 0, 60, 0, 60, 180], kids: [0, 60, 0, 60, 0, 60, 180] }, mids: [{ name: 'Tocht', date: '2027-04-17', km: 240, hm: 2600, sport: 'Ride' }],
+    fit: [{ from: '2026-12-21', ride: 150, long: 180, rideBest: 180, week: 400, sport: 400, rideWeek: 300, steady: 8, rideSteady: 8, step: 15, ease: [] }, { from: '2027-02-15', ride: 150, long: 210, rideBest: 210, week: 150, sport: 150, rideWeek: 100, steady: 8, rideSteady: 8, step: 0, ease: [0.6, 0.75, 0.9] }] };
+  setGold('2027-01-04', 1); const ws = season(s); const long = (w) => generateWeek(w, s, 1).days.flatMap((d) => d.sessions).find((x) => x.spec.fn === 'long')?.spec.min || 0; const after = ws.filter((w) => ws[w.idx - 1]?.hornTest && !w.recovery).map((w) => [long(ws[w.idx - 1]), long(w)]); setGold('', 1);
+  ok(after.length && after.every(([a, b]) => b - a <= 45), JSON.stringify(after));
+});
 t('Een hoger niveau geeft nooit duidelijk minder werk, en elke training past in je tijd', () => {
   const work = (m) => m.blocks.reduce((n, b) => n + (b.n || 1) * b.steps.reduce((k, q) => k + (q.p >= 79 ? q.m : 0), 0), 0);
   for (const gold of [0, 1, 2, 3]) for (const [fn, land, form] of [['sweetspot'], ['tempo'], ['climb', 'berg'], ['climb', 'heuvel'], ['climb', 'vlak'], ['threshold', '', gold ? 'overonder' : ''], ['vo2']]) for (const min of [45, 60, 75, 90]) {
