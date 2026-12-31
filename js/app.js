@@ -2759,7 +2759,7 @@ function meter({ label, key, word, sub, now, prev, lo, hi, low = null, high = nu
 const mainGoal = () => goalInfo(state.settings);
 // Trainingsuren per week, zonder je tochten zelf. Met een andere trainingsapp zijn die niet bekend.
 const weekMin = (w) => weekPlan(w).days.flatMap((d) => materialize(d)).reduce((n, x) => n + (x.kind !== 'event' ? x.minutes || 0 : 0), 0);
-const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = innerWidth >= 1000) => drawMountain({ pano, info, tell, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
+const mountain = (t, plan, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = innerWidth >= 1000, pick = null) => drawMountain({ pick, pano, info, tell, zoom, trim, big: big && innerWidth >= 1000, t, plan: otherPlan() ? plan : plan.map((w) => ({ ...w, min: weekMin(w) })), s: state.settings, maps: dayGoals(t), openCourse, midShort, feest: feest(t)?.kind });
 const feest = (t) => (state.settings.feest === false ? null : feestOn(t));
 
 // Hoogtemeters uit je ritten.
@@ -3578,6 +3578,16 @@ function realMin(date, x) {
 // Wat je bij een training ziet staan: na "gedaan" je eigen tijd, overal dezelfde.
 const shownMin = (date, x) => (statusOf(date, x)[0] === 'gedaan' && realMin(date, x)) || x.minutes;
 // Blijft de lange rit door weinig uren kort, dan zit er geen klimwerk in. Dan belooft het plan dat ook niet.
+// Eén week uit je plan in het kort, onder je berg.
+let planPick = null;
+const weekSessions = (w) => weekPlan(w).days.flatMap((d) => materialize(d).map((x) => [d.date, x]));
+function weekPeek(w, t) {
+  const now = w.start <= t && t <= w.end; const list = weekSessions(w); const min = weekMin(w);
+  return [h('div', { class: 'peek-h' },
+    h('p', { class: 'peek-t' }, h('b', {}, `Week ${w.number}`), ' ', h('span', {}, now ? 'deze week' : `${dateNice(w.start)} tot ${dateNice(w.end)}`)),
+    h('button', { type: 'button', class: 'linkbtn', 'aria-label': `Open week ${w.number}`, onclick: () => { viewWeek = w.start; openDay = null; tab = 'week'; render(); } }, min ? h('b', {}, fmtHours(r5(min))) : null, h('span', {}, 'Open week'), chevron('M9 5l7 7-7 7'))),
+  list.length ? h('ul', { class: 'peek-l' }, list.map(([d, x]) => h('li', {}, h('span', { class: 'peek-d' }, dayShort(d)), h('span', { class: 'peek-n' }, showName(x.name)), h('span', { class: 'peek-p' }, x.blocks ? profileChart(x.blocks, { mini: true, run: x.sport === 'Run' }) : null), h('span', { class: 'peek-m' }, x.kind === 'event' ? '' : fmtHours(near5(x.minutes)))))) : h('p', { class: 'muted' }, 'Rust')];
+}
 function phaseText(phase, s) {
   // Zijn je dagen te kort voor zwaarder werk, dan belooft het plan dat ook niet.
   const hard = otherPlan() ? 1 : weeks().filter((w) => w.phase === phase).flatMap((w) => weekPlan(w).days).flatMap((d) => d.sessions).filter((x) => x.slot === 'ride' && !isLongFn(x.spec.fn) && x.spec.fn !== 'event' && hardFn(x.spec.fn, x.spec.phase)).length;
@@ -4422,11 +4432,16 @@ function viewPlan() {
   const s = state.settings;
   // Dezelfde berg als op Vandaag, met daaronder elke week als balk in de kleur van zijn vak.
   const to = daysBetween(t, s.eventDate);
-  const m = mountain(t, all, false, true, true, goalBoard(to < 0 ? `✓ ${!didGoal() ? 'geweest' : runGoal() ? 'gelopen' : 'gereden'}` : to === 0 ? 'Vandaag' : `Nog ${to} ${to === 1 ? 'dag' : 'dagen'}`));
+  // Tik een week in je berg aan en je ziet wat je dan doet. Zonder keuze is dat deze week.
+  const inMtn = all.filter((w) => w.phase !== 'na'); const cur0 = inMtn.find((w) => w.start === planPick) || inMtn.find((w) => w.end >= t) || inMtn[inMtn.length - 1];
+  const peek = h('div', { class: 'peek', 'aria-live': 'polite' });
+  const showPeek = (w) => { planPick = w.start; if (peek.isConnected) peek.style.minHeight = `${peek.offsetHeight}px`; /* krimpt niet, anders verspringt alles onder je vinger */ peek.replaceChildren(...weekPeek(inMtn.find((x) => x.start === w.start), t)); }; showPeek(cur0);
+  const pickOf = { at: cur0.start, on: showPeek, say: (w) => `Week ${w.number}, ${dateNice(w.start)}, ${fmtHours(r5(weekMin(w)))}` };
+  const m = mountain(t, all, false, true, true, goalBoard(to < 0 ? `✓ ${!didGoal() ? 'geweest' : runGoal() ? 'gelopen' : 'gereden'}` : to === 0 ? 'Vandaag' : `Nog ${to} ${to === 1 ? 'dag' : 'dagen'}`), null, innerWidth >= 1000, pickOf);
   const ahead = h('p', { class: 'sub', hidden: true }); const why = h('div', {});
   out.push(card(`Naar ${s.eventName}`,
-    h('p', { class: 'sub' }, `${weekCount(all) === 1 ? '1 week' : `${weekCount(all)} weken`}, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
-    h('div', { class: 'plan-mtn' }, m.svg), ahead,
+    h('p', { class: 'sub' }, `${weekCount(all) === 1 ? '1 week' : `${weekCount(all)} weken`}, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}. Tik op een week.`),
+    h('div', { class: 'plan-mtn' }, m.svg, m.slide), peek, ahead,
     h('details', { class: 'more' }, h('summary', {}, 'Uitleg bij je berg'), h('p', { class: 'small muted' }, mtnNote(all)), why,
       ...[timeLine(), fitLine(), landLine(), readyLine()].filter(Boolean).map((x) => h('p', { class: 'small muted' }, x)), s.grow ? growCard() : null),
     ((list) => (list.length ? h('div', { class: 'row wrap' }, list.map((g) => h('button', { type: 'button', class: 'btn course-btn', onclick: () => openCourse(g) }, courseChart(g.course, true), h('span', {}, list.length > 1 ? `Tochtkaart ${g.short}` : dayFtp() && dayWeight() ? 'Bekijk je tochtkaart' : 'Maak je tochtkaart', chevron('M9 5l7 7-7 7'))))) : null))(dayGoals(t))), reachNote(), soonNote(), s.grow ? null : growCard());

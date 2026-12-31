@@ -59,12 +59,12 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 
 // Volg een muis of een vinger over de berg. Omhoog en omlaag vegen blijft gewoon scrollen. Laat je los, dan blijft de week nog
 // even staan. Met het toetsenbord loop je er met de pijltjes door: daarvoor is de schuif die dit teruggeeft.
-export function follow(svg, { read, count, say, index, now, name = 'Loop door je weken' }) {
+export function follow(svg, { read, count, say, index, now, name = 'Loop door je weken', hover = true }) { // hover: volgt de muis; anders kies je met een klik
   svg.classList.add('live'); let start = null; let moved = false; let timer = 0;
   const show = (i) => { clearTimeout(timer); read(i); }; const rest = (ms) => { clearTimeout(timer); timer = setTimeout(() => read(-1), ms); };
   svg.addEventListener('pointerdown', (e) => { start = e.pointerType === 'mouse' ? null : e.clientX; moved = false; });
   svg.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') { show(index(e.clientX)); return; }
+    if (e.pointerType === 'mouse') { if (hover) show(index(e.clientX)); return; }
     if (start == null || (!moved && Math.abs(e.clientX - start) < 6)) return;
     if (!moved) { moved = true; try { svg.setPointerCapture(e.pointerId); } catch { /* al losgelaten */ } }
     show(index(e.clientX));
@@ -90,7 +90,7 @@ export const noAddress = (txt) => txt.replace(/\d/g, '\u2060$&\u2060');
 // maps: doelen met een tochtkaart. zoom: het vak van deze week klapt onderaan open over de volle breedte; op Vandaag
 // staat daar je training onder.
 const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = false, rise = 1 }) { // rise: hoe hoog de klim is; in de wizard hoger bij meer uren
+export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShort = (n) => n, feest = null, zoom = false, trim = !!zoom, big = false, info = null, tell = null, pano = false, rise = 1, pick = null }) { // pick: { at, on }: tik een week aan en je hoort welke; hij blijft gekozen // rise: hoe hoog de klim is; in de wizard hoger bij meer uren
   const all = plan.filter((w) => w.phase !== 'na'); // de klim eindigt bij je einddoel
   // pano: op een laptop is de berg een breed etappeprofiel. pz: hoeveel pixels een eenheid daar is.
   const W = pano ? 700 : 360; const pz = Math.min(1160, innerWidth - 312) / W; const H = 194; const low = 150; const top = low - (low - (info ? 64 : 50)) * rise; const base = 172;
@@ -276,7 +276,12 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
     link.setAttribute('d', x < c.x - 4 ? `M${c.x} ${c.y + 10}H${x}V${y}` : `M${x} ${c.y + c.h}V${y}`);
     spot.setAttribute('cx', x); spot.setAttribute('cy', y); plate.before(spot);
   };
-  const slide = tell && card ? follow(svg, { read, count: segs.length, say: (i) => tell(segs[i].w).filter(Boolean).join(', '), index: (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; }, now: Math.max(0, cur) }) : null;
+  const weekAt = (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; };
+  const frame = svgEl('path', { class: 'mtn-pick' }); let chosen = -1;
+  const choose = (i) => { if (i < 0 || i === chosen) return; const quiet = chosen < 0; chosen = i; frame.setAttribute('d', cells[i][0].getAttribute('d')); if (!quiet) pick.on(segs[i].w); };
+  if (pick) { svg.querySelector('.mtn-done').before(frame); choose(Math.max(0, segs.findIndex((x) => x.w.start === pick.at))); }
+  const slide = pick ? follow(svg, { read: choose, count: segs.length, name: 'Kies een week in je berg', say: (i) => pick.say(segs[i].w), index: weekAt, now: chosen, hover: false }) : tell && card ? follow(svg, { read, count: segs.length, say: (i) => tell(segs[i].w).filter(Boolean).join(', '), index: (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; }, now: Math.max(0, cur) }) : null;
+  if (pick) svg.addEventListener('click', (e) => { if (!e.target.closest('.tap')) choose(weekAt(e.clientX)); });
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
   return { svg, slide, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, card: card && { x: card.x, y: card.y - up, w: card.w, h: card.h, W }, hours: !!svg.querySelector('.mtn-hrs'), round: half };
 }
