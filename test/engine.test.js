@@ -1727,7 +1727,7 @@ t('Vormen: even lang en even zwaar als het vlakke blok, zonder kapotte stappen',
   }
   setRideContext({ outdoorPower: false });
   ok(/^Z2 duur/.test(make({ fn: 'z2', form: 'golf', min: 60 }).name), 'buiten op hartslag geen golven');
-  for (const part of [1, 2, 3]) for (const min of [45, 60, 90]) { const x = make({ fn: 'threshold', form: 'heuvel', part, min, indoor: true }); ok(Math.abs(x.minutes - min) <= 1, `${part} ${min}: ${x.minutes}`); ok(x.name.startsWith(`Heuvelronde deel ${part}`)); }
+  for (const part of [1, 2, 3]) for (const min of [45, 60, 90]) { const x = make({ fn: 'threshold', form: 'heuvel', part, min, indoor: true }); ok(Math.abs(x.minutes - min) <= 1, `${part} ${min}: ${x.minutes}`); ok(x.name.startsWith('Heuvelronde')); }
 });
 t('Cadans: één vast getal per stap, ook in woorden, en niet zwaar trappen met een knie of rug', () => {
   const x = make({ fn: 'climb', form: 'kracht', land: 'berg', min: 75, lvl: 2, indoor: true });
@@ -1782,7 +1782,7 @@ t('Goud: alleen wie het heeft, vanaf de maandag erna, en rustige weken blijven r
   ok(variedWeeks.every(({ rides }) => rides.every((x) => !x.spec.gold)), 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
   const g = goldWeeks('2027-02-10'); eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
   const all = goldWeeks('2026-12-30'); const found = new Set(all.flatMap((x) => x.rides).map((x) => callOf(make(x.spec))));
-  for (const n of ['Hagelbui', 'Drempelkus', 'Dokkeren', 'Opstap', 'Bergskes deel', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`); ok(['Haarspelden', 'Demarrage'].some((n) => found.has(n)), 'een klimvorm'); ok(['Harmonica', 'Pieken', 'Eindspurt', 'Finale'].some((n) => found.has(n)), 'nog een andere drempelvorm');
+  for (const n of ['Hagelbui', 'Drempelkus', 'Dokkeren', 'Opstap', 'Bergskes', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`); ok(['Haarspelden', 'Demarrage'].some((n) => found.has(n)), 'een klimvorm'); ok(['Harmonica', 'Pieken', 'Eindspurt', 'Finale'].some((n) => found.has(n)), 'nog een andere drempelvorm');
   all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => (['sweetspot', 'threshold', 'climb', 'hiit', 'tempo'].includes(x.spec.fn) ? 'zwaar' : x.spec.fn)).filter((k) => k !== 'z2') /* met goud soms een los rustig ritje minder */.join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); if (w.recovery) ok(rides.every((x) => ['z2', 'recovery', 'long', 'openers', 'event'].includes(x.spec.fn)), `rustweek ${w.number}`);
     const z = rides.filter((x) => x.spec.fn === 'z2').map((x) => make(x.spec)); ok(z.every((x, k) => !x.hard && (!k || callOf(x) !== callOf(z[k - 1]))), `twee keer dezelfde in week ${w.number}`); });
   ok(all.flatMap((x) => x.rides).filter((x) => x.spec.fn === 'z2').every((x) => make(x.spec).blocks.every((b) => b.steps.every((q) => (q.p || q.to) <= 76))), 'rustig blijft rustig');
@@ -4469,6 +4469,35 @@ t('Rustige terugkeer: een test komt niet naast een andere test, niet vlak voor j
     for (const x of now) { ok([x.ftpTest, x.ftpTry, x.hornTest].filter(Boolean).length < 2, `twee tests in week ${x.idx}`); if (isTest(x) && !isTest(list[x.idx])) { moved++; ok(!x.dress && !x.recovery && x.total - 1 - x.idx >= 4, `test in week ${x.idx} van ${x.total}`); if (x.ftpTest) ok(!season({ ...s, noTest: { [x.start]: true } })[x.idx].ftpTest, 'niet nodig is niet nodig'); } }
   }
   ok(moved > 0, 'er schoof iets op');
+});
+const longs = (s) => season(s).map((w) => ({ w, long: Math.max(0, ...generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'long').map((x) => x.spec.min)) }));
+t('Geen sprong in je lange rit als er onderweg een langere tocht staat dan je hoofddoel', () => {
+  const f = [0, 60, 0, 60, 0, 0, 150]; const s = { ...DEFAULT_SETTINGS, eventKm: 80, eventHm: 300, eventDate: '2027-08-29', planStart: '2027-02-01', grow: '2027-01-04', rideBase: 'strong', holidays: false, kidsMode: 'never', avail: { free: f, kids: f }, mids: [{ name: 'Tocht', date: '2027-05-16', km: 120, sport: 'Ride' }],
+    fit: [{ from: '2027-02-01', ride: 153, long: 180, rideBest: 180, week: 420, sport: 420, rideWeek: 420, steady: 8, rideSteady: 8, step: 15, ease: [] }] };
+  let top = 0; for (const { w, long } of longs(s)) { if (w.mid) { top = Math.max(top, 240); continue; } if (top && long) ok(long <= top + 45, `week ${w.idx}: van ${top} naar ${long}`); top = Math.max(top, long); }
+});
+t('Je generale repetitie is met de extra minuten hooguit een uur langer dan je langste rit tot dan toe', () => {
+  const f = [0, 75, 0, 60, 0, 0, 120]; const s = { ...DEFAULT_SETTINGS, eventKm: 200, eventHm: 600, eventDate: '2027-08-08', planStart: '2027-03-22', grow: '2027-03-22', rideBase: 'strong', rideNow: 180, holidays: true, kidsMode: 'never', avail: { free: f, kids: f }, mids: [{ name: 'Tocht', date: '2027-05-09', km: 120, sport: 'Ride' }] };
+  let top = 0; for (const { w, long } of longs(s)) { if (w.dress) ok(long <= top + 60, `van ${top} naar ${long}`); if (!w.mid) top = Math.max(top, long); }
+});
+t('Terug na een pauze: ook een herstelweek telt als rustige week', () => {
+  const f = [0, 60, 0, 60, 0, 75, 180]; const s = { ...DEFAULT_SETTINGS, eventKm: 150, eventHm: 1500, eventDate: '2027-07-11', planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', mids: [], avail: { free: f, kids: f } }; const one = { from: '2027-01-04', ride: 150, long: 180, week: 400, step: 15, ease: [] };
+  const rest = season({ ...s, fit: [one] }).find((w) => w.recovery && w.start >= '2027-02-01'); const now = season({ ...s, fit: [one, { ...one, from: rest.start, step: 0, ease: [0.75, 0.9] }] });
+  ok(!now[rest.idx + 1].back, 'de week erna is weer gewoon');
+});
+t('De Horn-test komt nooit in de week van je generale repetitie', () => {
+  let seen = 0; for (const start of ['2027-07-19', '2027-07-05', '2027-06-21', '2027-05-31']) for (const kids of [[0, 45, 45, 0, 60, 60, 45], [0, 60, 45, 0, 90, 60, 120]]) {
+    const s = { ...DEFAULT_SETTINGS, eventName: 'Kitzbüheler Radmarathon', eventShort: 'Kitzbühel', eventKm: 216, eventHm: 4400, eventDate: '2027-10-10', planStart: start, rideBase: 'starter', rideNow: 45, holidays: true, kidsMode: 'alternate', kidsAnchor: start, mids: [{ name: 'Tocht', date: '2027-08-22', km: 120, sport: 'Ride' }], avail: { free: [0, 60, 45, 0, 90, 60, 120], kids } };
+    for (const w of season(s)) { if (w.hornTest) seen++; ok(!(w.hornTest && w.dress), `${start}, week ${w.idx}`); }
+  }
+  ok(seen > 0, 'er zijn testen');
+});
+t('Lopen in een drukke week: niet zwaar op maandag na een lange zondag, en niet twee lange lopen in één weekend', () => {
+  const run = (o) => ({ ...DEFAULT_SETTINGS, eventSport: 'Run', eventKm: 10, eventHm: 0, mids: [], holidays: false, kidsMode: 'alternate', ...o });
+  const a = run({ eventDate: '2027-04-04', planStart: '2027-01-11', kidsAnchor: '2027-01-11', runBase: 'weekly', avail: { free: [75, 60, 90, 60, 0, 90, 120], kids: [60, 60, 45, 60, 0, 60, 45] } }); let sun = false;
+  for (const w of season(a)) { const d = generateWeek(w, a, 1).days; ok(!(sun && d[0].sessions.some((x) => ['runint', 'runtempo', 'runmp'].includes(x.spec.fn))), `week ${w.idx}: zware maandag`); sun = d[6].sessions.some((x) => x.spec.fn === 'runlong'); }
+  const b = run({ eventDate: '2027-10-03', planStart: '2027-02-22', kidsAnchor: '2027-02-22', runBase: 'new', avail: { free: [90, 60, 60, 75, 0, 120, 180], kids: [60, 60, 60, 60, 0, 60, 45] } });
+  for (const w of season(b)) ok(generateWeek(w, b, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'runlong').length < 2, `week ${w.idx}: twee lange lopen`);
 });
 t('Een latere week druk maken verandert de week waar je in zit niet', () => {
   const s = { ...DEFAULT_SETTINGS, planStart: '2027-01-04', holidays: false, kidsMode: 'never', mids: [] }; let kept = 0;
