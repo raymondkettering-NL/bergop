@@ -597,13 +597,13 @@ const setupRes = await inApp({ notes: [], settings: { gymMode: 'none', gymDays: 
   for (let i = 0; i < 12 && wz(); i++) {
     // 'Hoe fit ben je nu?' wil eerst een antwoord
     if (/Hoe fit/.test(wz().querySelector('h2').textContent)) { btn(/^2 tot 6 uur/, wz()).click(); await tick(); btn(/^2 tot 3/, wz()).click(); await tick(); }
-    if (/Je fiets en trainer/.test(wz().querySelector('h2').textContent)) {
+    if (/Je spullen/.test(wz().querySelector('h2').textContent)) {
       btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
       btn(/^Nee$/, wz().querySelector('[aria-labelledby=tr-q]')).click(); await tick(); asks.push(w.kbm.state.settings.trainer);
       btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
       btn(/^Ja$/, wz().querySelector('[aria-labelledby=pm-q]')).click(); await tick(); asks.push(w.kbm.state.settings.outdoorPower);
     }
-    if (/Kracht erbij/.test(wz().querySelector('h2').textContent)) {
+    if (/kracht/i.test(wz().querySelector('h2').textContent)) {
       asks.push(wz().querySelectorAll('[aria-labelledby=gym-q] [aria-checked=true]').length); btn(/^Volgende/, wz()).click(); await tick(); asks.push(wz().querySelector('.miss-t')?.textContent);
       btn(/^Thuis$/, wz()).click(); await tick(); asks.push(w.kbm.state.settings.gymMode);
       btn(/^Volgende/, wz()).click(); await tick(); asks.push(/minstens één dag/.test(wz().querySelector('.miss-t')?.textContent)); wz().querySelectorAll('.wiz-body .daychip')[1].click(); await tick();
@@ -3229,7 +3229,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps.join('|'), 'Je doel|Wie maakt je trainingen?|Nog iets?|FTP en gewicht|Je dashboard staat klaar');
   ok(/JOIN.*TrainingPeaks.*TrainerRoad.*Dit kan dan niet/s.test(otherRes.page), otherRes.page);
   ok(otherRes.back > 3, `${otherRes.back} trainingen`); ok(otherRes.planBack, 'tabblad Plan terug');
-  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Je fiets en trainer|Kracht erbij|Nog iets?|FTP en gewicht|Dit is je weg naar de Horn');
+  eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Je spullen en kracht|Nog iets?|FTP en gewicht|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
   eq(appMenu.bad, ''); eq(appMenu.n, 17); ok(appMenu.swipe, 'terugvegen');

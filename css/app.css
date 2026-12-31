@@ -1827,7 +1827,7 @@ h1, h2, h3, .f3-v, .pg-head, .lens-h b, .mid-name, .wiz-facts dd b, .btn-num { w
 }
 @media (min-width: 351px) and (max-width: 999px) { .day-prof { width: 84px; } .day-prof .profile.mini { height: 30px; } }
 @media (max-width: 999px) {
-  .days .day.free .day-h { min-height: 44px; padding-block: 4px; } .days .day.free:not(.today, .goal-day) .day-d { display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; min-width: 84px; white-space: nowrap; }
+  .days .day.free .day-h { min-height: 44px; padding-block: 4px; }
 }
 .plus-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #b01e78; } @media (prefers-color-scheme: dark) { .plus-dot { background: #d8409c; } }
 /* De knop naar je tochtkaart laat het parcours al zien. */
@@ -1839,5 +1839,10 @@ main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { flex: 1 1 100%;
 .goal-sign { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; margin: 0 0 22px; padding: 12px 16px; border: 2px solid #1c1c1c; border-radius: 12px; background: #f3c31b; color: #1c1c1c; text-align: left; cursor: pointer; font: inherit; box-shadow: 0 0 0 3px #f3c31b; }
 .goal-sign .set-t { font: 600 13px/1.3 var(--text); color: #1c1c1c; } .goal-sign b { grid-column: 1; font: 700 24px/1.1 var(--num); } .goal-sign span { grid-column: 1; font-size: 15px; } .goal-sign svg { grid-column: 2; grid-row: 1 / span 3; }
 .facts > .fact:first-child .f-v { font: 600 20px/1.2 var(--num); }
-@media (max-width: 999px) { .days .day.free:not(.today, .goal-day) .day-s { text-align: right; } .days .day.free:not(.today, .goal-day) :is(.day-d, .day-s) { margin-block: 0; padding-block: 0; min-height: 0; } }
 .course.strip .course-k { fill: #e5b100; } @media (prefers-color-scheme: dark) { .course.strip .course-k { fill: #f3c31b; } }
+@media (min-width: 1180px) { .day-times { grid-template-columns: repeat(4, minmax(0, 1fr)); } .day-p .detail > .longer { margin: 16px 0 0; } }
+.dot-key { margin: 6px 0 0; } .dot-key .plus-dot { margin: 0 4px 0 0; }
+/* Voortgang begint met je beklimmingen als beeld. */
+.pg-climb { margin: 14px 0 18px; } .pg-climb .climb-n small { margin-left: 8px; font: 400 15px var(--text); color: var(--slate); } .pg-climb .climbs { margin: 12px 0 6px; } .pg-climb .hint { margin: 0; }
+.set-menu .goal-sign { margin: 3px 3px 24px; width: calc(100% - 6px); }
+.gym-facts { margin: 4px 0 18px; }
