@@ -107,7 +107,7 @@ export function nameLines(name) {
 }
 
 const plate = (d, foot, attrs) => {
-  const room = d.wide ? 1.08 : 0.65;
+  const room = d.room || (d.wide ? 1.08 : 0.65);
   const max = d.wide ? d.big.length > 2 ? ROWS[3] : (d.icon || d.big.length > 1 ? 0.2 : 0.27) : d.big.length > 2 ? 0.135 : 0.165;
   return h('button', { type: 'button', translate: 'no', ...attrs, class: `sg sg-${d.look}${d.wide ? ' wide' : ''}` },
     h('span', { class: 'sg-in' },
@@ -122,7 +122,7 @@ const km = (n) => `${n.toLocaleString('nl-NL')}\u00a0km`;
 // De afstand op het bord is de afstand die je koos; anders de langste.
 export function goalSign(e, i, attrs) {
   const dist = h('span', {}, km(e.routes[0].km));
-  const el = plate(e.own ? { look: 'nl', wide: true, top: e.own, big: nameLines(e.name) } : signOf(e), [h('span', {}, dateNice(e.date)), h('span', { 'aria-hidden': 'true' }, '-'), dist], { ...attrs, 'aria-label': `${e.name}, ${dateNice(e.date)}` });
+  const el = plate(e.own ? { look: 'nl', wide: true, room: 0.98, top: e.own, big: nameLines(e.name) } : signOf(e), [h('span', {}, dateNice(e.date)), h('span', { 'aria-hidden': 'true' }, '-'), dist], { ...attrs, 'aria-label': `${e.name}, ${dateNice(e.date)}` });
   el.style.setProperty('--at', `${-i * 97}px ${-i * 61}px`); // elk bord een ander stuk van dezelfde roest
   return { el, setKm: (n) => { dist.textContent = km(n); } };
 }

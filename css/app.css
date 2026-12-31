@@ -1861,7 +1861,7 @@ main .sg, .wizard .sg { --h: 104px; --bord: "DIN Alternate", Bahnschrift, Roboto
 .wiz-board p { margin: 0; color: var(--slate); font-size: 15px; } .wiz-board p b { display: block; font: 700 22px/1.2 var(--num); color: var(--granite); }
 .goal-sign[aria-current] { border-color: var(--granite); box-shadow: 0 0 0 1px var(--granite); }
 /* Voortgang: de berg die je al beklom. */
-.mtn-todo { fill: var(--p-paper, var(--paper)); opacity: .68; } .pg-way .plan-mtn { margin-block: 10px 4px; }
+.mtn-todo { fill: var(--p-paper, var(--paper)); opacity: .42; } .pg-way .plan-mtn { margin-block: 10px 4px; }
 /* Afgevinkt: stralen rond je ruit, en dan het woord van de coach. */
 .mtn-cheer { opacity: 0; } .mtn-cheer .fst-burst { stroke: #e5a800; stroke-width: 2.4; }
 @media (prefers-reduced-motion: no-preference) {
@@ -1883,3 +1883,22 @@ main .sg, .wizard .sg { --h: 104px; --bord: "DIN Alternate", Bahnschrift, Roboto
 @media (min-width: 1000px) { dialog.sheet.daysheet { width: min(840px, 92vw); } .daysheet :is(p, li) { max-width: 66ch; } }
 @media print { .ride-map :is(.fields, .hint, .rm-say, .rm-stem, .mtn-me) { display: none; } }
 @media (max-width: 374px) { .banner.demo-bar .row { flex-wrap: nowrap; gap: 8px; width: 100%; } .banner.demo-bar .row .btn { flex: 1 1 auto; padding-inline: 8px; font-size: 14px; white-space: nowrap; } }
+/* Week: de klim van je week. */
+.wk-slope { display: block; width: 100%; height: auto; margin: 6px 0 4px; } .wk-line { fill: none; stroke: var(--granite); stroke-width: 1.4; stroke-linejoin: round; } .wk-line.done { stroke-width: 3.5; stroke-linecap: round; }
+.wk-todo { opacity: .55; } @media (max-width: 999px) { .days .day-h { align-items: center; min-height: 56px; box-sizing: border-box; } .day-h.still .day-s { align-self: center; } }
+main[data-tab="week"] > .busy { margin-top: 20px; }
+@media (min-width: 1000px) { .wk-slope { max-width: 600px; } main[data-tab="week"] > .busy { margin-top: 0; } }
+/* Een training: alle uitleg achter één regel, en een knop die je niet mist. */
+.fold-h { margin: 14px 0 4px; }
+@media (max-width: 499px) { .day-p .tick > .btn { flex: 1 1 0; } .day-p .tick:not(.row) > .btn { width: 100%; } }
+/* Voortgang op een laptop: je berg over de volle breedte. */
+.pg-way .mtn-done { stroke-width: 5; }
+@media (min-width: 1000px) { main[data-tab="voortgang"] > .pg-wide { column-span: all; margin-bottom: 26px; } .pg-wide .mtn.pano .mtn-done { stroke-width: 4; } }
+/* De knop naar je tochtkaart: het parcours zo breed als je berg. */
+@media (min-width: 1180px) { main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { width: 100%; } .course-btn .course.strip { height: 88px; } }
+.daysheet .day-set { margin-top: 14px; } .sheet .ride-map > .hint { margin: 0 0 8px; } .sheet .ride-map .fields { margin-bottom: 0; }
+@media (min-width: 1000px) { dialog.sheet.daysheet { clip-path: inset(0 round 18px); } }
+/* Wizard: wat er nog onder zit, loopt zacht weg achter de knoppen. */
+.wiz-nav::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 26px; background: linear-gradient(#0000, var(--paper)); pointer-events: none; }
+@media (min-width: 1000px) { main[data-tab="voortgang"] > .pg-wide + * { margin-top: 0; } }
+@media (max-width: 999px) { .days .day.free .day-h { min-height: 52px; } .wk-sum { margin-bottom: 8px; } .days .day-d { margin-block: 0; } .days .day:is(.today, .goal-day) .day-d { padding-block: 4px; margin-block: 0; } }

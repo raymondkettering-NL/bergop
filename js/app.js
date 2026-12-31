@@ -1254,7 +1254,7 @@ async function change(date, ov, logText, { noteTitle = 'Coach: plan aangepast' }
 
 // ================================================================ interface
 
-let tab = 'vandaag'; let shownTab = null; let firstTab = null;
+let tab = 'vandaag'; let shownTab = null; let firstTab = null; let here = history.state; // here: waar je nu bent in de geschiedenis van de browser
 let viewWeek = null;
 let openDay = null;
 
@@ -1320,7 +1320,7 @@ function render() {
   // wie een eigen plan heeft, ziet gewoon "Bergop" in het tabblad.
   if (hasLink() || (state.wizardDone && hasGoal() && !state.settings.example)) document.title = 'Bergop';
   // Elk scherm staat in de geschiedenis van de browser: met "terug" ga je naar het vorige scherm, en niet uit Bergop.
-  firstTab ||= shownTab = tab; if (shownTab !== tab) { shownTab = tab; history.pushState({ tab }, ''); }
+  firstTab ||= shownTab = tab; if (shownTab !== tab) { shownTab = tab; pushHere({ tab }); }
   $main.dataset.tab = tab; if (!$nav.querySelector('.brand')) $nav.prepend(wordmark({ under: true })); // zichtbaar in de laptopindeling
   for (const b of $nav.querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.tab === tab);
@@ -1520,7 +1520,7 @@ function askFoundPlan(remote) {
       h('p', { class: 'muted small' }, 'Maak je een nieuw plan, dan wist de app het oude: je instellingen, check-ins en de geplande trainingen van Bergop vanaf vandaag. Je activiteiten blijven staan. Dit kan niet ongedaan worden gemaakt.'),
       msg, h('div', { class: 'stack' }, keep, fresh));
     d.addEventListener('cancel', (e) => e.preventDefault()); // eerst kiezen
-    document.body.append(d); d.showModal();
+    document.body.append(d); modal(d);
   });
 }
 
@@ -1806,7 +1806,8 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
   const part = used.map((z) => [z.id, (split[z.id] / tot) * 100]); const pct = Object.fromEntries(part.map(([k, v]) => [k, Math.floor(v)]));
   part.sort((a, b) => b[1] % 1 - a[1] % 1).slice(0, 100 - Object.values(pct).reduce((a, b) => a + b, 0)).forEach(([k]) => { pct[k]++; });
   // In Week staan de stappen achter één regel; op Vandaag vroeg je er zelf al om, en bij een oude training klapte je hem al open.
-  const said = [noteText(sess.notes, hr ? !!L : true)].flat().filter(Boolean); const tips = said.filter((x) => x.tagName === 'DETAILS'); // eerst de stappen, dan de tips
+  const said = [noteText(sess.notes, hr ? !!L : true)].flat().filter(Boolean); const folds = said.filter((x) => x.tagName === 'DETAILS'); // eerst de stappen, dan de tips
+  const tips = folds.length < 2 ? folds : [h('details', { class: 'more' }, h('summary', {}, 'Meer over deze training'), folds.flatMap((x) => { const [head, ...rest] = [...x.childNodes]; return [h('p', { class: 'fold-h' }, h('b', {}, head.textContent)), ...rest]; }))]; // alle uitleg achter één regel
   const wide = !bare && !flat && innerWidth >= 1180; // op een laptop staan de stappen open onder de tekening, daar is de ruimte
   const steps = (table) => (bare || flat ? table : h('details', { class: 'more steps', open: wide }, h('summary', {}, wide ? 'De stappen' : 'Bekijk de stappen'), table));
   const plan = steps(h('table', { class: `sched${feel || hr ? ' by-feel' : ''}` },
@@ -1818,7 +1819,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
         used.map((z) => h('span', { class: `zb z${z.id}`, style: `flex:${split[z.id]}` }))),
       h('figcaption', { class: 'zlegend' }, used.map((z) => h('span', {},
         h('i', { class: `swatch z${z.id}` }), `${z.name} `, h('b', {}, `${pct[z.id]}%`)))), wide ? plan : null),
-    said.filter((x) => !tips.includes(x)),
+    said.filter((x) => !folds.includes(x)),
     bare || flat ? acts : null,
     wide ? null : plan, tips,
     feel && !state.demo ? h('p', { class: 'hint' }, hr ? 'Koppel je horloge, dan staan je eigen hartslagen erbij.' : [h('button', { type: 'button', class: 'linkbtn', onclick: toBody }, 'Vul je FTP in'), `, dan staan je eigen watts erbij.${inside() || state.settings.outdoorPower ? ' Weet je hem niet, dan volgt hij uit je eerste test.' : ''}`]) : null,
@@ -2276,7 +2277,7 @@ function anywaySheet(t) {
     if (late) { setTick(t, slot, true); toast('Goed gedaan, hij staat erin.'); }
   }, { once: true });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 
 // Het strenge advies van vandaag, zolang je nog niet koos.
@@ -2305,9 +2306,9 @@ function todayActs(t, day, { open, asked, extra, wait = false, tip = false }) {
   const done = list.every((x) => statusOf(t, x)[0] === 'gedaan');
   const ticked = main && !state.demo && ((main.slot === 'gym' ? byHand(t) : handRide(t)) || (hasLink() && statusOf(t, main)[0] === 'gedaan'));
   const cls = asked || ticked ? 'linkbtn' : 'btn'; // al afgevinkt: dan is er hooguit nog één ding te doen
-  const tick = (!hasLink() || main?.slot === 'gym') && !state.demo && main && !done && statusOf(t, main)[0] !== 'gedaan' ? h('button', { type: 'button', class: cls, onclick: () => { stepsPick = { t, on: false }; setTick(t, main.slot, true); toast('Afgevinkt'); scrollTo(0, 0); document.querySelector('.hero-acts button')?.focus({ preventScroll: true }); } }, 'Gedaan') : null;
+  const tick = (!hasLink() || main?.slot === 'gym') && !state.demo && main && !done && statusOf(t, main)[0] !== 'gedaan' ? h('button', { type: 'button', class: cls, onclick: () => { stepsPick = { t, on: false }; setTick(t, main.slot, true); scrollTo(0, 0); document.querySelector('.hero-acts button')?.focus({ preventScroll: true }); } }, 'Gedaan') : null;
   const more = !tick && (!hasLink() || (main && statusOf(t, main)[0] === 'gedaan')) && !state.demo ? list.find((x) => x !== main && statusOf(t, x)[0] !== 'gedaan') : null;
-  const also = more ? h('button', { type: 'button', class: asked ? cls : 'btn primary', onclick: () => { setTick(t, more.slot, true); toast('Afgevinkt'); } }, `${more.kind === 'gym' ? 'Kracht' : 'Oefeningen'} ook gedaan`) : null;
+  const also = more ? h('button', { type: 'button', class: asked ? cls : 'btn primary', onclick: () => { setTick(t, more.slot, true); } }, `${more.kind === 'gym' ? 'Kracht' : 'Oefeningen'} ook gedaan`) : null;
   const mine = main && (main.slot === 'gym' ? byHand(t) : handRide(t)) ? h('button', { type: 'button', class: cls, onclick: () => setTick(t, main.slot, false) }, 'Toch niet gedaan') : null;
   const other = changes(t, day, extra);
   const plus = asked || main ? null : extraBtn(day, 'btn primary') || (canAnyway(t, day) ? h('button', { type: 'button', class: 'btn', onclick: () => anywaySheet(t) }, 'Toch trainen') : null);
@@ -2357,7 +2358,7 @@ function otherSheet(t, extra) {
   d.querySelector('.stack').addEventListener('click', (e) => { if (e.target.closest('button')) { d.close(); d.remove(); } }, true);
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 
 // ---- trainen met een andere app: Bergop laat zien wat je deed, niet wat je moet doen.
@@ -2488,7 +2489,7 @@ function newsSheet(seen = 0, auto = false) {
     h('form', { method: 'dialog' }, h('button', { class: 'btn primary' }, 'Aan de slag')));
   d.addEventListener('close', () => { newsSeen(); d.remove(); });
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 // Alleen als je rustig op Vandaag staat; anders de volgende keer dat je de app opent.
 function newsOnce(own) {
@@ -2611,7 +2612,7 @@ function injurySheet() {
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus();
 }
 
@@ -2951,10 +2952,12 @@ function recentCard(t) {
 // Wat je klom, getekend als klim: één keer je tocht is één berg. Wat je nog niet deed, blijft grijs.
 const CLIMB = [[0, 0], [0.3, 0.12], [0.55, 0.4], [0.78, 0.62], [1, 1]];
 function climbs(times, label) {
-  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 88; const gap = 4; const w = (W - gap * (n - 1)) / n;
+  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 88; const w = W / n; const tops = [0.86, 1, 0.8, 0.94]; // één keten: elke top is één keer je tocht
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'climbs', role: 'img', 'aria-label': label });
   for (let k = 0; k < n; k++) {
-    const part = Math.min(1, Math.max(0, times - k)); const X = (f) => (k * (w + gap) + f * w).toFixed(1); const Y = (f) => (H - 4 - f * (H - 8)).toFixed(1);
+    const part = Math.min(1, Math.max(0, times - k)); const end = k === n - 1; const up = end ? 1 : 0.76; const foot = k ? 0.4 : 0; const top = n === 1 ? 1 : tops[k];
+    const X = (f) => (k * w + f * up * w).toFixed(1); const Y = (f) => (H - 4 - (foot + f * (top - foot)) * (H - 8)).toFixed(1);
+    if (!end) svg.append(svgEl('path', { class: part >= 0.995 ? 'w2' : 'todo', d: `M${X(1)} ${H}V${Y(1)}L${((k + 0.88) * w).toFixed(1)} ${(H - 4 - 0.52 * (H - 8)).toFixed(1)}L${((k + 1) * w).toFixed(1)} ${(H - 4 - 0.4 * (H - 8)).toFixed(1)}V${H}Z` }));
     CLIMB.slice(1).forEach(([x1, y1], i) => {
       const [x0, y0] = CLIMB[i]; const box = (a, ya, b, yb, c) => svg.append(svgEl('path', { class: c, d: `M${X(a)} ${H}V${Y(ya)}L${X(b)} ${Y(yb)}V${H}Z` }));
       box(x0, y0, x1, y1, 'todo');
@@ -2994,11 +2997,11 @@ function goalBoardArt() {
   return board({ ...(ev || { own: runGoal() ? 'Je loop' : 'Je tocht', name: s.eventName || mainGoal().short }), date: s.eventDate, routes: [{ km }] });
 }
 // De berg die je al beklom: wat achter je ligt in kleur, de rest nog bleek. Voor wie nog geen klimmeters heeft, en voor lopers.
-function journey(t) {
+function journey(t, wide = false) { // wide: over de volle breedte, op een laptop
   const s = state.settings; const all = weeks(); const w = weekFor(all, t);
   if (otherPlan() || !w || t > s.eventDate) return null;
   const n = doneSince(all[0].start, t).total;
-  const { svg } = mountain(t, all, false, true, false, null, null, false); const box = svg.viewBox.baseVal; // in kleur tot en met deze week
+  const { svg } = mountain(t, all, false, true, false, null, null, wide && innerWidth >= 1000); svg.querySelectorAll('.mtn-hrs').forEach((x) => x.remove()); const box = svg.viewBox.baseVal; // in kleur tot en met deze week
   const x = 16 + Math.min(1, daysBetween(all[0].start, addDays(w.start, 7)) / Math.max(1, daysBetween(all[0].start, s.eventDate))) * (box.width - 42); svg.querySelector('.mtn-ahead').before(svgEl('rect', { class: 'mtn-todo', x, y: box.y, width: Math.max(0, box.width - x), height: 172 - box.y }));
   const left = daysBetween(t, s.eventDate); const total = weekCount(all);
   return h('div', { class: 'pg-climb pg-way' }, h('p', { class: 'climb-n' }, n ? `${n} ${n === 1 ? 'training' : 'trainingen'}` : `Week ${w.number}`, h('small', {}, n ? 'gedaan' : `van ${total}`)),
@@ -3034,7 +3037,7 @@ addEventListener('resize', () => {
   clearTimeout(wideTimer);
   wideTimer = setTimeout(() => {
     if (wiz && document.getElementById('wizard')?.classList.contains('split') !== wideWiz()) { wideAt = innerWidth; renderWizard(); return; }
-    if (innerWidth === wideAt || !['vandaag', 'plan'].includes($main.dataset.tab) || !$main.querySelector('.mtn') || document.querySelector('dialog[open]') || document.activeElement?.matches('input, select, textarea')) return;
+    if (innerWidth === wideAt || !['vandaag', 'plan', 'voortgang'].includes($main.dataset.tab) || !$main.querySelector('.mtn') || document.querySelector('dialog[open]') || document.activeElement?.matches('input, select, textarea')) return;
     wideAt = innerWidth; render();
   }, 250);
 });
@@ -3165,7 +3168,7 @@ function goalsSheet(rows, maps) {
   d.querySelector('.goals').addEventListener('click', (e) => { if (e.target.closest('button')) { d.close(); d.remove(); } }, true);
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 
 function tile(label, value, sub, cls = '', key = null) {
@@ -3274,7 +3277,7 @@ function skipAhead(date) {
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus();
 }
 
@@ -3351,7 +3354,7 @@ function viewWeekTab() {
     h('div', { class: 'center' }, h('h1', { class: 'strong' }, `Week ${w.number}, ${w.recovery && w.phase !== 'na' ? 'herstel' : PHASES[w.phase].name.toLowerCase()}`),
       h('div', { class: 'muted small' }, `${dateNice(w.start)} tot ${dateNice(w.end)}.${w.mid ? ' Met een tussendoel.' : w.kids ? (runGoal() || !inside() ? ' Drukke week.' : ' Drukke week, binnen.') : ''}`)),
     h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: i === all.length - 1, onclick: () => { viewWeek = all[i + 1].start; openDay = null; render(); } }, chevron('M9 5l7 7-7 7'))));
-  if (w.phase !== 'race' && w.after !== 1 && w.end >= today()) out.push(busyToggle(w), busyLess(w));
+  const soort = w.phase !== 'race' && w.after !== 1 && w.end >= today() ? [busyToggle(w), busyLess(w)] : []; // onder je dagen: die wil je eerst zien
   const changedDays = plan.days.filter((d) => d.date >= today() && state.overrides[d.date] && !state.overrides[d.date].frozen && !keepDay(d.date));
   if (changedDays.length) {
     out.push(h('div', { class: 'reset-week' },
@@ -3375,7 +3378,7 @@ function viewWeekTab() {
   const sum = r5(pm) < 5 ? (dm ? [B(dm), ' gedaan'] : race.length ? cap(listNl([...new Set(race)])) : 'Rust') : !r5(dm) ? [B(pm), w.end < t ? ' stond gepland' : ' gepland', todo] : r5(dm) > r5(pm) ? [B(dm), ` gedaan, ${fmtHours(r5(pm))} was gepland`, todo] : [B(dm), ` van ${fmtHours(r5(pm))} gedaan`, todo];
   const small = [r5(pm) >= 5 && race.length ? `Plus ${listNl([...new Set(race)])}.` : '', gym ? `Met ${fmtHours(r5(gym))} ${kinds}${w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer && oneGymText(w) === ONE_GYM ? ', dat is genoeg' : ''}.` : '', r5(plus) >= 5 ? (r5(plus) >= r5(dm) ? 'Wat je deed, was buiten je schema.' : `Je deed ${fmtHours(r5(plus))} buiten je schema.`) : ''].filter(Boolean).join(' ');
   out.push(h('section', { class: 'wk-sum' }, h('p', { class: 'wk-sum-t' }, sum),
-    r5(pm) >= 5 && w.start <= t ? h('div', { class: 'wk-sum-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, Math.round((dm / pm) * 100))}%` })) : null,
+    r5(pm) >= 5 ? weekSlope(w, plan.days.map((d) => materialize(d).reduce((n, x) => n + (x.kind === 'event' ? 0 : x.minutes), 0)), w.start <= t ? Math.min(1, dm / pm) : 0) : null,
     h('div', { class: 'wk-sum-f' }, h('span', { class: 'muted small' }, small),
       h('button', { type: 'button', class: 'wk-lvl', onclick: () => infoDialog('level') }, h('span', { class: 'muted' }, 'Je plan: '), h('b', {}, calm ? 'Rustig aan' : levelWord(levelFor(w))), calm ? h('span', { class: 'muted' }, `, ${calm}`) : null, chevron('M9 5l7 7-7 7')))));
 
@@ -3417,7 +3420,7 @@ function viewWeekTab() {
       isOpen ? dayPanel(day, sess) : null);
     list.append(el);
   }
-  out.push(list);
+  out.push(list, ...soort);
   const loose = plan.days.flatMap((d) => materialize(d).filter((x) => statusOf(d.date, x)[0] === 'gedaan?' && (!hasLink() || strayOn(d.date))).map((x) => [d.date, x.slot]));
   if (loose.length > 1) out.push(h('button', { type: 'button', class: 'btn tick-all', onclick: () => { // Met een koppeling alleen waar een vraagteken staat.
     if (hasLink()) { for (const [d, k] of loose) setTick(d, k, true); toast('Goed gedaan, alles staat erin.'); return; }
@@ -3797,7 +3800,7 @@ function lengthSheet(day, r) {
     change(day.date, { ride: { ...rest, min, ...(min === r.len ? {} : { len: r.len }) } }, `${make({ ...rest, min }).name}: ${min < spec.min ? 'korter' : 'langer'} gemaakt, ${fmtHours(min)} in plaats van ${fmtHours(spec.min)}`);
   }, { once: true });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 // Op de fiets: van zwaar naar rustig, en van een rustige rit naar een HIIT van 35 minuten.
 function effortBtn(day) {
@@ -3855,7 +3858,7 @@ function hiitSheet(day, spec) {
         h('button', { class: `btn${why.length ? '' : ' primary'}`, value: 'ja' }, why.length ? 'Toch korte felle blokken' : 'Maak er korte felle blokken van'))));
   d.addEventListener('close', () => { d.remove(); if (d.returnValue === 'ja') change(day.date, { ride: neu }, `${old.name} wordt ${make(neu).name}, op eigen verzoek`); }, { once: true });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 
 // Hardlopen in plaats van fietsen: kies 30, 45 of 60 minuten, dan pas verandert er iets.
@@ -3915,7 +3918,7 @@ async function rouvySheet(day, spec) {
     change(day.date, { ride: neu }, `${showName(old.name)} wordt ${make(neu).name}, op eigen verzoek`, { noteTitle: 'Coach: geruild voor ROUVY' });
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
   const got = await rouvyList(state.apiToken);
   if (!d.isConnected) return;
   const rides = got.error ? [] : fits(got.list.filter((x) => x.name !== spec.ext?.name || !isSwapped(spec)), was);
@@ -3957,7 +3960,7 @@ function runSheet(date, spec) {
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus();
 }
 // Een vaste loop toch weer op de fiets: de rustige rit die er anders had gestaan.
@@ -4000,7 +4003,7 @@ function bikeSheet(day, spec) {
   });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus();
 }
 
@@ -4220,7 +4223,7 @@ function busySheet(t, day, ov, w, { title: head = '', more = [] } = {}) {
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus();
 }
 
@@ -4546,7 +4549,7 @@ function askSheet(title, text, yes, fn, no = 'Niets veranderen', stay = false) {
     h('form', { method: 'dialog', class: 'row' }, ...((a, b) => (stay ? [b, a] : [a, b]))(h('button', { class: `btn${stay ? ' primary' : ''}`, value: 'nee' }, no), h('button', { class: `btn${stay ? '' : ' primary'}`, value: 'ja' }, yes)))); // geel staat altijd rechts
   d.addEventListener('close', () => { d.remove(); if (d.returnValue === 'ja') fn(); });
   d.addEventListener('click', (e) => { if (e.target === d) d.close('nee'); });
-  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); d.querySelector('h2').focus();
 }
 function openCourse(g) {
   if (dayFtp() && dayWeight()) { dayDialog(g); return; }
@@ -4580,7 +4583,7 @@ function guessSheet(g) {
     } }, 'Maak je tochtkaart')));
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  document.body.append(d); d.showModal(); roving(d); d.querySelector('h2').focus();
+  document.body.append(d); modal(d); roving(d); d.querySelector('h2').focus();
 }
 
 // Het hoogteprofiel van de route, met de klimmen in kleur.
@@ -4630,9 +4633,8 @@ function rideMap(c, o, eat, startKnown) {
   const slide = follow(svg, { read, count: kms.length, now: from, name: 'Loop over het parcours', say: (i) => `Kilometer ${Math.round(kms[i])}, ${about(kms[i])}, ${facts(i).join(', ')}`,
     index: (cx) => { const r = svg.getBoundingClientRect(); return Math.min(kms.length - 1, Math.max(0, Math.round((((cx - r.left) / r.width) * L) * 2))); } });
   read(from);
-  return h('div', { class: 'ride-map' }, h('p', { class: 'rm-say' }, where, what), svg, slide,
-    h('div', { class: 'fields' }, [startKnown ? 'Hoe laat' : 'Onderweg', 'Hoogte', 'Koolhydraten'].map((l, i) => h('div', { class: 'f3' }, h('span', { class: 'f3-l' }, l), vals[i]))),
-    h('p', { class: 'hint' }, 'Sleep over het parcours.'));
+  return h('div', { class: 'ride-map' }, h('p', { class: 'hint' }, matchMedia('(hover: hover)').matches ? 'Beweeg over het parcours.' : 'Sleep over het parcours.'), h('p', { class: 'rm-say' }, where, what), svg, slide,
+    h('div', { class: 'fields' }, [startKnown ? 'Hoe laat' : 'Onderweg', 'Hoogte', 'Koolhydraten'].map((l, i) => h('div', { class: 'f3' }, h('span', { class: 'f3-l' }, l), vals[i]))));
 }
 let rideAt = null;
 function dayDialog(g) {
@@ -4679,14 +4681,14 @@ function dayDialog(g) {
           svgEl('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, svgEl('path', { d: 'M6 6l12 12M18 6L6 18', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' })))),
       h('p', { class: 'day-when' }, `${cap(dayLong(g.date))} ${dateNice(g.date)}${startKnown ? `, start ${o.start}` : ''}`),
       startKnown ? h('p', { class: 'day-fin' }, 'Finish rond ', h('b', {}, clock(Math.round(plan.end.mid / 5) * 5)), h('small', {}, `tussen ${span(plan.end).replace('–', ' en ')}`))
-        : h('p', { class: 'day-fin' }, 'Onderweg ', h('b', {}, roughly(plan.total.mid)), h('small', {}, 'Kies hieronder je starttijd, dan zie je hoe laat je waar bent.')),
+        : h('p', { class: 'day-fin' }, 'Onderweg ', h('b', {}, roughly(plan.total.mid)), h('small', {}, starts.length ? 'Kies je starttijd, dan zie je hoe laat je waar bent.' : '')),
+      h('div', { class: 'two day-set' },
+        starts.length ? h('label', { class: 'field' }, h('span', {}, 'Je start om'), h('select', { id: 'day-start', onchange: (e) => keep({ start: e.target.value || null }) }, h('option', { value: '', selected: !startKnown }, 'Kies tijd'), starts.map((x) => h('option', { value: x, selected: startKnown && x === o.start }, x)))) : null,
+        plan.posts ? h('label', { class: 'field' }, h('span', {}, 'Stop per post'), h('select', { id: 'day-stop', onchange: (e) => keep({ stop: Number(e.target.value) }) }, [0, 3, 5, 8, 10, 15].map((x) => h('option', { value: String(x), selected: x === o.stop }, x ? `${x} minuten` : 'niet stoppen')))) : null),
       rideMap(c, o, eat, startKnown),
       ftp() ? null : icuGuess() ? h('p', { class: 'hint' }, 'Gerekend met de FTP die intervals.icu uit je ritten schat.') : h('p', { class: 'hint' }, `Geschat op hoe je bergop rijdt: ${(DAY_LEVELS.find(([x]) => x === state.settings.dayLvl)?.[1] || '').toLowerCase()}. Met je FTP klopt het beter. `, h('button', { type: 'button', class: 'linkbtn', onclick: () => { state.settings.dayLvl = null; d.close(); guessSheet(g); } }, 'Pas aan')),
       v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
       help.length ? h('div', { class: 'day-help' }, h('p', {}, `Dit scheelt daar het meest:`), h('ul', {}, help.map((x) => h('li', {}, `${x.what}: ongeveer ${minWord(x.min)}`)))) : null,
-      h('div', { class: 'two day-set' },
-        starts.length ? h('label', { class: 'field' }, h('span', {}, 'Je start om'), h('select', { id: 'day-start', onchange: (e) => keep({ start: e.target.value || null }) }, h('option', { value: '', selected: !startKnown }, 'Kies tijd'), starts.map((x) => h('option', { value: x, selected: startKnown && x === o.start }, x)))) : null,
-        plan.posts ? h('label', { class: 'field' }, h('span', {}, 'Stop per post'), h('select', { id: 'day-stop', onchange: (e) => keep({ stop: Number(e.target.value) }) }, [0, 3, 5, 8, 10, 15].map((x) => h('option', { value: String(x), selected: x === o.stop }, x ? `${x} minuten` : 'niet stoppen')))) : null),
       h('h3', {}, 'Tempo'),
       h('ul', { class: 'day-pace' }, pace('Vlak', plan.share.flat), pace('Klimmen', plan.share.climb), plan.share.final ? pace('De Horn', plan.share.final) : null),
       h('p', { class: 'hint' }, `Gemiddelden voor de hele dag: begin rustig op het vlakke, bergop mag je in het begin iets harder. ${horn ? 'Het tempo voor de Horn komt uit je laatste Horn-test.' : ''}`),
@@ -4715,7 +4717,7 @@ function dayDialog(g) {
   d.addEventListener('close', () => { refreshDay = null; d.remove(); render(); });
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus();
 }
 
@@ -4761,7 +4763,7 @@ function viewProgress() {
   const wt = weightNow();
   const weight = wt?.value;
   if (otherPlan() && !hasLink() && !state.demo && !data.acts.length) return [state.keyGone ? null : linkLine('Voortgang', 'Na het koppelen zie je hier of je conditie stijgt, hoeveel uur je per week traint en hoe je laatste trainingen gingen.'), ...dayGoals(t).map((g) => dayCard(g, t))].filter(Boolean);
-  const way = () => { const x = journey(t); return x && h('section', { class: 'sec pg' }, h('h2', {}, 'Je weg omhoog'), x); };
+  const way = () => { const x = journey(t, true); return x && h('section', { class: 'sec pg pg-wide' }, h('h2', {}, 'Je weg omhoog'), x); };
   out.push(progressCard(t) || way(), monthCard(t), recentCard(t)); // eerst wat de coach ziet, meteen daarna je beklimmingen
   const nums = runGoal() ? runTiles(t, weight, wt) : !f && !weight ? null : f && !weight ? h('section', { class: 'fields two' }, tile('FTP', `${f} W`, ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen'), h('button', { type: 'button', class: 'f3 f3-b', onclick: toBody }, h('span', { class: 'f3-l' }, 'Gewicht'), h('b', { class: 'f3-v' }, 'Nog leeg'), h('span', { class: 'f3-s f3-go' }, 'vul het in'))) : h('section', { class: 'fields' },
     tile('FTP', f ? `${f} W` : '–', f ? (ftpFromAthlete(data.athlete) ? (state.demo ? 'uit de demo' : 'uit intervals.icu') : 'uit instellingen') : 'nog niet bekend'),
@@ -4776,7 +4778,7 @@ function viewProgress() {
   if (!hasLink() && !state.demo && !otherPlan() && !data.acts.length) {
     const mine = weeks().filter((w) => w.start <= t).slice(-12).map((w) => ({ w, min: weekPlan(w).days.reduce((n, d) => n + (handSess(d)?.minutes || 0), 0), plan: weekPlan(w).days.flatMap(materialize).reduce((n, x) => n + (x.kind === 'event' ? 0 : x.minutes), 0) }));
     const some = mine.some((x) => x.min);
-    return [way(), recentCard(t), some ? card('Uren per week', h('p', { class: 'muted' }, 'Wat je zelf afvinkte, naast wat er gepland stond.'), weekChart(mine.map((x) => ({ label: x.w.end >= t ? 'nu' : `w${x.w.number}`, name: x.w.end >= t ? 'Deze week' : `Week ${x.w.number}, vanaf ${dateNice(x.w.start)}`, plan: x.plan / 60, done: x.min / 60 })), mine.length - 1, (v) => fmtHours(r5((v || 0) * 60)))) : null,
+    return [way(), recentCard(t), some ? card('Uren per week', h('p', { class: 'muted' }, 'Wat je zelf afvinkte, naast wat er gepland stond.'), weekChart(mine.map((x) => ({ label: x.w.end >= t ? 'nu' : `w${x.w.number}`, name: x.w.end >= t ? 'Deze week' : `Week ${x.w.number}, vanaf ${dateNice(x.w.start)}`, plan: x.plan / 60, done: x.min / 60 })), mine.length - 1, (v) => fmtHours(near5((v || 0) * 60)))) : null,
     card(some ? 'Nog meer zien?' : 'Je voortgang', h('p', {}, some ? `Met een koppeling zie je ook ${runGoal() ? 'je kilometers' : 'je klimmeters'}, je fitheid en wat de coach van je trainingen vindt.` : `Hier zie je straks hoe je vooruitgaat: je uren, ${runGoal() ? 'je kilometers' : 'je klimmeters'} en wat de coach van je trainingen vindt.`),
       h('p', { class: 'muted' }, some ? 'Dat komt binnen via intervals.icu.' : 'Dat komt binnen via intervals.icu. Zonder koppeling vink je je trainingen af op Vandaag, dan staan hier je uren.'),
       h('button', { type: 'button', class: 'btn', onclick: openLink }, 'Koppel intervals.icu')), h('section', { class: 'sec look-back' }, h('h2', {}, 'Terugkijken'), viewLog())].filter(Boolean);
@@ -5081,7 +5083,7 @@ function infoDialog(key, lead = '') {
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.body.append(d);
-  d.showModal();
+  modal(d);
   d.querySelector('h2').focus(); // begin bovenaan de uitleg, niet bij de knop
 }
 
@@ -6484,6 +6486,26 @@ function crossName(w) {
   const g = midGoals(state.settings).filter((m) => m.sport === 'Run' && m.date > w.end).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
   return g ? `, op weg naar je loop op ${dateNice(g.date)}` : '';
 }
+// De klim van je week: elke dag stijgt zoveel als je traint, en je ruit staat bij wat je al deed. Vink je iets af, dan rijdt hij verder.
+let slopeWas = null;
+function weekSlope(w, mins7, p) {
+  const W = innerWidth >= 1000 ? 600 : 362; const H = 58; const base = H - 3; const sum = mins7.reduce((a, b) => a + b, 0) || 1; const dx = (W - 20) / 7; const y = (f) => base - 8 - f * (H - 26);
+  let n = 0; const P = [[10, 0], ...mins7.map((m, i) => [10 + (i + 1) * dx, (n += m) / sum])]; const at = (x) => { const i = Math.max(1, P.findIndex((q) => q[0] >= x)); const [a, b] = [P[i - 1], P[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); };
+  const goal = (f) => { if (f <= 0) return 10; const i = P.findIndex((q) => q[1] >= f - 1e-6); if (i < 1) return W - 10; const [a, b] = [P[i - 1], P[i]]; return a[0] + ((b[0] - a[0]) * (f - a[1])) / (b[1] - a[1] || 1); };
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wk-slope', 'aria-hidden': 'true' });
+  const fills = () => mins7.map((m, i) => { const [a, b] = [P[i], P[i + 1]]; return svgEl('path', { class: `mtn-w w${!m ? 1 : m < 50 ? 2 : m < 80 ? 3 : m < 150 ? 4 : 5}`, d: `M${a[0].toFixed(1)} ${base}V${y(a[1]).toFixed(1)}L${b[0].toFixed(1)} ${y(b[1]).toFixed(1)}V${base}Z` }); });
+  const upTo = svgEl('rect', { x: 0, y: 0, height: H }); const line = (from, to) => `M${from.toFixed(1)} ${y(at(from)).toFixed(1)}${P.filter((q) => q[0] > from && q[0] < to).map((q) => `L${q[0].toFixed(1)} ${y(q[1]).toFixed(1)}`).join('')}L${to.toFixed(1)} ${y(at(to)).toFixed(1)}`;
+  const done = svgEl('path', { class: 'wk-line done' }); const me = svgEl('path', { class: 'mtn-me', d: 'M0 -8L8 0L0 8L-8 0Z' });
+  svg.append(svgEl('clipPath', { id: 'wk-upto' }, upTo), svgEl('g', { class: 'wk-todo' }, ...fills()), svgEl('g', { 'clip-path': 'url(#wk-upto)' }, ...fills()), svgEl('path', { class: 'wk-line', d: line(10, W - 10) }), done, me);
+  const put = (x) => { upTo.setAttribute('width', x); done.setAttribute('d', line(10, Math.max(10.1, x))); me.setAttribute('transform', `translate(${x.toFixed(1)} ${y(at(x)).toFixed(1)})`); };
+  const to = goal(p); const now = Date.now();
+  if (slopeWas?.week !== w.start) slopeWas = { week: w.start, from: to, to, at: 0 }; else if (Math.abs(slopeWas.to - to) > 0.5) slopeWas = { week: w.start, from: to > slopeWas.to ? slopeWas.to : to, to, at: now };
+  const run = slopeWas; const part = () => Math.min(1, (Date.now() - run.at) / CHEER);
+  if (part() < 1 && run.from !== to && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const step = () => { const q = part(); put(run.from + (to - run.from) * (1 - (1 - q) ** 3)); if (q < 1) requestAnimationFrame(step); }; step(); setTimeout(() => put(to), CHEER + 60);
+  } else put(to);
+  return svg;
+}
 function busyToggle(w) {
   return h('div', { class: 'seg3 seg2 busy', role: 'radiogroup', 'aria-label': 'Soort week' },
     [[false, 'Gewone week', w.mid || w.recovery ? 'je gewone tijd' : runGoal() ? 'tijd voor een lange duurloop' : longLoop(w) ? 'tijd voor een lange loop' : 'tijd voor een lange rit'], [true, 'Drukke week', busyGrows(w) ? 'je eigen drukke dagen' : `korter${runGoal() || !inside() ? '' : ', binnen'}${w.idx < 4 || runGoal() || w.recovery ? '' : ', soms feller'}`]].map(([v, l, hint]) => h('button', {
@@ -6596,7 +6618,7 @@ const SET_PAGES = {
 function openSet(key) {
   menuY = window.scrollY;
   // Ging je via de onderbalk weg uit een ander onderwerp, dan staat dat er nog: neem die plek over, anders brengt "terug" je daarheen.
-  if (history.state?.set) history.replaceState({ tab, set: key }, ''); else history.pushState({ tab, set: key }, '');
+  if (history.state?.set) { here = { ...history.state, tab, set: key }; history.replaceState(here, ''); } else pushHere({ tab, set: key });
   showSet(key);
 }
 function closeSet() {
@@ -6609,11 +6631,19 @@ function showSet(key) {
   if (key) $main.querySelector('.set-head h2')?.focus({ preventScroll: true });
   else { window.scrollTo(0, menuY); $main.querySelector(`[data-set="${from}"]`)?.focus({ preventScroll: true }); }
 }
+// Een open venster en elke stap in de wizard zijn ook een plek in de geschiedenis: "terug" sluit het venster of brengt je naar de vorige vraag.
+// Sloot je het venster zelf, dan staat die plek er nog; daar gaat "terug" vanzelf aan voorbij.
+function pushHere(x) { here = x; history.pushState(x, ''); }
+const pushOver = () => pushHere({ tab, ...(setPage ? { set: setPage } : {}), over: true });
+function modal(d) { d.showModal(); pushOver(); }
 window.addEventListener('popstate', (e) => {
+  const left = here; here = e.state;
+  const over = [...document.querySelectorAll('dialog[open]:not(#wizard)')].pop();
+  if (over) { if (over.dispatchEvent(new Event('cancel', { cancelable: true }))) over.close(); else pushOver(); return; }
+  if (wiz) { wizBack(); return; }
+  if (left?.over) { history.back(); return; }
   const key = SET_PAGES[e.state?.set] ? e.state.set : null; const to = e.state?.tab || (key ? 'instellingen' : firstTab);
   if (!firstTab) return;
-  const over = document.querySelector('dialog.sheet[open]'); // staat er een venster open, dan sluit "terug" eerst dat
-  if (wiz || over) { if (!wiz) over.close(); history.pushState(setPage ? { tab, set: setPage } : { tab }, ''); return; }
   if (to !== tab && VIEWS[to]) { tab = shownTab = to; setPage = key; if (to === 'week') { openDay = null; viewWeek = null; } render(); return; } // terug naar het scherm waar je was
   if (tab === 'instellingen' && key !== setPage) showSet(key);
 });
@@ -6833,6 +6863,8 @@ function startSetup(step, own = false) { if (!state.setup) { state.settings.days
   state.settings.grow ||= '2020-01-06'; state.settings.holidays ??= true; // feestdagen meteen vrij, zodat de berg in de wizard al klopt
   cache.key = ''; state.setup = { step: Math.min(step, WIZ.length - 1) }; save(); wiz = { step: state.setup.step, own }; render(); }
 
+// "Terug" in de wizard: naar de vorige vraag, en vanaf de eerste vraag dicht.
+function wizBack() { const b = document.querySelector('#wizard .wiz-nav > .btn:not(.primary)'); if (b) b.click(); else closeWizard(); }
 function closeWizard() {
   if (wiz?.keep && !hasGoal()) { Object.assign(state.settings, wiz.keep); wiz = null; settingsChanged(); }
   wiz = null;
@@ -6861,7 +6893,7 @@ function renderWizard() {
     d = h('dialog', { id: 'wizard', class: 'wizard', 'aria-labelledby': 'wiz-t' });
     d.addEventListener('cancel', (e) => { e.preventDefault(); closeWizard(); });
     document.body.append(d);
-    d.showModal();
+    modal(d); for (let i = 0; i < wiz.step; i++) pushOver(); // ga je halverwege verder, dan kun je ook stap voor stap terug
   }
   // wiz.step wijst in WIZ; stappen die niet bij je keuze horen, tellen niet mee.
   const steps = WIZ.filter((x) => !x.skip?.()); const n = steps.length;
@@ -6870,6 +6902,7 @@ function renderWizard() {
     d.querySelectorAll(':scope > .toast').forEach((x) => x.remove()); // een oude melding hoort niet bij de volgende stap
     wiz.step = WIZ.indexOf(steps[Math.min(n - 1, Math.max(0, at + k))]);
     if (state.setup) { state.setup = { step: wiz.step }; save(); }
+    if (k > 0) pushOver();
     renderWizard(); d.scrollTop = 0;
   };
   // Ontbreekt er iets, dan staat dat bij het veld zelf.

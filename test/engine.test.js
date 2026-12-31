@@ -535,7 +535,7 @@ const badRest = await feltBad(null);
 const shortRun = (min, ago = 35) => inApp({ token: '', settings: { eventName: 'Marathon', eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', planStart: addDays(weekStart(localToday()), -ago), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], avail: { free: [0, min, 0, min, 0, 0, min * 2], kids: [0, min, 0, min, 0, 0, min * 2] } }, notes: [], act: async ({ doc }) => {
   doc().querySelector('[data-tab=plan]').click(); const reach = doc().querySelector('.reach')?.textContent || '';
   doc().querySelector('[data-tab=voortgang]').click(); const way = !!doc().querySelector('.pg-way .mtn-todo');
-  doc().querySelector('[data-tab=week]').click(); return { way, reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
+  doc().querySelector('[data-tab=week]').click(); const slope = doc().querySelectorAll('.wk-slope .wk-todo path').length; const order = [...doc().querySelectorAll('main > .days, main > .busy')].map((x) => x.className.split(' ').pop()).join(); return { slope, order, way, reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
 } });
 const runLittle = await shortRun(30); const runEnough = await shortRun(90); const runFresh = await shortRun(30, 7);
 const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: addDays(GOAL, -100), km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
@@ -4704,7 +4704,9 @@ t('Goud is na een pauze en vlak voor een korte wedstrijd niet zwaarder dan gewoo
     }
   } finally { setGold('', 1); }
 });
-
+t('Week tekent de klim van je week, met je dagen boven de keuze voor een drukke week', () => {
+  eq(runEnough.slope, 7, 'elke dag een stuk van de klim'); eq(runEnough.order, 'days,busy', 'eerst je dagen, dan de keuze');
+});
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
