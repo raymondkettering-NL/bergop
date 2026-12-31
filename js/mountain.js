@@ -64,7 +64,7 @@ export function follow(svg, { read, count, say, index, now, name = 'Loop door je
   const show = (i) => { clearTimeout(timer); read(i); }; const rest = (ms) => { clearTimeout(timer); timer = setTimeout(() => read(-1), ms); };
   svg.addEventListener('pointerdown', (e) => { start = e.pointerType === 'mouse' ? null : e.clientX; moved = false; });
   svg.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') { if (hover) show(index(e.clientX)); return; }
+    if (e.pointerType === 'mouse') { if (hover || e.buttons === 1) show(index(e.clientX)); return; }
     if (start == null || (!moved && Math.abs(e.clientX - start) < 6)) return;
     if (!moved) { moved = true; try { svg.setPointerCapture(e.pointerId); } catch { /* al losgelaten */ } }
     show(index(e.clientX));
@@ -278,9 +278,13 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   };
   const weekAt = (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; };
   const frame = svgEl('path', { class: 'mtn-pick' }); let chosen = -1;
-  const choose = (i) => { if (i < 0 || i === chosen) return; const quiet = chosen < 0; chosen = i; frame.setAttribute('d', cells[i][0].getAttribute('d')); if (!quiet) pick.on(segs[i].w); };
-  if (pick) { svg.querySelector('.mtn-done').before(frame); choose(Math.max(0, segs.findIndex((x) => x.w.start === pick.at))); }
+  // Dezelfde twee lijnen als op Vandaag: van de gekozen week naar de hoeken van de lijst eronder.
+  const lens = svgEl('path', { class: 'mtn-lens' }); const rays = svgEl('path', { class: 'mtn-lens-l' });
+  const fan = (q) => { const a = X(q.a).toFixed(1); const b = X(q.b).toFixed(1); const end = base + 44; const neck = base + 21; const ex = pano ? 20 : 0; const left = `M${a} ${base + 4}V${neck}L${-ex} ${end}`; lens.setAttribute('d', `${left}H${W + ex}L${b} ${neck}V${base + 4}Z`); rays.setAttribute('d', `${left}M${b} ${base + 4}V${neck}L${W + ex} ${end}`); };
+  let wheel = null; const choose = (i) => { if (i < 0 || i === chosen) return; if (wheel) { wheel.value = i; wheel.setAttribute('aria-valuetext', pick.say(segs[i].w)); } /* de schuif voor het toetsenbord loopt mee met je vinger */ const quiet = chosen < 0; chosen = i; frame.setAttribute('d', cells[i][0].getAttribute('d')); fan(segs[i]); if (!quiet) pick.on(segs[i].w); };
+  if (pick) { svg.prepend(lens, rays); const box = svg.getAttribute('viewBox').split(' ').map(Number); svg.setAttribute('viewBox', `${box[0]} ${box[1]} ${box[2]} ${base + 44 - box[1]}`); svg.querySelector('.mtn-done').before(frame); choose(Math.max(0, segs.findIndex((x) => x.w.start === pick.at))); }
   const slide = pick ? follow(svg, { read: choose, count: segs.length, name: 'Kies een week in je berg', say: (i) => pick.say(segs[i].w), index: weekAt, now: chosen, hover: false }) : tell && card ? follow(svg, { read, count: segs.length, say: (i) => tell(segs[i].w).filter(Boolean).join(', '), index: (x) => { const f = fracAt(x); const i = segs.findIndex((s) => f < s.b); return i < 0 ? segs.length - 1 : i; }, now: Math.max(0, cur) }) : null;
+  if (pick) wheel = slide;
   if (pick) svg.addEventListener('click', (e) => { if (!e.target.closest('.tap')) choose(weekAt(e.clientX)); });
   // hours: staan er uren in de vakken? Bij heel veel weken of een andere trainingsapp niet.
   return { svg, slide, alt, heat, frac: fNow, place, fracAt, zoomed: !!now, card: card && { x: card.x, y: card.y - up, w: card.w, h: card.h, W }, hours: !!svg.querySelector('.mtn-hrs'), round: half };
