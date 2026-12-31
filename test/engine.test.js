@@ -4593,6 +4593,27 @@ const moveBack = await (async () => {
 })();
 t('Verplaatst en weer terug: je training staat er één keer', () => { const x = moveBack; ok(x.bronWeg !== x.was, JSON.stringify(x)); eq(x.bron, x.was, 'vanaf de oude dag'); eq(x.doel, x.was, 'vanaf de nieuwe dag'); });
 
+t('Goud is na een pauze en vlak voor een korte wedstrijd niet zwaarder dan gewoon', () => {
+  const pause = (first, from) => [first, { ...first, from, ease: [0.4, 0.6, 0.7, 1], runEase: [0.4, 0.6, 0.7, 1] }];
+  const plan = (free, x) => ({ ...DEFAULT_SETTINGS, planStart: '2026-12-21', grow: '2026-12-21', holidays: false, feest: false, kidsMode: 'never', gymMode: 'none', mids: [], avail: { free, kids: free }, ...x });
+  const bike = (x, from) => plan([0, 60, 0, 60, 0, 60, 240], { rideNow: 150, rideBase: 'regular', fit: pause({ from: '2026-12-21', ride: 150, long: 150, week: 330, step: 20, ease: [] }, from), ...x });
+  const run = (from) => { const first = { from: '2026-12-21', run: 60, runWeek: 130, ride: 0, long: 60, week: 130, step: 10, ease: [] }; return plan([0, 60, 0, 60, 0, 0, 90], { eventSport: 'Run', eventKm: 10, eventHm: 0, eventDate: '2027-06-06', runBase: 'weekly', runNow: 60, fit: from ? pause(first, from) : [first] }); };
+  const all = (s, place) => { setGold(place ? '2026-12-28' : '', place || 1); return season(s).map((w) => ({ w, x: generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((y) => y.slot === 'ride') })); };
+  const hard = (y) => make(y.spec).blocks.reduce((n, b) => n + (b.n || 1) * b.steps.reduce((m, q) => m + (q.p >= 100 ? q.m : 0), 0), 0);
+  const long = (l) => l.x.find((y) => y.spec.fn === 'long')?.spec.min;
+  try {
+    for (const s of [bike({ eventKm: 216, eventHm: 4400, eventDate: '2027-09-05' }, '2027-07-05'), bike({ eventKm: 240, eventHm: 2500, eventDate: '2027-04-17' }, '2027-02-22')]) {
+      const plain = all(s, 0); ok(plain.some((l) => l.w.soften), 'er is een pauze');
+      for (const place of [1, 2, 3]) all(s, place).forEach((l, i) => { if (l.w.recovery && (l.w.back || plain[i - 1]?.w.back || plain[i - 1]?.w.soften)) eq(long(l), long(plain[i]), `rustweek ${i}, plek ${place}`); });
+    }
+    for (const s of [run(), run('2027-04-26')]) {
+      const plain = all(s, 0);
+      for (const place of [1, 2, 3]) all(s, place).forEach((l, i) => { const a = l.x.find((y) => y.spec.fn === 'runint'); if (!a || l.w.phase !== 'specifiek' || (l.w.hardIdx !== 5 && !l.w.easing)) return; const b = plain[i].x.find((y) => y.spec.fn === 'runint'); if (b) ok(hard(a) <= hard(b) + 1.5, `week ${i}, plek ${place}: ${hard(a)} tegen ${hard(b)}`); });
+    }
+  } finally { setGold('', 1); }
+});
+
+
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;
 document.title = fail ? `✗ ${fail} mislukt` : `✓ ${pass} geslaagd`;
 window.testResult = { pass, fail, results, skipped, times, apps: appNo }; report(window.testResult);
