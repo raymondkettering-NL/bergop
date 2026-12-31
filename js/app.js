@@ -350,11 +350,11 @@ const today = () => (state.demo ? state.demoToday : localToday());
 let cache = { key: '', weeks: [] };
 // Je eigen volgorde, één keer gekozen. Uit je intervals.icu-account, dus op al je apparaten gelijk; zonder koppeling uit
 // het toeval. Had je al een plan, dan gaat hij morgen in: wat je al reed en wat er vandaag staat, verandert niet.
-function setOrder(fresh = false) {
-  const s = state.settings; if (state.turn || state.demo || signedOut || wiz || state.setup || !hasGoal() || s.example) return;
+function setOrder(fresh = false, inWizard = false) {
+  const s = state.settings; if (state.turn || state.demo || signedOut || (!inWizard && (wiz || state.setup)) || !hasGoal() || s.example) return;
   const id = state.athleteIcu || data.athlete?.id; if (hasLink() && !id) return;
   state.turn = { n: id ? parseInt(hash(String(id)), 36) || 1 : 1 + Math.floor(Math.random() * 1e6), from: fresh || s.planStart > today() ? today() : addDays(today(), 1) };
-  cache.key = ''; if (id) save(); else store(); // zonder koppeling telt dit niet als wijziging van jou, anders wint het straks van je plan in je account
+  cache.key = ''; if (id && !inWizard) save(); else store(); // zonder koppeling telt dit niet als wijziging van jou, anders wint het straks van je plan in je account
 }
 function weeks() {
   setTurn(state.demo ? 0 : state.turn?.n, state.turn?.from); setGold(state.demo ? '' : state.gold, state.goldAt);
@@ -1753,7 +1753,7 @@ function noteText(notes, known = true) {
     h('details', { class: 'more tips' }, h('summary', {}, 'Tips bij deze training'), h('ul', {}, list.slice(1).map((n) => h('li', {}, n)))), pulse];
 }
 // Hoe elke zone voelt, voor wie zijn getallen nog niet kent.
-const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt blijven praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukken nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Bijna voluit' };
+const FEEL = { 1: 'Heel licht, je benen draaien los', 2: 'Rustig, je kunt blijven praten', 3: 'Vlot, praten in korte zinnen', 4: 'Stevig, een paar woorden lukken nog', 5: 'Zwaar, praten gaat niet meer', 6: 'Heel zwaar, een paar minuten vol te houden', 7: 'Voluit, maar kort' };
 const STEP_PLAIN = { 'Duur Z2': 'Rustig rijden', 'Sweet spot': 'Stevig blok', Drempel: 'Zwaar blok', VO2max: 'Kort zwaar blok', Tempo: 'Vlot blok', Ramp: 'Oplopend' };
 // Binnen de rustige zone zit verschil: anders staat er vier keer dezelfde zin.
 const easyFeel = (p) => (p < 63 ? 'Licht, praten kost geen moeite' : p >= 69 ? 'Rustig, maar je merkt dat je werkt' : FEEL[2]);
@@ -5588,11 +5588,14 @@ function partGoal() {
 }
 
 // Begin je later dan het beste is, dan hoor je dat één keer, zonder oordeel. Ben je op tijd, dan staat hier niets.
+let startSaid = ''; // welke datum je al las, dan komt hij in de laatste stap niet nog eens
 function startNote(measured = false) {
   const s = state.settings; if (state.demo || s.example || otherPlan() || !hasGoal() || tooSoon() || !s.planStart || s.planStart < weekStart(today())) return null;
-  const b = bestStart(s); if (!b?.late || (measured && !b.data)) return null;
+  const b = bestStart(s); if (!b?.late || (measured && (!b.data || b.date === startSaid))) return null;
+  const ws = season(s); if (!ws.some((w) => w.phase === 'opbouw') || (isRunGoal(s) && Number(s.eventKm) > 30 && ws[0].total < 14)) return null; // dan staat er al dat het kort is
+  if (!measured) startSaid = b.date;
   const day = new Date(`${b.date}T12:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
-  return h('p', { class: 'hint start-note' }, `${b.data ? `Met wat je nu al ${runGoal() ? 'loopt' : 'rijdt'}, ${b.date > today() ? 'is' : 'was'} rond ${day} een goed moment om te beginnen` : `De beste start ${b.date > today() ? 'is' : 'was'} rond ${day}`}. Je plan past zich aan de weken die er nog zijn aan.`);
+  return h('p', { class: 'hint start-note' }, `Je plan is gemaakt voor de weken die je hebt. ${b.data ? `Met wat je nu al ${runGoal() ? 'loopt' : 'rijdt'}, ${b.date > today() ? 'is' : 'was'} rond ${day} een goed moment om te beginnen.` : `Ideaal ${b.date > today() ? 'is' : 'was'} een start rond ${day}.`}`);
 }
 // Wat het schema met deze start en dit doel wordt: hoeveel weken per fase, of een waarschuwing.
 function planSummary() {
@@ -6677,7 +6680,7 @@ function partFinale() {
   const longs = otherPlan() ? [] : longList(); const max = longest(longs); const top = longs.filter((x) => x.min === max).pop(); // even lang: de laatste, dan ben je op je best
   const grows = top && longs[0].min + 10 <= top.min; const there = longs.find((x) => x.min === max); // de eerste keer dat je er bent
   out.push(h('dl', { class: 'wiz-facts' },
-    f ? [h('dt', {}, f.sess.sport === 'Run' ? 'Je eerste loop' : 'Je eerste rit'), h('dd', {}, h('b', {}, cap(dateFull(f.date))), `${showName(f.sess.name)}, ${fmtHours(f.sess.minutes)}`)] : null,
+    f ? [h('dt', {}, f.sess.sport === 'Run' ? 'Je eerste loop' : 'Je eerste rit'), h('dd', {}, h('b', {}, cap(dateFull(f.date))), `${showName(f.sess.name)}, ${fmtHours(f.sess.minutes).replace(' ', '\u00a0')}`)] : null,
     grows ? [h('dt', {}, `Zo groeit je lange ${runGoal() ? 'loop' : 'rit'}`), h('dd', {}, h('b', {}, `Van ${fmtHours(longs[0].min)} naar ${fmtHours(top.min)}`), inMonth(longs[0].date) === inMonth(there.date) ? `In ${inMonth(there.date)}` : `Van ${inMonth(longs[0].date)} naar ${inMonth(there.date)}`)] : top ? [h('dt', {}, runGoal() ? 'Je langste trainingsloop' : 'Je langste trainingsrit'), h('dd', {}, h('b', {}, fmtHours(top.min)), cap(dateFull(top.date)))] : null,
     [h('dt', {}, 'Tot de start'), h('dd', {}, h('b', {}, `${daysBetween(today(), s.eventDate)} dagen`), cap(dateFull(s.eventDate)))]));
   if (!tight) out.push(moreNote(max));
@@ -6732,6 +6735,7 @@ function renderWizard() {
   }
   let d = document.getElementById('wizard');
   if (!wiz) return;
+  if (state.setup && WIZ[wiz.step]?.finale) setOrder(true, true); // de berg in de laatste stap is dan precies die op Vandaag
   if (!d) {
     d = h('dialog', { id: 'wizard', class: 'wizard', 'aria-labelledby': 'wiz-t' });
     d.addEventListener('cancel', (e) => { e.preventDefault(); closeWizard(); });

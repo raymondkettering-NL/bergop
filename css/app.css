@@ -1761,7 +1761,7 @@ h1, h2, h3, .f3-v, .pg-head, .lens-h b, .mid-name, .wiz-facts dd b, .btn-num { w
 .lens-s.has-plus { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 .lens-s.has-plus > .linkbtn { position: relative; min-height: 0; margin: 0 0 0 auto; padding: 4px 0; color: inherit; font-size: 14px; }
 .lens-s.has-plus > .linkbtn::after { content: ""; position: absolute; inset: -8px 0; } /* raakvlak 44 px */
-.day-item .dn small.pl { margin-top: 3px; }
+.day-item .dn small.pl { margin-top: 3px; } @media (max-width: 499px) { .day-item:has(.dn > small.pl) .dst { order: 4; margin-top: 4px; } } /* het label hoort bij de rit, "gedaan" komt eronder */
 .longer.plus { box-shadow: inset 4px 0 0 #b01e78; }
 .plus-hint .chip, .week-rest .chip { margin-right: 2px; }
 @media (prefers-color-scheme: dark) { .chip.plus:not(.lens *) { background: #c42787; } .longer.plus { box-shadow: inset 4px 0 0 #d8409c; } }
@@ -1791,3 +1791,4 @@ h1, h2, h3, .f3-v, .pg-head, .lens-h b, .mid-name, .wiz-facts dd b, .btn-num { w
   main[data-tab="plan"] .sec:has(> .plan-mtn) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; } main[data-tab="plan"] .sec:has(> .plan-mtn) > * { flex: 1 1 100%; min-width: 0; }
   main[data-tab="plan"] .sec > .plan-mtn ~ details:not([open]) { flex: 0 1 auto; margin-top: 8px; } main[data-tab="plan"] .sec > .plan-mtn ~ .row { flex: 0 0 auto; margin-top: 8px; }
 }
+@media (min-width: 1180px) and (max-width: 1210px) { .day-item .dn { font-size: 13px; } } /* Krachttraining past dan op één regel */
