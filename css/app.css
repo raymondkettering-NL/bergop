@@ -1895,10 +1895,20 @@ main[data-tab="week"] > .busy { margin-top: 20px; }
 .pg-way .mtn-done { stroke-width: 5; }
 @media (min-width: 1000px) { main[data-tab="voortgang"] > .pg-wide { column-span: all; margin-bottom: 26px; } .pg-wide .mtn.pano .mtn-done { stroke-width: 4; } }
 /* De knop naar je tochtkaart: het parcours zo breed als je berg. */
-@media (min-width: 1180px) { main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { width: 100%; } .course-btn .course.strip { height: 88px; } }
+@media (min-width: 1000px) {
+  main[data-tab="plan"] .sec:has(> .plan-mtn):has(.course-btn) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 32px; }
+  main[data-tab="plan"] .sec:has(.course-btn) > .plan-mtn + p { flex: 1 1 0; } main[data-tab="plan"] .sec > .plan-mtn ~ .row:has(.course-btn) { flex: 1 1 100%; width: 100%; order: 1; } .sec:has(.course-btn) > .plan-mtn ~ .row ~ * { order: 2; } .course-btn .course.strip { height: 88px; }
+}
 .daysheet .day-set { margin-top: 14px; } .sheet .ride-map > .hint { margin: 0 0 8px; } .sheet .ride-map .fields { margin-bottom: 0; }
 @media (min-width: 1000px) { dialog.sheet.daysheet { clip-path: inset(0 round 18px); } }
 /* Wizard: wat er nog onder zit, loopt zacht weg achter de knoppen. */
 .wiz-nav::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 26px; background: linear-gradient(#0000, var(--paper)); pointer-events: none; }
 @media (min-width: 1000px) { main[data-tab="voortgang"] > .pg-wide + * { margin-top: 0; } }
 @media (max-width: 999px) { .days .day.free .day-h { min-height: 52px; } .wk-sum { margin-bottom: 8px; } .days .day-d { margin-block: 0; } .days .day:is(.today, .goal-day) .day-d { padding-block: 4px; margin-block: 0; } }
+/* Op een laptop loopt de klim van je week over de volle breedte, elke dag boven zijn eigen kolom. */
+@media (min-width: 1000px) {
+  main[data-tab="week"] > .wk-sum:not(:first-child) { grid-column: 1 / -1; margin-bottom: 14px; } .wk-slope { max-width: none; overflow: visible; }
+  main[data-tab="week"] > .busy { grid-column: 1 / -1; justify-self: start; width: min(520px, 100%); margin: 4px 0 0; }
+  .sheet .ride-map > .hint { position: absolute; right: 0; top: 4px; margin: 0; } .daysheet .ride-map { margin-top: 10px; } .ride-map .course { margin-block: 4px 8px; }
+}
+@media (min-width: 1000px) { main[data-tab="plan"] .sec:has(.course-btn) > :is(h2, .plan-mtn, h2 + p) { flex: 1 1 100%; } main[data-tab="week"] > .busy { margin-top: 12px; } }

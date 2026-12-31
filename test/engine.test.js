@@ -535,7 +535,12 @@ const badRest = await feltBad(null);
 const shortRun = (min, ago = 35) => inApp({ token: '', settings: { eventName: 'Marathon', eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', planStart: addDays(weekStart(localToday()), -ago), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], avail: { free: [0, min, 0, min, 0, 0, min * 2], kids: [0, min, 0, min, 0, 0, min * 2] } }, notes: [], act: async ({ doc }) => {
   doc().querySelector('[data-tab=plan]').click(); const reach = doc().querySelector('.reach')?.textContent || '';
   doc().querySelector('[data-tab=voortgang]').click(); const way = !!doc().querySelector('.pg-way .mtn-todo');
-  doc().querySelector('[data-tab=week]').click(); const slope = doc().querySelectorAll('.wk-slope .wk-todo path').length; const order = [...doc().querySelectorAll('main > .days, main > .busy')].map((x) => x.className.split(' ').pop()).join(); return { slope, order, way, reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
+  doc().querySelector('[data-tab=week]').click(); const slope = doc().querySelectorAll('.wk-slope .wk-todo path').length; const order = [...doc().querySelectorAll('main > .days, main > .busy')].map((x) => x.className.split(' ').pop()).join(); return { slope, order, wide: doc().defaultView.innerWidth >= 1000, way, reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
+} });
+// Vorige week alleen de donderdag gedaan: in de klim kleurt dan alleen die dag, niet de dinsdag die je oversloeg.
+const missed = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -35), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false, avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 60, 0, 60, 0, 0, 120] } }, extra: { tickedRide: { [addDays(weekStart(localToday()), -4)]: true } }, notes: [], act: async ({ doc }) => {
+  doc().querySelector('[data-tab=week]').click(); doc().querySelector('[aria-label="Week terug"]').click(); const svg = doc().querySelector('.wk-slope');
+  return { at: [...svg.querySelectorAll('clipPath rect')].map((r) => Math.round((Number(r.getAttribute('x')) / svg.viewBox.baseVal.width) * 7)), me: Math.round((parseFloat(svg.querySelector('.mtn-me').getAttribute('transform').slice(10)) / svg.viewBox.baseVal.width) * 7) };
 } });
 const runLittle = await shortRun(30); const runEnough = await shortRun(90); const runFresh = await shortRun(30, 7);
 const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: addDays(GOAL, -100), km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
@@ -4705,7 +4710,8 @@ t('Goud is na een pauze en vlak voor een korte wedstrijd niet zwaarder dan gewoo
   } finally { setGold('', 1); }
 });
 t('Week tekent de klim van je week, met je dagen boven de keuze voor een drukke week', () => {
-  eq(runEnough.slope, 7, 'elke dag een stuk van de klim'); eq(runEnough.order, 'days,busy', 'eerst je dagen, dan de keuze');
+  eq(runEnough.slope, 7, 'elke dag een stuk van de klim'); eq(runEnough.order, runEnough.wide ? 'busy,days' : 'days,busy', 'op een telefoon eerst je dagen, op een laptop eerst de keuze');
+  eq(missed.at.join(), '3', 'alleen de donderdag kleurt'); eq(missed.me, 4, 'je ruit staat aan het eind van donderdag');
 });
 
 out.textContent = `${pass} geslaagd, ${fail} mislukt\n\n${results.join('\n')}`;

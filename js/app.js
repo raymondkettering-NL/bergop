@@ -1659,7 +1659,7 @@ const handSess = (day) => {
 };
 function setTick(date, slot, on) {
   const key = slot === 'gym' ? 'ticked' : 'tickedRide';
-  state[key] = { ...state[key] }; if (on) state[key][date] = true; else delete state[key][date];
+  state[key] = { ...state[key] }; if (on) state[key][date] = true; else delete state[key][date]; if (on && tab === 'week') weekTick = Date.now();
   // Wat je afvinkte, ligt vast: een drukke week of andere uren veranderen het niet meer.
   const day = dayPlan(date); const ov = state.overrides[date];
   if (on && day && !ov?.frozen && !(slot === 'ride' && rideOf(day)?.spec.fn === 'event')) { const of = (s) => day.sessions.find((x) => x.slot === s)?.spec || null; state.overrides[date] = { ...ov, ride: of('ride'), gym: of('gym'), frozen: true, tick: true, ...(ov ? { was: ov } : {}) }; }
@@ -1690,14 +1690,14 @@ function tickBox(date, sess) {
   const setNo = (on) => { state.notDone ||= {}; if (on) state.notDone[no] = true; else delete state.notDone[no]; save(); render(); };
   if (past && state.notDone?.[no]) return h('p', { class: 'hint tick' }, 'Niet gedaan. Dat kan gebeuren, je hoeft niets in te halen. ', h('button', { type: 'button', class: 'linkbtn', onclick: () => setNo(false) }, 'Toch gedaan?'));
   if (past) return h('div', { class: 'tick row wrap' },
-    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast('Afgevinkt'); } }, 'Gedaan'),
+    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); } }, 'Gedaan'),
     h('button', { type: 'button', class: 'btn', onclick: () => setNo(true) }, 'Niet gelukt'));
   // Een dag die voorbij is: zeg welke training je afvinkt.
   if (date < t) return h('div', { class: 'tick' }, h('p', { class: 'hint' }, !gym && strayOn(date) ? `${extCame(strayOn(date))} Was dat je ${sess.kind === 'event' ? goalWord(sess.sport === 'Run') : 'training'}? Vink hem dan af.` : sess.kind === 'event' ? `Is je ${goalWord(sess.sport === 'Run')} gelukt?` : `${showName(sess.name)} toch gedaan?`),
-    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, sess.kind === 'event' && !strayOn(date) ? 'Ja, gelukt' : 'Ja, gedaan'));
+    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); } }, sess.kind === 'event' && !strayOn(date) ? 'Ja, gelukt' : 'Ja, gedaan'));
   return h('div', { class: 'tick' },
     h('p', { class: 'hint' }, hasLink() ? 'Neem je hem op met je horloge, dan vinkt Bergop hem vanzelf af. Horloge niet gebruikt?' : 'Klaar? Vink hem af.'),
-    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); toast(gym ? 'Kracht afgevinkt' : 'Afgevinkt'); } }, 'Gedaan'));
+    h('button', { type: 'button', class: 'btn', onclick: () => { set(true); } }, 'Gedaan'));
 }
 
 // Deed je je kracht op een andere dag van dezelfde week, dan telt die voor de eerste gymdag die nog openstaat.
@@ -2952,10 +2952,10 @@ function recentCard(t) {
 // Wat je klom, getekend als klim: één keer je tocht is één berg. Wat je nog niet deed, blijft grijs.
 const CLIMB = [[0, 0], [0.3, 0.12], [0.55, 0.4], [0.78, 0.62], [1, 1]];
 function climbs(times, label) {
-  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 88; const w = W / n; const tops = [0.86, 1, 0.8, 0.94]; // één keten: elke top is één keer je tocht
+  const n = Math.min(4, Math.max(1, Math.ceil(times - 0.005))); const W = 340; const H = 88; const w = W / n; const tops = [0.86, 0.78, 0.92]; // één keten: elke top is één keer je tocht
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'climbs', role: 'img', 'aria-label': label });
   for (let k = 0; k < n; k++) {
-    const part = Math.min(1, Math.max(0, times - k)); const end = k === n - 1; const up = end ? 1 : 0.76; const foot = k ? 0.4 : 0; const top = n === 1 ? 1 : tops[k];
+    const part = Math.min(1, Math.max(0, times - k)); const end = k === n - 1; const up = end ? 1 : 0.76; const foot = k ? 0.4 : 0; const top = end ? 1 : tops[k];
     const X = (f) => (k * w + f * up * w).toFixed(1); const Y = (f) => (H - 4 - (foot + f * (top - foot)) * (H - 8)).toFixed(1);
     if (!end) svg.append(svgEl('path', { class: part >= 0.995 ? 'w2' : 'todo', d: `M${X(1)} ${H}V${Y(1)}L${((k + 0.88) * w).toFixed(1)} ${(H - 4 - 0.52 * (H - 8)).toFixed(1)}L${((k + 1) * w).toFixed(1)} ${(H - 4 - 0.4 * (H - 8)).toFixed(1)}V${H}Z` }));
     CLIMB.slice(1).forEach(([x1, y1], i) => {
@@ -3362,6 +3362,7 @@ function viewWeekTab() {
       h('button', { class: 'btn', onclick: () => resetWeek(w, changedDays.map((d) => d.date)) }, 'Hele week terug naar het plan')));
   }
 
+  const share = plan.days.map((d) => { const l = materialize(d).filter((x) => x.kind !== 'event'); const all7 = l.reduce((n, x) => n + x.minutes, 0); return all7 ? l.filter((x) => statusOf(d.date, x)[0] === 'gedaan' || (x.slot === 'gym' ? byHand(d.date) : handRide(d.date))).reduce((n, x) => n + x.minutes, 0) / all7 : 0; }); // per dag: welk deel gedaan is
   let pm = 0; let pl = 0; let dm = 0; let dl = 0; let gym = 0; let left = 0; let open = 0; let plus = 0; // plus: gedaan op een dag waarop niets uit je schema gedaan is; left: wat er deze week nog open staat; gym: minuten kracht en matoefeningen, die staan niet in je fietsuren
   for (const day of plan.days) {
     for (const x of materialize(day)) if (x.kind !== 'event') { pm += x.minutes; pl += x.load; if (x.slot === 'gym') gym += x.minutes; if (w.start <= t && day.date >= t && statusOf(day.date, x)[0] !== 'gedaan') { left += x.minutes; open++; } }
@@ -3378,7 +3379,7 @@ function viewWeekTab() {
   const sum = r5(pm) < 5 ? (dm ? [B(dm), ' gedaan'] : race.length ? cap(listNl([...new Set(race)])) : 'Rust') : !r5(dm) ? [B(pm), w.end < t ? ' stond gepland' : ' gepland', todo] : r5(dm) > r5(pm) ? [B(dm), ` gedaan, ${fmtHours(r5(pm))} was gepland`, todo] : [B(dm), ` van ${fmtHours(r5(pm))} gedaan`, todo];
   const small = [r5(pm) >= 5 && race.length ? `Plus ${listNl([...new Set(race)])}.` : '', gym ? `Met ${fmtHours(r5(gym))} ${kinds}${w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer && oneGymText(w) === ONE_GYM ? ', dat is genoeg' : ''}.` : '', r5(plus) >= 5 ? (r5(plus) >= r5(dm) ? 'Wat je deed, was buiten je schema.' : `Je deed ${fmtHours(r5(plus))} buiten je schema.`) : ''].filter(Boolean).join(' ');
   out.push(h('section', { class: 'wk-sum' }, h('p', { class: 'wk-sum-t' }, sum),
-    r5(pm) >= 5 ? weekSlope(w, plan.days.map((d) => materialize(d).reduce((n, x) => n + (x.kind === 'event' ? 0 : x.minutes), 0)), w.start <= t ? Math.min(1, dm / pm) : 0) : null,
+    r5(pm) >= 5 ? weekSlope(w, plan.days.map((d) => materialize(d).reduce((n, x) => n + (x.kind === 'event' ? 0 : x.minutes), 0)), share) : null,
     h('div', { class: 'wk-sum-f' }, h('span', { class: 'muted small' }, small),
       h('button', { type: 'button', class: 'wk-lvl', onclick: () => infoDialog('level') }, h('span', { class: 'muted' }, 'Je plan: '), h('b', {}, calm ? 'Rustig aan' : levelWord(levelFor(w))), calm ? h('span', { class: 'muted' }, `, ${calm}`) : null, chevron('M9 5l7 7-7 7')))));
 
@@ -3420,7 +3421,7 @@ function viewWeekTab() {
       isOpen ? dayPanel(day, sess) : null);
     list.append(el);
   }
-  out.push(list, ...soort);
+  out.push(...(innerWidth >= 1000 ? [...soort, list] : [list, ...soort])); // op een laptop staat onder je dagen een open training: daar vind je de keuze niet terug
   const loose = plan.days.flatMap((d) => materialize(d).filter((x) => statusOf(d.date, x)[0] === 'gedaan?' && (!hasLink() || strayOn(d.date))).map((x) => [d.date, x.slot]));
   if (loose.length > 1) out.push(h('button', { type: 'button', class: 'btn tick-all', onclick: () => { // Met een koppeling alleen waar een vraagteken staat.
     if (hasLink()) { for (const [d, k] of loose) setTick(d, k, true); toast('Goed gedaan, alles staat erin.'); return; }
@@ -4605,7 +4606,7 @@ function courseChart(c, strip = false) {
 
 // Het parcours waar je met je vinger overheen gaat: waar je bent, hoe laat, hoe hoog, en hoeveel je dan gegeten hebt.
 function rideMap(c, o, eat, startKnown) {
-  const P = courseProfile(c); const L = P[P.length - 1][0]; const big = innerWidth >= 1000; const W = big ? 760 : 362; const H = big ? 210 : 158; const base = H - 20;
+  const P = courseProfile(c); const L = P[P.length - 1][0]; const big = innerWidth >= 1000; const W = big ? 760 : 362; const H = big ? 176 : 158; const base = H - 20;
   const hi = Math.max(...P.map((p) => p[1])); const lo = Math.min(...P.map((p) => p[1])); const x = (km) => (km / L) * W; const y = (m) => base - 10 - ((m - lo) / Math.max(1, hi - lo)) * (base - 30);
   const kms = [...Array(Math.floor(L * 2) + 1)].map((_, i) => i / 2); if (kms[kms.length - 1] < L) kms.push(L); const mins0 = minutesAt(c, o, kms); // elke halve kilometer
   const list = c.pts.map(([kind, name, km, top, q = {}]) => ({ kind, name: name === 'Voet van de Horn' ? 'Kitzbüheler Horn' : name, km, end: q.climb || (kind === 'k' ? top : null) })); const climbs = list.filter((p) => p.end);
@@ -6487,22 +6488,23 @@ function crossName(w) {
   return g ? `, op weg naar je loop op ${dateNice(g.date)}` : '';
 }
 // De klim van je week: elke dag stijgt zoveel als je traint, en je ruit staat bij wat je al deed. Vink je iets af, dan rijdt hij verder.
-let slopeWas = null;
-function weekSlope(w, mins7, p) {
-  const W = innerWidth >= 1000 ? 600 : 362; const H = 58; const base = H - 3; const sum = mins7.reduce((a, b) => a + b, 0) || 1; const dx = (W - 20) / 7; const y = (f) => base - 8 - f * (H - 26);
-  let n = 0; const P = [[10, 0], ...mins7.map((m, i) => [10 + (i + 1) * dx, (n += m) / sum])]; const at = (x) => { const i = Math.max(1, P.findIndex((q) => q[0] >= x)); const [a, b] = [P[i - 1], P[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); };
-  const goal = (f) => { if (f <= 0) return 10; const i = P.findIndex((q) => q[1] >= f - 1e-6); if (i < 1) return W - 10; const [a, b] = [P[i - 1], P[i]]; return a[0] + ((b[0] - a[0]) * (f - a[1])) / (b[1] - a[1] || 1); };
+let slopeWas = null; let weekTick = 0;
+function weekSlope(w, mins7, share) { // share: per dag het deel dat je deed; een dag die je oversloeg blijft bleek
+  const big = innerWidth >= 1000; const W = big ? 960 : 362; const H = big ? 104 : 58; const x0 = big ? 0 : 10; const base = H - 3; const sum = mins7.reduce((a, b) => a + b, 0) || 1; const dx = (W - 2 * x0) / 7; const y = (f) => base - 8 - f * (H - 26);
+  let n = 0; const P = [[x0, 0], ...mins7.map((m, i) => [x0 + (i + 1) * dx, (n += m) / sum])]; const at = (x) => { const i = Math.max(1, P.findIndex((q) => q[0] >= x)); const [a, b] = [P[i - 1], P[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); };
+  const last = share.findLastIndex((v) => v > 0); const to = last < 0 ? x0 : x0 + (last + share[last]) * dx; // je ruit staat bij het laatste wat je deed
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'wk-slope', 'aria-hidden': 'true' });
   const fills = () => mins7.map((m, i) => { const [a, b] = [P[i], P[i + 1]]; return svgEl('path', { class: `mtn-w w${!m ? 1 : m < 50 ? 2 : m < 80 ? 3 : m < 150 ? 4 : 5}`, d: `M${a[0].toFixed(1)} ${base}V${y(a[1]).toFixed(1)}L${b[0].toFixed(1)} ${y(b[1]).toFixed(1)}V${base}Z` }); });
-  const upTo = svgEl('rect', { x: 0, y: 0, height: H }); const line = (from, to) => `M${from.toFixed(1)} ${y(at(from)).toFixed(1)}${P.filter((q) => q[0] > from && q[0] < to).map((q) => `L${q[0].toFixed(1)} ${y(q[1]).toFixed(1)}`).join('')}L${to.toFixed(1)} ${y(at(to)).toFixed(1)}`;
+  const did = share.map((v, i) => [i, v]).filter(([, v]) => v > 0).map(([i, v]) => ({ a: x0 + i * dx, b: x0 + (i + v) * dx, box: svgEl('rect', { x: x0 + i * dx, y: 0, height: H, width: 0 }) })); const line = (from, to) => `M${from.toFixed(1)} ${y(at(from)).toFixed(1)}${P.filter((q) => q[0] > from && q[0] < to).map((q) => `L${q[0].toFixed(1)} ${y(q[1]).toFixed(1)}`).join('')}L${to.toFixed(1)} ${y(at(to)).toFixed(1)}`;
   const done = svgEl('path', { class: 'wk-line done' }); const me = svgEl('path', { class: 'mtn-me', d: 'M0 -8L8 0L0 8L-8 0Z' });
-  svg.append(svgEl('clipPath', { id: 'wk-upto' }, upTo), svgEl('g', { class: 'wk-todo' }, ...fills()), svgEl('g', { 'clip-path': 'url(#wk-upto)' }, ...fills()), svgEl('path', { class: 'wk-line', d: line(10, W - 10) }), done, me);
-  const put = (x) => { upTo.setAttribute('width', x); done.setAttribute('d', line(10, Math.max(10.1, x))); me.setAttribute('transform', `translate(${x.toFixed(1)} ${y(at(x)).toFixed(1)})`); };
-  const to = goal(p); const now = Date.now();
-  if (slopeWas?.week !== w.start) slopeWas = { week: w.start, from: to, to, at: 0 }; else if (Math.abs(slopeWas.to - to) > 0.5) slopeWas = { week: w.start, from: to > slopeWas.to ? slopeWas.to : to, to, at: now };
-  const run = slopeWas; const part = () => Math.min(1, (Date.now() - run.at) / CHEER);
+  svg.append(svgEl('clipPath', { id: 'wk-upto' }, ...did.map((q) => q.box)), svgEl('g', { class: 'wk-todo' }, ...fills()), svgEl('g', { 'clip-path': 'url(#wk-upto)' }, ...fills()), svgEl('path', { class: 'wk-line', d: line(x0, W - x0) }), done, me);
+  const put = (x) => { const on = did.map((q) => [q, Math.min(q.b, x)]).filter(([q, b]) => b > q.a + 0.05); did.forEach((q) => q.box.setAttribute('width', Math.max(0, Math.min(q.b, x) - q.a))); done.setAttribute('d', on.map(([q, b]) => line(q.a, b)).join('')); me.setAttribute('transform', `translate(${x.toFixed(1)} ${y(at(x)).toFixed(1)})`); };
+  const now = Date.now(); const ticked = now - weekTick < 1500; weekTick = 0;
+  if (slopeWas?.week !== w.start) slopeWas = { week: w.start, from: to, to, at: 0 }; else if (Math.abs(slopeWas.to - to) > 0.5) slopeWas = { week: w.start, from: to > slopeWas.to ? slopeWas.to : to, to, at: now + (ticked ? 350 : 0) };
+  if (ticked) requestAnimationFrame(() => { const box = svg.closest('.wk-sum'); if (box && box.getBoundingClientRect().top < 0) scrollTo({ top: box.getBoundingClientRect().top + scrollY - 70, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); // vinkte je onderaan iets af, dan zie je je ruit toch rijden
+  const run = slopeWas; const part = () => Math.max(0, Math.min(1, (Date.now() - run.at) / CHEER));
   if (part() < 1 && run.from !== to && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const step = () => { const q = part(); put(run.from + (to - run.from) * (1 - (1 - q) ** 3)); if (q < 1) requestAnimationFrame(step); }; step(); setTimeout(() => put(to), CHEER + 60);
+    const step = () => { const q = part(); put(run.from + (to - run.from) * (1 - (1 - q) ** 3)); if (q < 1) requestAnimationFrame(step); }; step(); setTimeout(() => put(to), CHEER + 420);
   } else put(to);
   return svg;
 }
