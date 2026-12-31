@@ -210,10 +210,10 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
     const left = ends[0] < ends[1];
     if (line) svg.append(s('text', { x: left ? pl : W - pr, y: over ? 14 : y(100) - 3, class: 'ftp-l', 'text-anchor': left ? 'start' : 'end' }, run ? 'Drempel' : `FTP ${ftp} W`));
   }
-  let t = 0; const spikes = []; // in het klein: korte pieken krijgen een zichtbare breedte en liggen bovenop
+  let t = 0; let spikeEnd = -9; const spikes = []; // in het klein: korte pieken krijgen een zichtbare breedte en liggen bovenop
   for (const [i, st] of steps.entries()) {
     const x0 = x(t) + gap / 2; const spike = mini && st.from == null && st.p > 100 && x(st.m) - gap < 2.6;
-    const room = spike ? Math.min(2.6, x(st.m + (steps[i + 1]?.m || 0)) * 0.55) : 0; // nooit breder dan ruim de helft van blok en rust samen, dan blijven het losse pieken
+    const room = spike ? Math.max(1.8, Math.min(2.6, x(st.m + (steps[i + 1]?.m || 0)) * 0.55)) : 0; // nooit breder dan ruim de helft van blok en rust samen, dan blijven het losse pieken
     const x1 = Math.max(x0 + (spike ? room : !mini && st.p > 100 ? 1.4 : 0.5), x(t + st.m) - gap / 2); // ook groot blijft een korte piek breed genoeg om zijn kleur te zien
     if (st.from != null) {
       // Een oplopend blok bestaat uit reepjes; samen krijgen ze één vorm met zachte hoeken.
@@ -230,7 +230,7 @@ export function profileChart(blocks, { mini = false, ftp = null, run = false, ta
       }
     } else {
       const top = y(st.p);
-      const bar = s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: round(x1 - x0, base - top), class: `z z${stepZone(st, run).id}` }); if (spike) spikes.push(bar); else svg.append(bar);
+      const bar = s('rect', { x: x0, y: top, width: x1 - x0, height: base - top, rx: round(x1 - x0, base - top), class: `z z${stepZone(st, run).id}` }); if (!spike) svg.append(bar); else if (x0 > spikeEnd + 1.1) { spikes.push(bar); spikeEnd = x1; } // te dicht op elkaar vloeien ze samen tot roze: dan liever een paar minder, wel rood
     }
     t += st.m;
   }

@@ -73,7 +73,7 @@ function solve(course, o) {
   const P = profile(course);
   const extra = missing(P, course.hm);
   const horn = course.short === 'Kitzbühel' ? { from: 208, share: o.finalShare || FINAL } : null;
-  const at = [...new Set(course.pts.flatMap((p) => [p[2], p[3], p[4]?.climb].filter((x) => x != null)))].sort((a, b) => a - b);
+  const at = [...new Set([...course.pts.flatMap((p) => [p[2], p[3], p[4]?.climb].filter((x) => x != null)), ...(o.more || [])])].sort((a, b) => a - b);
   let h = course.km / 25; let res; let frac;
   for (let i = 0; i < 4; i++) {
     frac = effort(h);
@@ -120,6 +120,12 @@ export function dayPlan(course, o) {
     share: { flat: mid.frac.flat, climb: mid.frac.climb, final: mid.horn },
     posts: course.pts.filter((p) => p[0] === 'p').length,
   };
+}
+
+// Hoeveel minuten je onderweg bent op elk van deze kilometers, met je stops erbij: voor het profiel waar je overheen sleept.
+export function minutesAt(course, o, kms) {
+  const x = solve(course, { stop: course.stop, start: course.start, factor: 1, ...o, more: kms });
+  return kms.map((km) => x.time(km));
 }
 
 // Klimtijden bij een paar niveaus in W/kg, in het tempo van de tocht zelf. Elke klim staat er één keer in.

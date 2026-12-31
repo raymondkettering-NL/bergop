@@ -30,10 +30,14 @@ const flake = (x, y, r) => { let d = '';
   return s('path', { class: 'fst-flake', d }); };
 export function corner(kind) {
   const svg = s('svg', { class: 'feest-art', viewBox: '0 0 170 100', 'aria-hidden': 'true' });
-  if (kind === 'nieuw') svg.append(burst(112, 70, 24, 16, 'a'), burst(60, 58, 13, 12, 'b'), burst(156, 56, 9, 10, 'b'), burst(24, 9, 6, 8, 'a'));
+  if (kind === 'nieuw') svg.append(burst(110, 38, 24, 16, 'a'), burst(56, 54, 13, 12, 'b'), burst(152, 16, 9, 10, 'b'), burst(24, 9, 6, 8, 'a'),
+    burst(12, 78, 15, 14, 'a'), burst(78, 14, 10, 10, 'b'), burst(82, 86, 7, 8, 'a'), burst(-14, 34, 9, 10, 'b')); // links is de berg laag, daar is ruimte
   if (kind === 'kerst') svg.append(...[[16, 9, 4], [50, 54, 5], [82, 8, 4], [90, 64, 4], [118, 52, 5], [146, 66, 7], [152, 8, 4]].map((p) => flake(...p)));
   return kind === 'pasen' ? null : svg;
 }
+
+// Een training klaar: stralen rond je ruit, één keer.
+export const cheer = () => { const g = s('g', { class: 'mtn-cheer' }, burst(0, 0, 27, 12, '')); return g; };
 
 // Op de berg: sneeuw op de top, of eitjes langs de klim. X en Y zetten een punt op de route om naar de tekening;
 // busy zijn de punten waar al iets staat.

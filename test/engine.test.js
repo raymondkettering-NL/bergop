@@ -14,7 +14,7 @@ import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign, nameLines } from '../js/signs.js';
-import { dayPlan as eventPlan, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
+import { dayPlan as eventPlan, minutesAt, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj, readiness, beatDrop, worn, lessRested, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf, EFFORTS, progress } from '../js/analysis.js';
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
@@ -534,7 +534,8 @@ const badRest = await feltBad(null);
 // Een loper met weinig tijd hoort het als de lange loop voor zijn afstand kort blijft. En in Week kun je per ongeluk niets overslaan.
 const shortRun = (min, ago = 35) => inApp({ token: '', settings: { eventName: 'Marathon', eventSport: 'Run', eventKm: 42.2, eventHm: '', runBase: 'weekly', planStart: addDays(weekStart(localToday()), -ago), eventDate: addDays(weekStart(localToday()), 174), kidsMode: 'never', mids: [], avail: { free: [0, min, 0, min, 0, 0, min * 2], kids: [0, min, 0, min, 0, 0, min * 2] } }, notes: [], act: async ({ doc }) => {
   doc().querySelector('[data-tab=plan]').click(); const reach = doc().querySelector('.reach')?.textContent || '';
-  doc().querySelector('[data-tab=week]').click(); return { reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
+  doc().querySelector('[data-tab=voortgang]').click(); const way = !!doc().querySelector('.pg-way .mtn-todo');
+  doc().querySelector('[data-tab=week]').click(); return { way, reach, x: doc().querySelectorAll('.day-x').length, arrows: doc().querySelectorAll('.day-h .day-c').length };
 } });
 const runLittle = await shortRun(30); const runEnough = await shortRun(90); const runFresh = await shortRun(30, 7);
 const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: addDays(GOAL, -100), km: 21.1, sport: 'Run' }] }, notes: [], act: async ({ doc, w }) => {
@@ -552,7 +553,10 @@ const appMenu = await inApp({ settings: { mids: [{ name: 'Halve', date: addDays(
     if (!q('[data-set]')) bad.push(`${k} terug`);
   }
   q('[data-set=goal]').click(); await rest(); w.history.back(); await rest(300);
-  return { n: keys.length, bad: bad.join(), sum, stops, swipe: !!q('[data-set]') };
+  const swipe = !!q('[data-set]'); const on = () => q('#main').dataset.tab;
+  q('[data-tab=week]').click(); await rest(); q('[data-tab=voortgang]').click(); await rest(); const went = [on()];
+  for (let i = 0; i < 2; i++) { w.history.back(); await rest(300); went.push(on()); }
+  return { n: keys.length, bad: bad.join(), sum, stops, swipe, went: went.join() };
 } });
 const appPick = await inApp({ notes: [note(plan)], act: async ({ doc }) => {
   const rest = () => new Promise((r) => { setTimeout(r, 200); });
@@ -1393,7 +1397,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:3,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2122:1,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -3232,7 +3236,7 @@ t('andere app: keuze in de wizard, en terug naar Bergop geeft het schema terug',
   eq(otherRes.steps2.join('|'), 'Je doel|Wie maakt je trainingen?|Hoe fit ben je nu?|Je week|Je spullen en kracht|Nog iets?|FTP en gewicht|Dit is je weg naar de Horn');
 });
 t('Instellen is een menu: elk onderwerp opent, terug en terugvegen brengen je naar het menu', () => {
-  eq(appMenu.bad, ''); eq(appMenu.n, 17); ok(appMenu.swipe, 'terugvegen');
+  eq(appMenu.bad, ''); eq(appMenu.n, 17); ok(appMenu.swipe, 'terugvegen'); eq(appMenu.went, 'voortgang,week,instellingen');
   ok(/Halve 21,1 km/.test(appMenu.sum), appMenu.sum); eq(appMenu.stops, 'Halve 21,1km,Test 200km');
 });
 t('uitloggen: ook een ander tabblad vergeet alles, en er is geen Ander account met Annuleren meer', () => {
@@ -3292,6 +3296,11 @@ t('dagplan: tijden lopen op, met een marge, en langer stoppen of later starten s
   }
   const c = courseFor('Amstel', 150); const a = eventPlan(c, goodDay); const b = eventPlan(c, { ...goodDay, stop: 10, start: '8:00' });
   eq(Math.round(b.end.mid - a.end.mid), 60 + 3 * 2); eq(Math.round(b.points[0].mid - a.points[0].mid), 60, 'de eerste klim ligt voor de eerste stop');
+});
+t('tochtkaart: waar je ook staat op het parcours, de tijd loopt op en klopt met je dagplan', () => {
+  for (const c of COURSES) { const end = profile(c).at(-1)[0]; const kms = [...Array(Math.floor(end))].map((_, i) => i); const m = minutesAt(c, goodDay, kms); ok(m.every((x, i) => Number.isFinite(x) && (!i || x >= m[i - 1])), `${c.km} loopt op`); }
+  const c = courseFor('Amstel', 150); const p = eventPlan(c, goodDay).points.filter((x) => !x.about); const m = minutesAt(c, goodDay, p.map((x) => x.km));
+  p.forEach((x, i) => { if (i) ok(Math.abs((x.mid - p[0].mid) - (m[i] - m[0])) < 1, `${x.name} ${x.mid - p[0].mid} ${m[i] - m[0]}`); });
 });
 t('dagplan: Kitzbühel past bij de uitslag van 2026, en de limieten kleuren mee', () => {
   const c = courseFor('Kitzbühel', 216); const run = (w, kg = 78) => eventPlan(c, { ftp: w * kg, kg });
@@ -3356,7 +3365,7 @@ t('coach: op schema alleen als alle geplande ritten gedaan zijn', () => {
 
 t('slecht geslapen, krappe loop en rustige week', () => {
   ok(/^Rustiger, \d+ min$/.test(badRide.first), badRide.first); ok(/Slecht geslapen/.test(badRest.coach) && !/knallen|gas erop/.test(badRest.coach), badRest.coach);
-  ok(/Zo kom je nog verder/.test(runLittle.reach), runLittle.reach); eq(runFresh.reach, '', 'de eerste weken geen oordeel'); eq(runEnough.reach, ''); eq(runLittle.x, 0); ok(runLittle.arrows > 0);
+  ok(runLittle.way, 'zonder koppeling staat je eigen berg op Voortgang'); ok(/Zo kom je nog verder/.test(runLittle.reach), runLittle.reach); eq(runFresh.reach, '', 'de eerste weken geen oordeel'); eq(runEnough.reach, ''); eq(runLittle.x, 0); ok(runLittle.arrows > 0);
   ok(/herstelweek/.test(plainWeek({ compliance: 1.3, reasons: ['Je deed 130% van het plan in een herstelweek'] })));
   ok(/om te lopen/.test(timeTalk({ kind: 'short', goal: 'X', run: true, span: '3 uur', extra: 'een uur', day: 'dinsdag', free: '', phase: 'opbouw' }).head));
 });

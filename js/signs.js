@@ -126,4 +126,8 @@ export function goalSign(e, i, attrs) {
   el.style.setProperty('--at', `${-i * 97}px ${-i * 61}px`); // elk bord een ander stuk van dezelfde roest
   return { el, setKm: (n) => { dist.textContent = km(n); } };
 }
+// Hetzelfde bord als beeld in de app: geen knop, maar een plaatje van het doel dat je koos.
+export function board(e) {
+  const { el } = goalSign(e, 0, {}); const b = h('span', { class: el.className, translate: 'no', 'aria-hidden': 'true' }); b.append(...el.childNodes); return b;
+}
 export const ownSign = (onclick) => plate({ look: 'leeg', top: 'Staat hij er niet bij?', big: ['Je eigen', 'doel'] }, h('span', {}, 'Vul het zelf in'), { onclick });

@@ -59,7 +59,7 @@ function placeSigns(signs, { groundY, taken, width, height, minY = 2 }) {
 
 // Volg een muis of een vinger over de berg. Omhoog en omlaag vegen blijft gewoon scrollen. Laat je los, dan blijft de week nog
 // even staan. Met het toetsenbord loop je er met de pijltjes door: daarvoor is de schuif die dit teruggeeft.
-function follow(svg, { read, count, say, index, now }) {
+export function follow(svg, { read, count, say, index, now, name = 'Loop door je weken' }) {
   svg.classList.add('live'); let start = null; let moved = false; let timer = 0;
   const show = (i) => { clearTimeout(timer); read(i); }; const rest = (ms) => { clearTimeout(timer); timer = setTimeout(() => read(-1), ms); };
   svg.addEventListener('pointerdown', (e) => { start = e.pointerType === 'mouse' ? null : e.clientX; moved = false; });
@@ -75,7 +75,7 @@ function follow(svg, { read, count, say, index, now }) {
   // Vegen dat op een bordje eindigt, opent geen tochtkaart.
   svg.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);
   const el = document.createElement('input'); Object.assign(el, { type: 'range', className: 'sr mtn-slide', min: 0, max: count - 1, step: 1, value: now });
-  el.setAttribute('aria-label', 'Loop door je weken'); el.setAttribute('aria-valuetext', say(now));
+  el.setAttribute('aria-label', name); el.setAttribute('aria-valuetext', say(now));
   el.addEventListener('input', () => { el.setAttribute('aria-valuetext', say(Number(el.value))); show(Number(el.value)); });
   el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(Number(el.value)); });
   el.addEventListener('blur', () => rest(0));
