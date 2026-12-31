@@ -50,7 +50,7 @@ function useExample(evPick, rPick) {
   Object.assign(s, { eventName: ex.name, eventShort: ex.short, eventSport: ex.sport || 'Ride', eventDate: ex.date, eventKm: r.km, eventHm: r.hm ?? '', summitName: r.summit?.name ?? ex.summit?.name ?? '', summitAlt: r.summit?.alt ?? ex.summit?.alt ?? null, example: true, ...(ex.sport === 'Run' ? { bikeMode: 'none' } : {}) });
   s.mids = mid && mid !== ex && mid.date <= addDays(ex.date, -42) && mid.date >= addDays(s.planStart, 42) ? [{ name: mid.name, date: mid.date, km: mid.routes[2]?.km || mid.routes[0].km }] : []; // de hoogtemeters zoekt engine.js zelf op
   state.demo = true;
-  state.demoToday = demoDay(s);
+  state.demoToday = demoTrain(s, demoDay(s));
   settingsChanged();
   loadData();
 }
@@ -60,6 +60,19 @@ function demoDay(s) {
   if (!s.eventDate) return d;
   if (d <= addDays(s.eventDate, -10)) return d;
   return addDays(s.planStart, Math.max(0, Math.floor(daysBetween(s.planStart, s.eventDate) / 2)));
+}
+
+// De demo opent op een dag met een stevige training: dan zie je meteen waar het om gaat.
+function demoTrain(s, from) {
+  try {
+    const list = season(s);
+    for (let i = 0; i < 14; i++) {
+      const d = addDays(from, i); if (s.eventDate && d > addDays(s.eventDate, -10)) break;
+      const w = list.find((x) => x.start <= d && d <= addDays(x.start, 6)); if (!w || w.recovery || w.mid) continue;
+      if (generateWeek(w, s, 1).days.some((x) => x.date === d && x.sessions.some((y) => y.slot === 'ride' && hardFn(y.spec.fn, y.spec.phase) && !isLongFn(y.spec.fn) && y.spec.fn !== 'event'))) return d;
+    }
+  } catch { /* dan de gewone dag */ }
+  return from;
 }
 
 function freshState() {
@@ -1847,7 +1860,7 @@ function sessionRow(date, sess, { detail = false, acts = null, bare = false, lon
   return h('article', { class: `sess k-${sess.kind}${detail ? ' big' : ''}` },
     bare ? h('header', { class: 'sess-load' }, h('h3', {}, sess.sport === 'Ride' || sess.sport === 'Run' ? [showName(sess.name), sess.minutes ? `, ${fmtHours(sess.minutes)}` : ''] : 'De oefeningen'), h('p', {}, `belasting ${sess.load}`, infoBtn('load'))) : h('header', { class: 'sess-head' },
       h('div', { class: 'sess-main' },
-        h('p', { class: 'sess-kind' }, kind, sess.plus ? [' ', plusChip(sess)] : null, !lone && st !== 'gepland' && st !== 'vandaag' ? [' ', chip(st, cls)] : null),
+        h('p', { class: 'sess-kind' }, kind, sess.plus && !lone ? [' ', plusChip(sess)] : null, !lone && st !== 'gepland' && st !== 'vandaag' ? [' ', chip(st, cls)] : null),
         lone ? null : h('h3', { class: 'sess-name' }, ran ? `Loop in plaats van ${showName(sess.name).toLowerCase()}` : showName(sess.name)),
         termOf(sess.name) && (hasLink() || state.demo) && state.settings.autoSync !== false ? h('p', { class: 'sess-term' }, `In je kalender: ${termOf(sess.name)}`) : null),
       sess.kind === 'event'
@@ -4348,7 +4361,7 @@ function viewPlan() {
   out.push(card(`Naar ${s.eventName}`,
     h('p', { class: 'sub' }, `${weekCount(all) === 1 ? '1 week' : `${weekCount(all)} weken`}, van ${dateFull(s.planStart)} tot ${dateFull(planEnd(all))}.`),
     h('div', { class: 'plan-mtn' }, m.svg), ahead,
-    h('details', { class: 'more' }, h('summary', {}, 'Uitleg bij je berg en je schema'), h('p', { class: 'small muted' }, mtnNote(all)),
+    h('details', { class: 'more' }, h('summary', {}, 'Uitleg bij je berg'), h('p', { class: 'small muted' }, mtnNote(all)),
       ...[timeLine(), fitLine(), landLine(), readyLine()].filter(Boolean).map((x) => h('p', { class: 'small muted' }, x)), s.grow ? growCard() : null),
     ((list) => (list.length ? h('div', { class: 'row wrap' }, list.map((g) => h('button', { type: 'button', class: 'btn', onclick: () => openCourse(g) }, list.length > 1 ? `Tochtkaart ${g.short}` : dayFtp() && dayWeight() ? 'Bekijk je tochtkaart' : 'Maak je tochtkaart'))) : null))(dayGoals(t))), reachNote(), soonNote(), s.grow ? null : growCard());
   const rows = all.map((w) => {
@@ -6603,6 +6616,7 @@ function finaleLead() {
 function longWhy(min) {
   const s = state.settings; const km = Number(s.eventKm) || 0; const run = runGoal();
   if (!min || !km || tooSoon() || (run ? km <= 30 || runTight() : km < 100 || tightNow())) return '';
+  if (!run && (weeks()[0]?.total || 9) <= 4) return 'Zo kort van tevoren gaat het vooral om fris aan de start staan. Rijd de dag zelf rustig en eet op tijd; een kortere afstand is ook mooi.';
   return run ? 'De hele afstand vooraf lopen hoeft niet. Uitgeruste benen en goed eten doen de rest.' : 'De hele afstand vooraf rijden hoeft niet. Uitgeruste benen en goed eten doen de rest.';
 }
 // Al je lange ritten of lopen op volgorde, zoals ze in je schema staan.

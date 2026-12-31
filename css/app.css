@@ -1787,3 +1787,7 @@ h1, h2, h3, .f3-v, .pg-head, .lens-h b, .mid-name, .wiz-facts dd b, .btn-num { w
   main[data-tab="plan"] .sec:has(> .plan-mtn) > * { grid-column: 1 / -1; grid-row: auto; } main[data-tab="plan"] .sec > .plan-mtn { grid-row: 3; }
   main[data-tab="plan"] .sec > .plan-mtn + p { grid-column: 1; grid-row: 4; } main[data-tab="plan"] .sec > .plan-mtn ~ details { grid-column: 1; grid-row: 5; } main[data-tab="plan"] .sec > .plan-mtn ~ .row { grid-column: 2; grid-row: 4 / span 2; align-self: start; margin-top: 14px; }
 }
+@media (max-width: 499px) {
+  main[data-tab="plan"] .sec:has(> .plan-mtn) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; } main[data-tab="plan"] .sec:has(> .plan-mtn) > * { flex: 1 1 100%; min-width: 0; }
+  main[data-tab="plan"] .sec > .plan-mtn ~ details:not([open]) { flex: 0 1 auto; margin-top: 8px; } main[data-tab="plan"] .sec > .plan-mtn ~ .row { flex: 0 0 auto; margin-top: 8px; }
+}
