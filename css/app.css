@@ -1942,3 +1942,7 @@ main[data-tab="week"] > .busy { margin-top: 20px; }
 .wkg-head { margin: 0 0 12px; font: 600 16px/1.4 var(--text); }
 /* de geopende dag op een telefoon: de naam krijgt de plek van de kleine tekening en past zo op één regel */
 @media (max-width: 999px) { .day-h.one[aria-expanded=true] .day-prof { display: none; } } .wkg .hint { margin: 0 0 12px; }
+/* Niet gelukt: meer dan een in hetzelfde vak, op een laptop naast elkaar. */
+.fix-l { display: grid; gap: 18px 32px; } .fix-l h3 { margin: 0 0 4px; font: 600 16px/1.35 var(--text); } .fix-l p { margin: 0 0 10px; } .fix-l > div + div { border-top: 1px solid var(--rule); padding-top: 16px; }
+@media (min-width: 1000px) { .fix-l { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .fix-l > div { display: flex; flex-direction: column; } .fix-l .row { margin-top: auto; } .fix-l > div + div { border-top: 0; padding-top: 0; } }
+@media (min-width: 1180px) { .day-p .sess-head:not(:has(.sess-name)) { justify-content: space-between; } .day-p .sess-head:not(:has(.sess-name)) .sess-kind { flex: 0 1 auto; } } /* de naam staat al in de dag erboven: soort en belasting op één regel */

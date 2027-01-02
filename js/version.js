@@ -88,7 +88,8 @@ const points122 = ({ other = false, run = false, plus = false, linked = true }) 
   : ['Sleep over het parcours', 'Heeft je tocht een tochtkaart? Ga dan met je vinger over het profiel. Je ziet waar je bent, hoe laat dat ongeveer is en hoeveel je dan gegeten hebt.']].filter(Boolean));
 const points123 = ({ other = false }) => (other ? [] : [['Tik op een week in je berg', 'Bij Plan zie je dan meteen welke trainingen je die week doet. Slepen over je berg kan ook.']]);
 const points124 = ({ other = false, run = false }) => (other || run ? [] : [['Haal je de tijdslimieten?', 'Heeft je tocht tijdslimieten? Dan zie je na je FTP-test bij Voortgang hoe je ervoor staat.']]);
-const LOG = [[124, points124], [123, points123], [122, points122], [121, points121], [120, points120], [119, points119], [118, points118], [117, points117], [116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
+const points125 = ({ other = false }) => (other ? [] : [['Gemiste trainingen bij elkaar', 'Ging er meer dan één niet door? Dan staan ze bij Week samen in één vak.']]);
+const LOG = [[125, points125], [124, points124], [123, points123], [122, points122], [121, points121], [120, points120], [119, points119], [118, points118], [117, points117], [116, points116], [115, points115], [114, points114], [113, points113], [NEWS, points112], [111, points111], [110, points110], [109, points109], [108, points108], [107, points107], [101, points101]];
 // Het nieuws na versie `seen`, het nieuwste eerst: [[versie, punten], ...]. Zonder seen krijg je alles.
 export const newsLog = (o = {}, seen = 0) => LOG.filter(([v]) => v > (Number(seen) || 0)).map(([v, f]) => [v, f(o)]).filter(([, p]) => p.length);
 // seen: het laatste nieuws dat je zag. Wie nog geen eigen plan heeft, krijgt niets te zien: voor diegene is alles nieuw.

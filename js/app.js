@@ -1878,7 +1878,7 @@ function sessionRow(date, sess, { detail = false, acts = null, bare = false, lon
   const where = sess.sport === 'Ride' && sess.kind !== 'event' && !ran ? (sess.indoor ? 'binnen' : 'buiten') : null;
   const isRun = sess.sport === 'Run';
   const label = [!ran && typeOf(sess.name) ? typeOf(sess.name) : ran ? 'Lopen' : sess.spec?.mid ? 'Tussendoel' : isRun && sess.kind === 'long' ? 'Lange duurloop' : isRun && sess.kind === 'event' ? 'De wedstrijd' : sess.kind === 'quality' && !sess.hard ? 'Afwisselende training' : KIND_NAME[sess.kind]].filter((x) => !(lone && x === showName(sess.name)));
-  const kind = cap([...label, where].filter(Boolean).join(', ')) + (sess.changed ? (sess.spec?.extra ? ' (extra)' : ' (aangepast)') : '');
+  const kind = cap([...label, where].filter(Boolean).join(', ')) + (sess.changed ? (sess.spec?.extra ? ', extra' : ', aangepast') : '');
   const dur = shownMin(date, sess);
   const tick = bare && date === today() && !hasLink() ? null : tickBox(date, sess); // zonder koppeling staat die knop al onder je berg
   const full = detail && sess.kind !== 'event' && date >= today() ? workoutDetail(sess, acts, bare) : null;

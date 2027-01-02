@@ -54,7 +54,7 @@ function hornCard(t) {
   const list = [...dates].sort();
   const firstT = list.map((d) => state.hornTimes?.[d]).find(Boolean);
   return card('Horn-test',
-    h('p', { class: 'hint' }, 'De slotklim van Kitzbühel op de trainer: 7,1 km en 870 hm. Drie keer in het seizoen, om te zien of je sneller wordt.'),
+    h('p', { class: 'hint' }, 'De slotklim van Kitzbühel op de trainer: 7,1 km en 870 hm. Zo zie je of je sneller wordt.'),
     !firstT && list[0] > t ? h('p', { class: 'horn-next' }, `Gepland op ${list.map((d) => dateNice(d)).join(', ').replace(/, ([^,]*)$/, ' en $1')}.`) : h('ol', { class: 'horn-list' }, list.map((d) => {
       const tm = state.hornTimes?.[d];
       const diff = tm && firstT && tm !== firstT ? timeSecs(firstT) - timeSecs(tm) : 0;

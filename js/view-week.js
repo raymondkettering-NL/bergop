@@ -14,7 +14,7 @@ import {
   $main, $nav, EARLY, FAM_NAME, FAM_PLAIN, QUALITY_FNS, actsBy, adjustedLvl, anaStore, analysisOf, api, byHand, cap, capFor, card, change, chip, data,
   dayPlan, earlyWhy, extName, goalWord, handRide, handSess, hasLink, inj, inside, keepRhythm, kmText, levelFor, listNl, log, lthr, materialize,
   openDay, otherPlan, plusBlock, plusChip, r5, ranInstead, render, rugOn, runGoal, runTerm, save, sessionRow, setOpenDay, setTab, setTick, setViewWeek,
-  plainShow, showName, state, statusOf, strayOn, strayText, syncRange, tab, toast, today, viewWeek, weekPlan, weeks, wellBy,
+  plainShow, showName, typeOf, state, statusOf, strayOn, strayText, syncRange, tab, toast, today, viewWeek, weekPlan, weeks, wellBy,
 } from './app.js';
 import { canRun, easierBtns, easyWeek, hurtNow, rideDone, rideOf, rouvyWhy, swapBtns } from './view-change.js';
 import { span } from './view-course.js';
@@ -90,7 +90,7 @@ function viewWeekTab() {
     : w.recovery ? 'herstelweek' : (w.mid && !w.swap) || ['race', 'taper'].includes(w.phase) ? 'fris aan de start' : null;
   const race = plan.days.flatMap((d) => materialize(d)).filter((x) => x.kind === 'event').map((x) => (x.sport === 'Run' ? 'je loop' : 'je tocht'));
   const kinds = [['gym', 'kracht'], ['mat', 'matoefeningen']].filter(([k]) => plan.days.some((d) => materialize(d).some((x) => x.kind === k))).map(([, n]) => n).join(' en ');
-  const B = (m) => h('b', {}, fmtHours(near5(m))); const todo = now && open ? `, ${dm ? 'nog ' : ''}${open} ${open === 1 ? 'training' : 'trainingen'}` : '';
+  const B = (m) => h('b', {}, fmtHours(near5(m))); const todo = now && open ? `, nog ${open} ${open === 1 ? 'training' : 'trainingen'}` : '';
   const sum = r5(pm) < 5 ? (dm ? [B(dm), ' gedaan'] : race.length ? cap(listNl([...new Set(race)])) : 'Rust') : !r5(dm) ? [B(pm), w.end < t ? ' stond gepland' : ' gepland', todo] : r5(dm) > r5(pm) ? [B(dm), ` gedaan, ${fmtHours(r5(pm))} was gepland`, todo] : [B(dm), ` van ${fmtHours(r5(pm))} gedaan`, todo];
   const small = [r5(pm) >= 5 && race.length ? `Plus ${listNl([...new Set(race)])}.` : '', gym ? `Met ${fmtHours(r5(gym))} ${kinds}${w.end >= t && w.start >= '2027-01-04' && !w.mid && !w.longer && oneGymText(w) === ONE_GYM ? ', dat is genoeg' : ''}.` : '', r5(plus) >= 5 ? (r5(plus) >= r5(dm) ? 'Wat je deed, was buiten je schema.' : `Je deed ${fmtHours(r5(plus))} buiten je schema.`) : ''].filter(Boolean).join(' ');
   out.push(h('section', { class: 'wk-sum' }, h('div', { class: 'wk-sum-top' }, h('p', { class: 'wk-sum-t' }, sum), innerWidth >= 1000 ? soort[0] : null),
@@ -101,7 +101,7 @@ function viewWeekTab() {
   const hid = plan.days.filter((d) => strayOn(d.date)).length; if (hid) out.push(h('p', { class: 'small muted act-miss' }, strayText(hid)));
   if (w.start <= t && t <= w.end) {
     const fixes = suggestFixes(plan.days.map((d) => (handRide(d.date) || strayOn(d.date) ? { ...d, sessions: d.sessions.filter((x) => x.slot !== 'ride') } : d)), actsBy, t, state.handled, shut);
-    for (const f of fixes) out.push(fixCard(f));
+    if (fixes.length) out.push(fixCard(fixes));
   }
 
   const sore = w.start <= t && t <= w.end ? painLine(t) : ''; if (sore) out.push(h('p', { class: 'small muted week-sore' }, sore));
@@ -122,13 +122,14 @@ function viewWeekTab() {
     const stray = strayOn(day.date);
     const did = [...besides(day.date, day).filter((a) => !isHiddenAct(a)), ...(day.sessions.some((x) => x.slot === 'gym') ? [] : (actsBy[day.date] || []).filter(isGymAct))];
     const blank = !sess.length && !did.length && !stray && !canLate(day.date, day) && (day.date < t || (!(day.free && canExtra(day)) && !canAnyway(day.date, day) && !day.skipped?.length && !state.overrides[day.date])); // rust: niets om te openen
+    const under = (x) => adviceFor(day, x) || (ranInstead(day.date, x) || isOpen ? '' : typeOf(x.name)) || runTerm(x) || gymMoved(day, x); // klein onder de naam; met goud wat voor training het is, in een open dag staat dat er al onder
     const el = h('div', { class: `day${day.date === t ? ' today' : ''}${sess.some((x) => x.kind === 'event') ? ' goal-day' : ''}${!sess.length && !did.length && !stray ? ' free' : ''}` },
       h('h2', { class: 'day-hh' }, h(blank ? 'div' : 'button', blank ? { class: 'day-h still' } : { class: `day-h${sess.length === 1 && sess[0].kind !== 'event' ? ' one' : sess.length > 1 && !sess.some((x) => x.kind === 'event') ? ' multi' : ''}`, 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { setOpenDay(isOpen ? '' : day.date); render(); const row = isOpen ? null : document.querySelector('main .day:has([aria-expanded=true])'); if (row && row.getBoundingClientRect().bottom > innerHeight - 90) jumpTo('.day:has([aria-expanded=true])'); } },
         h('span', { class: 'day-d' }, dayShort(day.date), h('small', {}, dateNice(day.date))),
         h('span', { class: 'day-s' }, sess.length ? sess.map((x) => {
           const [st0, cls] = statusOf(day.date, x); const real = realMin(day.date, x);
           const st = st0 === 'gedaan' && x.slot === 'gym' && !real && !byHand(day.date) ? 'op een andere dag gedaan' : st0;
-          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? [h('span', { class: 'tn' }, 'Loop'), h('small', {}, `in plaats van ${plainShow(x.name).toLowerCase()}`)] : h('span', { class: 'tn' }, showName(x.name).replace(/(edstrijd|arcours)(tempo|verkenning)/, '$1\u00ad$2')), x.plus ? h('small', { class: 'pl' }, plusChip(x)) : adviceFor(day, x) || runTerm(x) || gymMoved(day, x) ? h('small', {}, adviceFor(day, x) || runTerm(x) || gymMoved(day, x)) : x.kind === 'gym' && gymTip(day) ? h('small', {}, gymTip(day).querySelector('.primary') ? 'tip: liever een andere dag' : 'tip: houd het licht') : null), x.minutes && st !== 'op een andere dag gedaan' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(shownMin(day.date, x))) : null, st === 'op een andere dag gedaan' || ['gedaan', 'niet gedaan', 'gedaan?', 'onbekend'].includes(st) ? h('span', { class: `dst ${cls}` }, st) : null);
+          return h('span', { class: 'day-item' }, h('span', { class: 'dn' }, ranInstead(day.date, x) ? [h('span', { class: 'tn' }, 'Loop'), h('small', {}, `in plaats van ${plainShow(x.name).toLowerCase()}`)] : h('span', { class: 'tn' }, showName(x.name).replace(/(edstrijd|arcours)(tempo|verkenning)/, '$1\u00ad$2')), x.plus ? h('small', { class: 'pl' }, plusChip(x), !isOpen && typeOf(x.name) ? ` ${typeOf(x.name)}` : null) : under(x) ? h('small', {}, under(x)) : x.kind === 'gym' && gymTip(day) ? h('small', {}, gymTip(day).querySelector('.primary') ? 'tip: liever een andere dag' : 'tip: houd het licht') : null), x.minutes && st !== 'op een andere dag gedaan' ? h('span', { class: 'dmin' }, x.kind === 'event' && x.spec.km ? `${kmText(x.spec.km)} km` : fmtHours(shownMin(day.date, x))) : null, st === 'op een andere dag gedaan' || ['gedaan', 'niet gedaan', 'gedaan?', 'onbekend'].includes(st) ? h('span', { class: `dst ${cls}` }, st) : null);
         }) : h('span', { class: 'muted' }, day.skipped?.length ? (((to) => (to.length ? `verplaatst naar ${to.map(dateNice).join(' en ')}` : 'overgeslagen'))([...new Set([state.overrides[day.date]?.moved, state.overrides[day.date]?.gymMoved])].filter((x) => x && state.overrides[x]))) : day.free ? `vrij, ${day.free.name}` : did.length || stray ? '' : 'rust'),
           stray ? h('span', { class: 'day-item' }, h('span', { class: 'dn' }, extName(stray)), day.date === t && mineBtn(t, day) ? h('span', { class: 'dst' }, 'gedaan?') : null) : null,
           did.map((a) => h('span', { class: 'day-item' }, h('span', { class: 'dn' }, actName(a)), h('span', { class: 'dmin' }, fmtHours(Math.round((a.moving_time || 0) / 60))), h('span', { class: 'dst ok' }, ['gedaan', EFFORTS[effortOf(a)]?.[0].replace(/^[HT]/, (c) => c.toLowerCase())].filter(Boolean).join(', '))))),
@@ -169,21 +170,26 @@ async function syncButton(e) {
   render();
 }
 
-function fixCard(f) {
-  const s = make(f.session.spec);
+// Ging er meer dan één niet door, dan staan ze samen in één vak. Alleen de eerste heeft een gele knop.
+function fixCard(list) {
   const known = hasLink() || state.demo;
-  const title = known ? `Niet gelukt: ${showName(s.name)}` : `Heb je deze gedaan? ${showName(s.name)}, ${dayLong(f.from)}`;
+  if (list.length === 1) return h('section', { class: 'card fix' }, fixItem(list[0], known, true, true));
+  return h('section', { class: 'card fix' }, h('h2', {}, known ? 'Niet gelukt' : 'Heb je deze gedaan?'), h('div', { class: 'fix-l' }, list.map((f, i) => h('div', {}, fixItem(f, known, !i, false)))));
+}
+function fixItem(f, known, first, alone) {
+  const s = make(f.session.spec);
+  const title = !alone ? `${showName(s.name)}, ${dayLong(f.from)}` : known ? `Niet gelukt: ${showName(s.name)}` : `Heb je deze gedaan? ${showName(s.name)}, ${dayLong(f.from)}`;
   const gone = f.type === 'move' ? rideOf(dayPlan(f.to)) : null; // wat er die dag nu staat
   const drop = () => { state.handled[f.id] = 'genegeerd'; save(); log('gemist', `${s.name} (${dateFull(f.from)}) blijft staan`, f.from); render(); };
   const body = f.type === 'move'
     ? `${known ? 'Je kunt hem inhalen' : 'Niet gedaan? Je kunt hem inhalen'} op ${dateFull(f.to)}. ${f.reason}${gone ? ` ${showName(make(gone.spec).name)} vervalt dan.` : ''}`
     : `${known ? '' : 'Niet gedaan? Geeft niks. '}${f.reason}`;
-  return h('section', { class: 'card fix' }, h('h2', {}, title), h('p', {}, body),
+  return [h(alone ? 'h2' : 'h3', {}, title), h('p', {}, body),
     h('div', { class: 'row' },
-      known ? null : h('button', { class: 'btn primary', onclick: () => { setTick(f.from, 'ride', true); toast('Goed gedaan, die staat erin.'); } }, 'Ja, gedaan'),
-      h('button', { class: `btn${known ? ' primary' : ''}`, onclick: () => applyFix(f) }, f.type === 'move' ? 'Haal in' : known ? 'Laat los' : 'Nee'),
+      known ? null : h('button', { class: `btn${first ? ' primary' : ''}`, onclick: () => { setTick(f.from, 'ride', true); toast('Goed gedaan, die staat erin.'); } }, 'Ja, gedaan'),
+      h('button', { class: `btn${known && first ? ' primary' : ''}`, onclick: () => applyFix(f) }, f.type === 'move' ? 'Haal in' : known ? 'Laat los' : 'Nee'),
       known ? h('button', { class: 'btn', onclick: () => setTick(f.from, 'ride', true) }, 'Toch gedaan') : null,
-      f.type === 'move' ? h('button', { class: 'btn', onclick: drop }, 'Laat zitten') : null));
+      f.type === 'move' ? h('button', { class: 'btn', onclick: drop }, 'Laat zitten') : null)];
 }
 
 async function applyFix(f) {
@@ -355,7 +361,7 @@ function dayPanel(day, sess) {
   const t = today();
   const panel = h('div', { class: 'day-p' });
   const acts = day.date < t ? {} : dayActs(day);
-  for (const x of sess) panel.append(sessionRow(day.date, x, { detail: true, acts: acts[x.slot], lone: innerWidth < 1180 && sess.length === 1 && x.kind !== 'event' })); // op een laptop staat de naam in het open vak zelf, want de kolom erboven staat ver weg
+  for (const x of sess) panel.append(sessionRow(day.date, x, { detail: true, acts: acts[x.slot], lone: sess.length === 1 && x.kind !== 'event' })); // de naam en de duur staan al in de dag erboven
   if (day.date >= t && sess.some((x) => gymMoved(day, x))) panel.append(h('p', { class: 'hint' }, 'Kracht schuift op als de dag erna zwaar is. Zo begin je daar fris aan.'));
   const tip = gymTip(day); if (tip) panel.append(tip);
   const long = day.sessions.find((x) => x.slot === 'ride' && isLongFn(x.spec.fn)); const swap = long && day.date >= t && dow(day.date) > 4 ? moveMenu(day, long, true) : null;
