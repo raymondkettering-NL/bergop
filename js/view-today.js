@@ -22,7 +22,7 @@ import {
   dropTick, earlyWhy, extName, focusHead, ftp, goalWord, handRide, hasGoal, hasGold, hasLink, hrvBaseline, inj, inside, kmText, latestWell, leaving,
   levelFor, loadData, log, materialize, otherPlan, planApp, plusBtn, plusChip, plusWeeks, quiet, r5, render, restNow, rhrBaseline, rugOn, runAnalysis,
   runGoal, save, sessionRow, setOpenDay, setTab, setTick, setViewWeek, showName, signedOut, state, statusOf, store, strayOn, strayText, syncRange, tab,
-  termOf, tickedActs, toast, today, trainsFor, trekCard, unit, versionState, viewWeek, weekPlan, weeks, wellBy, withMin,
+  termOf, typeOf, plainShow, tickedActs, toast, today, trainsFor, trekCard, unit, versionState, viewWeek, weekPlan, weeks, wellBy, withMin,
 } from './app.js';
 import { canRouvy, canRun, easierBtns, easyWeek, hurtNow, rideDone, rideOf, rouvyWhy, swapBtns } from './view-change.js';
 import { askSheet, dayCard, dayGoals, openCourse, span } from './view-course.js';
@@ -306,7 +306,7 @@ function lens(t, day, asked, first = false, tired = false) {
     day.free ? h('p', { class: 'lens-s' }, tired || !(canExtra(day) || isEve(day.date) || (day.date === today() && strayOn(day.date))) ? `${cap(day.free.name)}.` : `${cap(day.free.name)}. ${extraText(day).replace(' Meer hoeft vandaag niet.', '')}`) : null, skipped); // ben je erg moe, dan geen uitnodiging om toch te gaan
   const done = (x) => (statusOf(t, x)[0] === 'gedaan' ? [' ', chip('gedaan', 'ok')] : null);
   const term = first ? '' : (termOf(main.name).match(/\d+ x \d[^,]*/) || [''])[0];
-  const about = [term || null, first ? `je eerste ${main.sport === 'Run' ? 'loop' : 'rit'}` : null, asked ? 'gepland' : null, main.sport === 'Ride' && main.kind !== 'event' ? (main.indoor ? 'binnen' : 'buiten') : null, main.changed ? (main.spec?.extra ? 'extra' : 'aangepast') : null].filter(Boolean).join(', ');
+  const about = [typeOf(main.name) || null, term || null, first ? `je eerste ${main.sport === 'Run' ? 'loop' : 'rit'}` : null, asked ? 'gepland' : null, main.sport === 'Ride' && main.kind !== 'event' ? (main.indoor ? 'binnen' : 'buiten') : null, main.changed ? (main.spec?.extra ? 'extra' : 'aangepast') : null].filter(Boolean).join(', ');
   return h('div', { class: 'lens' },
     h('div', { class: 'lens-h' }, h('h2', {}, showName(main.name)),
       h('b', {}, main.kind === 'event' ? `${kmText(main.spec?.km || mainGoal().km)} km` : fmtHours(shownMin(t, main)))),
@@ -801,7 +801,7 @@ function adviceSection(t, day, verdict, proposal, { declined, strict, test = nul
     }
     const soft = verdict.reasons.map(plainReason).filter((x) => !(inj() && x === `${Inj()} is gevoelig`) && !(inj() && [`Je ${inj()} is gevoelig`, `Je ${inj()} doet pijn`].includes(x))); // dat zegt de coach er al boven
     // Overslaan of kort en rustig: wat de coach aanraadt staat vooraan, de andere keuze ernaast.
-    const way = (p) => { const x = p.ride ? make(p.ride) : null; const mat = 'gym' in p ? p.gym : before.find((y) => y.slot === 'gym'); if (!x && mat) return `Doe alleen de ${(mat.fn || mat.kind) === 'gym' ? 'kracht' : 'matoefeningen'}`; return x ? `Doe de ${showName(x.name).toLowerCase()}` : 'Neem een rustdag'; };
+    const way = (p) => { const x = p.ride ? make(p.ride) : null; const mat = 'gym' in p ? p.gym : before.find((y) => y.slot === 'gym'); if (!x && mat) return `Doe alleen de ${(mat.fn || mat.kind) === 'gym' ? 'kracht' : 'matoefeningen'}`; return x ? `Doe de ${plainShow(x.name).toLowerCase()}` : 'Neem een rustdag'; };
     if (other?.ride && inj()) effects.push('Ga je toch even, houd het dan heel licht en stop als het pijn doet.');
     const decline = () => { state.dismissed[t] = { level: verdict.level, ...(verdict.busy ? { busy: true } : {}) }; save(); log('advies', `Advies niet toegepast: ${verdict.reasons.join(', ')}`, t); render(); document.querySelector('.hero-acts button')?.focus({ preventScroll: true }); };
     const tryIt = () => { state.dismissed[t] = { level: verdict.level, test: true }; save(); log('advies', `Eerst de proef in de warming-up: ${testText(test)}`, t); render(); };

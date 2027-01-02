@@ -1150,7 +1150,9 @@ const PLAIN = [
   [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],
-  // De namen in goud.
+];
+// De namen in goud. Wie goud heeft, ziet die naam ook in de app; deze woorden staan er dan klein onder.
+const GOLD_PLAIN = [
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht|Vals plat|Kort en krachtig)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
   [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om twee|Vliegende start|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^(Parcoursverkenning|Proeftrapjes)/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
@@ -1158,4 +1160,6 @@ const PLAIN = [
 // De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.
 // Met goud wel: dan krijgt hij de naam van de training mee.
 export const calName = (sport, min, name = '') => name.replace(/ \(binnen\)$/, '') || `${sport === 'Run' ? 'Hardlopen' : 'Fietsen'} ${fmtHours(min)}`;
-export const plainName = (name) => PLAIN.find(([re]) => re.test(name))?.[1] || name;
+export const plainName = (name) => [...PLAIN, ...GOLD_PLAIN].find(([re]) => re.test(name))?.[1] || name;
+// De gouden naam zonder blokken en duur, of niets als het geen gouden naam is. Een loop houdt alleen zijn eigen naam over.
+export const goldName = (name) => GOLD_PLAIN.map(([re]) => name.match(re)?.[0]).find(Boolean) || (name.match(/^Hardlopen: (\D+?)(?= \d|$)/)?.[1] || '').replace(/^./, (c) => c.toUpperCase());

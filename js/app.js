@@ -18,7 +18,7 @@ import { fits } from './rouvy.js';
 import { merge } from './samen.js';
 import { ZONES, h, hash, num, profileChart, stepZone, zoneSplit } from './ui.js';
 import { VERSION, VERSION_NOTE, checkVersion, versionLabel } from './version.js';
-import { HIIT, calName, fmtHours, hrBand, make, paceText, plainName, setRideContext } from './workouts.js';
+import { HIIT, calName, fmtHours, goldName, hrBand, make, paceText, plainName, setRideContext } from './workouts.js';
 import { hurtNow, rideDone, rideOf } from './view-change.js';
 import { refreshDay, span, toBody } from './view-course.js';
 import { enough, noGym, ranLess, viewPlan } from './view-plan.js';
@@ -1736,9 +1736,13 @@ const KIND_NAME = { quality: 'Zwaardere training', test: 'Test', long: 'Lange ri
 const rawName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
 
 const RUN_SETS = /^(.*?) (\d+ x \d.*|\d+(-\d+)+.*)$/; // "Tempoloop 3 x 10 min": de blokken staan klein erbij
-const showName = (name) => { const n = plainName(rawName(name)); return n.match(RUN_SETS)?.[1] || n; };
+const plainShow = (name) => { const n = plainName(rawName(name)); return n.match(RUN_SETS)?.[1] || n; };
+// Met goud zie je de naam van de training zelf, net als in je kalender. typeOf: de gewone naam, die er dan klein bij staat.
+const goldOf = (name) => (hasGold() ? goldName(rawName(name)) : '');
+const showName = (name) => goldOf(name) || plainShow(name);
+const typeOf = (name) => (goldOf(name) ? plainShow(name) : '');
 // De vakterm, klein erbij, als die anders is dan de gewone naam.
-const termOf = (name) => { const raw = rawName(name); return raw === showName(name) || /^(Gym: |Hardlopen$)/.test(raw) ? '' : raw; };
+const termOf = (name) => { const raw = rawName(name); return raw === plainShow(name) || /^(Gym: |Hardlopen$)/.test(raw) ? '' : raw; };
 const runTerm = (x) => (x.sport === 'Run' ? rawName(x.name).match(RUN_SETS)?.[2] || '' : ''); // in de lijst alleen bij lopen; de vakterm van een rit staat in de geopende dag
 const withMin = (x) => `${showName(x.name)}, ${fmtHours(x.minutes)}`;
 
@@ -1867,23 +1871,23 @@ function trekCard(t) {
     h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'btn', onclick: () => { said('trek', s.eventDate); save(); render(); } }, 'Leuk idee, begrepen')));
 }
 // De naam die in je kalender en op je trainer staat, als die anders is. Alleen voor de dagen die Bergop daar al in zet.
-const termLine = (date, sess) => (termOf(sess.name) && date >= today() && date <= addDays(today(), 13) && (hasLink() || state.demo) && state.settings.autoSync !== false ? h('p', { class: 'sess-term' }, `In je kalender: ${termOf(sess.name)}`) : null);
+const termLine = (date, sess) => (!goldOf(sess.name) && termOf(sess.name) && date >= today() && date <= addDays(today(), 13) && (hasLink() || state.demo) && state.settings.autoSync !== false ? h('p', { class: 'sess-term' }, `In je kalender: ${termOf(sess.name)}`) : null);
 function sessionRow(date, sess, { detail = false, acts = null, bare = false, lone = false } = {}) {
   const [st, cls] = statusOf(date, sess);
   const ran = ranInstead(date, sess);
   const where = sess.sport === 'Ride' && sess.kind !== 'event' && !ran ? (sess.indoor ? 'binnen' : 'buiten') : null;
   const isRun = sess.sport === 'Run';
-  const label = [ran ? 'Lopen' : sess.spec?.mid ? 'Tussendoel' : isRun && sess.kind === 'long' ? 'Lange duurloop' : isRun && sess.kind === 'event' ? 'De wedstrijd' : sess.kind === 'quality' && !sess.hard ? 'Afwisselende training' : KIND_NAME[sess.kind]].filter((x) => !(lone && x === showName(sess.name)));
+  const label = [!ran && typeOf(sess.name) ? typeOf(sess.name) : ran ? 'Lopen' : sess.spec?.mid ? 'Tussendoel' : isRun && sess.kind === 'long' ? 'Lange duurloop' : isRun && sess.kind === 'event' ? 'De wedstrijd' : sess.kind === 'quality' && !sess.hard ? 'Afwisselende training' : KIND_NAME[sess.kind]].filter((x) => !(lone && x === showName(sess.name)));
   const kind = cap([...label, where].filter(Boolean).join(', ')) + (sess.changed ? (sess.spec?.extra ? ' (extra)' : ' (aangepast)') : '');
   const dur = shownMin(date, sess);
   const tick = bare && date === today() && !hasLink() ? null : tickBox(date, sess); // zonder koppeling staat die knop al onder je berg
   const full = detail && sess.kind !== 'event' && date >= today() ? workoutDetail(sess, acts, bare) : null;
   const inside1 = tick && innerWidth >= 1180 && full?.querySelector?.('.profile-fig') && !bare ? (full.append(tick), true) : false; // op een laptop staan alle knoppen bij elkaar, naast de tekening
   return h('article', { class: `sess k-${sess.kind}${detail ? ' big' : ''}` },
-    bare ? h('header', { class: 'sess-load' }, h('div', {}, h('h3', {}, sess.sport === 'Ride' || sess.sport === 'Run' ? [showName(sess.name), sess.minutes ? `, ${fmtHours(sess.minutes)}` : ''] : 'De oefeningen'), termLine(date, sess)), h('p', {}, `belasting ${sess.load}`, infoBtn('load'))) : h('header', { class: 'sess-head' },
+    bare ? h('header', { class: 'sess-load' }, h('div', {}, h('h3', {}, sess.sport === 'Ride' || sess.sport === 'Run' ? [showName(sess.name), sess.minutes ? `, ${fmtHours(sess.minutes)}` : ''] : 'De oefeningen'), typeOf(sess.name) ? h('p', { class: 'sess-term' }, typeOf(sess.name)) : termLine(date, sess)), h('p', {}, `belasting ${sess.load}`, infoBtn('load'))) : h('header', { class: 'sess-head' },
       h('div', { class: 'sess-main' },
         h('p', { class: 'sess-kind' }, kind, sess.plus && !lone ? [' ', plusChip(sess)] : null, !lone && st !== 'gepland' && st !== 'vandaag' ? [' ', chip(st, cls)] : null),
-        lone ? null : h('h3', { class: 'sess-name' }, ran ? `Loop in plaats van ${showName(sess.name).toLowerCase()}` : showName(sess.name)),
+        lone ? null : h('h3', { class: 'sess-name' }, ran ? `Loop in plaats van ${plainShow(sess.name).toLowerCase()}` : showName(sess.name)),
         termLine(date, sess)),
       sess.kind === 'event'
         ? h('p', { class: 'sess-dur' }, h('b', {}, kmText(sess.spec?.km || mainGoal().km)), ' km')
@@ -2059,6 +2063,6 @@ export {
   otherPlan, pickedWeight, pinRest, planApp, plusBlock, plusBtn, plusChip, plusHint, plusWeeks, pushTimer, quiet, r5, ranInstead, readyLine, realPlan,
   reloadDue, reloadIfQuiet, render, restNow, rhrBaseline, roving, rugOn, runAnalysis, runGoal, runTerm, save, schedulePush, sessionRow, setApi,
   setHere, setLastAutoSync, setOpenDay, setOrder, setState, setTab, setTick, setViewWeek, showName, signedOut, state, statusOf, store, strayOn,
-  strayText, syncLater, syncRange, tab, termOf, tickedActs, timeLine, timeSecs, toast, today, touch, trainsFor, trekCard, unit, updateFit, updateReady,
+  strayText, syncLater, syncRange, tab, termOf, typeOf, plainShow, tickedActs, timeLine, timeSecs, toast, today, touch, trainsFor, trekCard, unit, updateFit, updateReady,
   updateRest, useExample, versionState, viewWeek, weekPlan, weeks, weightNow, wellBy, wipeAll, withMin, wtCheckText,
 };

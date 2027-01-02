@@ -2,7 +2,7 @@ import { injuryKinds, racePace, earlyRestAt, pickDays, noPlus, plusOf, longRunMi
 import { bestStart, setGold, goldRides, goldStart, kmStep, rideStep, rideTier, rodeShare, furthest, lengthRange, timeAdvice, weekEnough, volumeFrom, DEFAULT_SETTINGS, injuryWord, goodFor, goalScale, season, generateWeek, leadExtra, applyOverrides, assess, adapt, suggestFixes, planSkip, reviewWeek, hardFn, sessionDone, suggestRunMin, midGoals, midPlace, fitFrom, goalReady, startLevel, terrain, goalLand, hardFns, setTurn } from '../js/engine.js';
 import { merge } from '../js/samen.js';
 import { phoneOf } from '../js/install.js';
-import { make, HIIT, GOLD_HIIT, renderBlocks, setRideContext, fmtHours, RUN_FORMS, plainName, calName, paceText } from '../js/workouts.js';
+import { make, HIIT, GOLD_HIIT, renderBlocks, setRideContext, fmtHours, RUN_FORMS, plainName, goldName, calName, paceText } from '../js/workouts.js';
 import { niceTicks, lineChart, barChart, profileChart } from '../js/ui.js';
 import { MAT, GYM, GYM_TEXT, exerciseSheet } from '../js/exercises.js';
 import { addDays, dow, weekStart, localToday, easter, freeDay, freeFor } from '../js/dates.js';
@@ -178,6 +178,8 @@ const swapRes = await inApp({ notes: [], settings: { ...orderBase, planStart: we
   w.kbm.state.sync[`kbm-${t}-ride`].id = 5; const cal = (description) => { w.fetch = (u, o = {}) => (/\/events\?/.test(String(u)) && (o.method || 'GET') === 'GET' ? Promise.resolve(new Response(JSON.stringify([{ ...b, id: 5, description }]), { headers: { 'content-type': 'application/json' } })) : orig(u, o)); };
   calls.length = 0; cal(b.description); await w.kbm.syncRange(t, 1); r.same = mine().length; cal(b.description.replace(/#kbm-naam:.*/, "#kbm-naam:Sweet spot 3x10'")); await w.kbm.syncRange(t, 1); r.other = mine().length; return r;
 } });
+const nameRun = (gold) => inApp({ token: '', settings: { ...orderBase, planStart: weekStart(localToday()) }, extra: { ...(gold ? { gold } : {}), overrides: { [localToday()]: { ride: { fn: 'ramptry', min: 45, lvl: 1, phase: 'basis', indoor: true } } } }, act: ({ doc }) => doc().querySelector('.lens')?.textContent || '' });
+const nameRes = [await nameRun(''), await nameRun('2026-01-07')];
 const titleRun = (extra) => inApp({ settings: { gymMode: 'gym', gymDays: [0, 2], name: 'Tom' }, extra, act: async ({ w, calls, doc }) => { const hi = doc().querySelector('.hero-hi b')?.className; calls.length = 0; await w.kbm.syncRange(w.kbm.weeks()[0].start, 21); return { sent: calls.map((c) => c[2]).filter((b) => b?.category === 'WORKOUT'), hi }; } });
 const titleRes = await titleRun({}); const titleGold = await titleRun({ gold: '2026-01-07' });
 const appLogout = await inApp({ notes: [note(plan)], act: async (x) => { await x.click('Uitloggen', true); return after(x); } });
@@ -690,7 +692,8 @@ const wDay = async (events, acts, family = 'medium') => (await runWidget({ inWid
 const wEv = (n, name, type = 'Ride') => ({ category: 'WORKOUT', type, name, moving_time: 3000, start_date_local: `${addDays(localToday(), n)}T09:00:00`, description: '- 10m 50%\n- 30m 70%\n#kbm' });
 const wMix = wEv(2, "Mixrit 50' (binnen)"); const wZ2 = wEv(0, "Z2 duur 50'"); const wMtb = { ...mtb, average_heartrate: 122, lthr: 160 };
 const wCal = { ...wEv(0, "Fietsen 50 min"), description: `${wZ2.description}\n#kbm-naam:Z2 duur 50'` };
-const wLook = { cal: await wDay([wCal], []), rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
+const wGold = (title) => ({ ...wEv(0, title), description: `${wZ2.description}\n#kbm-naam:Parcoursverkenning (binnen)` });
+const wLook = { gold: await wDay([wGold('Parcoursverkenning')], []), goldNot: await wDay([wGold('Fietsen 50 min')], []), cal: await wDay([wCal], []), rest: await wDay([wMix], []), extra: await wDay([wMix], [wMtb]), extraSmall: await wDay([wMix], [wMtb], 'small'), plan: await wDay([wZ2], []), done: await wDay([wZ2], [wMtb]),
   short: await wDay([wZ2], [{ ...wMtb, moving_time: 600 }]), ebike: await wDay([wZ2], [{ ...wMtb, type: 'EBikeRide' }]), both: await wDay([wZ2], [wMtb, { ...wMtb, id: 'm2', type: 'Run', name: 'Lunchloop', moving_time: 1900 }]),
   gym: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining')], [wMtb]), gymDone: await wDay([wEv(0, 'Gym: krachtrondje', 'WeightTraining'), wMix], [{ id: 'g', type: 'WeightTraining', moving_time: 1740 }]), lock: await wDay([wMix], [wMtb], 'accessoryRectangular'), large: await wDay([wMix], [wMtb], 'large'), empty: await wDay([], [{ type: 'Ride' }]) };
 // Gymdag, na je training, zonder internet en de dag van je doel.
@@ -3807,8 +3810,13 @@ t('Plan opent ook als je je langste rit zelf koos, met weinig en met veel uren',
   for (const x of planOpen) { ok(/Alle weken/.test(x.text), x.text.slice(0, 200)); ok(/Je langste rit van de laatste weken duurde 3u10/.test(x.text), x.text.slice(0, 400)); ok(!/Je koos zelf/.test(x.text) && /Daar begint je schema|bouwt je schema daarop verder/.test(x.text), 'na drie weken tellen je ritten'); }
   ok(!/wordt stap voor stap langer/.test(planOpen[0].text), 'geen groei beloven die niet past'); ok(!/undefined|NaN/.test(planOpen.map((x) => x.text).join()), 'geen losse eindjes');
 });
+t('Goud: de gouden naam staat ook in de app en de widget, met de gewone naam erbij, en voor een ander niet', () => {
+  eq(goldName('Hagelbui 2 x 10'), 'Hagelbui'); eq(goldName('Hardlopen: twee keer op stoom'), 'Twee keer op stoom'); for (const x of ['Sweet spot 3 x 10 min', 'Hardlopen', 'Lange rit']) eq(goldName(x), '');
+  ok(/^Oefenrit voor je test/.test(nameRes[0]) && !/Parcours/.test(nameRes[0]), nameRes[0]); ok(/^Parcoursverkenning/.test(nameRes[1]) && /Oefenrit voor je test, binnen/.test(nameRes[1]), nameRes[1]);
+  ok(/Parcoursverkenning/.test(wLook.gold) && /Oefenrit voor je test, binnen/.test(wLook.gold), wLook.gold); ok(!/Parcours/.test(wLook.goldNot) && /Oefenrit voor je test/.test(wLook.goldNot), wLook.goldNot);
+});
 t('gewone woorden: app en widget gebruiken dezelfde namen, en de vakterm blijft in de kalender', () => {
-  const lijst = (s) => s.match(/const PLAIN = \[[\s\S]*?\n\];/)?.[0]; ok(lijst(workoutsText) && lijst(workoutsText) === lijst(widgetText), 'lijst in widget wijkt af');
+  for (const naam of ['PLAIN', 'GOLD_PLAIN']) { const lijst = (s) => s.match(new RegExp(`const ${naam} = \\[[\\s\\S]*?\\n\\];`))?.[0]; ok(lijst(workoutsText) && lijst(workoutsText) === lijst(widgetText), `${naam} in widget wijkt af`); }
   eq(plainName('Sweet spot met peper 2 x 15 min'), 'Stevige blokken'); eq(plainName('Drempeltest'), 'Test van je niveau'); eq(plainName('Drempel 3 x 8 min'), 'Zware blokken'); eq(plainName('Lange rit met tempo'), 'Lange rit met tempo');
   ok(/^Sweet spot/.test(make({ fn: 'sweetspot', min: 75, lvl: 1 }).name), 'vakterm in de kalender');
 });

@@ -81,12 +81,15 @@ const PLAIN = [
   [/^Drempel /, 'Zware blokken'], [/^VO2max/, 'Korte zware blokken'], [/^HIIT/, 'Korte felle blokken'], [/^Tempo /, 'Vlotte blokken'], [/^Klimsimulatie/, 'Klimblokken'],
   [/^Oefenrit voor de FTP-test/, 'Oefenrit voor je test'], [/^Openers/, 'Losrijden'], [/^Mixrit/, 'Gevarieerde rit'], [/^Horn-test/, 'Lange klimtest'], [/^Gym: /, 'Krachttraining'],
   [/^Hardlopen/, 'Rustige loop'],
-  // De namen in goud.
+];
+// De namen in goud: wie goud heeft, ziet die naam zelf.
+const GOLD_PLAIN = [
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht|Vals plat|Kort en krachtig)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
   [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om twee|Vliegende start|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
   [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^(Parcoursverkenning|Proeftrapjes)/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
-const plainName = (name) => { const hit = PLAIN.find(([re]) => re.test(name)); return hit ? hit[1] : name; };
+const plainName = (name) => { const hit = [...PLAIN, ...GOLD_PLAIN].find(([re]) => re.test(name)); return hit ? hit[1] : name; };
+const goldName = (name) => GOLD_PLAIN.map(([re]) => (name.match(re) || [])[0]).find(Boolean) || ((name.match(/^Hardlopen: (\D+?)(?= \d|$)/) || [])[1] || '').replace(/^./, (c) => c.toUpperCase());
 
 // ---- wat je gedaan hebt ---------------------------------------------------------
 // Dezelfde regels als de app (js/engine.js en js/analysis.js). Een test bewaakt dat effortOf en EFFORTS gelijk blijven.
@@ -382,10 +385,12 @@ function profileImage(steps, w, h) {
 function session(e) {
   const desc = e.description || '';
   const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
-  const full = ((desc.match(/^#kbm-naam:(.+)$/m) || [])[1] || e.name || '').trim(); // in de kalender staat een gewone titel, de training zelf staat in de omschrijving
+  const real = ((desc.match(/^#kbm-naam:(.+)$/m) || [])[1] || '').trim(); const full = real || (e.name || '').trim(); // in de kalender staat een gewone titel, de training zelf staat in de omschrijving
+  const raw = rawName(full || 'Training').trim(); const plain = plainName(raw);
+  const gold = real && e.name === real.replace(/ \(binnen\)$/, '') ? goldName(raw) : ''; // alleen met goud staat de naam van de training in de titel
   return {
     date: (e.start_date_local || '').slice(0, 10),
-    name: plainName(rawName(full || 'Training').trim()), raw: rawName(full || 'Training').trim(),
+    name: gold || plain, sort: gold ? plain : '', raw,
     indoor: /\(binnen\)/i.test(full),
     min: Math.round((e.moving_time || 0) / 60), load: e.icu_training_load || 0,
     desc,
@@ -727,7 +732,8 @@ function home(d, fam) {
   }
   const meta = s.addStack(); meta.centerAlignContent();
   const where = small ? '' : r.ride && !r.run ? (r.indoor ? 'Binnen' : 'Buiten') : '';
-  const about = !gym ? where : where ? `${where}, en gym` : 'Ook gym';
+  const kind = [!small && !gym && r.sort, where].filter(Boolean).join(', ').replace(/, B/, ', b');
+  const about = !gym ? kind : where ? `${where}, en gym` : 'Ook gym';
   if (about) text(meta, about, 13, C.inkSoft, 'semibold');
   if (r.status) { if (about) meta.addSpacer(8); text(meta, r.status.short, 13, r.status.color, 'bold'); }
   meta.addSpacer();
