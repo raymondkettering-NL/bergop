@@ -14,7 +14,7 @@ const SHELL = {
   'icon-512.png': 'a6128a88fa31',
   'js/app.js': 'b58a238291cc',
   'js/view-today.js': '48d41ea44b52',
-  'js/view-week.js': 'a85ec45335de',
+  'js/view-week.js': '1e70909df913',
   'js/view-change.js': '7771ecb7238b',
   'js/view-time.js': '8e27ad30a60a',
   'js/view-plan.js': '6d7e209e7da1',
