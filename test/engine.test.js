@@ -14,7 +14,7 @@ import * as coachModule from '../js/coach.js';
 import { COURSES, courseFor } from '../js/courses.js';
 import { lastClimb, plain, dayLine } from '../js/landing.js';
 import { hasSign, goalSign, nameLines } from '../js/signs.js';
-import { dayPlan as eventPlan, minutesAt, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
+import { dayPlan as eventPlan, limitLevels, minutesAt, profile, altAt, gains, calibrate, food, hornShare, climbTable, climbTime, LEVELS, lastWeight, pickWeight } from '../js/dayplan.js';
 import { analyzeRide, nextAdj, readiness, beatDrop, worn, lessRested, ftpKnown, heavyFeel, lateBlocks, charge, chargeBand, swapAdj, beatOn, warmTest, effortOf, EFFORTS, progress } from '../js/analysis.js';
 import { signalOf, speaks, questions, corrected, noteDay, ownLimits, proof, widen, longBlocks, judgeBlocks, blockLine } from '../js/check.js';
 import { challengeFor, authorizeUrl, finishLogin, redirectUri, SCOPE } from '../js/oauth.js';
@@ -46,7 +46,9 @@ const wrongSums = (await Promise.all([...swText.matchAll(/^ {2}'([^']+)': '([0-9
   const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
   return hex === sum ? null : f;
 }))).filter(Boolean);
-const imported = [...(await (await fetch('../js/app.js', { cache: 'no-store' })).text()).matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => `js/${m[1]}`);
+const APP_FILES = ['app', 'view-today', 'view-week', 'view-change', 'view-time', 'view-plan', 'view-course', 'view-progress', 'view-settings', 'wizard'].map((f) => `js/${f}.js`); // de schermen samen
+const appAll = (await Promise.all(APP_FILES.map(async (f) => (await fetch(`../${f}`, { cache: 'no-store' })).text()))).join('\n');
+const imported = [...appAll.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => `js/${m[1]}`);
 const moduleTexts = await Promise.all([...swText.matchAll(/^ {2}'(js\/[\w-]+\.js)'/gm)].map(async ([, f]) => [f, await (await fetch(`../${f}`, { cache: 'no-store' })).text()]));
 const indexText = await (await fetch('../index.html', { cache: 'no-store' })).text();
 // De echte app in een frame: terug van een mislukte login, en daarna herladen. De opslag gaat daarna terug.
@@ -874,7 +876,7 @@ const workoutsText = await (await fetch('../js/workouts.js', { cache: 'no-store'
 const landingText = await (await fetch('../js/landing.js', { cache: 'no-store' })).text();
 const startText = await (await fetch('../widget/start.js', { cache: 'no-store' })).text();
 const loaderFile = await (await fetch('../widget/bergop-loader.js', { cache: 'no-store' })).text();
-const appText = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
+const appText = appAll;
 const appLine = appText.match(/WIDGET_LINE = "(.*)";/)[1];
 async function runLine(content) {
   const file = '/x/iCloud~dk~simonbs~Scriptable/Documents/Bergop.js'; const disk = { [file]: content }; let ran = 0;
@@ -1402,7 +1404,7 @@ t('nieuw in Bergop: één keer, kort, en alleen voor wie al een plan heeft', () 
   const newsPoints = (o) => newsLog(o).find(([v]) => v === 101)[1]; const txt = (o) => newsPoints(o).flat().join(' ');
   for (const o of [{}, { rouvy: true }, { other: true }, { linked: false }, { other: true, linked: false }, { hurt: true }]) { const p = newsPoints(o); ok(p.length && newsLog(o).every(([, x]) => x.length <= 4), txt(o)); }
   const seen = (o, s) => newsLog(o, s).map(([v, p]) => `${v}:${p.length}`).join();
-  eq(seen({ hurt: true }, null), '123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '123:1,122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '123:1,122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
+  eq(seen({ hurt: true }, null), '124:1,123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,108:1,107:3,101:3', 'niets gezien'); eq(seen({ hurt: true, run: true }, '101'), '123:1,122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,107:3', 'vorige gezien'); eq(seen({}, '107'), '124:1,123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,108:1', 'fietsdoel'); eq(seen({ gym: true }, '108'), '124:1,123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:4', 'met kracht'); ok(/lange loop/.test(JSON.stringify(newsLog({ gym: true, run: true }, '108'))), 'loper'); eq(seen({ other: true }, '108'), '116:2', 'andere app'); eq(seen({ run: true }, '101'), '123:1,122:2,121:2,120:1,119:3,118:1,116:1,115:3,114:2,113:1,112:2,111:2,110:3,109:3,107:2', 'geen blessure'); eq(seen({ other: true }, '101') + seen({}, String(NEWS)), '116:2124:1,123:1,122:2,121:1,120:1,119:3,118:1,117:2,116:1,115:3,114:2,113:1');
   ok(/ROUVY/.test(txt({ rouvy: true })) && !/ROUVY/.test(txt())); ok(!/Vandaag anders|berg/.test(txt({ other: true })), 'andere app'); ok(!/Slaap, herstel/.test(txt({ linked: false })), 'zonder metingen');
   for (const re of [/korter of langer/, /rustig/, /HIIT/, /hardlopen/, /drukke dag/, /blessure/]) ok(re.test(newsPoints()[2][1]), String(re)); ok(/fietsen in plaats van lopen/.test(newsPoints({ run: true })[2][1]));
 });
@@ -1791,7 +1793,7 @@ t('Goud: alleen wie het heeft, vanaf de maandag erna, en rustige weken blijven r
   ok(variedWeeks.every(({ rides }) => rides.every((x) => !x.spec.gold)), 'zonder goud niets'); eq(goldStart('2026-12-30'), '2027-01-04');
   const tryOut = (since) => { setGold(since, 1); try { return goldRides({ start: '2026-12-28' }, [{ sessions: [{ slot: 'ride', spec: { fn: 'ramptry', min: 45, indoor: true } }, { slot: 'ride', spec: { fn: 'z2', min: 45 } }] }], {})[0].sessions; } finally { setGold(''); } };
   const [early, calm] = tryOut('2026-12-30'); const [usual] = tryOut(''); ok(/^Parcoursverkenning/.test(make(early.spec).name) && !calm.spec.gold, 'de oefenrit heeft zijn naam al voor de eerste gouden week');
-  ok(/^Oefenrit/.test(make(usual.spec).name)); eq(make(early.spec).text, make(usual.spec).text, 'dezelfde training'); eq(plainName(make(early.spec).name), 'Oefenrit voor je test'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), '');
+  ok(/^Oefenrit/.test(make(usual.spec).name)); eq(make(early.spec).text, make(usual.spec).text, 'dezelfde training'); eq(plainName(make(early.spec).name), 'Oefenrit voor je test'); eq(goldStart('2027-01-04'), '2027-01-11', 'een week die al loopt blijft staan'); eq(goldStart(null), ''); for (const x of [true, 'gisteren', '2026-13-45', '2026-02-31', '2026-12-3']) eq(goldStart(x), '', `geen echte dag: ${x}`);
   const g = goldWeeks('2027-02-10'); const old = (x) => x.rides.map((y) => { if (y.spec.fn !== 'ramptry') return y; const { gold, ...spec } = y.spec; return { ...y, spec }; }); // alleen de naam van de oefenrit gaat meteen in
   eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map(old)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
   const all = goldWeeks('2026-12-30'); const found = new Set(all.flatMap((x) => x.rides).map((x) => callOf(make(x.spec))));
@@ -2189,6 +2191,8 @@ await at('poort: inloggen gaat erlangs, geblokkeerd en storing geven elk een eig
   eq(await isBlocked('i7', 'M', { gate: G, fetchFn: async () => new Response('nee', { status: 403 }) }), false, 'alleen een duidelijk nee telt');
   const ask = (fetchFn) => askGate('i7', 'M', { gate: G, fetchFn });
   eq([await ask(async () => new Response('{"ok":true}')), await ask(async () => new Response('{"blocked":true}', { status: 403 })), await ask(async () => new Response('x', { status: 500 })), await ask(async () => { throw new TypeError('weg'); })].join(), 'ok,blocked,down,down');
+  const gold = async (goud) => { let got = 'niets'; await askGate('i7', 'M', { gate: G, fetchFn: async () => new Response(JSON.stringify({ ok: true, goud, plek: 2 })), onGold: (d, at) => { got = `${d} ${at}`; } }); return got; };
+  eq([await gold('2026-12-30'), await gold('2026-13-45'), await gold('2026-02-31'), await gold(undefined)].join(), '2026-12-30 2,null 2,null 2,null 2', 'een dag die niet bestaat, is geen goud');
 });
 
 t('poort: de app meldt zich, werkt door bij storing en gaat dicht na een blokkade', () => {
@@ -3077,7 +3081,7 @@ t('versie: gelijk in app en sw.js, en een oude kopie wordt herkend', () => {
 
 t('laden: elk script staat vooraf klaar en in de bewaarde versie', () => {
   const pre = [...indexText.matchAll(/modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
-  const shell = [...swText.matchAll(/'(js\/[a-z]+\.js)'/g)].map((m) => m[1]).sort();
+  const shell = [...swText.matchAll(/'(js\/[a-z-]+\.js)'/g)].map((m) => m[1]).sort();
   eq(pre.join(), shell.join());
 });
 
@@ -3386,10 +3390,29 @@ t('coach: begroet op de tijd van de dag, prijst alleen wat echt gedaan is', () =
   ok(/drie weken op rij/.test(proudLine({ streak: 3, pick }))); ok(/al twee keer/.test(proudLine({ climbs: 2.9, goal: 'Amstel', pick })));
   for (const c of [null, 0.3, 0.7, 1, 1.3]) ok(!/%|te weinig|mislukt/.test(plainWeek({ compliance: c })));
 });
-t("elke coachzin die app.js gebruikt, is ook geïmporteerd", () => {
-  const src = moduleTexts.find(([f]) => f === "js/app.js")[1]; const used = coachModule;
-  const imp = src.match(/import \{([^}]*)\} from '\.\/coach\.js'/)[1].split(',').map((x) => x.trim());
-  for (const name of Object.keys(used)) if (new RegExp(`[^.\\w]${name}\\(`).test(src)) ok(imp.includes(name), `${name} wordt gebruikt maar niet geïmporteerd`);
+t("elke coachzin die een scherm gebruikt, is daar ook geïmporteerd", () => {
+  for (const [f, src] of moduleTexts.filter(([x]) => APP_FILES.includes(x))) {
+    const imp = (src.match(/import \{([^}]*)\} from '\.\/coach\.js'/)?.[1] || '').split(',').map((x) => x.trim());
+    for (const name of Object.keys(coachModule)) if (new RegExp(`[^.\\w]${name}\\(`).test(src) && !new RegExp(`function ${name}\\(`).test(src)) ok(imp.includes(name), `${f}: ${name} wordt gebruikt maar niet geïmporteerd`);
+  }
+});
+t('tijdslimieten: je watt per kilo en de grenzen spreken de uitkomst nooit tegen', () => {
+  const c = courseFor('Kitzbühel', 216); let was = 0; const rank = { laat: 0, krap: 1, ruim: 2 }; const got = new Set();
+  for (const kg of [60, 75, 90]) { was = 0; for (let f = 2 * kg; f <= 4 * kg; f += 7) {
+    const x = limitLevels(c, { ftp: f, kg }); const at = `${kg} kg, ${f} W`; got.add(x.state);
+    ok(x.state === 'laat' ? x.now < x.just : x.state === 'krap' ? x.now >= x.just && x.now < x.room : x.now >= x.room, `${at}: ${JSON.stringify([x.state, x.now, x.just, x.room])}`);
+    ok(Math.abs(x.now - f / kg) <= 0.0501, `${at}: ${x.now}`); ok(rank[x.state] >= was, at); was = rank[x.state]; eq(!!x.first, x.state === 'laat', at);
+  } }
+  eq(got.size, 3);
+});
+t('goud zonder geldige datum verandert niets', () => { for (const x of ['', null, '0', 'ja', '2026-13-40']) eq(goldStart(x), ''); eq(goldStart('2026-12-30'), '2027-01-04'); });
+t('korte marathon: je langste loop is drie weken vooraf en groeit zonder grote sprong', () => {
+  for (const n of [6, 7, 8, 9, 10, 12]) for (const runBase of ['some', 'weekly']) {
+    const s = { ...DEFAULT_SETTINGS, eventSport: 'Run', eventName: 'M', eventShort: 'M', eventKm: 42.2, eventHm: 0, eventDate: addDays('2027-01-04', n * 7 - 1), planStart: '2027-01-04', grow: '2027-01-04', holidays: false, kidsMode: 'never', gymMode: 'none', mids: [], runBase, avail: { free: [0, 60, 0, 60, 0, 60, 90], kids: [0, 60, 0, 60, 0, 60, 90] } };
+    const long = season(s).map((w) => Math.max(0, ...generateWeek(w, s, 1).days.flatMap((d) => d.sessions).filter((x) => x.spec.fn === 'runlong').map((x) => x.spec.min)));
+    const top = Math.max(...long); ok(long.lastIndexOf(top) <= n - 3, `${n} weken, ${runBase}: ${long}`);
+    let best = long[0]; for (const m of long.slice(1)) { ok(m <= best + 25, `${n} weken, ${runBase}: ${long}`); best = Math.max(best, m); }
+  }
 });
 t('voorpagina: elke tocht en loop heeft een eigen bordje, met de afstand die je kiest', () => {
   eq(EVENTS.filter((e) => !hasSign(e)).map((e) => e.name).join(), '');
@@ -4078,11 +4101,11 @@ t('De lange rit blijft binnen je tijd als je dat wilt', () => {
   ok(top({ longFit: true }) <= 180, String(top({ longFit: true }))); ok(top({}) > 180, String(top({})));
 });
 t('De coach stuurt een loper met een zware loop niet op de fiets', async () => {
-  const src = await (await fetch('../js/app.js')).text(); const bike = src.indexOf("'Vandaag op de fiets: conditie zonder klappen op je benen.'"); ok(bike > 0);
+  const src = appAll; const bike = src.indexOf("'Vandaag op de fiets: conditie zonder klappen op je benen.'"); ok(bike > 0);
   ok(/ride\.sport !== 'Run'[^\n]*\{\s*$/.test(src.slice(src.lastIndexOf('} else if', bike), src.lastIndexOf('\n', bike))), 'alleen bij een rit');
 });
 t('De groet staat bij de datum, en niet voor de zin van de coach', async () => {
-  const src = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
+  const src = appAll;
   ok(/class: 'hero-hi' \}, greeting\(clockHour\(\)\), callName\(\)/.test(src), 'groet bovenaan'); ok(!/class: 'coach' \}, callName\(\)/.test(src), 'niet meer voor de coach');
 });
 t('Na een zware tocht of loop geen gewichten voor woensdag, behalve op dagen die je zelf koos', () => {
@@ -4168,7 +4191,7 @@ t('Na 2 tot 3 weken komt één keer het advies, met je test liefst eerst', () =>
 const demoLeft = await inApp({ token: '', settings: { fit: [{ from: '2026-12-28', ride: 50, week: 105, rideWeek: 105 }], ready: [{ from: '2027-01-04', ok: false, why: 'weken' }] }, cloudSeen: false, act: async ({ w }) => ({ fit: w.kbm.state.settings.fit.length, acts: w.kbm.data.acts.length }) });
 t('De demo telt niet mee in je eigen plan', () => {
   eq(demoLeft.fit, 0); eq(demoLeft.acts, 0);
-  const app = moduleTexts.find(([f]) => f === 'js/app.js')[1]; for (const fn of ['function dropExample', 'function stopDemo', 'function startFromLanding']) ok(/dropDemoData\(\)/.test(app.slice(app.indexOf(fn), app.indexOf(fn) + 900)), fn);
+  const app = appAll; for (const fn of ['function dropExample', 'function stopDemo', 'function startFromLanding']) ok(/dropDemoData\(\)/.test(app.slice(app.indexOf(fn), app.indexOf(fn) + 900)), fn);
 });
 
 // Een blessure mag een schema nooit zwaarder maken.

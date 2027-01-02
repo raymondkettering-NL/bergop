@@ -520,7 +520,7 @@ const LIB = {
     return ride({
       key: 'ramptry', kind: 'quality', hard: false, indoor: !ctx.noTrainer, spec,
       name: 'Oefenrit voor de FTP-test', notes: [
-        'Zo voelt de test van volgende keer: elke minuut een stapje zwaarder. Vandaag stop je ruim voordat het echt zwaar wordt.',
+        'Zo voelt je test straks: elke minuut een stapje zwaarder. Vandaag stop je ruim voordat het echt zwaar wordt.',
         ctx.noTrainer ? `${TEST_ROAD} Zoek die vandaag alvast uit.` : 'Let op je trapritme en je ademhaling, en zet je fiets en ventilator alvast zoals je ze bij de test wilt.',
         NOTE_POSITION,
       ],

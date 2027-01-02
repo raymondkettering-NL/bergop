@@ -3,6 +3,8 @@ const pad = (n) => String(n).padStart(2, '0');
 
 export const toD = (s) => new Date(`${s}T00:00:00Z`);
 export const fmt = (d) => d.toISOString().slice(0, 10);
+// Bestaat deze dag echt? Zo niet, dan loopt rekenen ermee vast.
+export const isDay = (s) => { const d = typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) ? toD(s) : null; return !!d && !Number.isNaN(d.getTime()) && fmt(d) === s; };
 export const addDays = (s, n) => fmt(new Date(toD(s).getTime() + n * 864e5));
 export const dow = (s) => (toD(s).getUTCDay() + 6) % 7; // maandag = 0
 export const weekStart = (s) => addDays(s, -dow(s));

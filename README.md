@@ -90,7 +90,8 @@ De app wijzigt of verwijdert in intervals.icu alleen workouts die hij zelf heeft
 - `js/workouts.js`: de workoutbibliotheek (% FTP) en het tekstformaat van intervals.icu.
 - `js/exercises.js`: kracht- en matoefeningen, met tekeningen en video.
 - `js/api.js`: intervals.icu en de demo met verzonnen data.
-- `js/app.js`: de schermen, opslag (localStorage) en de kalendersynchronisatie.
+- `js/app.js`: opslag (localStorage), de kalendersynchronisatie en wat de schermen delen.
+- `js/view-*.js`: de schermen, één bestand per tab of onderdeel. `js/wizard.js`: je plan maken.
 - `test/`: tests van de regels. Start `tools/serve.ps1` en open http://localhost:8765/test/index.html.
 - `tools/make-icons.ps1`: maakt de PNG-iconen opnieuw.
 

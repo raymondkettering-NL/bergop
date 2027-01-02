@@ -1,3 +1,5 @@
+import { isDay } from './dates.js';
+
 // De inlogpoort: een Cloudflare Worker (worker/poort-worker.js) die bijhoudt wie Bergop gebruikt en
 // geblokkeerde accounts tegenhoudt. Leeg = geen poort, dan gaat inloggen rechtstreeks via intervals.icu.
 // Vul je hier een adres in, zet het dan ook in de connect-src van index.html en in GATE van
@@ -27,7 +29,7 @@ export async function askGate(id, name, { onGold, ...opts } = {}) {
     const res = await gatePost('/check', { id, name }, opts); const no = await saysNo(res);
     if (no || !res.ok) return no || 'down';
     const j = await res.json().catch(() => null);
-    if (j?.ok === true) onGold?.(/^\d{4}-\d\d-\d\d$/.test(j.goud) ? j.goud : null, Number(j.plek) || 1);
+    if (j?.ok === true) onGold?.(isDay(j.goud) ? j.goud : null, Number(j.plek) || 1);
     return 'ok';
   } catch { return 'down'; }
 }

@@ -483,7 +483,7 @@ dialog.sheet .seg3 { margin-bottom: 14px; }
 .other-sheet .stack .linkbtn { justify-self: start; }
 .other-sheet .stack .hint { margin: 0; }
 .sess-load { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.sess-load p { display: flex; align-items: center; margin: 0; font-size: 14px; color: var(--slate); }
+.sess-load > p { display: flex; align-items: center; margin: 0; font-size: 14px; color: var(--slate); }
 .next-row { display: flex; align-items: baseline; gap: 16px; width: 100%; min-height: 52px; margin: 0 0 22px; padding: 13px 0; border: solid var(--rule); border-width: 1px 0; background: none; color: inherit; font: 15px/1.4 var(--text); text-align: left; cursor: pointer; }
 .next-row span { flex: none; color: var(--slate); }
 .next-row b { flex: 1; min-width: 0; }
@@ -1932,3 +1932,13 @@ main[data-tab="week"] > .busy { margin-top: 20px; }
 .plan-mtn { padding-bottom: 0; overflow: hidden; overflow: clip; } .plan-mtn .mtn-slide { top: 0; left: 0; } .plan-mtn .mtn { display: block; user-select: none; -webkit-user-select: none; }
 @media (min-width: 1000px) { .wk-sum-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; } .wk-sum-top .busy { flex: 0 1 480px; margin: 0; } }
 .plan-mtn .mtn { overflow: visible; } .plan-mtn .mtn-mon { paint-order: stroke; stroke: var(--p-paper); stroke-width: 2px; stroke-linejoin: round; }
+/* Je marge op de tijdslimieten: één balk met jouw plek erop. De lege baan is nog niet genoeg, lichtgroen is gehaald, groen is met marge. */
+.wkg-now { display: flex; align-items: baseline; gap: 8px; margin: 0 0 14px; } .wkg-now b { font: 700 24px/1 var(--num); } .wkg-now span { color: var(--slate); font-size: 14px; }
+.wkg-bar { position: relative; height: 14px; margin: 0 0 12px; border-radius: 7px; background: var(--rule); }
+.wkg-bar i { position: absolute; top: 0; bottom: 0; } .wkg-bar .wkg-a { left: 0; } .wkg-bar .wkg-c { right: 0; border-radius: 0 7px 7px 0; } .wkg-bar :is(.wkg-b, .wkg-c) { border-left: 2px solid var(--granite); }
+.wkg-b { background: color-mix(in srgb, var(--ok) 42%, var(--paper)); } .wkg-c { background: var(--ok); }
+.wkg-bar .wkg-me { top: -4px; bottom: auto; width: 22px; height: 22px; margin-left: -11px; border: 2px solid var(--paper); border-radius: 3px; background: #d2281e; /* jij, net als op je berg */ transform: rotate(45deg) scale(.8); }
+.wkg-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--slate); font-size: 14px; } .wkg-key i { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 3px; } .wkg-key b { color: var(--granite); }
+.wkg-head { margin: 0 0 12px; font: 600 16px/1.4 var(--text); }
+/* de geopende dag op een telefoon: de naam krijgt de plek van de kleine tekening en past zo op één regel */
+@media (max-width: 999px) { .day-h.one[aria-expanded=true] .day-prof { display: none; } } .wkg .hint { margin: 0 0 12px; }

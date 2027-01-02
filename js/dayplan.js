@@ -122,6 +122,22 @@ export function dayPlan(course, o) {
   };
 }
 
+// Vanaf hoeveel watt per kilo je elke limiet haalt: just op een gewone dag, room ook op een mindere. Met jouw
+// gewicht en stops. In tienden, naar boven afgerond; zegt dat iets anders dan state, dan in honderdsten (d is het aantal cijfers).
+export function limitLevels(course, o) {
+  const own = dayPlan(course, o); if (!own.tight) return null;
+  const from = (good) => { let lo = 100; let hi = 700; const ok = (n) => good(dayPlan(course, { ...o, ftp: (n / 100) * o.kg })); if (!ok(hi)) return null;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ok(m)) hi = m; else lo = m; }
+    return hi; };
+  const just = from((p) => p.state !== 'laat'); const room = from((p) => p.state === 'ruim'); if (!just || !room) return null;
+  const raw = Math.round((o.ftp / o.kg) * 100); const st = own.state;
+  const fits = (n, a, b) => (st === 'laat' ? n < a : st === 'krap' ? n >= a && n < b : n >= b);
+  const up = (n) => Math.ceil(n / 10) * 10; const near = Math.round((o.ftp / o.kg) * 10) * 10; const rough = fits(near, up(just), up(room));
+  const [a, b] = rough ? [up(just), up(room)] : [just, room];
+  const now = rough ? near : st === 'laat' ? Math.min(raw, a - 1) : st === 'ruim' ? Math.max(raw, b) : Math.max(a, Math.min(raw, Math.max(a, b - 1)));
+  return { state: st, now: now / 100, just: a / 100, room: b / 100, d: rough ? 1 : 2, tight: own.tight, first: own.points.find((p) => p.state === 'laat') || null };
+}
+
 // Hoeveel minuten je onderweg bent op elk van deze kilometers, met je stops erbij: voor het profiel waar je overheen sleept.
 export function minutesAt(course, o, kms) {
   const x = solve(course, { stop: course.stop, start: course.start, factor: 1, ...o, more: kms });
