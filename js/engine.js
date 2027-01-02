@@ -1224,7 +1224,7 @@ const goldTurn = (list, week, i, salt) => list[(i + (goldPlace > 1 ? 1 + (week.t
 export function goldRides(week, days, settings) {
   const on = isGold(week);
   for (const day of days) day.sessions = day.sessions.map((x) => {
-    const { gold, film, ...spec } = x.spec; const want = on && !spec.same && x.slot === 'ride' && !['event', 'runtest'].includes(spec.fn) ? goldPlace : undefined;
+    const { gold, film, ...spec } = x.spec; const want = (on || (goldFrom && spec.fn === 'ramptry')) /* de oefenrit krijgt zijn naam meteen; de training is gelijk */ && !spec.same && x.slot === 'ride' && !['event', 'runtest'].includes(spec.fn) ? goldPlace : undefined;
     return gold === want ? x : { ...x, spec: want ? { ...spec, gold: want, ...(spec.fn === 'long' && week.number % 2 ? { film: true } : {}) } : spec };
   });
   return days;

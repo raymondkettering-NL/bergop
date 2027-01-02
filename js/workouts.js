@@ -813,7 +813,7 @@ const GOLD_LIB = {
         ...(min > 37 ? [gCalm(spec, min - 37)] : []), gCool(spec, 5)] });
   },
   // Een test meet alleen goed als hij voor iedereen gelijk is: alleen de naam is anders.
-  ramptry: keep('ramptry', 'Proeftrapjes'), ramptest: keep('ramptest', 'Trapjestest'), horntest: keep('horntest', 'Slotklimtest'),
+  ramptry: keep('ramptry', 'Parcoursverkenning'), ramptest: keep('ramptest', 'Trapjestest'), horntest: keep('horntest', 'Slotklimtest'),
 };
 
 // ---------------------------------------------------------------- hardlopen
@@ -1153,7 +1153,7 @@ const PLAIN = [
   // De namen in goud.
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht|Vals plat|Kort en krachtig)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
   [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om twee|Vliegende start|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
-  [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^Proeftrapjes/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
+  [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^(Parcoursverkenning|Proeftrapjes)/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
 ];
 // De titel in je kalender. Je trainingsapp of horloge kan hem doorgeven aan Strava, dus hij zegt niet welke training het is.
 // Met goud wel: dan krijgt hij de naam van de training mee.
