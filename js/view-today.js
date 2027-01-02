@@ -1117,13 +1117,11 @@ function goalBoardArt() {
 function journey(t, wide = false) { // wide: over de volle breedte, op een laptop
   const s = state.settings; const all = weeks(); const w = weekFor(all, t);
   if (otherPlan() || !w || t > s.eventDate) return null;
-  const n = doneSince(all[0].start, t).total;
   const { svg } = mountain(t, all, false, true, false, null, null, wide && innerWidth >= 1000); svg.querySelectorAll('.mtn-hrs').forEach((x) => x.remove()); const box = svg.viewBox.baseVal; // in kleur tot en met deze week
   const x = 16 + Math.min(1, daysBetween(all[0].start, addDays(w.start, 7)) / Math.max(1, daysBetween(all[0].start, s.eventDate))) * (box.width - 42); svg.querySelector('.mtn-ahead').before(svgEl('rect', { class: 'mtn-todo', x, y: box.y, width: Math.max(0, box.width - x), height: 172 - box.y }));
   const left = daysBetween(t, s.eventDate); const total = weekCount(all);
-  return h('div', { class: 'pg-climb pg-way' }, h('p', { class: 'climb-n' }, n ? `${n} ${n === 1 ? 'training' : 'trainingen'}` : `Week ${w.number}`, h('small', {}, n ? 'gedaan' : `van ${total}`)),
-    h('div', { class: 'plan-mtn' }, svg),
-    h('p', { class: 'hint' }, left ? `${n ? `Week ${w.number} van ${total}. ` : ''}Nog ${left} ${left === 1 ? 'dag' : 'dagen'} tot ${mainGoal().toWhat}.` : 'Vandaag is je grote dag.'));
+  return h('div', { class: 'pg-climb pg-way' }, h('div', { class: 'plan-mtn' }, svg),
+    h('p', { class: 'hint' }, left ? [h('b', {}, `Week ${w.number}`), ` van ${total}, nog ${left} ${left === 1 ? 'dag' : 'dagen'} tot ${goalInfo(s).short}.`] : 'Vandaag is je grote dag.'));
 }
 
 // Vink je iets af, dan rijdt je ruit een stukje omhoog over de berg, met de zwarte lijn erachteraan. Eén keer, binnen een seconde.
@@ -1194,7 +1192,7 @@ function hero(t, ctx) {
       h('span', { class: 'goal-w' }, note),
       km ? h('span', { class: 'goal-k' }, h('b', {}, kmText(km)), ' km') : null];
     const cls = `goal${past ? ' past' : ''}${main ? ' main' : ''}`;
-    return map ? h('li', {}, h('button', { type: 'button', class: `${cls} goal-b`, title: `Open je tochtkaart: ${name}`, onclick: () => openCourse(map) }, parts))
+    return map ? h('li', {}, h('button', { type: 'button', class: `${cls} goal-b`, title: `Bekijk je tochtkaart: ${name}`, onclick: () => openCourse(map) }, parts))
       : h('li', { class: cls, title: name }, parts);
   };
   const goals = [next && { ...next, short: midShort(next.name) }, { name: s.eventName || g.short, short: g.short, date: s.eventDate, km: g.km, sport: s.eventSport, main: true }]
@@ -1239,7 +1237,7 @@ function hero(t, ctx) {
   const top = doneFor(t, ctx.day);
   // Staat het advies van de coach al in je berg, dan zegt hij het niet nog eens.
   const say = ctx.swap && inPlan && !top ? null : h('p', { class: 'coach' }, coachLine(t, ctx)); // de groet staat bovenaan, bij de datum
-  const countBtn = h('button', { type: 'button', class: `hero-count${m ? ' on-mtn' : ''}`, 'aria-label': m ? `${left}, ${g.short}, ${dateNice(s.eventDate)}. ${only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen'}` : null, title: only ? 'Open je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen', onclick: showGoals }, count, chevron('M9 5l7 7-7 7'));
+  const countBtn = h('button', { type: 'button', class: `hero-count${m ? ' on-mtn' : ''}`, 'aria-label': m ? `${left}, ${g.short}, ${dateNice(s.eventDate)}. ${only ? 'Bekijk je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen'}` : null, title: only ? 'Bekijk je tochtkaart' : plain ? 'Bekijk je plan' : 'Bekijk je doelen', onclick: showGoals }, count, chevron('M9 5l7 7-7 7'));
   if (m?.card) { const c = m.card; const pc = (n) => `${((n / c.W) * 100).toFixed(2)}%`; Object.assign(countBtn.style, { width: pc(c.w), aspectRatio: `${c.w} / ${c.h}`, marginLeft: pc(c.x), marginTop: pc(c.y) }); }
   const side = m && innerWidth >= 1000; // laptop: het woord van de coach en de knoppen staan naast je training, in het opengeklapte vak
   const note = ctx.swap || ctx.choice ? null : lastRideNote(t, ctx);

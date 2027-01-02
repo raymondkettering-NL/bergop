@@ -1806,6 +1806,7 @@ t('Goud: alleen wie het heeft, vanaf de maandag erna, en rustige weken blijven r
   const g = goldWeeks('2027-02-10'); const old = (x) => x.rides.map((y) => { if (y.spec.fn !== 'ramptry') return y; const { gold, ...spec } = y.spec; return { ...y, spec }; }); // alleen de naam van de oefenrit gaat meteen in
   eq(JSON.stringify(g.filter(({ w }) => w.start < '2027-02-15').map(old)), JSON.stringify(variedWeeks.filter(({ w }) => w.start < '2027-02-15').map((x) => x.rides)), 'voor die maandag gelijk');
   const all = goldWeeks('2026-12-30'); const found = new Set(all.flatMap((x) => x.rides).map((x) => callOf(make(x.spec))));
+  eq([...new Set(all.flatMap((x) => x.rides).filter((x) => x.spec.gold).map((x) => make(x.spec).name).filter((n) => !goldName(n) || plainName(n) === n))].join(', '), '', 'elke gouden naam heeft een gewone naam'); eq(plainName('De HEL-lingen'), 'Heuvelronde'); ok(all.flatMap((x) => x.rides).filter((x) => x.spec.gold && x.spec.fn === 'long').every((x) => /^Blokje om/.test(make(x.spec).name) === (make(x.spec).minutes < 60)), 'onder een uur is het geen grote ronde');
   for (const n of ['Hagelbui', 'Drempelkus', 'Dokkeren', 'Opstap', 'De HEL-lingen', 'Cadansladder', 'Grote ronde']) ok(found.has(n), `${n} niet in ${[...found]}`); ok(['Haarspelden', 'Demarrage'].some((n) => found.has(n)), 'een klimvorm'); ok(['Harmonica', 'Pieken', 'Eindspurt', 'Finale'].some((n) => found.has(n)), 'nog een andere drempelvorm');
   all.forEach(({ w, rides }, i) => { const kinds = (list) => list.map((x) => (['sweetspot', 'threshold', 'climb', 'hiit', 'tempo'].includes(x.spec.fn) ? 'zwaar' : x.spec.fn)).filter((k) => k !== 'z2') /* met goud soms een los rustig ritje minder */.join(); eq(kinds(rides), kinds(variedWeeks[i].rides), `evenveel zwaar in week ${w.number}`); if (w.recovery) ok(rides.every((x) => ['z2', 'recovery', 'long', 'openers', 'event'].includes(x.spec.fn)), `rustweek ${w.number}`);
     const z = rides.filter((x) => x.spec.fn === 'z2').map((x) => make(x.spec)); ok(z.every((x, k) => !x.hard && (!k || callOf(x) !== callOf(z[k - 1]))), `twee keer dezelfde in week ${w.number}`); });
@@ -4022,7 +4023,7 @@ const weekBack = await (async () => {
   return inApp({ settings: { planStart: start, eventDate: addDays(start, 146), feest: false, holidays: false, gymMode: 'none', kidsMode: 'never', mids: [], busyWeeks: { [mon]: true }, avail: { free, kids: [30, 0, 30, 0, 30, 0, 45] } }, extra: { overrides: { [mon]: { ride: { fn: 'recovery', min: 30, lvl: 0, phase: 'opbouw' } } } }, notes: [], act: async ({ doc, w }) => {
     const wait = (n) => new Promise((r) => { setTimeout(r, n); }); const wk = () => w.kbm.weeks().find((x) => x.start === mon);
     doc().querySelector('#nav [data-tab=week]').click(); await wait(80); doc().querySelector('[aria-label="Week vooruit"]')?.click(); await wait(80);
-    const r = { was: wk().kids }; byText(doc, /^Hele week terug/)?.click(); await wait(80); r.text = doc().querySelector('dialog[open]')?.textContent || '';
+    const r = { was: wk().kids }; const box = doc().defaultView.frameElement; const size = box.style.width; r.both = []; for (const px of ['390px', '1280px']) { box.style.width = px; await wait(60); doc().querySelector('#nav [data-tab=plan]').click(); await wait(60); doc().querySelector('#nav [data-tab=week]').click(); await wait(80); doc().querySelector('[aria-label="Week vooruit"]')?.click(); await wait(80); r.both.push(!!byText(doc, /^Hele week terug/)); } box.style.width = size; byText(doc, /^Hele week terug/)?.click(); await wait(80); r.text = doc().querySelector('dialog[open]')?.textContent || '';
     byText(doc, /^Terug naar het plan$/, 'dialog')?.click(); for (let k = 0; k < 40 && wk().kids; k++) await wait(100);
     r.now = wk().kids; r.left = Object.values(w.kbm.state.overrides).filter((x) => !x.frozen).length; return r;
   } });
@@ -4052,7 +4053,7 @@ t('Hele week terug: wat je vandaag al deed blijft staan, met zijn vinkje', () =>
 });
 t('Voorbije vrije dag zonder koppeling: je zet er zelf een rit bij', () => eq(keepDone.late, '60,true'));
 t('Hele week terug naar het plan: ook een drukke week wordt weer gewoon', () => {
-  eq([weekBack.was, weekBack.now, weekBack.left].join(), 'true,false,0'); ok(/gewone week/.test(weekBack.text), weekBack.text);
+  eq([weekBack.was, weekBack.now, weekBack.left].join(), 'true,false,0'); eq(weekBack.both.join(), 'true,true', 'de knop staat er op telefoon en laptop'); ok(/gewone week/.test(weekBack.text), weekBack.text);
 });
 
 t('Een korter tussendoel houdt de weg naar een verder einddoel niet tegen', () => {

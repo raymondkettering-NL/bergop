@@ -39,7 +39,7 @@ function limitLevelCard(t) {
       h('i', { class: 'wkg-a', style: `width:${at(x.just)}` }), h('i', { class: 'wkg-b', style: `left:${at(x.just)};right:calc(100% - ${at(x.room)})` }), h('i', { class: 'wkg-c', style: `left:${at(x.room)}` }), h('i', { class: 'wkg-me', style: `left:${at(x.now)}` })),
     h('ul', { class: 'wkg-key' }, h('li', {}, h('i', { class: 'wkg-b' }), 'Op tijd vanaf ', h('b', {}, n1(x.just))), h('li', {}, h('i', { class: 'wkg-c' }), 'Ruim op tijd vanaf ', h('b', {}, n1(x.room)))),
     h('p', { class: 'wkg-say' }, say), h('p', { class: 'hint' }, 'Een berekening zonder wind en warmte, met je gewicht en stops van nu.'),
-    h('button', { type: 'button', class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
+    h('button', { type: 'button', class: 'btn', onclick: () => dayDialog(g) }, 'Bekijk je tochtkaart'));
 }
 
 // Horn-test bij Voortgang: de geplande tests met je klimtijd, en hoeveel je sneller bent

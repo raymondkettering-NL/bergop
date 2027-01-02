@@ -89,7 +89,7 @@ function dayCard(g, t) {
     v ? h('p', { class: `day-v ${v[0]}` }, h('b', {}, v[1]), v[2]) : null,
     h('p', { class: v ? 'hint' : '' }, `Je bent ${roughly(plan.total.mid)} onderweg, met je stops erbij. ${n > 21 ? ftp() ? 'Dit beweegt mee met je FTP en je gewicht.' : 'Vul je je FTP in, dan klopt dit nog beter.' : ''}`),
     n ? oldWeightNote() : null, // op de dag zelf vraagt de app niets meer
-    h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Open je tochtkaart'));
+    h('button', { class: 'btn', onclick: () => dayDialog(g) }, 'Bekijk je tochtkaart'));
 }
 
 // Vanaf je doel op Vandaag. Zonder FTP of gewicht valt er niets te rekenen: dan eerst invullen.

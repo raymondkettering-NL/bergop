@@ -1736,13 +1736,13 @@ const KIND_NAME = { quality: 'Zwaardere training', test: 'Test', long: 'Lange ri
 const rawName = (name) => name.replace(/ \(binnen\)/g, '').replace(/ 1x(\d+)'/, ' $1 min').replace(/(\d+)x(\d+)'/, '$1 x $2 min').replace(/ (\d+'|\d+u\d*)(?=[ ,]|$)/, '');
 
 const RUN_SETS = /^(.*?) (\d+ x \d.*|\d+(-\d+)+.*)$/; // "Tempoloop 3 x 10 min": de blokken staan klein erbij
-const plainShow = (name) => { const n = plainName(rawName(name)); return n.match(RUN_SETS)?.[1] || n; };
+const plainShow = (name) => { const n = plainName(rawName(name)); if (n === 'Lange rit' && /^Lange rit \d+'/.test(name)) return 'Rustige rit'; /* onder een uur is hij niet lang */ return n.match(RUN_SETS)?.[1] || n; };
 // Met goud zie je de naam van de training zelf, net als in je kalender. typeOf: de gewone naam, die er dan klein bij staat.
 const goldOf = (name) => (hasGold() ? goldName(rawName(name)) : '');
 const showName = (name) => goldOf(name) || plainShow(name);
 const typeOf = (name) => (goldOf(name) ? plainShow(name) : '');
 // De vakterm, klein erbij, als die anders is dan de gewone naam.
-const termOf = (name) => { const raw = rawName(name); return raw === plainShow(name) || /^(Gym: |Hardlopen$)/.test(raw) ? '' : raw; };
+const termOf = (name) => { const raw = rawName(name); return raw === plainShow(name) || raw === 'Lange rit' || /^(Gym: |Hardlopen$)/.test(raw) ? '' : raw; };
 const runTerm = (x) => (x.sport === 'Run' ? rawName(x.name).match(RUN_SETS)?.[2] || '' : ''); // in de lijst alleen bij lopen; de vakterm van een rit staat in de geopende dag
 const withMin = (x) => `${showName(x.name)}, ${fmtHours(x.minutes)}`;
 
@@ -1798,8 +1798,17 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
   // Links in één balk wat je doet en hoe lang, met de kleur van de zone; rechts je cadans. Staat rechts al je hartslag, dan staat rpm onder de tijd.
   const rpm = !isRun && (feel || !hr); const cols = 1 + (hr && !feel ? 1 : 0) + (rpm ? 1 : 0);
   const cad = (st) => (rpm ? h('td', { class: 'num bx rpm' }, st.c ? unit(`${st.c} rpm`) : 'Vrij') : null);
+  const seen = [];
   for (const b of sess.blocks) {
-    rows.push(h('tr', { class: 'bt' }, h('th', { colspan: cols, scope: 'rowgroup' }, isRun && b.title === 'Tempo' ? 'Tempoblok' : STEP_PLAIN[b.title] || b.title, b.n > 1 ? h('span', { class: 'rep' }, `${b.n} keer`) : null)));
+    // Dezelfde reeks nog een keer: één regel in plaats van alles opnieuw.
+    const key = JSON.stringify([b.title, b.n, b.steps]); const again = !isRun && !feel && !hr && !(b.n > 1) && b.steps.length > 3 && b.steps.every((st) => st.from == null && st.c === b.steps[0].c) && seen.includes(key); seen.push(key);
+    if (again) {
+      const ps = b.steps.map((st) => st.p); const w = (p) => Math.round((p * f) / 100);
+      rows.push(h('tr', { class: 'bt' }, h('th', { colspan: cols, scope: 'rowgroup' }, STEP_PLAIN[b.title] || b.title, h('span', { class: 'rep' }, 'nog een keer'))),
+        h('tr', {}, h('td', { class: 'bx todo' }, h('div', { class: 'go mix', style: `--mix:linear-gradient(0deg,${b.steps.map((st, i, l) => `var(--z${stepZone({ ...st, title: b.title }, isRun).id}) ${Math.round((i / l.length) * 100)}% ${Math.round(((i + 1) / l.length) * 100)}%`).join(',')})` }, h('span', { class: 'what' }, unit(`${ps.length} stapjes, ${w(ps[0])} tot ${w(ps[ps.length - 1])}\u00a0W`)), h('span', { class: 'long' }, unit(minutesLabel(b.steps.reduce((n, st) => n + st.m, 0)))))), cad(b.steps[0])));
+      continue;
+    }
+    rows.push(h('tr', { class: 'bt' }, h('th', { colspan: cols, scope: 'rowgroup' }, isRun && b.title === 'Tempo' ? 'Tempoblok' : b.title === 'Rustig' && !isRun && b.steps.every((st) => st.p <= 50) ? 'Even bijkomen' : STEP_PLAIN[b.title] || b.title, b.n > 1 ? h('span', { class: 'rep' }, `${b.n} keer`) : null)));
     for (const st of b.steps) {
       const mid = st.from != null ? (st.from + st.to) / 2 : st.p;
       const z = stepZone({ ...st, title: b.title }, isRun);
@@ -1819,8 +1828,7 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
   // In Week staan de stappen achter één regel; op Vandaag vroeg je er zelf al om, en bij een oude training klapte je hem al open.
   const said = [noteText(sess.notes, hr ? !!L : true)].flat().filter(Boolean); const folds = said.filter((x) => x.tagName === 'DETAILS'); // eerst de stappen, dan de tips
   const tips = folds.length < 2 ? folds : [h('details', { class: 'more' }, h('summary', {}, 'Meer over deze training'), folds.flatMap((x) => { const [head, ...rest] = [...x.childNodes]; return [h('p', { class: 'fold-h' }, h('b', {}, head.textContent)), ...rest]; }))]; // alle uitleg achter één regel
-  const wide = !bare && !flat && innerWidth >= 1180; // op een laptop staan de stappen open onder de tekening, daar is de ruimte
-  const steps = (table) => (bare || flat ? table : h('details', { class: 'more steps', open: wide }, h('summary', {}, wide ? 'De stappen' : 'Bekijk de stappen'), table));
+    const steps = (table) => (bare || flat ? table : h('details', { class: 'more steps', open: false }, h('summary', {}, 'Bekijk de stappen'), table));
   const plan = steps(h('table', { class: `sched${feel || hr ? ' by-feel' : ''}` },
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, feel || hr ? 'Zo voelt het' : 'Vermogen'), hr && !feel ? h('th', { scope: 'col', class: 'w' }, 'Hartslag') : null, rpm ? h('th', { scope: 'col', class: 'rpm' }, 'Cadans') : null)),
       h('tbody', {}, rows)));
@@ -1829,10 +1837,10 @@ function workoutDetail(sess, acts = null, bare = false, flat = false) {
       h('div', { class: 'zbar', role: 'img', 'aria-label': 'Tijd per zone' },
         used.map((z) => h('span', { class: `zb z${z.id}`, style: `flex:${split[z.id]}` }))),
       h('figcaption', { class: 'zlegend' }, used.map((z) => h('span', {},
-        h('i', { class: `swatch z${z.id}` }), `${z.name} `, h('b', {}, `${pct[z.id]}%`)))), wide ? plan : null),
+        h('i', { class: `swatch z${z.id}` }), `${z.name} `, h('b', {}, `${pct[z.id]}%`))))),
     said.filter((x) => !folds.includes(x)),
     bare || flat ? acts : null,
-    wide ? null : plan, tips,
+    plan, tips,
     feel && !state.demo ? h('p', { class: 'hint' }, hr ? 'Koppel je horloge, dan staan je eigen hartslagen erbij.' : [h('button', { type: 'button', class: 'linkbtn', onclick: toBody }, 'Vul je FTP in'), `, dan staan je eigen watts erbij.${inside() || state.settings.outdoorPower ? ' Weet je hem niet, dan volgt hij uit je eerste test.' : ''}`]) : null,
     bare || flat ? null : acts,
     sess.simple && hasLink() && !state.demo ? watchSteps() : null);
@@ -1875,16 +1883,16 @@ const termLine = (date, sess) => (!goldOf(sess.name) && termOf(sess.name) && dat
 function sessionRow(date, sess, { detail = false, acts = null, bare = false, lone = false } = {}) {
   const [st, cls] = statusOf(date, sess);
   const ran = ranInstead(date, sess);
+  const dur = shownMin(date, sess);
   const where = sess.sport === 'Ride' && sess.kind !== 'event' && !ran ? (sess.indoor ? 'binnen' : 'buiten') : null;
   const isRun = sess.sport === 'Run';
-  const label = [!ran && typeOf(sess.name) ? typeOf(sess.name) : ran ? 'Lopen' : sess.spec?.mid ? 'Tussendoel' : isRun && sess.kind === 'long' ? 'Lange duurloop' : isRun && sess.kind === 'event' ? 'De wedstrijd' : sess.kind === 'quality' && !sess.hard ? 'Afwisselende training' : KIND_NAME[sess.kind]].filter((x) => !(lone && x === showName(sess.name)));
-  const kind = cap([...label, where].filter(Boolean).join(', ')) + (sess.changed ? (sess.spec?.extra ? ', extra' : ', aangepast') : '');
-  const dur = shownMin(date, sess);
+  const label = [!ran && typeOf(sess.name) ? typeOf(sess.name) : ran ? 'Lopen' : sess.spec?.mid ? 'Tussendoel' : isRun && sess.kind === 'long' ? 'Lange duurloop' : sess.kind === 'long' && sess.minutes < 60 ? 'Rustig' : isRun && sess.kind === 'event' ? 'De wedstrijd' : sess.kind === 'quality' && !sess.hard ? 'Afwisselende training' : KIND_NAME[sess.kind]].filter((x) => !(lone && x === showName(sess.name)));
+  const kind = cap([...label, lone && innerWidth >= 1000 && dur ? fmtHours(dur) : null, where].filter(Boolean).join(', ')) + (sess.changed ? (sess.spec?.extra ? ', extra' : ', aangepast') : '');
   const tick = bare && date === today() && !hasLink() ? null : tickBox(date, sess); // zonder koppeling staat die knop al onder je berg
   const full = detail && sess.kind !== 'event' && date >= today() ? workoutDetail(sess, acts, bare) : null;
   const inside1 = tick && innerWidth >= 1180 && full?.querySelector?.('.profile-fig') && !bare ? (full.append(tick), true) : false; // op een laptop staan alle knoppen bij elkaar, naast de tekening
   return h('article', { class: `sess k-${sess.kind}${detail ? ' big' : ''}` },
-    bare ? h('header', { class: 'sess-load' }, h('div', {}, h('h3', {}, sess.sport === 'Ride' || sess.sport === 'Run' ? [showName(sess.name), sess.minutes ? `, ${fmtHours(sess.minutes)}` : ''] : 'De oefeningen'), typeOf(sess.name) ? h('p', { class: 'sess-term' }, typeOf(sess.name)) : termLine(date, sess)), h('p', {}, `belasting ${sess.load}`, infoBtn('load'))) : h('header', { class: 'sess-head' },
+    bare ? h('header', { class: 'sess-load' }, h('div', {}, h('h3', {}, innerWidth >= 1000 && sess.blocks ? `${showName(sess.name)}, stap voor stap` : sess.sport === 'Ride' || sess.sport === 'Run' ? [showName(sess.name), sess.minutes ? `, ${fmtHours(sess.minutes)}` : ''] : 'De oefeningen'), typeOf(sess.name) ? (innerWidth >= 1000 ? null : h('p', { class: 'sess-term' }, typeOf(sess.name))) : termLine(date, sess)), h('p', {}, `belasting ${sess.load}`, infoBtn('load'))) : h('header', { class: 'sess-head' },
       h('div', { class: 'sess-main' },
         h('p', { class: 'sess-kind' }, kind, sess.plus && !lone ? [' ', plusChip(sess)] : null, !lone && st !== 'gepland' && st !== 'vandaag' ? [' ', chip(st, cls)] : null),
         lone ? null : h('h3', { class: 'sess-name' }, ran ? `Loop in plaats van ${plainShow(sess.name).toLowerCase()}` : showName(sess.name)),

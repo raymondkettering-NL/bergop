@@ -116,7 +116,7 @@ export function weekChart(items, now, say) {
   let at = -1;
   const pick = (i) => {
     const k = Math.min(n - 1, Math.max(0, i)); if (k === at) return; at = k; const it = items[k];
-    const [a, b] = it.left != null && k === now && it.done ? [say(it.done), `${it.extra ? ' extra' : ''} gedaan${it.left ? `, nog ${say(it.left)} te gaan` : ''}`] : it.ahead || (k === now && !it.done && it.plan > 0) ? [say(it.plan), ' gepland'] : [say(it.done), it.plan > 0 ? ` van ${say(it.plan)}` : ' gedaan'];
+    const [a, b] = it.left != null && k === now && it.done ? [say(it.done), `${it.extra ? ' extra' : ''} gedaan${it.left ? `, nog ${say(it.left)} te gaan` : ''}`] : k === now && !it.done && it.left > 0 ? [`Nog ${say(it.left)}`, ' te gaan'] : it.ahead || (k === now && !it.done && it.plan > 0) ? [say(it.plan), ' gepland'] : [say(it.done), it.plan > 0 ? ` van ${say(it.plan)}` : ' gedaan'];
     big.textContent = a; big.className = it.done > 0 && b !== ' gepland' ? 'good' : ''; rest.textContent = b; name.textContent = it.name; mark.setAttribute('x', pl + k * bw);
     box.setAttribute('aria-valuenow', String(k + 1)); box.setAttribute('aria-valuetext', `${it.name}: ${a}${b}`);
   };

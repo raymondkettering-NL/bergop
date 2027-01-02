@@ -86,7 +86,7 @@ const PLAIN = [
 const GOLD_PLAIN = [
   [/^(Cadansladder|Wisselslag|Eb en vloed|Vonken)/, 'Rustige rit'], [/^Uitbollen/, 'Herstelrit'], [/^(Opstap|Drempelkus|Stoempen|Dokkeren|Vroege vlucht|Vals plat|Kort en krachtig)/, 'Stevige blokken'], [/^(Snokken|Katoen geven|Tandje bijsteken)/, 'Vlotte blokken'],
   [/^(Harmonica|Pieken|Achtbaan|Eindspurt|Finale|Kermiskoers)/, 'Zware blokken'], [/^Grote longen/, 'Korte zware blokken'], [/^(Hagelbui|Vier om twee|Vliegende start|Aftellen|Chasse patate|Tank leeg)/, 'Korte felle blokken'], [/^(Haarspelden|Demarrage|Muurke)/, 'Klimblokken'], [/^Waaiers/, 'Stevig doorrijden'],
-  [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^(Parcoursverkenning|Proeftrapjes)/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'],
+  [/^Benen wakker/, 'Losrijden'], [/^Proeverij/, 'Gevarieerde rit'], [/^Vlugge voeten/, 'Korte prikkels'], [/^(Parcoursverkenning|Proeftrapjes)/, 'Oefenrit voor je test'], [/^Trapjestest/, 'Test van je niveau'], [/^Slotklimtest/, 'Lange klimtest'], [/^Grote ronde/, 'Lange rit'], [/^Blokje om/, 'Rustige rit'], [/^De HEL-lingen/, 'Heuvelronde'],
 ];
 const plainName = (name) => { const hit = [...PLAIN, ...GOLD_PLAIN].find(([re]) => re.test(name)); return hit ? hit[1] : name; };
 const goldName = (name) => GOLD_PLAIN.map(([re]) => (name.match(re) || [])[0]).find(Boolean) || ((name.match(/^Hardlopen: (\D+?)(?= \d|$)/) || [])[1] || '').replace(/^./, (c) => c.toUpperCase());
@@ -386,7 +386,7 @@ function session(e) {
   const desc = e.description || '';
   const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
   const real = ((desc.match(/^#kbm-naam:(.+)$/m) || [])[1] || '').trim(); const full = real || (e.name || '').trim(); // in de kalender staat een gewone titel, de training zelf staat in de omschrijving
-  const raw = rawName(full || 'Training').trim(); const plain = plainName(raw);
+  const raw = rawName(full || 'Training').trim(); const plain = plainName(raw) === 'Lange rit' && /^Lange rit \d+'/.test(full || '') ? 'Rustige rit' : plainName(raw); // onder een uur is hij niet lang, net als in de app
   const gold = real && e.name === real.replace(/ \(binnen\)$/, '') ? goldName(raw) : ''; // alleen met goud staat de naam van de training in de titel
   return {
     date: (e.start_date_local || '').slice(0, 10),

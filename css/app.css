@@ -1946,3 +1946,30 @@ main[data-tab="week"] > .busy { margin-top: 20px; }
 .fix-l { display: grid; gap: 18px 32px; } .fix-l h3 { margin: 0 0 4px; font: 600 16px/1.35 var(--text); } .fix-l p { margin: 0 0 10px; } .fix-l > div + div { border-top: 1px solid var(--rule); padding-top: 16px; }
 @media (min-width: 1000px) { .fix-l { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .fix-l > div { display: flex; flex-direction: column; } .fix-l .row { margin-top: auto; } .fix-l > div + div { border-top: 0; padding-top: 0; } }
 @media (min-width: 1180px) { .day-p .sess-head:not(:has(.sess-name)) { justify-content: space-between; } .day-p .sess-head:not(:has(.sess-name)) .sess-kind { flex: 0 1 auto; } } /* de naam staat al in de dag erboven: soort en belasting op één regel */
+.fix-fold { padding: 0 16px; } .fix-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; cursor: pointer; list-style: none; } .fix-fold > summary::-webkit-details-marker { display: none; } .fix-fold > summary small { display: block; margin-top: 1px; font-size: 14px; color: var(--slate); }
+.fix-fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--slate); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); } .fix-fold[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); } .fix-fold > .fix-l { padding: 4px 0 16px; }
+.peek-n .peek-k { display: block; font-size: 13px; color: var(--slate); }
+/* Instellen: een tekentje per regel, en op het bordje alleen de grote naam; datum en afstand staan ernaast */
+.set-row:has(> .set-i) { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 14px; } .set-row > .set-i { grid-column: 1; grid-row: 1 / span 2; width: 22px; height: 22px; color: var(--slate); } .set-row:has(> .set-i) :is(.set-t, .set-s) { grid-column: 2; } .set-row:has(> .set-i) > svg:not(.set-i) { grid-column: 3; }
+.goal-sign > .sg { --h: 84px; } .goal-sign > .sg :is(.sg-top, .sg-foot, .sg-alt) { display: none; }
+.set-course { margin-top: 30px; } .set-course h3 { margin: 0 0 10px; } .set-course .course-btn .course.strip { height: 120px; }
+@media (min-width: 1000px) {
+  .hero-open:not(.solo):not(:has(> .lens-adv)) .hero-side { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding-bottom: 20px; }
+  main[data-tab="plan"] .sec:has(> .peek) > details.more { margin-top: 0; }
+}
+@media (max-width: 999px) { .day-p details.more + details.more, .day-p details.more + .more { margin-top: 0; } }
+/* Wat je bij een training kunt openen staat als drie gelijke regels onder elkaar */
+  .day-p .detail > details.more { margin: 0; border-top: 1px solid var(--rule); } .day-p .detail > details.more > summary { justify-content: space-between; align-items: center; min-height: 48px; padding: 12px 0; border: 0; border-radius: 0; background: none; color: var(--granite); font-size: 15px; }
+  .day-p .detail > :not(details) + details.more { margin-top: 14px; } .day-p .detail > details.more[open] { padding-bottom: 14px; }
+/* Laptop, lichte stand: de stappen in lichte balken, met de tijd vlak achter de watts */
+@media (min-width: 1000px) {
+  .sched .go { min-height: 36px; } .sched .what { flex: 0 0 11em; } .sched .long { text-align: left; }
+}
+@media (min-width: 1000px) and (prefers-color-scheme: light) {
+  .sched .go { background: #1f2a2c12; color: #1f2a2c; } .sched .go::before { border-right-color: #fff; } .sched .what .km { color: #1f2a2c; } .sched .u, .sched .what small { color: var(--slate); }
+}
+.sched .go.mix::before { background: var(--mix); }
+@media (min-width: 1000px) { .sched .what { flex-basis: 52%; } .day-p .sched .what { flex: 1; } .day-p .sched .long { text-align: right; } .fix-fold { max-width: none; } }
+.goal-sign > .sg .sg-big { font-size: calc(var(--h) * var(--k) * .9); } .pg-way .hint b { color: var(--granite); }
+@media (min-width: 1000px) { .sess-load ~ .detail .sched .what { flex-basis: 64%; } }
+.pg > .pg-list + .pg-climb { margin-top: 18px; } .pg > .pg-climb:last-child { margin-bottom: 0; }

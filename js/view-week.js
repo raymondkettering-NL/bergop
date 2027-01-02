@@ -71,10 +71,11 @@ function viewWeekTab() {
     h('button', { class: 'btn', 'aria-label': 'Week vooruit', disabled: i === all.length - 1, onclick: () => { setViewWeek(all[i + 1].start); setOpenDay(null); render(); } }, chevron('M9 5l7 7-7 7'))));
   const soort = w.phase !== 'race' && w.after !== 1 && w.end >= today() ? [busyToggle(w), busyLess(w)] : []; // onder je dagen: die wil je eerst zien
   const changedDays = plan.days.filter((d) => d.date >= today() && state.overrides[d.date] && !state.overrides[d.date].frozen && !keepDay(d.date));
+  let reset = null;
   if (changedDays.length) {
-    out.push(h('div', { class: 'reset-week' },
+    reset = h('div', { class: 'reset-week' },
       h('p', { class: 'small muted' }, 'Deze week is anders dan je plan.'),
-      h('button', { class: 'btn', onclick: () => resetWeek(w, changedDays.map((d) => d.date)) }, 'Hele week terug naar het plan')));
+      h('button', { class: 'btn', onclick: () => resetWeek(w, changedDays.map((d) => d.date)) }, 'Hele week terug naar het plan'));
   }
 
   const share = plan.days.map((d) => { const l = materialize(d).filter((x) => x.kind !== 'event'); const all7 = l.reduce((n, x) => n + x.minutes, 0); return all7 ? l.filter((x) => statusOf(d.date, x)[0] === 'gedaan' || (x.slot === 'gym' ? byHand(d.date) : handRide(d.date))).reduce((n, x) => n + x.minutes, 0) / all7 : 0; }); // per dag: welk deel gedaan is
@@ -137,7 +138,7 @@ function viewWeekTab() {
       isOpen ? dayPanel(day, sess) : null);
     list.append(el);
   }
-  out.push(...(innerWidth >= 1000 ? [soort[1], list] : [list, ...soort])); // op een laptop staat de keuze boven je klim: onder je dagen, met een open training ertussen, vind je hem niet terug
+  out.push(...(innerWidth >= 1000 ? [soort[1], list, reset] : [list, ...soort, reset])); // op een laptop staat de keuze boven je klim: onder je dagen, met een open training ertussen, vind je hem niet terug
   const loose = plan.days.flatMap((d) => materialize(d).filter((x) => statusOf(d.date, x)[0] === 'gedaan?' && (!hasLink() || strayOn(d.date))).map((x) => [d.date, x.slot]));
   if (loose.length > 1) out.push(h('button', { type: 'button', class: 'btn tick-all', onclick: () => { // Met een koppeling alleen waar een vraagteken staat.
     if (hasLink()) { for (const [d, k] of loose) setTick(d, k, true); toast('Goed gedaan, alles staat erin.'); return; }
@@ -170,11 +171,14 @@ async function syncButton(e) {
   render();
 }
 
+let fixOpen = false;
 // Ging er meer dan één niet door, dan staan ze samen in één vak. Alleen de eerste heeft een gele knop.
 function fixCard(list) {
   const known = hasLink() || state.demo;
   if (list.length === 1) return h('section', { class: 'card fix' }, fixItem(list[0], known, true, true));
-  return h('section', { class: 'card fix' }, h('h2', {}, known ? 'Niet gelukt' : 'Heb je deze gedaan?'), h('div', { class: 'fix-l' }, list.map((f, i) => h('div', {}, fixItem(f, known, !i, false)))));
+  const rows = h('div', { class: 'fix-l' }, list.map((f, i) => h('div', {}, fixItem(f, known, !i, false)))); const ask = known ? `${list.length} trainingen niet gelukt` : `Heb je deze ${list.length} gedaan?`;
+  const n = list.filter((f) => f.type === 'move').length; // één regel, zodat je dagen in beeld blijven
+  return h('details', { class: 'card fix fix-fold', open: fixOpen, ontoggle: (e) => { fixOpen = e.currentTarget.open; } }, h('summary', {}, h('span', {}, h('b', {}, ask), h('small', {}, !known ? 'Tik om ze af te vinken' : n ? `${n === 1 ? 'Eén kun' : `${n} kun`} je inhalen` : 'Inhalen hoeft niet'))), rows);
 }
 function fixItem(f, known, first, alone) {
   const s = make(f.session.spec);
@@ -266,9 +270,9 @@ function progressCard(t) {
   const p = progress({ acts: data.acts, well: wellBy, t, lthr: lthrFromAthlete(data.athlete), runLthr: runLthrFromAthlete(data.athlete), run: runGoal(), hours: fmtHours });
   if (!p.lines.length) return null;
   const top = (...x) => h('div', { class: 'pg-top' }, h('h2', {}, 'Wat de coach ziet'), ...x); // het oordeel naast de kop, dan de beklimmingen
-  return h('section', { class: 'sec pg' }, top(h('p', { class: `pg-head${/vooruit|pakt het weer op/.test(p.head) && !/herstellen/.test(p.head) ? ' good' : ''}` }, p.head)), (runGoal() ? null : monthClimb(t)) || journey(t),
+  return h('section', { class: 'sec pg' }, top(h('p', { class: `pg-head${/vooruit|pakt het weer op/.test(p.head) && !/herstellen/.test(p.head) ? ' good' : ''}` }, p.head)),
     h('ul', { class: 'pg-list' }, p.lines.map((x) => h('li', { class: `pg-${x.way}` },
-      svgEl('svg', { viewBox: '0 0 22 22', role: 'img', 'aria-label': WAY[x.way][1] }, svgEl('path', { d: WAY[x.way][0] })), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))),
+      svgEl('svg', { viewBox: '0 0 22 22', role: 'img', 'aria-label': WAY[x.way][1] }, svgEl('path', { d: WAY[x.way][0] })), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))), (runGoal() ? null : monthClimb(t)) || journey(t),
     p.known ? null : h('p', { class: 'muted small' }, 'Na een week of vier trainen ziet de coach of je vooruitgaat.'));
 }
 function analysisCard() {
@@ -307,7 +311,7 @@ function weekPeek(w, t) {
   return [h('div', { class: 'peek-h' },
     h('p', { class: 'peek-t' }, h('b', {}, `Week ${w.number}`), ' ', h('span', {}, now ? 'deze week' : `${dateNice(w.start)} tot ${dateNice(w.end)}`)),
     h('button', { type: 'button', class: 'linkbtn', 'aria-label': `Open week ${w.number}`, onclick: () => { setViewWeek(w.start); setOpenDay(null); setTab('week'); render(); } }, min ? h('b', {}, fmtHours(r5(min)), big ? h('small', {}, big.sport === 'Run' ? ' + loop' : ' + tocht') : null) : null, h('span', {}, 'Open week'), chevron('M9 5l7 7-7 7'))),
-  list.length ? h('ul', { class: 'peek-l' }, list.map(([d, x]) => h('li', { class: x.kind === 'event' ? 'peek-goal' : '' }, h('span', { class: 'peek-d' }, dayShort(d)), h('span', { class: 'peek-n' }, showName(x.name), d <= t && statusOf(d, x)[0] === 'gedaan' ? h('small', { class: 'peek-ok' }, 'gedaan') : null), h('span', { class: 'peek-p' }, x.blocks ? profileChart(x.blocks, { mini: true, run: x.sport === 'Run' }) : x.kind === 'event' ? finishFlag() : null), h('span', { class: 'peek-m' }, x.kind === 'event' ? (km(d) ? `${kmText(km(d))} km` : '') : fmtHours(near5(x.minutes)))))) : h('p', { class: 'muted' }, 'Rust')];
+  list.length ? h('ul', { class: 'peek-l' }, list.map(([d, x]) => h('li', { class: x.kind === 'event' ? 'peek-goal' : '' }, h('span', { class: 'peek-d' }, dayShort(d)), h('span', { class: 'peek-n' }, showName(x.name), typeOf(x.name) ? h('small', { class: 'peek-k' }, typeOf(x.name)) : null, d <= t && statusOf(d, x)[0] === 'gedaan' ? h('small', { class: 'peek-ok' }, 'gedaan') : null), h('span', { class: 'peek-p' }, x.blocks ? profileChart(x.blocks, { mini: true, run: x.sport === 'Run' }) : x.kind === 'event' ? finishFlag() : null), h('span', { class: 'peek-m' }, x.kind === 'event' ? (km(d) ? `${kmText(km(d))} km` : '') : fmtHours(near5(x.minutes)))))) : h('p', { class: 'muted' }, 'Rust')];
 }
 function phaseText(phase, s) {
   // Zijn je dagen te kort voor zwaarder werk, dan belooft het plan dat ook niet.

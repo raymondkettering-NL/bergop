@@ -127,7 +127,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Het getal in een vak: je uren, eerst op 5 minuten zoals in de lijst eronder. Past het, dan op een half uur, zodat
   // vijf minuten verschil geen heel uur lijkt. De kleur volgt altijd het getal.
   // Hele uren: nooit meer dan er in je drukste week past, anders staat er 4 bij een maximum van 3u30.
-  const whole = (min) => Math.min(Math.round((Math.round(min / 5) * 5) / 60), Math.max(1, Math.floor(Math.round(most / 5) / 12)));
+  const whole = (min) => Math.min(Math.round((Math.round(min / 5) * 5) / 60), Math.max(1, Math.floor(Math.round((Math.round(most / 5) * 5) / 30) / 2)));
   const half = (min) => Math.round((Math.round(min / 5) * 5) / 30) / 2;
   const cell = segs.length > 1 ? X(segs[1].b) - X(segs[1].a) : W; const all5 = segs.map((x) => half(x.w.min || 0));
   const fine = cell >= 15 && innerWidth > 350; const round = fine ? half : whole; // smaller: hele uren, anders loopt het getal over zijn vak
@@ -185,7 +185,7 @@ export function drawMountain({ t, plan, s, maps = [], openCourse = null, midShor
   // Een telefoon op zijn kant: de berg is daar smaller getekend (app.css), dus reken met die breedte.
   const wide = innerWidth > 480 && innerWidth < 1000 && innerHeight < 500 ? 480 : innerWidth; const k = pano ? 14.5 / 11 / pz : big ? 0.62 : wide <= 350 ? 1.2 : wide < 600 ? 1 : wide < 1000 ? Math.max(0.62, 560 / wide) : wide < 1120 && names.length < 5 ? 1.15 : 1; const kh = Math.min(1.1, k);
   svg.style.setProperty('--k', k.toFixed(3)); const CH = 5.6 * k; // ruim genomen breedte per teken
-  const sumName = cut(g.top || g.short, 20); const sumAlt = g.alt ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
+  const sumName = cut(g.short || g.top, 20); const sumAlt = g.alt && !g.short ? ` ${g.alt.toLocaleString('nl-NL')} m` : '';
   const sumW = Math.max(sumName.length + sumAlt.length, 8) * 6.2;
   const sumBox = info ? { flag: true, x: sx - 11, y: fy - 11, w: 22, h: 22 } : { x: sx - 14 - sumW, y: fy - 11, w: sumW + 26, h: 32 };
   // info: je einddoel als geel bord op zijn paal bij de finish: hoeveel dagen nog, en daaronder wat en hoe ver.
