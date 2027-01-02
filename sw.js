@@ -20,7 +20,7 @@ const SHELL = {
   'js/view-plan.js': '6d7e209e7da1',
   'js/view-course.js': 'f1271295eb17',
   'js/view-progress.js': '749d9b6f5af9',
-  'js/view-settings.js': '78550cabbaab',
+  'js/view-settings.js': 'e8cd0ea94239',
   'js/wizard.js': '01a29e5963eb',
   'js/engine.js': '0163af92fa73',
   'js/workouts.js': '2df102486e83',

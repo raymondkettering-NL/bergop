@@ -1573,12 +1573,12 @@ function busyGrows(w) {
   const sum = (kids) => generateWeek({ ...w, kids }, state.settings, levelFor(w)).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);
   return sum(true) >= sum(false);
 }
-// Hoeveel korter je drukke week is dan dezelfde week zonder drukte.
 // De dagen van een drukke week zoals ze in een gewone week zouden zijn, met herstel en extra's van dan.
 function calmDays(w) {
-  const gone = season({ ...state.settings, busyWeeks: { ...state.settings.busyWeeks, [w.start]: false } }).find((x) => x.start === w.start) || w;
+  const gone = season({ ...state.settings, weekWas: null, busyWeeks: { ...state.settings.busyWeeks, [w.start]: false } }).find((x) => x.start === w.start) || w;
   return generateWeek(gone, state.settings, levelFor(gone)).days;
 }
+// Hoeveel korter je drukke week is dan dezelfde week zonder drukte.
 function busyLess(w) {
   if (!w.kids || state.settings.kidsMode === 'always') return null;
   const sum = (x) => weekPlan(x).days.reduce((n, d) => n + d.sessions.filter((y) => y.slot === 'ride' && y.spec.fn !== 'event').reduce((a, y) => a + make(y.spec).minutes, 0), 0);

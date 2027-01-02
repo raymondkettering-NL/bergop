@@ -126,7 +126,7 @@ function extraAct(a, main) {
   const load = a.icu_training_load || 0; const min = (a.moving_time || 0) / 60; const hour = min ? (load * 60) / min : 0;
   if (!(min > 0) || !(load > 0) || (a.start_date_local || '') < '2026-12-29') return false;
   if (main.run) return !/^Hardlopen|^Lopen en wandelen/.test(main.raw) && isRunAct(a) && min < main.min * (/^Lange duurloop/.test(main.raw) ? 0.5 : 0.6) && hour < 75;
-  const share = /^(Lange rit|Grote ronde)/.test(main.raw) || main.min >= 100 ? 0.5 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
+  const share = /^(Lange rit|Grote ronde|Blokje om)/.test(main.raw) || main.min >= 100 ? 0.5 : main.min > 0 && (main.load / main.min) * 60 >= 48 ? 0.6 : 0;
   if (!share || !isRideAct(a)) return false;
   return min < main.min * share ? hour < 48 : share === 0.6 && hour < 35;
 }
@@ -386,7 +386,7 @@ function session(e) {
   const desc = e.description || '';
   const st = (desc.match(/#kbm-st:(\w+)/) || [])[1];
   const real = ((desc.match(/^#kbm-naam:(.+)$/m) || [])[1] || '').trim(); const full = real || (e.name || '').trim(); // in de kalender staat een gewone titel, de training zelf staat in de omschrijving
-  const raw = rawName(full || 'Training').trim(); const plain = plainName(raw) === 'Lange rit' && /^Lange rit \d+'/.test(full || '') ? 'Rustige rit' : plainName(raw); // onder een uur is hij niet lang, net als in de app
+  const raw = rawName(full || 'Training').trim(); const plain = plainName(raw) === 'Lange rit' && /^(Lange rit|Grote ronde) \d+'/.test(full || '') ? 'Rustige rit' : plainName(raw); // onder een uur is hij niet lang, net als in de app
   const gold = real && e.name === real.replace(/ \(binnen\)$/, '') ? goldName(raw) : ''; // alleen met goud staat de naam van de training in de titel
   return {
     date: (e.start_date_local || '').slice(0, 10),
