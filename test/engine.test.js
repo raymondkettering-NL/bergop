@@ -394,7 +394,7 @@ const newRes = await talkRun({ planStart: weekStart(localToday()) }, {}, async (
 const twoAgo = [7, 14].map((n) => [addDays(weekStart(localToday()), -n), { compliance: 0.4, reasons: [], newLevel: 0.85 }]);
 const lessRes = await talkRun({ planStart: addDays(weekStart(localToday()), -14), avail: { free: [0, 60, 0, 60, 0, 0, 120], kids: [0, 45, 0, 45, 0, 0, 45] } }, { reviewed: Object.fromEntries(twoAgo) }, async ({ card, press, st }) => { const first = card(); await press(/Maak het korter/); return { first, free: st.settings.avail.free.join(), after: card() }; });
 // Kracht zelf afvinken, terugdraaien, en een training die later alsnog binnenkomt. Halve uurtjes, dus geen zware dag: dan staat er elke dag kracht, op welke dag je ook test.
-const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6], avail: { free: Array(7).fill(30), kids: Array(7).fill(30) } }, extra: { overrides: { [localToday()]: { ride: { fn: 'z2', min: 45, lvl: 1, phase: 'basis', indoor: false } } } }, notes: [], act: async ({ doc, w }) => {
+const tickRes = await inApp({ settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'gym', gymDays: [0, 1, 2, 3, 4, 5, 6], avail: { free: Array(7).fill(30), kids: Array(7).fill(30) } }, extra: { overrides: { [localToday()]: { ride: { fn: 'z2', min: 45, lvl: 1, phase: 'basis', indoor: false }, gym: { fn: 'gym' } } } }, notes: [], act: async ({ doc, w }) => {
   openSteps(doc); const box = () => [...doc().querySelectorAll('.tick')].pop(); const wait = () => new Promise((r) => { setTimeout(r, 60); });
   const press = async () => { box().querySelector('button').click(); await wait(); };
   const chips = () => [...doc().querySelectorAll('.lens .chip')].map((x) => x.textContent).join();
@@ -1598,8 +1598,8 @@ t('De lange training groeit zonder grote sprong, en na een zware tocht rust tot 
 });
 const byKeys = await inApp({ token: '', settings: { planStart: addDays(weekStart(localToday()), -7), eventDate: addDays(weekStart(localToday()), 223), kidsMode: 'never', mids: [], gymMode: 'none', holidays: false }, act: async ({ doc: page, w }) => {
   const doc = page(); const wait = () => new Promise((r) => { setTimeout(r, 150); }); const pick = () => [...doc.querySelectorAll('.day select')].find((x) => /^Verplaats/.test(x.getAttribute('aria-label') || '')); const n = () => Object.keys(w.kbm.state.overrides).length;
-  doc.querySelector('[data-tab=week]').click(); await wait(); doc.querySelector('[aria-label="Volgende week"]')?.click(); await wait();
-  for (const b of doc.querySelectorAll('.day .day-h')) { if (pick()) break; if (b.getAttribute('aria-expanded') !== 'true') { b.click(); await wait(); } }
+  doc.querySelector('[data-tab=week]').click(); await wait(); doc.querySelector('[aria-label="Week vooruit"]')?.click(); await wait();
+  for (let i = 0; i < 7 && !pick(); i++) { const b = doc.querySelectorAll('.day .day-h')[i]; if (!b) break; if (b.getAttribute('aria-expanded') !== 'true') { b.click(); await wait(); } }
   const s = pick(); if (!s) return { none: doc.querySelector('main').innerHTML.slice(0, 300) };
   const was = n(); const step = (i) => { s.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); s.selectedIndex = i; s.dispatchEvent(new w.Event('change', { bubbles: true })); };
   step(1); step(Math.min(2, s.options.length - 1)); await wait(); const still = n() === was; const btns = [...s.parentNode.querySelectorAll('.pick-go')].map((x) => x.textContent).join();
